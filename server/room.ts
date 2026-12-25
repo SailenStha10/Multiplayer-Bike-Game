@@ -1,0 +1,205 @@
+import { Room, ServerError, type Client } from '@colyseus/core'
+import { readFileSync } from 'node:fs'
+import { BIKES } from '../src/config/bikes'
+import { CHARACTERS } from '../src/config/characters'
+import { buildJourney, type National } from '../src/shared/journey'
+import { MISSIONS, startMission, stepMission, type MissionContext, type MissionProgress } from '../src/shared/missions'
+import {
+  cleanName, CODE_ALPHABET, CODE_LENGTH, DEFAULT_LIMIT, HOLD_SECONDS, MAX_LIMIT, MIN_LIMIT, POSE_LENGTH,
+  type Lobby, type MissionId, type PlayerInfo, type Pose,
+} from '../src/shared/protocol'
+
+interface Place { id: string; x: number; z: number }
+const read = (file: string) => JSON.parse(readFileSync(new URL(`../public/world/${file}`, import.meta.url), 'utf8'))
+const KAGBENI: Place[] = read('kagbeni/manifest.json').places
+const NATIONAL: National = read('nepal.json')
+const isDistrict = (id: unknown) => NATIONAL.towns.some((t) => t.id === id)
+const isLocal = (id: unknown) => KAGBENI.some((p) => p.id === id)
+
+/** Where each mission happens, for either kind of map. */
+function missionContext(places: Place[], to: string): MissionContext {
+  const at = (id: string) => places.find((p) => p.id === id)
+  const destination = at(to)!
+  return { destination, viewpoint: at('view') ?? at('bend')!, village: at('village') ?? destination }
+}
+
+const usedCodes = new Set<string>()
+function newCode() {
+  let code = ''
+  do code = Array.from({ length: CODE_LENGTH }, () => CODE_ALPHABET[Math.floor(Math.random() * CODE_ALPHABET.length)]).join('')
+  while (usedCodes.has(code))
+  usedCodes.add(code)
+  return code
+}
+
+const bikeId = (id: unknown) => (BIKES.some((b) => b.id === id) ? (id as string) : 'himalayan450')
+const characterId = (id: unknown) => (CHARACTERS.some((c) => c.id === id) ? (id as string) : CHARACTERS[0].id)
+
+export class RideRoom extends Room {
+  maxClients = 64 // the host's limit is enforced in onJoin
+  private players = new Map<string, PlayerInfo>()
+  private poses = new Map<string, Pose>()
+  private hostId = ''
+  private limit = DEFAULT_LIMIT
+  private from = 'd:kathmandu'
+  private to = 'd:kaski'
+  private places: Place[] = buildJourney(NATIONAL, 'd:kathmandu', 'd:kaski').places
+  private mission: MissionProgress = startMission('arrive')
+  private started = false
+
+  onCreate(options: { limit?: number }) {
+    this.roomId = newCode()
+    this.limit = this.clampLimit(options?.limit)
+
+    this.onMessage('profile', (client, m: { name?: string; bike?: string; character?: string; ready?: boolean }) => {
+      const p = this.players.get(client.sessionId)
+      if (!p) return
+      if (m.name !== undefined) p.name = cleanName(m.name)
+      if (m.bike !== undefined) p.bike = bikeId(m.bike)
+      if (m.character !== undefined) p.character = characterId(m.character)
+      if (m.ready !== undefined) p.ready = !!m.ready
+      this.sendLobby()
+    })
+    this.onHost('limit', (m: { limit: number }) => {
+      // Never below the number already in the room.
+      this.limit = Math.max(this.players.size, this.clampLimit(m.limit))
+      this.sendLobby()
+    })
+    this.onHost('route', (m: { from: string; to: string }) => {
+      // Both ends must be districts, or both places in the Kagbeni valley.
+      const journey = isDistrict(m.from) && isDistrict(m.to)
+      if (m.from === m.to || !(journey || (isLocal(m.from) && isLocal(m.to)))) return
+      this.from = m.from
+      this.to = m.to
+      this.places = journey ? buildJourney(NATIONAL, m.from, m.to).places : KAGBENI
+      this.mission = startMission(this.mission.id)
+      this.sendLobby()
+      this.sendMission()
+    })
+    this.onHost('mission', (m: { id: MissionId }) => {
+      if (!MISSIONS.some((x) => x.id === m.id)) return
+      this.mission = startMission(m.id)
+      this.sendLobby()
+      this.sendMission()
+    })
+    this.onHost('start', () => {
+      this.started = true
+      this.mission = startMission(this.mission.id)
+      this.sendLobby()
+      this.broadcast('start')
+      this.sendMission()
+    })
+    this.onHost('kick', (m: { id: string }) => {
+      if (m.id === this.hostId) return
+      const target = this.clients.find((c) => c.sessionId === m.id)
+      this.remove(m.id)
+      target?.send('kicked')
+      target?.leave(4000)
+    })
+
+    this.onMessage('pose', (client, pose: Pose) => {
+      if (Array.isArray(pose) && pose.length === POSE_LENGTH && pose.every((v) => Number.isFinite(v) && Math.abs(v) < 20000)) {
+        this.poses.set(client.sessionId, pose)
+      }
+    })
+    this.onMessage('chat', (client, text: unknown) => {
+      const p = this.players.get(client.sessionId)
+      const message = typeof text === 'string' ? text.trim().slice(0, 140) : ''
+      if (p && message) this.broadcast('chat', { name: p.name, text: message })
+    })
+    this.onMessage('horn', (client) => this.broadcast('horn', client.sessionId, { except: client }))
+
+    // Positions go out 15 times a second; missions are judged at the same rate.
+    this.clock.setInterval(() => this.tick(1 / 15), 1000 / 15)
+  }
+
+  onJoin(client: Client, options: { name?: string; bike?: string; character?: string }) {
+    if (this.players.size >= this.limit) throw new ServerError(4001, 'Room is full')
+    this.players.set(client.sessionId, { id: client.sessionId, name: this.uniqueName(cleanName(options?.name)), bike: bikeId(options?.bike), character: characterId(options?.character), ready: false, connected: true })
+    if (!this.players.has(this.hostId)) this.hostId = client.sessionId
+    this.sendLobby()
+    this.clock.setTimeout(() => this.sendMission(), 300)
+  }
+
+  async onDrop(client: Client) {
+    const p = this.players.get(client.sessionId)
+    if (!p) return
+    p.connected = false
+    this.poses.delete(client.sessionId)
+    this.passHost(client.sessionId)
+    this.sendLobby()
+    // The slot is held; onLeave runs if the rider does not come back in time.
+    this.allowReconnection(client, HOLD_SECONDS).catch(() => {})
+  }
+
+  onReconnect(client: Client) {
+    const p = this.players.get(client.sessionId)
+    if (p) p.connected = true
+    this.sendLobby()
+    this.sendMission()
+  }
+
+  onLeave(client: Client) {
+    this.remove(client.sessionId)
+  }
+
+  onDispose() {
+    usedCodes.delete(this.roomId)
+  }
+
+  private onHost<T>(type: string, handler: (message: T) => void) {
+    this.onMessage(type, (client, message: T) => client.sessionId === this.hostId && handler(message ?? ({} as T)))
+  }
+
+  private clampLimit(n: unknown) {
+    return Math.max(MIN_LIMIT, Math.min(MAX_LIMIT, Math.round(Number(n) || DEFAULT_LIMIT)))
+  }
+
+  private uniqueName(name: string) {
+    const taken = new Set([...this.players.values()].map((p) => p.name))
+    let candidate = name
+    for (let i = 2; taken.has(candidate); i++) candidate = `${name.slice(0, 13)} ${i}`
+    return candidate
+  }
+
+  private passHost(leaving: string) {
+    if (this.hostId !== leaving) return
+    const next = [...this.players.values()].find((p) => p.connected && p.id !== leaving)
+    if (next) this.hostId = next.id
+  }
+
+  private remove(id: string) {
+    if (!this.players.has(id)) return
+    this.passHost(id)
+    this.players.delete(id)
+    this.poses.delete(id)
+    this.sendLobby()
+  }
+
+  private sendLobby() {
+    const lobby: Lobby = {
+      code: this.roomId, hostId: this.hostId, limit: this.limit, from: this.from, to: this.to,
+      mission: this.mission.id, started: this.started, players: [...this.players.values()],
+    }
+    this.broadcast('lobby', lobby)
+  }
+
+  private sendMission() {
+    const { id, progress, done, detail } = this.mission
+    this.broadcast('mission', { id, progress, done, detail })
+  }
+
+  private context(): MissionContext {
+    return missionContext(this.places, this.to)
+  }
+
+  private ticks = 0
+  private tick(dt: number) {
+    if (!this.poses.size) return
+    this.broadcast('poses', [...this.poses])
+    if (!this.started) return
+    const wasDone = this.mission.done
+    stepMission(this.mission, this.poses, this.context(), dt)
+    if (++this.ticks % 5 === 0 || this.mission.done !== wasDone) this.sendMission()
+  }
+}

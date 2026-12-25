@@ -1,0 +1,68 @@
+import { useFrame, useThree } from '@react-three/fiber'
+import { useRef, type RefObject } from 'react'
+import { Vector3, type Group, type PerspectiveCamera } from 'three'
+import type { BikeSim } from '../physics/bikeSim'
+import { orbit } from '../state/live'
+import { useSettings, useUi } from '../state/store'
+import type { Avatar } from './avatar'
+import type { OnFoot } from './Bike'
+
+interface Props { avatar: Avatar; sim: RefObject<BikeSim | null>; root: RefObject<Group | null>; tilt: RefObject<Group | null>; foot: RefObject<OnFoot> }
+
+/** Classic chase, far sight, the rider's own eyes and a free 360° view; third person on foot. */
+export function CameraRig({ avatar, sim, root, tilt, foot }: Props) {
+  const camera = useThree((s) => s.camera) as PerspectiveCamera
+  const mode = useSettings((s) => s.camera)
+  const v = useRef({ pos: new Vector3(), want: new Vector3(), look: new Vector3() })
+
+  useFrame((_, dt) => {
+    const s = sim.current?.state
+    if (!s || !root.current || !tilt.current) return
+    const { pos, want, look } = v.current
+    root.current.getWorldPosition(pos)
+    camera.up.set(0, 1, 0)
+    const state = useUi.getState().mode
+    let near = 0.4
+    let fov = 62 + Math.min(18, Math.abs(s.speed) * 0.3) + (s.boostLeft > 0 ? 8 : 0)
+
+    if (state !== 'riding') {
+      const me = foot.current!
+      const eating = state === 'eating'
+      const a = me.heading + (eating ? 2.4 : 0) + orbit.yaw * (mode === 'orbit' ? 1 : 0)
+      const back = eating ? 2.6 : 3.4
+      want.set(me.position.x - Math.sin(a) * back, me.position.y + (eating ? 1.7 : 2.1), me.position.z + Math.cos(a) * back)
+      camera.position.lerp(want, 1 - Math.exp(-5 * dt))
+      look.set(me.position.x, me.position.y + (eating ? 0.95 : 1.25), me.position.z)
+      fov = 55
+    } else if (mode === 'pov') {
+      camera.position.copy(tilt.current.localToWorld(want.copy(avatar.model.eye)))
+      tilt.current.localToWorld(look.set(avatar.model.eye.x, avatar.model.eye.y - 1.25, avatar.model.eye.z - 3))
+      const roll = s.lean * 0.55
+      camera.up.set(Math.cos(s.heading) * Math.sin(roll), Math.cos(roll), Math.sin(s.heading) * Math.sin(roll))
+      near = 0.12
+      fov += 10
+    } else if (mode === 'orbit') {
+      const a = s.heading + orbit.yaw
+      const flat = Math.cos(orbit.pitch) * orbit.distance
+      camera.position.set(pos.x - Math.sin(a) * flat, pos.y + 0.4 + Math.sin(orbit.pitch) * orbit.distance, pos.z + Math.cos(a) * flat)
+      look.set(pos.x, pos.y + 0.3, pos.z)
+    } else {
+      const far = mode === 'far'
+      const fx = Math.sin(s.heading), fz = -Math.cos(s.heading)
+      const back = (far ? 17 : 4.4) + Math.abs(s.speed) * 0.035
+      want.set(pos.x - fx * back, pos.y + (far ? 7.5 : 1.4) - Math.sin(s.pitch) * back, pos.z - fz * back)
+      camera.position.lerp(want, 1 - Math.exp(-7 * dt))
+      // Never lag far behind, even at Hayabusa speeds.
+      const slack = far ? 6 : 2.5
+      if (camera.position.distanceTo(want) > slack) camera.position.sub(want).setLength(slack).add(want)
+      look.set(pos.x + fx * (far ? 12 : 4), pos.y + (far ? 0 : 0.45), pos.z + fz * (far ? 12 : 4))
+    }
+    camera.lookAt(look)
+    if (Math.abs(camera.fov - fov) > 0.1 || camera.near !== near) {
+      camera.fov += (fov - camera.fov) * (1 - Math.exp(-6 * dt))
+      camera.near = near
+      camera.updateProjectionMatrix()
+    }
+  })
+  return null
+}

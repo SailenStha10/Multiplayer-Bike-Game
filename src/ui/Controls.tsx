@@ -1,0 +1,23 @@
+const ROWS: [string, string, string][] = [
+  ['Forward / brake and reverse', 'W S  or  ↑ ↓', 'RT / LT'],
+  ['Steer', 'A D  or  ← →', 'Left stick'],
+  ['Brake', 'Space', 'A'],
+  ['Boost (4 s, then recharges)', 'Shift', 'B'],
+  ['Rear brake (slide)', 'X', 'LB'],
+  ['Camera · pick one', 'C · 1–4', 'X'],
+  ['Look around in 360°', 'Drag, scroll', 'Right stick'],
+  ['Get off / get on the bike', 'F', 'RB'],
+  ['Order food / fill petrol', 'E', 'D-pad up'],
+  ['Back to the road', 'R', 'Y'],
+  ['Map · horn · chat', 'M · H · Enter', 'Back · L3'],
+  ['Menu', 'Esc', 'Start'],
+]
+
+export function Controls() {
+  return (
+    <table className="controls">
+      <thead><tr><th /><th>Keyboard</th><th>Gamepad</th></tr></thead>
+      <tbody>{ROWS.map(([what, keys, pad]) => <tr key={what}><td>{what}</td><td>{keys}</td><td>{pad}</td></tr>)}</tbody>
+    </table>
+  )
+}

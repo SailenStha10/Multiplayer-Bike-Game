@@ -1,0 +1,90 @@
+import type { RideInput } from '../physics/bikeSim'
+import { orbit } from '../state/live'
+import { CAMERAS, cycleCamera, useSettings, useUi } from '../state/store'
+
+const held = new Set<string>()
+const requests = { reset: false, horn: false, dismount: false, use: false }
+let padButtons: boolean[] = []
+
+function act(code: string) {
+  const ui = useUi.getState()
+  if (ui.screen !== 'ride') return
+  if (code === 'Escape') useUi.setState(ui.panel ? { panel: null } : ui.bigMap ? { bigMap: false } : { menu: !ui.menu })
+  if (ui.menu) return
+  if (code === 'KeyF') requests.dismount = true
+  if (code === 'KeyE') requests.use = true
+  if (code === 'KeyR') requests.reset = true
+  if (code === 'KeyH') requests.horn = true
+  if (code === 'KeyC') cycleCamera()
+  if (code === 'KeyM') useUi.setState({ bigMap: !ui.bigMap })
+  if (code === 'Enter' && !ui.solo) useUi.setState({ chatting: true })
+  const n = /^Digit([1-4])$/.exec(code)
+  if (n) useSettings.setState({ camera: CAMERAS[Number(n[1]) - 1].id })
+}
+
+const typing = (e: Event) => e.target instanceof HTMLElement && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)
+
+window.addEventListener('keydown', (e) => {
+  if (typing(e)) return
+  if (useUi.getState().screen === 'ride' && (e.code === 'Space' || e.code.startsWith('Arrow') || e.code === 'Enter')) e.preventDefault()
+  held.add(e.code)
+  if (!e.repeat) act(e.code)
+})
+window.addEventListener('keyup', (e) => held.delete(e.code))
+window.addEventListener('blur', () => held.clear())
+
+// Drag to look around in the 360° camera; scroll to zoom.
+let dragging = false
+window.addEventListener('pointerdown', (e) => (dragging = e.target instanceof HTMLCanvasElement))
+window.addEventListener('pointerup', () => (dragging = false))
+window.addEventListener('pointermove', (e) => {
+  if (!dragging) return
+  orbit.yaw -= e.movementX * 0.006
+  orbit.pitch = Math.max(-0.05, Math.min(1.3, orbit.pitch + e.movementY * 0.004))
+})
+window.addEventListener('wheel', (e) => (orbit.distance = Math.max(3, Math.min(25, orbit.distance + e.deltaY * 0.01))), { passive: true })
+
+const key = (...codes: string[]) => (codes.some((c) => held.has(c)) ? 1 : 0)
+const deadzone = (v: number) => (Math.abs(v) < 0.12 ? 0 : (v - Math.sign(v) * 0.12) / 0.88)
+const gamepad = () => navigator.getGamepads?.().find((p) => p)
+
+/** Call once per frame: gamepad button presses and right-stick look (standard mapping). */
+export function pollGamepad(dt: number) {
+  const pad = gamepad()
+  const now = pad ? pad.buttons.map((b) => b.pressed) : []
+  const pressed = (i: number) => now[i] && !padButtons[i]
+  if (pressed(3)) act('KeyR') // Y
+  if (pressed(2)) act('KeyC') // X
+  if (pressed(9)) act('Escape') // Start
+  if (pressed(8)) act('KeyM') // Back
+  if (pressed(10)) act('KeyH') // left stick click
+  if (pressed(5)) act('KeyF') // RB: get off or on
+  if (pressed(12)) act('KeyE') // D-pad up: order or refuel
+  padButtons = now
+  if (pad) {
+    orbit.yaw -= deadzone(pad.axes[2] ?? 0) * 2.5 * dt
+    orbit.pitch = Math.max(-0.05, Math.min(1.3, orbit.pitch + deadzone(pad.axes[3] ?? 0) * 1.5 * dt))
+  }
+}
+
+export function readRideInput(): RideInput {
+  const ui = useUi.getState()
+  if (ui.screen !== 'ride' || ui.menu || ui.chatting || ui.panel) return { throttle: 0, brake: 0, steer: 0, rearBrake: false }
+  const pad = gamepad()
+  const stick = pad ? deadzone(pad.axes[0] ?? 0) : 0
+  return {
+    throttle: Math.max(key('KeyW', 'ArrowUp'), pad?.buttons[7]?.value ?? 0),
+    brake: Math.max(key('KeyS', 'ArrowDown'), pad?.buttons[6]?.value ?? 0),
+    // Curved stick response gives finer control near the centre.
+    steer: stick ? stick * Math.abs(stick) : key('KeyD', 'ArrowRight') - key('KeyA', 'ArrowLeft'),
+    stop: held.has('Space') || (pad?.buttons[0]?.pressed ?? false),
+    boost: held.has('ShiftLeft') || held.has('ShiftRight') || (pad?.buttons[1]?.pressed ?? false),
+    rearBrake: held.has('KeyX') || (pad?.buttons[4]?.pressed ?? false),
+  }
+}
+
+export function take(what: keyof typeof requests): boolean {
+  const r = requests[what]
+  requests[what] = false
+  return r
+}

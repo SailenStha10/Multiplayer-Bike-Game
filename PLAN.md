@@ -1,0 +1,26 @@
+# Chunari Chunari Group Ride: Plan
+
+A relaxed 3D group motorcycle journey across Nepal, in the browser. Friendship and travel, not racing.
+
+## Phases
+
+Each phase ends with run and test instructions, then waits for approval.
+
+| # | Phase | Done when | Status |
+|---|---|---|---|
+| 1 | Good handling, bike choice | Keyboard and gamepad riding | Built, awaiting your test |
+| 2 | Room codes, lobby, synced riders, chat, horn, missions, menu, minimap | 10 simulated riders in one room | Built, awaiting your test. Emotes and shared map markers still to do |
+| 3 | Real terrain (first stretch: 2 km at Kagbeni, semi-realistic) | Measured and approved before extending; then Pokhara to Beni | Kagbeni built. Other journeys use generated terrain |
+| 4 | Walking and breaks | Dismount, walk, chai, Thakali lunch, photos | Walking, restaurants and chiya stalls built. Photos to do |
+| 5 | Damage, fuel, repair | Server-owned damage and fuel; friends help repair | Fuel, petrol pumps and budget built (kept per player, not yet server-owned). Damage and repair to do |
+| 6 | Zones, climate, day/night | Zones blend; cited temperatures; synced time and weather | |
+| 7 | Garage polish | Sketchfab models installed and checked, handling tuned from play | Importer ready, needs a Sketchfab token |
+| 8 | Remaining routes and district selector | One route at a time | Any district to any district, with generated scenery |
+| 9 | Sound, performance, deployment | 60 fps on a mid-range laptop; deployed | |
+
+## Key decisions
+
+- **Bike physics:** a Rapier rigid body with two ray-cast wheels and our own tyre forces. Lean is derived from speed and turn rate. This is stable and tunable; a true two-wheel balance simulation is neither.
+- **Physics code is plain TypeScript** (no React), so handling can be tested headlessly.
+- **Networking (phase 2):** each client simulates its own bike and the server checks and relays it. The server owns the room, route and missions; time, weather, damage and fuel join it in later phases.
+- **World (phase 3 onward):** a build script turns OSM and elevation data into compact JSON road segments. Distances are compressed. The game never calls map services while running.

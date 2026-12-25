@@ -1,0 +1,210 @@
+import type RapierApi from '@dimforge/rapier3d-compat'
+import type { RigidBody, World } from '@dimforge/rapier3d-compat'
+import type { BikeConfig } from '../config/bikes'
+import { SURFACES, type Surface } from '../config/surfaces'
+
+export interface RideInput {
+  /** 0..1 */
+  throttle: number
+  /** 0..1, both brakes; at a standstill it walks the bike backwards */
+  brake: number
+  /** -1 (left) .. 1 (right) */
+  steer: number
+  /** Rear brake only: lets the tail step out */
+  rearBrake: boolean
+  /** Full stop on both brakes, without backing up */
+  stop?: boolean
+  /** Asks for a boost burst; only granted when it has recharged */
+  boost?: boolean
+}
+
+export interface BikeState {
+  /** Signed forward speed, m/s */
+  speed: number
+  /** Positive = leaning right, radians */
+  lean: number
+  /** Positive = nose up, radians */
+  pitch: number
+  /** 0 = facing -Z, positive turns right */
+  heading: number
+  gear: number
+  /** Gear as shown on the dash: R, N or 1.. */
+  gearLabel: string
+  rpm: number
+  /** Seconds of boost still burning */
+  boostLeft: number
+  /** Seconds until boost can be used again */
+  boostWait: number
+  grounded: boolean
+  surface: Surface
+  /** Smoothed steering, -1..1, for turning the handlebar */
+  steer: number
+}
+
+export const G = 9.81
+export const RIDER_KG = 75
+export const RIDE_HEIGHT = 0.7
+const SPRING_REACH = RIDE_HEIGHT + 0.25
+const MAX_ACCEL = 7.5
+const MIN_TURN_RADIUS = 3.2
+export const BOOST_SECONDS = 4
+export const BOOST_RECHARGE = 15
+
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t
+const ease = (rate: number, dt: number) => 1 - Math.exp(-rate * dt)
+
+/** Air drag coefficient chosen so full power balances drag at the bike's top speed. */
+export function dragFactor(bike: BikeConfig): number {
+  const top = bike.speed / 3.6
+  const rolling = SURFACES.asphalt.drag * (bike.weight + RIDER_KG) * G
+  return Math.max(0.05, ((bike.power * 900) / top - rolling) / (top * top))
+}
+
+export function driveForce(bike: BikeConfig, speed: number): number {
+  const fromTorque = bike.torque * 34
+  const fromPower = (bike.power * 900) / Math.max(speed, 1)
+  return Math.min(fromTorque, fromPower, MAX_ACCEL * (bike.weight + RIDER_KG))
+}
+
+/**
+ * Arcade-stable motorcycle model. The rigid body only yaws; lean and pitch are derived
+ * values for the visuals. Two downward rays act as wheels and suspension.
+ * Call step() once before every physics step.
+ */
+export class BikeSim {
+  readonly state: BikeState = { speed: 0, lean: 0, pitch: 0, heading: 0, gear: 1, gearLabel: 'N', rpm: 1200, boostLeft: 0, boostWait: 0, grounded: false, surface: 'asphalt', steer: 0 }
+  private steer = 0
+  private throttle = 0
+
+  constructor(
+    private rapier: typeof RapierApi,
+    private world: World,
+    private body: RigidBody,
+    public bike: BikeConfig,
+    private surfaceAt: (x: number, z: number) => Surface,
+  ) {
+    body.setEnabledRotations(false, true, false, true)
+  }
+
+  reset(x: number, y: number, z: number, heading: number) {
+    this.body.setTranslation({ x, y, z }, true)
+    this.body.setLinvel({ x: 0, y: 0, z: 0 }, true)
+    this.body.setAngvel({ x: 0, y: 0, z: 0 }, true)
+    this.body.setRotation({ x: 0, y: Math.sin(-heading / 2), z: 0, w: Math.cos(-heading / 2) }, true)
+    this.steer = 0
+    this.throttle = 0
+    Object.assign(this.state, { speed: 0, lean: 0, pitch: 0, heading, gear: 1, boostLeft: 0 })
+  }
+
+  step(dt: number, input: RideInput) {
+    const { bike, body, state } = this
+    const q = body.rotation()
+    const heading = -2 * Math.atan2(q.y, q.w)
+    const fx = Math.sin(heading)
+    const fz = -Math.cos(heading)
+    const pos = body.translation()
+    const vel = body.linvel()
+
+    const half = bike.wheelbase / 2
+    const front = this.wheelRay(pos.x + fx * half, pos.y, pos.z + fz * half)
+    const rear = this.wheelRay(pos.x - fx * half, pos.y, pos.z - fz * half)
+    const grounded = front !== null || rear !== null
+    const surface = this.surfaceAt(pos.x, pos.z)
+    const props = SURFACES[surface]
+    const grip = lerp(props.grip, props.offroadGrip, bike.offroadGrip)
+
+    if (input.boost && state.boostWait <= 0 && state.boostLeft <= 0) state.boostLeft = BOOST_SECONDS
+    const boosting = state.boostLeft > 0
+    if (boosting) {
+      state.boostLeft = Math.max(0, state.boostLeft - dt)
+      if (state.boostLeft === 0) state.boostWait = BOOST_RECHARGE
+    } else state.boostWait = Math.max(0, state.boostWait - dt)
+
+    let pitch = state.pitch
+    if (front !== null && rear !== null) pitch = Math.atan2(rear - front, bike.wheelbase)
+    else if (!grounded) pitch *= 1 - ease(1.5, dt)
+
+    // Throttle opens gently so powerful bikes stay easy to ride.
+    this.throttle += (input.throttle - this.throttle) * ease(input.throttle > this.throttle ? 5 : 14, dt)
+    this.steer += (clamp(input.steer, -1, 1) - this.steer) * ease(bike.agility, dt)
+
+    let forward = vel.x * fx + vel.z * fz
+    let side = vel.x * -fz + vel.z * fx // positive = sliding right
+    let vy = vel.y
+    let yawRate = 0
+
+    if (grounded) {
+      const mass = bike.weight + RIDER_KG
+
+      // Suspension: a damped spring on the average wheel compression.
+      const hits = [front, rear].filter((d): d is number => d !== null)
+      const dist = hits.reduce((a, b) => a + b, 0) / hits.length
+      const lift = G + (RIDE_HEIGHT - dist) * 160 - vy * 18
+      vy += Math.max(0, lift) * dt
+
+      // Engine, hill, air and rolling resistance.
+      const drive = Math.min(driveForce(bike, Math.abs(forward)), grip * mass * G * 0.85) * this.throttle
+      const rollDrag = props.drag * (surface === 'asphalt' ? 1 : lerp(1, 0.45, bike.offroadGrip))
+      const kick = boosting && forward > -0.1 && forward < (bike.speed / 3.6) * 1.15 ? grip * (3 + (drive / mass) * 0.4) : 0
+      forward += (drive / mass + kick - G * Math.sin(pitch)) * dt
+
+      const pedal = Math.max(forward > 0.3 ? input.brake : 0, input.stop ? 1 : 0)
+      const brakeForce = (pedal > 0.05 ? pedal * 0.9 * grip * G : 0) + (input.rearBrake ? 0.45 * grip * G : 0)
+      const resist = brakeForce + rollDrag * G + (dragFactor(bike) * forward * forward) / mass
+      forward -= Math.sign(forward) * Math.min(Math.abs(forward), resist * dt)
+
+      // Walk it backwards out of trouble.
+      if (input.brake > 0.05 && input.throttle < 0.05 && forward <= 0.3 && forward > -1.6) forward -= 2 * input.brake * dt
+      // Feet down: hold still on slopes when nothing is pressed.
+      if (input.throttle < 0.05 && input.brake < 0.05 && Math.abs(forward) < 0.6) forward *= 1 - ease(12, dt)
+
+      // Tyres resist sliding sideways, up to what the surface allows.
+      const sideGrip = grip * G * 1.25 * (input.rearBrake ? 0.45 : 1)
+      side -= Math.sign(side) * Math.min(Math.abs(side), sideGrip * dt)
+
+      // Turning: tight at walking pace, limited by lean angle and grip at speed.
+      const v = Math.abs(forward)
+      const maxLat = G * Math.min(Math.tan((bike.maxLean * Math.PI) / 180), grip * 0.95)
+      const limit = Math.min(v / (MIN_TURN_RADIUS * (bike.wheelbase / 1.4)), maxLat / Math.max(v, 0.1))
+      yawRate = this.steer * limit * Math.sign(forward)
+    } else {
+      this.throttle *= 0.98
+    }
+
+    const lean = grounded ? Math.atan((forward * yawRate) / G) : 0
+    state.lean += (lean - state.lean) * ease(9, dt)
+
+    body.setLinvel({ x: fx * forward - fz * side, y: vy, z: fz * forward + fx * side }, true)
+    body.setAngvel({ x: 0, y: -yawRate, z: 0 }, true)
+
+    state.speed = forward
+    state.steer = this.steer
+    state.pitch = pitch
+    state.heading = heading
+    state.grounded = grounded
+    state.surface = surface
+    state.gear = this.gearFor(Math.abs(forward))
+    state.gearLabel = forward < -0.2 ? 'R' : Math.abs(forward) < 0.4 && input.throttle < 0.05 ? 'N' : String(state.gear)
+    const low = state.gear === 1 ? 0 : this.shiftSpeed(state.gear - 1)
+    const through = clamp((Math.abs(forward) - low) / (this.shiftSpeed(state.gear) - low), 0, 1)
+    const revs = state.gearLabel === 'N' ? 1200 : 2500 + through * 6500 + (state.gear === 1 ? 0 : 500)
+    state.rpm += (revs - state.rpm) * ease(12, dt)
+  }
+
+  private shiftSpeed(gear: number): number {
+    return (this.bike.speed / 3.6) * 0.9 * Math.pow(gear / this.bike.gears, 1.25)
+  }
+
+  private gearFor(speed: number): number {
+    let gear = 1
+    while (gear < this.bike.gears && speed > this.shiftSpeed(gear)) gear++
+    return gear
+  }
+
+  private wheelRay(x: number, y: number, z: number): number | null {
+    const ray = new this.rapier.Ray({ x, y, z }, { x: 0, y: -1, z: 0 })
+    const hit = this.world.castRay(ray, SPRING_REACH, true, undefined, undefined, undefined, this.body)
+    return hit ? hit.timeOfImpact : null
+  }
+}

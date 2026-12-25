@@ -1,0 +1,76 @@
+import { useState } from 'react'
+import { QUALITY, type QualityName } from '../config/quality'
+import { leaveRoom, send, useNet } from '../net/client'
+import { CAMERAS, startRiding, useSettings, useUi } from '../state/store'
+import { Controls } from './Controls'
+import { BikePicker, RoutePicker } from './Pickers'
+import { limits } from './Screens'
+
+const TABS = { main: '▶  Ride', bike: '🏍  Change bike', journey: '🗺  Journey', riders: '👥  Riders', controls: '⌨  Controls' }
+
+export function Menu() {
+  const { camera, quality } = useSettings()
+  const solo = useUi((s) => s.solo)
+  const { lobby, myId } = useNet()
+  const [tab, setTab] = useState<keyof typeof TABS>('main')
+  const host = !!lobby && lobby.hostId === myId
+  const close = () => useUi.setState({ menu: false })
+
+  return (
+    <div className="overlay">
+      <div className="card menu">
+        <nav>
+          <h2>{solo ? 'Paused' : 'Menu'}</h2>
+          {!solo && <small>The group keeps riding.</small>}
+          {(Object.keys(TABS) as (keyof typeof TABS)[]).filter((t) => t !== 'riders' || !solo).map((t) => (
+            <button key={t} className={tab === t ? 'picked' : ''} onClick={() => setTab(t)}>{TABS[t]}</button>
+          ))}
+          <span className="spacer" />
+          <button className="danger" onClick={() => (solo ? useUi.setState({ screen: 'home', menu: false }) : leaveRoom())}>{solo ? 'Quit to main menu' : 'Exit room'}</button>
+        </nav>
+        <div className="page">
+          {tab === 'main' && (
+            <>
+              <button className="primary big" onClick={close}>Resume ride</button>
+              <h3>Camera</h3>
+              <div className="row">{CAMERAS.map((c, i) => <button key={c.id} className={camera === c.id ? 'picked' : ''} onClick={() => useSettings.setState({ camera: c.id })}>{i + 1} · {c.name}</button>)}</div>
+              <h3>Graphics</h3>
+              <div className="row">{(Object.keys(QUALITY) as QualityName[]).map((q) => <button key={q} className={quality === q ? 'picked' : ''} onClick={() => useSettings.setState({ quality: q })}>{q[0].toUpperCase() + q.slice(1)}</button>)}</div>
+              <h3>Journey</h3>
+              <button onClick={startRiding}>Restart from the start point</button>
+            </>
+          )}
+          {tab === 'bike' && <BikePicker compact />}
+          {tab === 'journey' && (
+            <>
+              <RoutePicker locked={!solo && !host} />
+              <button className="primary" onClick={startRiding}>Set off on this journey</button>
+            </>
+          )}
+          {tab === 'riders' && lobby && (
+            <>
+              <h3>Room {lobby.code} · {lobby.players.length}/{lobby.limit}</h3>
+              {host && (
+                <label>Room limit
+                  <select value={lobby.limit} onChange={(e) => send('limit', { limit: Number(e.target.value) })}>
+                    {limits.map((n) => <option key={n} value={n} disabled={n < lobby.players.length}>{n}</option>)}
+                  </select>
+                </label>
+              )}
+              <ul className="players">
+                {lobby.players.map((p) => (
+                  <li key={p.id}>
+                    <span><b>{p.name}</b>{p.id === lobby.hostId && ' ★'}</span>
+                    <em>{p.connected ? '' : 'reconnecting'}</em>
+                    {host && p.id !== myId && <button onClick={() => send('kick', { id: p.id })}>Remove</button>}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          {tab === 'controls' && <Controls />}
+        </div>
+      </div>
+    </div>
+  )
+}

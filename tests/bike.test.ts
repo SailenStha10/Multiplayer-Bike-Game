@@ -1,0 +1,134 @@
+import RAPIER from '@dimforge/rapier3d-compat'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { BIKES, bikeById } from '../src/config/bikes'
+import type { Surface } from '../src/config/surfaces'
+import { BikeSim, RIDE_HEIGHT, type RideInput } from '../src/physics/bikeSim'
+import { ROAD, SPAWN, TERRAIN, surfaceAt } from './fixtures/track'
+
+beforeAll(() => RAPIER.init())
+
+const DT = 1 / 60
+const idle: RideInput = { throttle: 0, brake: 0, steer: 0, rearBrake: false }
+
+function rig(id: string, surface: Surface = 'asphalt') {
+  const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 })
+  world.createCollider(RAPIER.ColliderDesc.cuboid(4000, 1, 4000).setTranslation(0, -1, 0))
+  const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(0, RIDE_HEIGHT, 0))
+  world.createCollider(RAPIER.ColliderDesc.cuboid(0.22, 0.25, 0.75).setFriction(0.2), body)
+  world.step()
+  const sim = new BikeSim(RAPIER, world, body, bikeById(id), () => surface)
+  const run = (seconds: number, input: Partial<RideInput>) => {
+    for (let i = 0; i < seconds / DT; i++) {
+      sim.step(DT, { ...idle, ...input })
+      world.step()
+    }
+    return sim.state
+  }
+  run(1, {})
+  return { sim, body, run }
+}
+
+const timeTo = (id: string, kmh: number) => {
+  const { run } = rig(id)
+  let t = 0
+  while (run(0.1, { throttle: 1 }).speed * 3.6 < kmh && t < 60) t += 0.1
+  return t
+}
+
+describe('bike handling', () => {
+  it('rests at ride height without creeping', () => {
+    const { run, body } = rig('himalayan450')
+    expect(Math.abs(run(3, {}).speed)).toBeLessThan(0.05)
+    expect(body.translation().y).toBeCloseTo(RIDE_HEIGHT, 1)
+  })
+
+  it.each(BIKES.map((b) => [b.id, b.speed]))('%s reaches close to its top speed', (id, top) => {
+    const speed = rig(id as string).run(60, { throttle: 1 }).speed * 3.6
+    expect(speed).toBeGreaterThan((top as number) * 0.9)
+    expect(speed).toBeLessThan((top as number) * 1.03)
+  })
+
+  it('accelerates in a believable order', () => {
+    const busa = timeTo('hayabusa', 100)
+    const duke = timeTo('duke390', 100)
+    const classic = timeTo('classic350', 100)
+    expect(busa).toBeLessThan(duke)
+    expect(duke).toBeLessThan(classic)
+    expect(busa).toBeGreaterThan(2.5)
+  })
+
+  it('brakes from speed to a stop, then backs up slowly', () => {
+    const { run } = rig('speed400')
+    run(8, { throttle: 1 })
+    expect(Math.abs(run(5, { brake: 1 }).speed)).toBeLessThan(2)
+    expect(run(3, { brake: 1 }).speed).toBeGreaterThan(-2)
+  })
+
+  it('turns and leans the way it is steered', () => {
+    const { run } = rig('duke390')
+    run(3, { throttle: 0.7 })
+    const state = run(1, { throttle: 0.5, steer: 1 })
+    expect(state.heading).toBeGreaterThan(0.2)
+    expect(state.lean).toBeGreaterThan(0.2)
+  })
+
+  it('a road bike slows more on mud than an adventure bike', () => {
+    const road = rig('hayabusa', 'mud').run(5, { throttle: 1 }).speed
+    const adv = rig('himalayan450', 'mud').run(5, { throttle: 1 }).speed
+    expect(adv).toBeGreaterThan(road)
+  })
+})
+
+describe('boost and brakes', () => {
+  it('gives a short burst, then has to recharge', () => {
+    const plain = rig('hunter350').run(6, { throttle: 1 }).speed
+    const { run } = rig('hunter350')
+    run(2, { throttle: 1 })
+    const boosted = run(4.2, { throttle: 1, boost: true })
+    expect(boosted.speed).toBeGreaterThan(plain + 3)
+    expect(boosted.boostWait).toBeGreaterThan(13)
+    expect(run(5, { throttle: 1, boost: true }).boostLeft).toBe(0)
+    expect(run(11, { throttle: 1, boost: true }).boostLeft).toBeGreaterThan(0)
+  })
+
+  it('space stops the bike without reversing, and the dash shows the gear', () => {
+    const { run } = rig('duke390')
+    expect(run(6, { throttle: 1 }).gear).toBeGreaterThan(2)
+    const stopped = run(6, { stop: true })
+    expect(Math.abs(stopped.speed)).toBeLessThan(0.1)
+    expect(stopped.gearLabel).toBe('N')
+    expect(run(2, { brake: 1 }).gearLabel).toBe('R')
+  })
+})
+
+describe('test road', () => {
+  it('can be ridden all the way round by a simple auto-pilot', () => {
+    const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 })
+    world.createCollider(RAPIER.ColliderDesc.trimesh(TERRAIN.vertices, TERRAIN.indices))
+    const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(SPAWN.x, SPAWN.y, SPAWN.z))
+    world.createCollider(RAPIER.ColliderDesc.cuboid(0.22, 0.25, 0.75).setFriction(0.2), body)
+    world.step()
+    const sim = new BikeSim(RAPIER, world, body, bikeById('himalayan450'), surfaceAt)
+
+    let next = ROAD.reduce((best, p, i) => (Math.hypot(p.x, p.z - SPAWN.z) < Math.hypot(ROAD[best].x, ROAD[best].z - SPAWN.z) ? i : best), 0)
+    let travelled = 0
+    let worst = 0
+    for (let i = 0; i < 60 * 240 && travelled < ROAD.length; i++) {
+      const pos = body.translation()
+      while (Math.hypot(ROAD[next % ROAD.length].x - pos.x, ROAD[next % ROAD.length].z - pos.z) < 8) {
+        next++
+        travelled++
+      }
+      const target = ROAD[next % ROAD.length]
+      let error = Math.atan2(target.x - pos.x, -(target.z - pos.z)) - sim.state.heading
+      error = Math.atan2(Math.sin(error), Math.cos(error))
+      const want = Math.abs(error) > 0.25 ? 5 : 10
+      sim.step(DT, { ...idle, steer: Math.max(-1, Math.min(1, error * 3)), throttle: sim.state.speed < want ? 0.8 : 0, brake: sim.state.speed > want + 1 ? 0.6 : 0 })
+      world.step()
+      const after = body.translation()
+      worst = Math.max(worst, Math.abs(after.y - TERRAIN.heightAt(after.x, after.z) - RIDE_HEIGHT))
+    }
+    expect(travelled).toBeGreaterThanOrEqual(ROAD.length)
+    expect(worst).toBeLessThan(0.5)
+  })
+})

@@ -1,0 +1,69 @@
+import { Canvas, useFrame } from '@react-three/fiber'
+import { Physics } from '@react-three/rapier'
+import { Suspense, useEffect, useState } from 'react'
+import { QUALITY } from './config/quality'
+import { Bike } from './game/Bike'
+import { Remotes } from './game/Remotes'
+import { focus } from './state/live'
+import { useSettings, useUi } from './state/store'
+import { Hud } from './ui/Hud'
+import { Home, Setup } from './ui/Screens'
+import { JourneyWorld } from './world/JourneyWorld'
+import { activateRegion, loadData, nearestRoad, placeById, regionKey } from './world/map'
+import { Stops } from './world/Stops'
+import { KagbeniWorld, Sky } from './world/World'
+
+/** A slow drift over the chosen start while the menus are open. */
+function Flyover() {
+  useFrame(({ camera, clock }) => {
+    const start = placeById(useSettings.getState().from)
+    const t = clock.elapsedTime * 0.04
+    const { y } = nearestRoad(start.x, start.z)
+    focus.set(start.x, y, start.z)
+    camera.position.set(start.x + Math.cos(t) * 90, y + 48, start.z + Math.sin(t) * 90)
+    camera.up.set(0, 1, 0)
+    camera.lookAt(start.x, y, start.z)
+  })
+  return null
+}
+
+export function App() {
+  const [loaded, setLoaded] = useState(false)
+  const screen = useUi((s) => s.screen)
+  const solo = useUi((s) => s.solo)
+  const menu = useUi((s) => s.menu)
+  const ready = useUi((s) => s.worldReady)
+  const panel = useUi((s) => s.panel)
+  const quality = QUALITY[useSettings((s) => s.quality)]
+
+  const from = useSettings((s) => s.from)
+  const to = useSettings((s) => s.to)
+
+  useEffect(() => { loadData().then(() => setLoaded(true)) }, [])
+  if (!loaded) return <div className="banner">Loading the map of Nepal…</div>
+  const region = activateRegion(from, to)
+  const key = regionKey(from, to)
+  const riding = screen === 'ride'
+
+  return (
+    <>
+      {/* The menus cover the valley; drawing it slower there keeps the previews smooth. */}
+      <Canvas shadows dpr={Math.min(window.devicePixelRatio, quality.dpr)} camera={{ fov: 62, near: 0.4, far: 40000 }} gl={{ powerPreference: 'high-performance' }}>
+        <Suspense fallback={null}>
+          <Sky quality={quality} />
+          {/* Solo rides pause with the menu; a group ride never does. */}
+          <Physics timeStep={1 / 60} paused={riding && (!ready || (solo && (menu || !!panel)))}>
+            {region.kind === 'kagbeni' ? <KagbeniWorld key={key} /> : <JourneyWorld key={key} />}
+            <Stops key={`stops-${key}`} />
+            {riding && <Bike key={`bike-${key}`} />}
+          </Physics>
+          {riding ? <Remotes /> : <Flyover />}
+        </Suspense>
+      </Canvas>
+      {screen === 'home' && <Home />}
+      {screen === 'setup' && <Setup />}
+      
+      {riding && <Hud />}
+    </>
+  )
+}

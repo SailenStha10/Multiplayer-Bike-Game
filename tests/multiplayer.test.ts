@@ -1,0 +1,104 @@
+import { Server } from '@colyseus/core'
+import { Client, type Room } from '@colyseus/sdk'
+import { WebSocketTransport } from '@colyseus/ws-transport'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { RideRoom } from '../server/room'
+import { CODE_ALPHABET, ROOM, type Lobby, type MissionState, type Pose } from '../src/shared/protocol'
+
+const PORT = 2599
+const server = new Server({ transport: new WebSocketTransport(), greet: false })
+beforeAll(async () => {
+  server.define(ROOM, RideRoom)
+  await server.listen(PORT)
+})
+afterAll(() => server.gracefullyShutdown(false))
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
+
+interface Sim { room: Room; lobby?: Lobby; poses: Map<string, Pose>; mission?: MissionState; kicked: boolean; chat: string[] }
+function watch(room: Room): Sim {
+  const sim: Sim = { room, poses: new Map(), kicked: false, chat: [] }
+  room.onMessage('lobby', (l: Lobby) => (sim.lobby = l))
+  room.onMessage('poses', (p: [string, Pose][]) => (sim.poses = new Map(p)))
+  room.onMessage('mission', (m: MissionState) => (sim.mission = m))
+  room.onMessage('kicked', () => (sim.kicked = true))
+  room.onMessage('chat', (c: { text: string }) => sim.chat.push(c.text))
+  room.onMessage('start', () => {})
+  room.onMessage('horn', () => {})
+  return sim
+}
+const client = () => new Client(`ws://localhost:${PORT}`)
+const create = async (limit: number, name = 'Host') => watch(await client().create(ROOM, { limit, name }))
+const join = async (code: string, name: string) => watch(await client().joinById(code, { name }))
+
+describe('rooms', () => {
+  it('gives a readable code and enforces the limit and bad codes', async () => {
+    const host = await create(2, 'Asha')
+    const code = host.room.roomId
+    expect(code).toHaveLength(6)
+    expect([...code].every((c) => CODE_ALPHABET.includes(c))).toBe(true)
+    const friend = await join(code, 'Asha')
+    await sleep(150)
+    expect(host.lobby!.players.map((p) => p.name)).toEqual(['Asha', 'Asha 2'])
+    await expect(join(code, 'Late')).rejects.toThrow(/Room is full/)
+    await expect(join('ZZZZZZ', 'Lost')).rejects.toThrow()
+    await friend.room.leave()
+    await host.room.leave()
+  })
+
+  it('runs 10 simulated riders, with host controls and a group mission', async () => {
+    const host = await create(10)
+    const riders = [host]
+    for (let i = 1; i < 10; i++) riders.push(await join(host.room.roomId, `Rider ${i}`))
+    await expect(join(host.room.roomId, 'Eleven')).rejects.toThrow(/Room is full/)
+
+    host.room.send('limit', { limit: 2 })
+    host.room.send('route', { from: 'south', to: 'village' })
+    host.room.send('start')
+    await sleep(200)
+    expect(host.lobby!.limit).toBe(10) // cannot drop below those joined
+    expect(riders[9].lobby!.started).toBe(true)
+
+    riders.forEach((r, i) => r.room.send('pose', [i, 0, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0]))
+    await sleep(300)
+    expect(riders[0].poses.size).toBe(10)
+
+    riders[3].room.send('chat', 'Chiya khane?')
+    riders[3].room.send('start') // ignored: not the host
+    await sleep(150)
+    expect(riders[7].chat).toContain('Chiya khane?')
+
+    host.room.send('kick', { id: riders[9].room.sessionId })
+    await sleep(200)
+    expect(riders[9].kicked).toBe(true)
+    expect(host.lobby!.players).toHaveLength(9)
+
+    const { places } = (await import('../public/world/kagbeni/manifest.json')).default
+    const village = places.find((p) => p.id === 'village')!
+    riders.slice(0, 9).forEach((r) => r.room.send('pose', [village.x, 0, village.z, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]))
+    await sleep(700)
+    expect(host.mission).toMatchObject({ id: 'arrive', done: true })
+
+    // Host leaves: the role passes on.
+    await host.room.leave()
+    await sleep(200)
+    expect(riders[1].lobby!.hostId).toBe(riders[1].room.sessionId)
+    await Promise.all(riders.slice(1, 9).map((r) => r.room.leave()))
+  }, 30000)
+
+  it('holds a dropped rider’s slot and lets them back in', async () => {
+    const host = await create(2)
+    const friend = await join(host.room.roomId, 'Bikash')
+    friend.room.reconnection.enabled = false
+    const token = friend.room.reconnectionToken
+    friend.room.connection.close()
+    await sleep(300)
+    expect(host.lobby!.players[1]).toMatchObject({ name: 'Bikash', connected: false })
+    await expect(join(host.room.roomId, 'Other')).rejects.toThrow(/Room is full/)
+    const back = watch(await client().reconnect(token))
+    await sleep(300)
+    expect(host.lobby!.players[1].connected).toBe(true)
+    await back.room.leave()
+    await host.room.leave()
+  })
+})

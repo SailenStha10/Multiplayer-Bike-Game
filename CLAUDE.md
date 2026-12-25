@@ -1,0 +1,51 @@
+# Chunari Chunari Group Ride
+
+Browser-based 3D multiplayer motorcycle travel adventure set in Nepal. Relaxed adventure and friendship, not racing. Phases and status are in `PLAN.md`.
+
+## Working rules
+
+- Build one phase at a time. After each, explain how to run and test it, then wait for approval.
+- Two kinds of map: the real-terrain 2 km Kagbeni stretch, and generated journeys between any two of the 77 districts (`src/shared/journey.ts`; the user asked for no locked places). Ask before building more real terrain.
+- Review and adapt existing code; do not rewrite from scratch.
+- No database until logins or saved trips are needed. Solo settings go in `localStorage`.
+
+## Decisions
+
+- Handling is realistic but relaxed and easy, for every bike.
+- Players choose their own bike; the roster is 18 bikes.
+- The game is for friends only, so real bike model names are used.
+- Art direction is semi-realistic (replaces the earlier low-poly style).
+- Controls help is shown before the ride and in the menu, never over the road.
+- Riders: 6 characters. Each ride has a player-chosen budget in rupees for food and petrol.
+
+## Stack
+
+Vite, React, TypeScript, React Three Fiber, drei, Rapier, Zustand. Colyseus 0.18 server in `server/`.
+
+## Art and data
+
+- PBR textures, HDR sky lighting, fog and shadows. Terrain from Copernicus GLO-30, roads, rivers and buildings from OpenStreetMap.
+- Roads are smoothed and graded separately from the terrain, then the terrain is carved to meet them.
+- Meshes ship as meshopt-compressed glTF, textures as WebP.
+- Third-party assets must allow this use and be listed in `CREDITS.md`. Poly Haven assets are CC0; Sketchfab bike models are Creative Commons and need author credit.
+- Journey generation must stay deterministic: the server and every player build the same road from two ids.
+- Never edit `public/world` or `public/assets/tex` by hand: change `scripts/` and run `npm run world`.
+- Bike names and stats live only in `src/config/bikes.ts`.
+- Nepal drives on the left. Temperatures (phase 6) use researched, cited monthly averages.
+
+## Commands
+
+- `npm run dev`: game on http://localhost:5273 plus ride server on 2567
+- `npm run dev:lan`: same, reachable by friends on the same network
+- `npm test`: handling, road and 10-rider multiplayer tests
+- `npm run build`: type-check and production build
+- `npm run world`: download source data and rebuild terrain, roads, assets and the national road network
+- `SKETCHFAB_TOKEN=… npm run fetch:bikes`: install the models in `scripts/sketchfab-bikes.json`
+
+## Layout
+
+- `src/config/`: bikes, surfaces, graphics presets, districts
+- `src/physics/`: bike simulation, plain TypeScript
+- `src/shared/`: protocol, missions and journey generation, used by browser and server
+- `src/world/`: map queries, chunk streaming, generated terrain, roadside buildings, materials
+- `src/game/`, `src/ui/`, `src/net/`, `src/input/`, `src/state/`
