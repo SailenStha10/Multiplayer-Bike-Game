@@ -10,6 +10,8 @@ import { useSettings, useUi } from './state/store'
 import { Hud } from './ui/Hud'
 import { Home, Setup } from './ui/Screens'
 import { Crowd } from './world/Crowd'
+import { loadImported } from './world/imported'
+import { Traffic } from './world/Traffic'
 import { DaySky } from './world/DaySky'
 import { Effects } from './world/Effects'
 import { OpenWorld } from './world/OpenWorld'
@@ -42,7 +44,7 @@ export function App() {
 
   const from = useSettings((s) => s.from)
 
-  useEffect(() => { Promise.all([loadData(), loadPeople()]).then(() => setLoaded(true)) }, [])
+  useEffect(() => { Promise.all([loadData(), loadPeople(), loadImported()]).then(() => setLoaded(true)) }, [])
   if (!loaded) return <div className="banner">Loading the map of Nepal…</div>
   const region = activateRegion(from)
   const key = regionKey(from)
@@ -56,7 +58,7 @@ export function App() {
           <DaySky quality={quality} />
           {/* Solo rides pause with the menu; a group ride never does. */}
           <Physics timeStep={1 / 60} paused={riding && (!ready || (solo && (menu || !!panel)))}>
-            {region.kind === 'open' ? <><OpenWorld key={key} /><Crowd key={`crowd-${key}`} /></> : (
+            {region.kind === 'open' ? <><OpenWorld key={key} /><Crowd key={`crowd-${key}`} /><Traffic key={`traffic-${key}`} /></> : (
               <>
                 <KagbeniWorld key={key} />
                 <Stops />

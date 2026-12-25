@@ -1,0 +1,183 @@
+// All game sound, synthesised in the browser: engines, footsteps, horns and the world around.
+// No audio files, so there is nothing to download or license.
+import { useSettings } from '../state/store'
+
+/** How one bike's engine is built. Angles are where each cylinder fires in the 720° cycle. */
+interface EngineVoice {
+  fires: number[]
+  /** Pitch of each exhaust pulse, Hz at 3000 rpm, and how fast it dies away */
+  tone: number
+  decay: number
+  /** Mechanical rasp mixed in, 0..1 */
+  rasp: number
+  /** Exhaust brightness, Hz */
+  bright: number
+  level: number
+}
+const thumper = (tone: number, bright: number, rasp = 0.12): EngineVoice => ({ fires: [0], tone, decay: 95, rasp, bright, level: 1 })
+const single = (tone: number, bright: number, rasp = 0.3): EngineVoice => ({ fires: [0], tone, decay: 180, rasp, bright, level: 0.8 })
+const ENGINES: Record<string, EngineVoice> = {
+  classic350: thumper(92, 900), meteor350: thumper(110, 800, 0.08), hunter350: thumper(128, 1200),
+  himalayan450: single(150, 1500, 0.22), speed400: single(170, 1900, 0.2), dominar400: single(160, 1600, 0.26),
+  duke390: single(215, 3200, 0.42), adv390: single(190, 2600, 0.36), g310gs: single(230, 2100, 0.2),
+  pulsar220f: single(200, 1700, 0.3), ns200: single(245, 2700, 0.38), apache200: single(260, 2900, 0.34),
+  r15: single(300, 3600, 0.3), xpulse200: single(180, 1800, 0.5), crf300: single(205, 2400, 0.55),
+  gt650: { fires: [0, 270], tone: 135, decay: 120, rasp: 0.18, bright: 1900, level: 0.95 },
+  ninja400: { fires: [0, 180], tone: 270, decay: 230, rasp: 0.2, bright: 4200, level: 0.75 },
+  hayabusa: { fires: [0, 180, 360, 540], tone: 310, decay: 260, rasp: 0.16, bright: 5200, level: 0.75 },
+}
+
+let context: AudioContext | null = null
+let master: GainNode
+let noise: AudioBuffer
+
+function audio(): AudioContext {
+  if (context) return context
+  context = new AudioContext()
+  master = context.createGain()
+  const squash = context.createDynamicsCompressor()
+  master.connect(squash).connect(context.destination)
+  master.gain.value = useSettings.getState().sound ? 1 : 0
+  useSettings.subscribe((s) => master.gain.setTargetAtTime(s.sound ? 1 : 0, context!.currentTime, 0.05))
+  noise = context.createBuffer(1, context.sampleRate * 2, context.sampleRate)
+  const data = noise.getChannelData(0)
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
+  return context
+}
+// Browsers only allow sound after the player has done something.
+for (const event of ['pointerdown', 'keydown']) window.addEventListener(event, () => void audio().resume())
+
+/** A looping stretch of one engine's exhaust beat, recorded at 3000 rpm. */
+function beat(ctx: AudioContext, voice: EngineVoice): AudioBuffer {
+  const cycle = 0.04, cycles = 12
+  const buffer = ctx.createBuffer(1, Math.round(ctx.sampleRate * cycle * cycles), ctx.sampleRate)
+  const data = buffer.getChannelData(0)
+  for (let k = 0; k < cycles; k++) for (const angle of voice.fires) {
+    const start = Math.round((k + angle / 720) * cycle * ctx.sampleRate)
+    const strength = 0.8 + Math.random() * 0.3, pitch = voice.tone * (0.97 + Math.random() * 0.06)
+    for (let i = 0; i < ctx.sampleRate * 0.05; i++) {
+      const t = i / ctx.sampleRate
+      const body = Math.sin(2 * Math.PI * pitch * t) + 0.5 * Math.sin(2 * Math.PI * pitch * 2.02 * t)
+      data[(start + i) % data.length] += strength * Math.exp(-t * voice.decay) * (body * (1 - voice.rasp) + (Math.random() * 2 - 1) * voice.rasp * 1.6)
+    }
+  }
+  let peak = 0
+  for (const v of data) peak = Math.max(peak, Math.abs(v))
+  for (let i = 0; i < data.length; i++) data[i] /= peak
+  return buffer
+}
+
+function loop(buffer: AudioBuffer, filter: BiquadFilterType, frequency: number) {
+  const ctx = audio()
+  const source = ctx.createBufferSource()
+  source.buffer = buffer
+  source.loop = true
+  const tone = ctx.createBiquadFilter()
+  tone.type = filter
+  tone.frequency.value = frequency
+  const gain = ctx.createGain()
+  gain.gain.value = 0
+  source.connect(tone).connect(gain).connect(master)
+  source.start(0, Math.random() * buffer.duration)
+  const set = (volume: number, hz?: number, rate?: number) => {
+    const t = ctx.currentTime
+    gain.gain.setTargetAtTime(volume, t, 0.06)
+    if (hz) tone.frequency.setTargetAtTime(hz, t, 0.08)
+    if (rate) source.playbackRate.setTargetAtTime(rate, t, 0.05)
+  }
+  return { set, stop: () => { source.stop(); gain.disconnect() } }
+}
+
+/** A running engine: one per rider or vehicle that can be heard. */
+export function engine(bikeId: string) {
+  const voice = ENGINES[bikeId] ?? ENGINES.himalayan450
+  const sound = loop(beat(audio(), voice), 'lowpass', voice.bright)
+  return {
+    /** `volume` 0..1 covers distance; load 0..1 is how hard it is working. */
+    set(rpm: number, load: number, volume: number) {
+      sound.set(volume * voice.level * (0.14 + load * 0.2), voice.bright * (0.45 + load * 0.75), Math.max(0.3, rpm / 3000))
+    },
+    stop: sound.stop,
+  }
+}
+export type Engine = ReturnType<typeof engine>
+
+/** A short burst of filtered noise: footsteps, gear clunks, splashes. */
+function knock(frequency: number, length: number, volume: number, type: BiquadFilterType = 'bandpass', delay = 0) {
+  const ctx = audio(), t = ctx.currentTime + delay
+  const source = ctx.createBufferSource()
+  source.buffer = noise
+  const filter = ctx.createBiquadFilter()
+  filter.type = type
+  filter.frequency.value = frequency
+  const gain = ctx.createGain()
+  gain.gain.setValueAtTime(volume, t)
+  gain.gain.exponentialRampToValueAtTime(0.001, t + length)
+  source.connect(filter).connect(gain).connect(master)
+  source.start(t, Math.random())
+  source.stop(t + length)
+}
+function note(frequencies: number[], length: number, volume: number, type: OscillatorType = 'square', delay = 0, slide = 1) {
+  const ctx = audio(), t = ctx.currentTime + delay
+  const gain = ctx.createGain()
+  gain.gain.setValueAtTime(volume, t)
+  gain.gain.exponentialRampToValueAtTime(0.001, t + length)
+  gain.connect(master)
+  for (const f of frequencies) {
+    const o = ctx.createOscillator()
+    o.type = type
+    o.frequency.setValueAtTime(f, t)
+    o.frequency.exponentialRampToValueAtTime(f * slide, t + length)
+    o.connect(gain)
+    o.start(t)
+    o.stop(t + length)
+  }
+}
+
+export function footstep(paved: boolean) {
+  knock(paved ? 900 : 420, 0.09, paved ? 0.22 : 0.3)
+  knock(paved ? 2600 : 1400, 0.04, 0.08, 'highpass', 0.015)
+}
+export function shift() {
+  knock(1600, 0.05, 0.18)
+  note([180], 0.05, 0.05, 'triangle')
+}
+export function horn(kind: 'bike' | 'car' | 'bus' | 'truck' = 'bike', volume = 1) {
+  if (kind === 'bike') note([420, 525], 0.35, 0.08 * volume)
+  else if (kind === 'car') note([370, 466], 0.45, 0.07 * volume)
+  // The two-tone musical air horns of Nepali highways.
+  else for (const [i, f] of [392, 523, 392, 659].entries()) note([f, f * 1.26], 0.22, (kind === 'bus' ? 0.05 : 0.06) * volume, 'sawtooth', i * 0.2)
+}
+export const sip = () => { knock(700, 0.25, 0.12); note([300], 0.18, 0.03, 'sine', 0.05, 1.8) }
+export const munch = () => { knock(1100, 0.08, 0.12); knock(800, 0.08, 0.1, 'bandpass', 0.16) }
+const bird = (volume: number) => {
+  const base = 2200 + Math.random() * 2200
+  for (let i = 0; i < 2 + Math.random() * 4; i++) note([base * (1 + Math.random() * 0.3)], 0.08, 0.025 * volume, 'sine', i * 0.11, 0.7 + Math.random() * 0.7)
+}
+const crow = (volume: number) => { for (const d of [0, 0.35]) note([640, 655], 0.22, 0.012 * volume, 'sawtooth', d, 0.7) }
+
+interface Loops { wind: ReturnType<typeof loop>; road: ReturnType<typeof loop>; skid: ReturnType<typeof loop>; water: ReturnType<typeof loop>; town: ReturnType<typeof loop> }
+let loops: Loops | null = null
+let chirp = 0
+
+/** The rider's own ride and surroundings. Call every frame. */
+export function ambience(a: { dt: number; speed: number; surface: string; braking: boolean; town: boolean; water: number; hour: number; quiet: boolean }) {
+  if (!context || context.state !== 'running') return
+  loops ??= {
+    wind: loop(noise, 'lowpass', 500), road: loop(noise, 'bandpass', 900), skid: loop(noise, 'bandpass', 2400),
+    water: loop(noise, 'bandpass', 620), town: loop(noise, 'lowpass', 260),
+  }
+  const k = a.quiet ? 0 : 1
+  const rough = a.surface !== 'asphalt'
+  loops.wind.set(k * Math.min(0.3, (a.speed / 45) ** 2 * 0.3), 300 + a.speed * 40)
+  loops.road.set(k * Math.min(rough ? 0.22 : 0.07, a.speed * (rough ? 0.016 : 0.003)), rough ? 420 : 1100)
+  loops.skid.set(k * (a.braking && a.speed > 8 ? 0.08 : 0))
+  loops.water.set(k * a.water * 0.16)
+  loops.town.set(k * (a.town ? 0.09 : 0))
+  if ((chirp -= a.dt) < 0 && !a.quiet) {
+    const day = a.hour > 5.3 && a.hour < 18.3
+    if (day) { if (a.town && Math.random() < 0.3) crow(1); else bird(a.town ? 0.5 : 1) }
+    else for (let i = 0; i < 6; i++) note([4300 + Math.random() * 100], 0.03, 0.008, 'sine', i * 0.05) // crickets
+    chirp = day ? 1.2 + Math.random() * (a.town ? 6 : 3) : 0.7 + Math.random()
+  }
+}

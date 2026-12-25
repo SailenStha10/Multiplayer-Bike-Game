@@ -125,6 +125,87 @@ function skeleton(data: National, sites: { x: number; z: number; alt: number }[]
   return verts
 }
 
+/** Is every point of a stretch this far from every other road? */
+function alone(net: Network, chain: number, points: number[][], gap: number) {
+  for (let i = 0; i < points.length; i += 3) {
+    const p = points[i]
+    for (let dx = -gap; dx <= gap; dx += gap) for (let dz = -gap; dz <= gap; dz += gap) {
+      const n = net.nearest(p[0] + dx, p[2] + dz, 1)
+      if (n && n.chain !== chain && Math.hypot(n.x - p[0], n.z - p[2]) < gap) return false
+    }
+  }
+  return true
+}
+
+/** Offset of the service road beside a flyover, `t` 0..1 along it. */
+const RAMP = 17 // points of 4 m
+const DECK = 6.2
+
+/**
+ * In the big cities a stretch of highway flies over: the through road climbs on pillars while
+ * service roads run beside it at ground level and cross underneath.
+ */
+function flyovers(net: Network, towns: TownSite[]) {
+  for (const t of towns.filter((x) => x.city)) {
+    let made = false
+    const count = net.chains.length
+    for (let id = 0; id < count && !made; id++) {
+      const chain = net.chains[id]
+      if (chain.kind !== 'highway' || chain.raised) continue
+      const far = (i: number) => Math.hypot(chain.points[i][0] - t.x, chain.points[i][2] - t.z)
+      const LONG = 56
+      for (let i = 6; i + LONG < chain.points.length - 6 && !made; i += 4) {
+        if (far(i) < 185 || far(i) > 520 || far(i + LONG) < 185 || far(i + LONG) > 520) continue
+        const span = chain.points.slice(i, i + LONG + 1)
+        if (span.some((p) => p[3]) || !alone(net, id, span.slice(2, -2), 17)) continue
+        const bent = Math.hypot(span[LONG][0] - span[0][0], span[LONG][2] - span[0][2]) / (LONG * 4)
+        if (bent < 0.9) continue
+        const over = net.split(id, i)
+        const after = net.split(over.rest, LONG)
+        const deck = net.chains[over.rest]
+        const ground = deck.points.map((p) => [...p] as RoadPoint)
+        deck.raised = true
+        deck.points.forEach((p, k) => (p[1] += DECK * smooth(Math.min(k, LONG - k) / RAMP)))
+        const mid = LONG / 2
+        const sides = [-1, 1].map((side) => {
+          const line = ground.map((p, k) => {
+            const a = ground[Math.max(0, k - 1)], b = ground[Math.min(LONG, k + 1)]
+            const l = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1
+            const off = side * (chain.half + 5.6) * smooth(Math.min(k, LONG - k) / 9)
+            return [p[0] - ((b[2] - a[2]) / l) * off, p[1], p[2] + ((b[0] - a[0]) / l) * off, 0] as RoadPoint
+          })
+          const node = net.addNode(line[mid][0], line[mid][1], line[mid][2])
+          net.addChain(over.node, node, line.slice(0, mid + 1), 3, 'street')
+          net.addChain(node, after.node, line.slice(mid), 3, 'street')
+          return { node, at: line[mid] }
+        })
+        const [l, r] = sides.map((s) => s.at)
+        const cross = Array.from({ length: 7 }, (_, k) => [l[0] + ((r[0] - l[0]) * k) / 6, l[1] + ((r[1] - l[1]) * k) / 6, l[2] + ((r[2] - l[2]) * k) / 6, 0] as RoadPoint)
+        net.addChain(sides[0].node, sides[1].node, cross, 3, 'street')
+        net.index()
+        made = true
+      }
+    }
+  }
+}
+
+/** Highways in the hills go through a spur now and then. */
+function tunnels(net: Network, towns: TownSite[]) {
+  let since = 1
+  net.chains.forEach((chain, id) => {
+    if (chain.kind !== 'highway' || chain.raised) return
+    const LONG = 30
+    for (let i = 14; i + LONG < chain.points.length - 14; i += 8) {
+      const span = chain.points.slice(i, i + LONG + 1)
+      if (span[0][1] / RISE < 700 || towns.some((t) => Math.hypot(t.x - span[0][0], t.z - span[0][2]) < t.radius + 170)) continue
+      const straight = Math.hypot(span[LONG][0] - span[0][0], span[LONG][2] - span[0][2]) / (LONG * 4)
+      if (straight < 0.95 || !alone(net, id, span, 19)) continue
+      if (since++ % 3 === 0) chain.tunnel = [i, i + LONG]
+      return
+    }
+  })
+}
+
 export function buildNepal(data: National): Nepal {
   let seed = 11
   const random = () => (seed = (seed * 9301 + 49297) % 233280) / 233280
@@ -320,6 +401,9 @@ export function buildNepal(data: National): Nepal {
     }
   }
   net.index()
+  flyovers(net, towns)
+  tunnels(net, towns)
+  net.index()
 
   // A coarse height field for the land between roads.
   const xs = net.nodes.map((n) => n.x), zs = net.nodes.map((n) => n.z)
@@ -465,6 +549,12 @@ export function buildNepal(data: National): Nepal {
     return false
   }
 
+  // Nothing is built against a tunnel or a flyover.
+  for (const chain of net.chains) {
+    if (chain.tunnel) for (let i = chain.tunnel[0]; i <= chain.tunnel[1]; i += 4) claim(chain.points[i][0], chain.points[i][2], 15)
+    if (chain.raised) for (let i = 0; i < chain.points.length; i += 4) claim(chain.points[i][0], chain.points[i][2], 12)
+  }
+
   const foods = ['Thakali Kitchen', 'Khaja Ghar', 'Himal Bhojanalaya', 'Namaste Restaurant', 'Didi ko Kitchen', 'Newa Lahana']
   towns.forEach((t, n) => {
     const chains = net.nodes[t.node].links.filter((c) => net.chains[c].kind === 'street')
@@ -563,7 +653,7 @@ export function buildNepal(data: National): Nepal {
 
   const RELIEF = [1.5, 20, 30, 40, 28]
   const height = (x: number, z: number) => {
-    const n = net.nearest(x, z, 4)
+    const n = net.nearest(x, z, 4, true)
     const d = n ? n.dist : 170
     let h = base(x, z)
     if (n) h += (n.y - h) * (1 - smooth((d - 8) / 110))

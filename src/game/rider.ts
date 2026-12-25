@@ -241,11 +241,17 @@ export interface Pose {
   knees: Vector3
   /** Head turned left (+) or right (-), radians */
   turn?: number
+  /** Shoulders turned about the spine, radians */
+  twist?: number
+  /** How far each foot's toe points down, radians */
+  toes?: [number, number]
 }
 
 export interface Rider {
   group: Group
   pose(p: Pose): void
+  /** Where the right hand really is, in world space; false if the figure cannot say. */
+  rightHand?(out: Vector3): boolean
   setHelmet(on: boolean): void
   /** Hide the head and torso so the rider's own view is not blocked */
   setFirstPerson(on: boolean): void
@@ -307,7 +313,7 @@ function torsoOf(c: Character, k: number) {
 export const UP_Y = new Vector3(0, 1, 0)
 
 export function buildRider(c: Character): Rider {
-  if (c.outfit === 'real' && hasPerson(c.id)) return buildPerson(c)
+  if (hasPerson(c.id)) return buildPerson(c)
   const group = new Group()
   const outfit = c.outfit ?? 'suit'
   const k = c.build * (c.female ? 0.96 : 1)
@@ -463,23 +469,38 @@ export function ridingPose(model: Seat, steer = 0, stopped = 0): Pose {
   }
 }
 
-/** phase advances with distance walked; amount fades the stride in and out. */
+/**
+ * phase advances with distance walked; amount fades the stride in and out, and above 1 it becomes
+ * a jog.
+ */
 export function walkingPose(phase: number, amount: number): Pose {
   const now = performance.now() / 1000
-  const swing = Math.sin(phase) * 0.3 * amount
-  const bob = Math.abs(Math.cos(phase)) * 0.035 * amount
-  const sway = Math.sin(now * 0.7) * 0.012 * (1 - amount)
-  const step = (s: number) => v(s * 0.1, 0.06 + Math.max(0, Math.cos(phase) * s) * 0.11 * amount, swing * s)
+  const walk = Math.min(1, amount), run = Math.max(0, amount - 1)
+  const s = Math.sin(phase), co = Math.cos(phase)
+  const stride = (0.31 + run * 0.2) * walk
+  // The hips ride highest over the standing leg and shift across onto it.
+  const bob = (Math.abs(co) * (0.035 + run * 0.06) - 0.02) * walk - run * 0.02
+  const sway = co * 0.022 * walk + Math.sin(now * 0.7) * 0.014 * (1 - walk)
+  const lean = 0.05 * walk + run * 0.17
+  const step = (side: number) => v(side * 0.095, 0.06 + Math.max(0, co * side) ** 1.5 * (0.13 + run * 0.2) * walk, s * stride * side)
+  // Heel strikes first, the toe pushes off and trails.
+  const toe = (side: number) => (co * side > 0 ? 0.5 * Math.max(0, s * side) - 0.3 * Math.max(0, -s * side) : -0.25 * Math.max(0, -s * side) * Math.abs(s)) * walk
+  const arm = (side: number) => {
+    const swing = -s * side
+    return v(side * (0.25 - run * 0.02), 0.87 + bob + Math.max(0, -swing) * 0.11 * walk + Math.abs(swing) * 0.03 + run * 0.24, swing * (0.27 + run * 0.1) * walk - run * 0.1)
+  }
   return {
-    hip: v(sway, 0.985 + bob, 0),
-    chest: v(sway * 0.5, 1.47 + bob, -0.045 * amount),
-    head: v(0, 1.705 + bob, -0.055 * amount),
-    hands: [v(-0.26, 0.88 + bob + Math.abs(swing) * 0.3, swing * 1.1), v(0.26, 0.88 + bob + Math.abs(swing) * 0.3, -swing * 1.1)],
+    hip: v(sway, 0.975 + bob, 0),
+    chest: v(sway * 0.4, 1.46 + bob, -lean),
+    head: v(sway * 0.2, 1.695 + bob, -lean * 1.25),
+    hands: [arm(-1), arm(1)],
     feet: [step(-1), step(1)],
     elbows: v(0.4, 0, 1),
     knees: v(0, 0, -1),
+    twist: s * 0.11 * walk,
+    toes: [toe(-1), toe(1)],
     // Standing still, look about now and then.
-    turn: (1 - amount) * Math.max(-0.7, Math.min(0.7, Math.sin(now * 0.45) * 1.6 * Math.max(0, Math.sin(now * 0.17)))),
+    turn: (1 - walk) * Math.max(-0.7, Math.min(0.7, Math.sin(now * 0.45) * 1.6 * Math.max(0, Math.sin(now * 0.17)))),
   }
 }
 

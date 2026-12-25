@@ -5,6 +5,7 @@ import { useMission, useUi } from '../state/store'
 import { Menu } from './Menu'
 import { MiniMap } from './MiniMap'
 import { Speedo } from './Speedo'
+import { Subtitles } from './Subtitles'
 import { Panels, Wallet } from './Trip'
 
 function Mission() {
@@ -53,6 +54,7 @@ export function Hud() {
       <Speedo />
       <Wallet />
       <Panels />
+      <Subtitles />
       {!solo && <Chat />}
       {!online && <div className="banner">Connection lost. Reconnecting…</div>}
       {!worldReady && <div className="banner">Building the road ahead…</div>}

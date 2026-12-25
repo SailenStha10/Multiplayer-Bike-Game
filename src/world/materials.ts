@@ -12,21 +12,72 @@ export function tex(name: string, color: boolean, repeat = 1): Texture {
   return t
 }
 
-function leafTexture(hues: string[]) {
+/** A spray of leaves on twigs; `shape` is leaf half-length and half-width. */
+function leafTexture(hues: string[], shape: [number, number] = [11, 5], count = 120, flower = '') {
   const canvas = document.createElement('canvas')
-  canvas.width = canvas.height = 128
+  canvas.width = canvas.height = 256
   const g = canvas.getContext('2d')!
-  for (let i = 0; i < 150; i++) {
-    // Scattered, not spiralled: two unrelated sines stand in for random numbers.
-    const a = i * 2.39996 + Math.sin(i * 91.7) * 3, r = Math.sqrt(Math.abs(Math.sin(i * 47.3))) * 54
+  const rand = (i: number, k: number) => { const s = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return s - Math.floor(s) }
+  g.strokeStyle = '#4a3a26'
+  g.lineWidth = 3
+  for (let i = 0; i < 9; i++) {
+    g.beginPath()
+    g.moveTo(128, 128)
+    g.quadraticCurveTo(128 + Math.cos(i * 0.7) * 50, 128 + Math.sin(i * 0.7) * 30, 128 + Math.cos(i * 0.7 + 0.3) * 100, 128 + Math.sin(i * 0.7 + 0.3) * 100)
+    g.stroke()
+  }
+  for (let i = 0; i < count; i++) {
+    const a = rand(i, 1) * 6.283, r = Math.sqrt(rand(i, 2)) * 108
     g.save()
-    g.translate(64 + Math.cos(a) * r, 64 + Math.sin(a) * r)
-    g.rotate(a * 3)
+    g.translate(128 + Math.cos(a) * r, 128 + Math.sin(a) * r)
+    g.rotate(a + (rand(i, 3) - 0.5) * 2)
     g.fillStyle = hues[i % hues.length]
     g.beginPath()
-    g.ellipse(0, 0, 9, 4, 0, 0, Math.PI * 2)
+    g.ellipse(0, 0, shape[0] * (0.75 + rand(i, 4) * 0.5), shape[1], 0, 0, Math.PI * 2)
     g.fill()
+    g.strokeStyle = 'rgba(255,255,220,0.25)'
+    g.lineWidth = 1
+    g.beginPath()
+    g.moveTo(-shape[0] * 0.8, 0)
+    g.lineTo(shape[0] * 0.8, 0)
+    g.stroke()
     g.restore()
+  }
+  if (flower) for (let i = 0; i < 90; i++) {
+    const a = rand(i, 7) * 6.283, r = Math.sqrt(rand(i, 8)) * 85, c = Math.floor(i / 9)
+    g.fillStyle = i % 3 ? flower : '#e8546a'
+    g.beginPath()
+    g.arc(128 + Math.cos(c * 2.4) * 58 + Math.cos(a) * r * 0.2, 128 + Math.sin(c * 2.4) * 58 + Math.sin(a) * r * 0.2, 6, 0, Math.PI * 2)
+    g.fill()
+  }
+  const t = new CanvasTexture(canvas)
+  t.colorSpace = SRGBColorSpace
+  t.anisotropy = 4
+  return t
+}
+
+/** Blades of grass, or a pine bough of needles. */
+function bladeTexture(hues: string[], needles: boolean) {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 256
+  const g = canvas.getContext('2d')!
+  const rand = (i: number, k: number) => { const s = Math.sin(i * 91.3 + k * 47.9) * 43758.5453; return s - Math.floor(s) }
+  for (let i = 0; i < (needles ? 420 : 60); i++) {
+    g.strokeStyle = hues[i % hues.length]
+    g.beginPath()
+    if (needles) {
+      // Needles fan out from a stem running across the card.
+      const x = 16 + rand(i, 1) * 224, side = i % 2 ? 1 : -1, long = (30 + rand(i, 2) * 55) * (1 - x / 330)
+      g.lineWidth = 3
+      g.moveTo(x, 128)
+      g.lineTo(x + long * 0.7, 128 + side * long)
+    } else {
+      const x = 40 + rand(i, 1) * 176
+      g.lineWidth = 3 + rand(i, 3) * 3
+      g.moveTo(x, 256)
+      g.quadraticCurveTo(x, 160, x + (rand(i, 2) - 0.5) * 130, 30 + rand(i, 4) * 120)
+    }
+    g.stroke()
   }
   const t = new CanvasTexture(canvas)
   t.colorSpace = SRGBColorSpace
@@ -102,17 +153,27 @@ function makeMaterials(normalMaps: boolean) {
     gravel: surface('gravel', { color: new Color('#e2d3bd'), side: DoubleSide }),
     shoulder: surface('gravel', { color: new Color('#b7a58a'), side: DoubleSide }),
     paint: new MeshStandardMaterial({ color: '#e8e2cc', roughness: 0.7, side: DoubleSide }),
+    yellow: new MeshStandardMaterial({ color: '#d9a21b', roughness: 0.7, side: DoubleSide }),
+    brickroad: surface('brick', { color: new Color('#d8b4a0'), side: DoubleSide }),
+    cobble: surface('paving', { color: new Color('#c4bfb6'), side: DoubleSide }),
+    concrete: surface('wall', { color: new Color('#b9b5ab'), side: DoubleSide }),
+    footpath: surface('paving', { color: new Color('#d9cfc2'), side: DoubleSide }),
+    rock: surface('cliff', { color: new Color('#d3d2ac'), side: DoubleSide, flatShading: true }),
+    lining: surface('wall', { color: new Color('#8f8c86'), side: DoubleSide, emissive: new Color('#3a3226') }),
     rails: new MeshStandardMaterial({ vertexColors: true, roughness: 0.6, side: DoubleSide }),
     water: new MeshStandardMaterial({ color: '#566f6c', roughness: 0.16, metalness: 0.3, normalMap: tex('gravel_nor', false), normalScale: new Vector2(0.25, 0.25), side: DoubleSide }),
     walls: new MeshStandardMaterial({ map: tex('wall_diff', true), normalMap: normalMaps ? tex('wall_nor', false) : null, vertexColors: true, roughness: 0.95, side: DoubleSide }),
     trim: new MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: DoubleSide }),
     far: new MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: false }),
-    leaf: new MeshStandardMaterial({ map: leafTexture(['#3f6b2c', '#507d34', '#345a28', '#648a3a']), alphaTest: 0.5, side: DoubleSide, roughness: 0.9 }),
-    needle: new MeshStandardMaterial({ color: '#2f5236', side: DoubleSide, roughness: 1, flatShading: true }),
-    bark: new MeshStandardMaterial({ color: '#6b5640', roughness: 1 }),
-    apple: new MeshStandardMaterial({ map: leafTexture(['#7d7a34', '#8f8a3a', '#a07c2c', '#666a30']), alphaTest: 0.5, side: DoubleSide, roughness: 0.9 }),
-    poplar: new MeshStandardMaterial({ map: leafTexture(['#c99a2e', '#d8ae3c', '#a87a22', '#8a8a34']), alphaTest: 0.5, side: DoubleSide, roughness: 0.9 }),
-    shrub: new MeshStandardMaterial({ map: leafTexture(['#8a8153', '#9a8a58', '#6f7048', '#a99a66']), alphaTest: 0.5, side: DoubleSide, roughness: 1 }),
+    leaf: new MeshStandardMaterial({ map: leafTexture(['#3f6b2c', '#507d34', '#345a28', '#6c9440']), alphaTest: 0.4, side: DoubleSide, roughness: 0.92 }),
+    needle: new MeshStandardMaterial({ map: bladeTexture(['#27482c', '#33573a', '#3d6440'], true), alphaTest: 0.35, side: DoubleSide, roughness: 0.92 }),
+    bark: new MeshStandardMaterial({ map: tex('cliff_diff', true), color: '#9a7a5c', roughness: 1 }),
+    apple: new MeshStandardMaterial({ map: leafTexture(['#7d7a34', '#8f8a3a', '#a07c2c', '#666a30']), alphaTest: 0.4, side: DoubleSide, roughness: 0.92 }),
+    poplar: new MeshStandardMaterial({ map: leafTexture(['#c99a2e', '#d8ae3c', '#a87a22', '#8a8a34'], [9, 7]), alphaTest: 0.4, side: DoubleSide, roughness: 0.92 }),
+    shrub: new MeshStandardMaterial({ map: leafTexture(['#6f7d44', '#8a8f55', '#566b38', '#a99a66'], [10, 6]), alphaTest: 0.4, side: DoubleSide, roughness: 0.92 }),
+    gurans: new MeshStandardMaterial({ map: leafTexture(['#2f5230', '#3d6438', '#28482a'], [14, 5], 110, '#c4162f'), alphaTest: 0.4, side: DoubleSide, roughness: 0.92 }),
+    bamboo: new MeshStandardMaterial({ map: leafTexture(['#6c9a3a', '#86b048', '#58822f'], [20, 3.5], 90), alphaTest: 0.35, side: DoubleSide, roughness: 0.92 }),
+    grass: new MeshStandardMaterial({ map: bladeTexture(['#6f8f3c', '#8da24a', '#a9a85a', '#5c7a34'], false), alphaTest: 0.3, side: DoubleSide, roughness: 0.92 }),
   }
 }
 

@@ -4,6 +4,7 @@ import { Group, Mesh, MeshStandardMaterial, Quaternion, Vector3, type Bone, type
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import type { Character } from '../config/characters'
 import { gltfLoader } from '../world/geometry'
+import { accessories, dress, tailor } from './outfits'
 import { bend, head, UP_Y, type Pose, type Rider } from './rider'
 
 export const PASSERS = ['didi', 'bahini', 'dai', 'suman', 'tenzing', 'aasha', 'bikash']
@@ -26,6 +27,7 @@ export async function loadPeople() {
         if (m.map) m.map.anisotropy = 8
         m.envMapIntensity = 0.8
       })
+      tailor(scene)
       models.set(id, scene)
     } catch (error) {
       console.warn(`Could not load the person "${id}"`, error)
@@ -52,6 +54,9 @@ export function buildPerson(who: Character): Rider {
   const body = clone(models.get(who.id)!)
   body.rotation.y = Math.PI // they are made facing +z, the game's riders face -z
   group.add(body)
+  dress(body, who)
+  const extras = accessories(who)
+  for (const e of extras) group.add(e.object)
 
   const bones = new Map<string, Bone>()
   body.traverse((o) => { if ((o as Bone).isBone) bones.set(o.name.replace(/^Bip01_?/, ''), o as Bone) })
@@ -91,11 +96,13 @@ export function buildPerson(who: Character): Rider {
     aim(get(lower), get(end), dir.subVectors(goal, root))
   }
 
-  function keepLevel(name: string, turn = 0) {
+  function keepLevel(name: string, turn = 0, tip = 0) {
     const bone = get(name)
     worldQ.copy(world)
     if (turn) worldQ.multiply(q.setFromAxisAngle(UP_Y, turn))
     // rest orientation was measured with the group unrotated
+    // Toes down (+) or heel first (-).
+    if (tip) worldQ.multiply(q.setFromAxisAngle(a.set(1, 0, 0), -tip))
     worldQ.multiply(restWorld.get(name)!)
     bone.parent!.getWorldQuaternion(parentQ).invert()
     bone.quaternion.copy(parentQ.multiply(worldQ))
@@ -122,6 +129,14 @@ export function buildPerson(who: Character): Rider {
       // Spine from hips to chest, then the neck up toward the head, with a little breathing.
       along(dir.subVectors(p.chest, p.hip), hint)
       aim(get('Spine'), get('Neck'), hint)
+      // Shoulders turn against the hips as someone walks.
+      if (p.twist) {
+        const spine = get('Spine2')
+        spine.getWorldQuaternion(worldQ).premultiply(q.setFromAxisAngle(UP_Y, p.twist))
+        spine.parent!.getWorldQuaternion(parentQ).invert()
+        spine.quaternion.copy(parentQ.multiply(worldQ))
+        spine.updateWorldMatrix(false, true)
+      }
       get('Spine2').scale.setScalar(1 + Math.sin(now * 1.7) * 0.006)
       along(dir.subVectors(p.head, p.chest), hint)
       hint.normalize().lerp(a.set(0, 1, 0), 0.35)
@@ -158,7 +173,16 @@ export function buildPerson(who: Character): Rider {
         const knee = dir.clone()
         toWorld(target.copy(p.feet[i]).setY(p.feet[i].y + 0.045), target)
         limb(`${s}_Thigh`, `${s}_Calf`, `${s}_Foot`, target.clone(), size.thigh * scale, size.calf * scale, knee)
-        keepLevel(`${s}_Foot`)
+        keepLevel(`${s}_Foot`, 0, p.toes?.[i] ?? 0)
+      }
+
+      for (const e of extras) {
+        e.object.visible = !firstPerson && !(helmet.visible && e.bone === 'Head')
+        get(e.bone).getWorldPosition(target)
+        e.object.position.copy(group.worldToLocal(target))
+        e.object.position.y += e.lift
+        e.object.position.z += e.back
+        e.object.rotation.y = p.turn ?? 0
       }
 
       if (helmet.visible) {
@@ -168,6 +192,11 @@ export function buildPerson(who: Character): Rider {
         helmet.position.y += 0.062
         helmet.position.z -= 0.004
       }
+    },
+    rightHand(out) {
+      const hand = bones.get('R_Finger2') ?? get('R_Hand')
+      hand.getWorldPosition(out)
+      return true
     },
     setHelmet(on) { helmet.visible = on },
     setFirstPerson(on) {

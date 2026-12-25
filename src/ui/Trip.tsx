@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { filled } from '../audio/dialogue'
 import { bikeById } from '../config/bikes'
 import { MENU, PETROL_PER_LITRE } from '../config/economy'
 import { clockText, period, useClock } from '../state/clock'
@@ -70,6 +71,7 @@ function Fuel() {
       <p className="total">{amount.toFixed(1)} L = <b>Rs {cost.toLocaleString('en-US')}</b></p>
       <button className="primary" disabled={amount <= 0} onClick={() => {
         useTrip.setState((s) => ({ money: s.money - cost, spent: s.spent + cost, fuel: Math.min(1, s.fuel + amount / tank) }))
+        filled()
         useUi.setState({ panel: null })
       }}>{room <= 0 ? 'Tank is full' : affordable <= 0 ? 'Not enough money' : 'Fill up'}</button>
     </>

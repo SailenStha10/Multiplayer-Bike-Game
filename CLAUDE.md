@@ -16,7 +16,11 @@ Browser-based 3D multiplayer motorcycle travel adventure set in Nepal. Relaxed a
 - The game is for friends only, so real bike model names are used.
 - Art direction is realistic (the user's reference: yatra.teachroster.com, for quality only; never copy its assets).
 - Riders default to lifelike Rocketbox people (`src/game/people.ts`); the other outfits use the code-built rider (`src/game/rider.ts`). Both follow the same `Pose`.
-- Each bike family has its own instruments in `src/game/dash.ts`.
+- Each bike has its own instruments in `src/game/dash.ts`; the user likes the Classic 350's, so leave it.
+- A rider keeps the same face and body in every outfit (`src/game/outfits.ts`).
+- All sound is synthesised in `src/audio/`; people speak Nepali through the browser's Nepali or Hindi voice, with subtitles.
+- Traffic stays light and slower than any bike, and follows from the game clock so friends see the same vehicles.
+- Road surfaces and furniture differ by place (`src/world/roadside.ts`); flyovers and tunnels are set in `src/shared/nepal.ts`.
 - Controls help is shown before the ride and in the menu, never over the road.
 - Riders: 6 characters, each with a choice of clothes and colour. Each ride has a player-chosen budget in rupees for food and petrol.
 
@@ -45,6 +49,7 @@ Vite, React, TypeScript, React Three Fiber, drei, Rapier, Zustand. Colyseus 0.18
 - `npm test`: handling, road and 10-rider multiplayer tests
 - `npm run build`: type-check and production build
 - `npm run people`: rebuild `public/people/*.glb` (needs Blender)
+- `npm run models`: convert the user's downloaded models in `models-inbox/` into `public/models/`
 - `npm run world`: download source data and rebuild terrain, roads, assets and the national road network
 - `SKETCHFAB_TOKEN=… npm run fetch:bikes`: install the models in `scripts/sketchfab-bikes.json`
 
@@ -54,4 +59,4 @@ Vite, React, TypeScript, React Three Fiber, drei, Rapier, Zustand. Colyseus 0.18
 - `src/physics/`: bike simulation, plain TypeScript
 - `src/shared/`: protocol, missions, road network and open-world generation, used by browser and server
 - `src/world/`: map queries, chunk streaming, regional architecture, water, sky, materials
-- `src/game/`, `src/ui/`, `src/net/`, `src/input/`, `src/state/`
+- `src/audio/`, `src/game/`, `src/ui/`, `src/net/`, `src/input/`, `src/state/`

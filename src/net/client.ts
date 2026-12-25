@@ -5,7 +5,7 @@ import { setClock } from '../state/clock'
 import { ROOM, SERVER_PORT, type Lobby, type MissionState, type Pose } from '../shared/protocol'
 import { remotePoses } from '../state/live'
 import { startRiding, useMission, useSettings, useUi } from '../state/store'
-import { horn } from '../ui/sound'
+import { horn } from '../audio/sound'
 
 export const useNet = create(() => ({
   lobby: null as Lobby | null,
@@ -43,7 +43,7 @@ function attach(r: Room) {
   r.onMessage('mission', (m: MissionState) => useMission.setState(m))
   r.onMessage('chat', (c: { name: string; text: string }) => useNet.setState((s) => ({ chat: [...s.chat.slice(-5), { ...c, at: Date.now() }] })))
   r.onMessage('start', () => startRiding())
-  r.onMessage('horn', () => horn())
+  r.onMessage('horn', () => horn('bike', 0.6))
   r.onMessage('kicked', () => end('The host removed you from the ride.'))
   r.onDrop(() => useNet.setState({ online: false }))
   r.onReconnect(() => { saveToken(); useNet.setState({ online: true }) })

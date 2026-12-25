@@ -1,0 +1,6 @@
+
+.subtitles { position: fixed; left: 50%; bottom: 112px; transform: translateX(-50%); display: flex; flex-direction: column; gap: 6px; align-items: center; pointer-events: none; z-index: 5; width: min(520px, 80vw); }
+.subtitles p { margin: 0; display: grid; justify-items: center; padding: 8px 18px; border-radius: 12px; background: rgb(12 14 20 / 0.78); color: #fff; text-align: center; }
+.subtitles small { color: #f2c94c; font-size: 11px; }
+.subtitles b { font-size: 18px; }
+.subtitles span { font-size: 13px; opacity: 0.75; }

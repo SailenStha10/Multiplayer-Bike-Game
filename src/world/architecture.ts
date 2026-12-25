@@ -1,5 +1,6 @@
 // Buildings and landmarks, each region with its own look. Fronts face local -Z.
 import { tex } from './materials'
+import { buildHome, formOf, trimmings, type Form } from './homes'
 import { BoxGeometry, BufferAttribute, BufferGeometry, ConeGeometry, CylinderGeometry, Group, Mesh, MeshStandardMaterial, SphereGeometry } from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { Builder, MAT, std, type V3 } from '../game/builder'
@@ -26,7 +27,7 @@ function textured(material: MeshStandardMaterial): MeshStandardMaterial {
 {
   vec3 f = abs(vFace);
   vec2 wall = vec2(f.x > f.z ? vAt.z : vAt.x, vAt.y);
-  float red = step(vColor.g * 1.7, vColor.r) * step(vColor.b * 1.6, vColor.r);
+  float red = step(0.18, vColor.r) * step(vColor.g, vColor.r * 0.37) * step(vColor.r * 0.1, vColor.g) * step(vColor.b * 1.6, vColor.r);
   if (f.y < 0.55) {
     vec3 plaster = texture2D(tPlaster, wall / 2.6).rgb;
     float weather = texture2D(tPlaster, wall / vec2(11.0, 23.0)).r;
@@ -420,9 +421,10 @@ function flags(b: Builder) {
   flagString(b, [-4, 3.6, 0], [4, 3.2, 0], 20)
 }
 
-export function buildBuilding(style: Style, kind: BuildingKind, variant: number): Group {
+export function buildBuilding(style: Style, kind: BuildingKind, variant: number, form: Form | null = null): Group {
   const b = new Builder()
-  if (kind === 'house') HOUSES[style](b, variant)
+  if (kind === 'house' && form) buildHome(b, form, variant)
+  else if (kind === 'house') { HOUSES[style](b, variant); trimmings(b, variant) }
   else if (kind === 'temple') temple(b, variant % 3, style)
   else ({ stupa, tower, palace, monastery, chorten, flags })[kind](b)
   return b.build()
@@ -432,6 +434,8 @@ export function buildBuilding(style: Style, kind: BuildingKind, variant: number)
 export function footprint(b: Building): [number, number, number, number] | null {
   // As tall as the house looks, so the camera does not peer through the upper floors.
   const tall = b.style === 'city' ? 6 : b.style === 'newar' || b.style === 'lake' ? 4.5 : 3
+  const form = formOf(b)
+  if (form) return [form === 'ruin' || form === 'cabin' ? 2 : 3, 2.8, form === 'ruin' || form === 'cabin' ? 2 : 3, 2.3]
   if (b.kind === 'house') return [tall, b.style === 'terai' ? 3.5 : 2.9, tall, b.style === 'newar' ? 2.2 : 2.4]
   return { temple: [2, 3.6, 2, 3.6], stupa: [2, 7, 2, 7], tower: [6, 2.1, 6, 2.1], palace: [4, 8.5, 4, 3], monastery: [3, 6, 3, 4.5], chorten: [1.5, 1.6, 1.5, 1.6], flags: null }[b.kind] as [number, number, number, number] | null
 }
