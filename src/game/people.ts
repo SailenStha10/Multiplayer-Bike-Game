@@ -6,6 +6,8 @@ import type { Character } from '../config/characters'
 import { gltfLoader } from '../world/geometry'
 import { bend, head, UP_Y, type Pose, type Rider } from './rider'
 
+const RIGHT_X = new Vector3(1, 0, 0)
+
 export const PASSERS = ['didi', 'bahini', 'dai', 'suman', 'tenzing', 'aasha', 'bikash']
 const IDS = ['aasha', 'bikash', 'dawa', 'sabina', 'suman', 'tenzing', 'didi', 'bahini', 'dai']
 const models = new Map<string, Object3D>()
@@ -89,10 +91,11 @@ export function buildPerson(who: Character): Rider {
     aim(get(lower), get(end), dir.subVectors(goal, root))
   }
 
-  function keepLevel(name: string, turn = 0) {
+  function keepLevel(name: string, turn = 0, tip = 0) {
     const bone = get(name)
     worldQ.copy(world)
     if (turn) worldQ.multiply(q.setFromAxisAngle(UP_Y, turn))
+    if (tip) worldQ.multiply(q.setFromAxisAngle(RIGHT_X, -tip))
     // rest orientation was measured with the group unrotated
     worldQ.multiply(restWorld.get(name)!)
     bone.parent!.getWorldQuaternion(parentQ).invert()
@@ -110,7 +113,7 @@ export function buildPerson(who: Character): Rider {
       group.updateWorldMatrix(true, true)
       group.getWorldQuaternion(world)
       const now = performance.now() / 1000 + phase
-      const gripping = p.hands[0].z < -0.2 // hands held out to bars or a table
+      const gripping = !p.loose && p.hands[0].z < -0.2 // hands held out to bars or a table
 
       const pelvis = get('Pelvis')
       toWorld(target.copy(p.hip).setY(p.hip.y - 0.02), target)
@@ -156,7 +159,7 @@ export function buildPerson(who: Character): Rider {
         const knee = dir.clone()
         toWorld(target.copy(p.feet[i]).setY(p.feet[i].y + 0.045), target)
         limb(`${s}_Thigh`, `${s}_Calf`, `${s}_Foot`, target.clone(), size.thigh * scale, size.calf * scale, knee)
-        keepLevel(`${s}_Foot`)
+        keepLevel(`${s}_Foot`, 0, p.toes?.[i])
       }
 
       if (helmet?.visible) {

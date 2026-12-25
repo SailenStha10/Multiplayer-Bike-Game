@@ -5,6 +5,7 @@ import { Group } from 'three'
 import { characterById } from '../config/characters'
 import { PASSERS } from '../game/people'
 import { buildRider, walkingPose, type Rider } from '../game/rider'
+import { strideLength } from '../physics/walkSim'
 import type { Nepal } from '../shared/nepal'
 import { focus } from '../state/live'
 import { MAP } from './map'
@@ -71,7 +72,7 @@ export function Crowd() {
       const waiting = Math.hypot(x - focus.x, z - focus.z) < 2.2
       if (!waiting) {
         w.t += (w.way * w.pace * dt) / length
-        w.phase += w.pace * dt * 3.6
+        w.phase += ((w.pace * dt) / strideLength(w.pace)) * Math.PI * 2
         if (w.t > 1 || w.t < 0) {
           w.i += w.way
           w.t = w.way > 0 ? 0 : 1
@@ -88,7 +89,7 @@ export function Crowd() {
       g.rotation.y = -Math.atan2((b[0] - a[0]) * w.way, -(b[2] - a[2]) * w.way)
       // Distant walkers need not move their limbs, and most need not every frame.
       const away = Math.hypot(x - focus.x, z - focus.z)
-      if (away < 12 || (away < 45 && (frame + n) % 3 === 0)) w.rider.pose(walkingPose(w.phase, waiting ? 0 : 1))
+      if (away < 12 || (away < 45 && (frame + n) % 3 === 0)) w.rider.pose(walkingPose(w.phase, waiting ? 0 : w.pace))
     }
   })
 

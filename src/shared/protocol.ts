@@ -8,6 +8,10 @@ export const MIN_LIMIT = 2
 export const MAX_LIMIT = 10
 export const DEFAULT_LIMIT = 4
 export const HOLD_SECONDS = 120
+/** Once one rider has gone to bed, how long the others have to join before morning comes */
+export const NIGHT_SECONDS = 15
+/** Guests wake at 6:30 */
+export const MORNING = 6 * 60 + 30
 
 export interface PlayerInfo {
   id: string
@@ -29,10 +33,15 @@ export interface Lobby {
   clock: number
   started: boolean
   players: PlayerInfo[]
+  /** Who is at the destination now */
+  arrived: string[]
+  /** Who has gone to bed in the hotel there */
+  asleep: string[]
 }
 
 /**
- * Bike: x, y, z, heading, lean, pitch, speed, steer. Rider: mode (0 riding, 1 walking, 2 seated),
+ * Bike: x, y, z, heading, lean, pitch, speed, steer. Rider: mode (0 riding, 1 walking, 2 seated,
+ * 3 jumping),
  * then where they are on foot: x, y, z, heading.
  */
 export type Pose = [number, number, number, number, number, number, number, number, number, number, number, number, number]

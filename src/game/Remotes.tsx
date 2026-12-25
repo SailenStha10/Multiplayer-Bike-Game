@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { CanvasTexture, Sprite, SpriteMaterial, SRGBColorSpace, type Group } from 'three'
 import { bikeById } from '../config/bikes'
 import { useNet } from '../net/client'
+import { strideLength } from '../physics/walkSim'
 import type { PlayerInfo } from '../shared/protocol'
 import { myPose, remotePoses } from '../state/live'
 import { characterById } from '../config/characters'
@@ -35,7 +36,7 @@ function Remote({ player, color }: { player: PlayerInfo; color: string }) {
   const tilt = useRef<Group>(null)
   const walker = useRef<Group>(null)
   const avatar = useMemo(() => buildAvatar(bikeById(player.bike), characterById(player.character)), [player.bike, player.character])
-  const gait = useRef({ phase: 0, x: 0, z: 0 })
+  const gait = useRef({ phase: 0, x: 0, z: 0, at: 0, vx: 0, vz: 0, speed: 0, air: 0, on: false })
   const tag = useMemo(() => {
     const canvas = document.createElement('canvas')
     canvas.width = 256
@@ -75,14 +76,32 @@ function Remote({ player, color }: { player: PlayerInfo; color: string }) {
       rider.group.position.set(0, 0, 0)
       rider.group.rotation.set(0, 0, 0)
       rider.pose(ridingPose(model, steer, Math.abs(speed) < 0.6 ? 1 : 0))
+      gait.current.on = false
     } else {
       // On foot the figure stands apart from the parked bike.
       if (rider.group.parent !== walker.current) walker.current!.add(rider.group)
-      const walked = Math.hypot(px - gait.current.x, pz - gait.current.z)
-      gait.current = { phase: gait.current.phase + Math.min(walked, 0.2) * 3.6, x: px, z: pz }
-      rider.pose(mode === 2 ? sittingPose(0) : walkingPose(gait.current.phase, walked > 0.005 ? 1 : 0))
-      rider.group.position.set(px, py, pz)
-      rider.group.rotation.set(0, -ph, 0)
+      const m = gait.current, at = rider.group.position
+      if (remote.at !== m.at) {
+        // Pace, from how far they came since the last update.
+        const gap = Math.max(0.03, (remote.at - m.at) / 1000)
+        const known = m.on && gap < 0.6 && Math.hypot(px - m.x, pz - m.z) < 5
+        m.vx = known ? (px - m.x) / gap : 0
+        m.vz = known ? (pz - m.z) / gap : 0
+        Object.assign(m, { x: px, z: pz, at: remote.at })
+      }
+      const late = Math.min(0.15, (performance.now() - remote.at) / 1000)
+      const goX = px + m.vx * late, goZ = pz + m.vz * late
+      const jumped = !m.on || Math.hypot(goX - at.x, goZ - at.z) > 5
+      const near = jumped ? 1 : 1 - Math.exp(-14 * dt)
+      m.on = true
+      at.set(at.x + (goX - at.x) * near, at.y + (py - at.y) * (jumped ? 1 : 1 - Math.exp(-22 * dt)), at.z + (goZ - at.z) * near)
+      const turn = Math.atan2(Math.sin(-ph - rider.group.rotation.y), Math.cos(-ph - rider.group.rotation.y))
+      rider.group.rotation.set(0, rider.group.rotation.y + turn * near, 0)
+      const pace = m.vx * Math.sin(ph) - m.vz * Math.cos(ph)
+      m.speed += (pace - m.speed) * (1 - Math.exp(-8 * dt))
+      m.air += ((mode === 3 ? 1 : 0) - m.air) * (1 - Math.exp(-14 * dt))
+      if (mode !== 3) m.phase += ((m.speed * dt) / strideLength(m.speed)) * Math.PI * 2
+      rider.pose(mode === 2 ? sittingPose(0) : walkingPose(m.phase, m.speed, { air: m.air }))
     }
 
     // The name follows the person, not the parked bike.

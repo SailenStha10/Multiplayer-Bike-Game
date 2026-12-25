@@ -3,13 +3,13 @@ import { readFileSync } from 'node:fs'
 import { BIKES } from '../src/config/bikes'
 import { appearanceKey, characterById } from '../src/config/characters'
 import { buildNepal, type National } from '../src/shared/nepal'
-import { MISSIONS, startMission, stepMission, type MissionContext, type MissionProgress } from '../src/shared/missions'
+import { atDestination, MISSIONS, personAway, startMission, stepMission, type MissionContext, type MissionProgress } from '../src/shared/missions'
 import {
-  cleanName, CODE_ALPHABET, CODE_LENGTH, DEFAULT_LIMIT, HOLD_SECONDS, MAX_LIMIT, MIN_LIMIT, POSE_LENGTH,
+  cleanName, CODE_ALPHABET, CODE_LENGTH, DEFAULT_LIMIT, HOLD_SECONDS, MAX_LIMIT, MIN_LIMIT, MORNING, NIGHT_SECONDS, POSE_LENGTH,
   type Lobby, type MissionId, type PlayerInfo, type Pose,
 } from '../src/shared/protocol'
 
-interface Place { id: string; x: number; z: number }
+interface Place { id: string; name: string; x: number; z: number }
 const read = (file: string) => JSON.parse(readFileSync(new URL(`../public/world/${file}`, import.meta.url), 'utf8'))
 const KAGBENI: Place[] = read('kagbeni/manifest.json').places
 const NEPAL = buildNepal(read('nepal.json') as National)
@@ -59,6 +59,10 @@ export class RideRoom extends Room {
   private clockSet = { minutes: 8 * 60, at: Date.now() }
   private mission: MissionProgress = startMission('arrive')
   private started = false
+  private arrived = new Set<string>()
+  private asleep = new Set<string>()
+  private night: { clear(): void } | null = null
+  private nightEnds = 0
 
   onCreate(options: { limit?: number }) {
     this.roomId = newCode()
@@ -86,8 +90,10 @@ export class RideRoom extends Room {
       this.to = m.to
       this.places = journey ? tripPlaces(m.from, m.to) : KAGBENI
       this.mission = startMission(this.mission.id)
+      this.arrived.clear()
       this.sendLobby()
       this.sendMission()
+      if (this.started) this.announce(`Next destination: ${this.placeName()}. Follow the yellow line.`)
     })
     this.onHost('mission', (m: { id: MissionId }) => {
       if (!MISSIONS.some((x) => x.id === m.id)) return
@@ -102,6 +108,7 @@ export class RideRoom extends Room {
     })
     this.onHost('start', () => {
       this.started = true
+      this.arrived.clear()
       this.mission = startMission(this.mission.id)
       this.sendLobby()
       this.broadcast('start')
@@ -125,6 +132,14 @@ export class RideRoom extends Room {
       const message = typeof text === 'string' ? text.trim().slice(0, 140) : ''
       if (p && message) this.broadcast('chat', { name: p.name, text: message })
     })
+    this.onMessage('stay', (client) => {
+      const p = this.players.get(client.sessionId)
+      if (!p?.connected || !this.arrived.has(p.id) || this.asleep.has(p.id)) return
+      this.asleep.add(p.id)
+      this.announce(`${p.name} is staying the night in ${this.placeName()}.`)
+      this.sendLobby()
+      this.settleNight()
+    })
     this.onMessage('horn', (client) => this.broadcast('horn', client.sessionId, { except: client }))
 
     // Positions go out 15 times a second; missions are judged at the same rate.
@@ -143,7 +158,7 @@ export class RideRoom extends Room {
     const p = this.players.get(client.sessionId)
     if (!p) return
     p.connected = false
-    this.poses.delete(client.sessionId)
+    this.forget(client.sessionId)
     this.passHost(client.sessionId)
     this.sendLobby()
     // The slot is held; onLeave runs if the rider does not come back in time.
@@ -190,7 +205,7 @@ export class RideRoom extends Room {
     if (!this.players.has(id)) return
     this.passHost(id)
     this.players.delete(id)
-    this.poses.delete(id)
+    this.forget(id)
     this.sendLobby()
   }
 
@@ -198,8 +213,65 @@ export class RideRoom extends Room {
     const lobby: Lobby = {
       code: this.roomId, hostId: this.hostId, limit: this.limit, from: this.from, to: this.to,
       mission: this.mission.id, clock: (this.clockSet.minutes + (Date.now() - this.clockSet.at) / 1000) % 1440, started: this.started, players: [...this.players.values()],
+      arrived: [...this.arrived], asleep: [...this.asleep],
     }
     this.broadcast('lobby', lobby)
+  }
+
+  /** Someone is no longer on the road. */
+  private forget(id: string) {
+    this.poses.delete(id)
+    this.arrived.delete(id)
+    this.asleep.delete(id)
+    this.settleNight()
+  }
+
+  /** Morning comes soon after the first rider goes to bed, sooner once everyone has. */
+  private settleNight() {
+    if (!this.asleep.size) {
+      this.night?.clear()
+      this.night = null
+      return
+    }
+    const awake = [...this.players.values()].some((p) => p.connected && !this.asleep.has(p.id))
+    const wait = awake ? NIGHT_SECONDS * 1000 : 3000
+    if (this.night && this.nightEnds <= Date.now() + wait) return
+    this.night?.clear()
+    this.nightEnds = Date.now() + wait
+    this.night = this.clock.setTimeout(() => {
+      this.night = null
+      this.clockSet = { minutes: MORNING, at: Date.now() }
+      this.broadcast('morning', [...this.asleep])
+      this.asleep.clear()
+      this.sendLobby()
+    }, wait)
+  }
+
+  private placeName() {
+    return this.places.find((p) => p.id === this.to)?.name ?? 'the destination'
+  }
+
+  /** News of the ride, shown among the chat. */
+  private announce(text: string) {
+    this.broadcast('chat', { name: 'Ride', text })
+  }
+
+  /** Who has reached the destination, and who has since ridden off again. */
+  private checkArrivals() {
+    const { destination } = this.context()
+    let changed = false
+    for (const [id, pose] of this.poses) {
+      if (!this.arrived.has(id)) {
+        if (!atDestination(pose, destination)) continue
+        this.arrived.add(id)
+        this.announce(`${this.players.get(id)?.name} has reached ${this.placeName()}.`)
+        changed = true
+      } else if (!this.asleep.has(id) && personAway(pose, destination) > 150) {
+        this.arrived.delete(id)
+        changed = true
+      }
+    }
+    if (changed) this.sendLobby()
   }
 
   private sendMission() {
@@ -216,6 +288,7 @@ export class RideRoom extends Room {
     if (!this.poses.size) return
     this.broadcast('poses', [...this.poses])
     if (!this.started) return
+    this.checkArrivals()
     const wasDone = this.mission.done
     stepMission(this.mission, this.poses, this.context(), dt)
     if (++this.ticks % 5 === 0 || this.mission.done !== wasDone) this.sendMission()

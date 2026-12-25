@@ -4,6 +4,7 @@ import { MENU, PETROL_PER_LITRE } from '../config/economy'
 import { clockText, period, useClock } from '../state/clock'
 import { useSettings, useTrip, useUi } from '../state/store'
 import { MAP } from '../world/map'
+import { Arrived, Hotel } from './Arrival'
 
 /** Money, petrol and energy at a glance. */
 export function Wallet() {
@@ -82,7 +83,9 @@ export function Panels() {
   return (
     <>
       {prompt && !panel && <div className="prompt">{prompt}</div>}
-      {panel && (
+      {panel === 'arrived' && <Arrived />}
+      {panel === 'hotel' && <Hotel />}
+      {(panel === 'food' || panel === 'fuel') && (
         <div className="overlay clear">
           <div className="card shop">
             {panel === 'food' ? <Food /> : <Fuel />}

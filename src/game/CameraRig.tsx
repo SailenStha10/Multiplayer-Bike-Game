@@ -5,18 +5,18 @@ import { Vector3, type Group, type PerspectiveCamera } from 'three'
 import { orbit } from '../state/live'
 import { useSettings, useUi } from '../state/store'
 import type { Avatar } from './avatar'
-import type { OnFoot } from './Bike'
+import { RUN, type WalkSim } from '../physics/walkSim'
 
 /** The bike as drawn this frame. */
 export interface View { heading: number; lean: number; pitch: number; slope: number; speed: number; boosting: boolean }
-interface Props { avatar: Avatar; view: RefObject<View>; root: RefObject<Group | null>; tilt: RefObject<Group | null>; foot: RefObject<OnFoot> }
+interface Props { avatar: Avatar; view: RefObject<View>; root: RefObject<Group | null>; tilt: RefObject<Group | null>; foot: RefObject<WalkSim> }
 
 /** Classic chase, far sight, the rider's own eyes and a free 360° view; third person on foot. */
 export function useCameraRig({ avatar, view, root, tilt, foot }: Props) {
   const camera = useThree((s) => s.camera) as PerspectiveCamera
   const mode = useSettings((s) => s.camera)
   const { world, rapier } = useRapier()
-  const v = useRef({ pos: new Vector3(), want: new Vector3(), look: new Vector3(), offset: new Vector3(), heading: 0, roll: 0, chasing: false })
+  const v = useRef({ pos: new Vector3(), want: new Vector3(), look: new Vector3(), offset: new Vector3(), heading: 0, roll: 0, chasing: false, level: 0 })
 
   useFrame((_, rawDt) => {
     const dt = Math.min(rawDt, 0.1)
@@ -42,10 +42,14 @@ export function useCameraRig({ avatar, view, root, tilt, foot }: Props) {
       const eating = state === 'eating'
       const a = me.heading + (eating ? 2.4 : 0) + orbit.yaw * (mode === 'orbit' ? 1 : 0)
       const back = eating ? 2.6 : 3.4
-      want.set(me.position.x - Math.sin(a) * back, me.position.y + (eating ? 1.7 : 2.1), me.position.z + Math.cos(a) * back)
+      // Follows a jump only partly, so that the person is seen to leave the ground.
+      const gap = me.position.y - v.current.level
+      v.current.level = Math.abs(gap) > 4 ? me.position.y : v.current.level + gap * (1 - Math.exp(-(me.grounded ? 8 : 2.5) * dt))
+      const { level } = v.current
+      want.set(me.position.x - Math.sin(a) * back, level + (eating ? 1.7 : 2.1), me.position.z + Math.cos(a) * back)
       camera.position.lerp(want, 1 - Math.exp(-5 * dt))
-      look.set(me.position.x, me.position.y + (eating ? 0.95 : 1.25), me.position.z)
-      fov = 55
+      look.set(me.position.x, level + (eating ? 0.95 : 1.25), me.position.z)
+      fov = 55 + (eating ? 0 : 6 * Math.min(1, Math.max(0, me.speed / RUN)))
     } else if (mode === 'pov') {
       camera.position.copy(tilt.current.localToWorld(want.copy(avatar.model.eye)))
       // Look down the road, tipped far enough that the instruments stay in view on crouched bikes.

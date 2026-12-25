@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { send, useNet } from '../net/client'
 import { MISSIONS } from '../shared/missions'
 import { useMission, useUi } from '../state/store'
+import { useArrival } from './Arrival'
 import { Menu } from './Menu'
 import { MiniMap } from './MiniMap'
 import { Speedo } from './Speedo'
@@ -30,7 +31,7 @@ function Chat() {
   const stop = () => { setText(''); useUi.setState({ chatting: false }) }
   return (
     <div className="chat">
-      {chat.filter((c) => chatting || Date.now() - c.at < 9000).map((c) => <p key={c.at + c.name}><b>{c.name}</b> {c.text}</p>)}
+      {chat.filter((c) => chatting || Date.now() - c.at < 9000).map((c) => <p key={c.at + c.name + c.text}><b>{c.name}</b> {c.text}</p>)}
       {chatting && (
         <input autoFocus value={text} maxLength={140} placeholder="Say something, then Enter" onChange={(e) => setText(e.target.value)} onBlur={stop}
           onKeyDown={(e) => {
@@ -45,6 +46,7 @@ function Chat() {
 export function Hud() {
   const { menu, solo, worldReady } = useUi()
   const online = useNet((s) => s.online)
+  useArrival()
   return (
     <>
       <button className="menubutton" onClick={(e) => { e.currentTarget.blur(); useUi.setState({ menu: true }) }}>☰ Menu (Esc)</button>

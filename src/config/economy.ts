@@ -10,6 +10,9 @@ export const START_FUEL = 0.6
 /** Energy lost per second of riding, out of 100 */
 export const TIRING = 0.11
 
+/** A room for the night; free to anyone who cannot pay */
+export const HOTEL_ROOM = 500
+
 export interface Dish { id: string; name: string; price: number; energy: number }
 export const MENU: Dish[] = [
   { id: 'thakali', name: 'Thakali khana set', price: 450, energy: 100 },

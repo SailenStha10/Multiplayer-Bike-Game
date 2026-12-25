@@ -21,13 +21,22 @@ export const startMission = (id: MissionId): MissionProgress => ({ id, progress:
 
 const near = (pose: Pose, spot: Spot, radius: number) => Math.hypot(pose[0] - spot.x, pose[2] - spot.z) <= radius
 
+/** Metres from a spot to the person, who may have left the bike somewhere else. */
+export const personAway = (pose: Pose, spot: Spot) => Math.hypot(pose[pose[8] ? 9 : 0] - spot.x, pose[pose[8] ? 11 : 2] - spot.z)
+
+/** At the destination: right there, or parked just short of it. On foot counts too. */
+export function atDestination(pose: Pose, spot: Spot): boolean {
+  const away = personAway(pose, spot)
+  return away <= 18 || (away <= 28 && (pose[8] !== 0 || Math.abs(pose[6]) < 0.6))
+}
+
 /** Advance a mission. `riders` holds the latest pose of everyone currently connected. */
 export function stepMission(m: MissionProgress, riders: Map<string, Pose>, ctx: MissionContext, dt: number): MissionProgress {
   if (m.done || m.id === 'none' || riders.size === 0) return m
   const poses = [...riders.values()]
 
   if (m.id === 'arrive') {
-    riders.forEach((pose, id) => near(pose, ctx.destination, 18) && m.arrived.add(id))
+    riders.forEach((pose, id) => atDestination(pose, ctx.destination) && m.arrived.add(id))
     const count = [...riders.keys()].filter((id) => m.arrived.has(id)).length
     m.progress = count / riders.size
     m.detail = `${count} of ${riders.size} arrived`

@@ -13,6 +13,8 @@ export const useNet = create(() => ({
   busy: false,
   error: '',
   online: true,
+  /** When this rider last woke in the hotel (performance.now) */
+  wokeAt: 0,
   chat: [] as { name: string; text: string; at: number }[],
 }))
 
@@ -42,6 +44,7 @@ function attach(r: Room) {
   })
   r.onMessage('mission', (m: MissionState) => useMission.setState(m))
   r.onMessage('chat', (c: { name: string; text: string }) => useNet.setState((s) => ({ chat: [...s.chat.slice(-5), { ...c, at: Date.now() }] })))
+  r.onMessage('morning', (ids: string[]) => ids.includes(r.sessionId) && useNet.setState({ wokeAt: performance.now() }))
   r.onMessage('start', () => startRiding())
   r.onMessage('horn', () => horn())
   r.onMessage('kicked', () => end('The host removed you from the ride.'))
@@ -55,7 +58,7 @@ function end(error = '') {
   sessionStorage.removeItem(TOKEN)
   remotePoses.clear()
   useNet.setState({ lobby: null, myId: '', busy: false, error, online: true })
-  useUi.setState({ screen: 'home', solo: true, menu: false, bigMap: false, chatting: false })
+  useUi.setState({ screen: 'home', solo: true, menu: false, bigMap: false, chatting: false, panel: null })
 }
 
 async function connect(join: () => Promise<Room>) {
@@ -96,3 +99,5 @@ export function leaveRoom() {
 
 export const send = (type: string, payload?: unknown) => room?.send(type, payload)
 export const connected = () => !!room
+/** In a group ride, at the place everyone is heading for. */
+export const hasArrived = () => { const { lobby, myId } = useNet.getState(); return !!lobby?.started && lobby.arrived.includes(myId) }

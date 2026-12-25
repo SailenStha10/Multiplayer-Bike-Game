@@ -6,8 +6,9 @@ import { bikeById } from '../config/bikes'
 import { appearanceKey, characterById } from '../config/characters'
 import { MENU, METRES_PER_KM, TIRING } from '../config/economy'
 import { pollGamepad, readRideInput, take } from '../input/input'
-import { connected, send, useNet } from '../net/client'
+import { connected, hasArrived, send, useNet } from '../net/client'
 import { BikeSim, RIDE_HEIGHT } from '../physics/bikeSim'
+import { WalkSim, type Footing } from '../physics/walkSim'
 import { startMission, stepMission, type MissionProgress } from '../shared/missions'
 import type { Stop } from '../shared/region'
 import { distant, focus, myPose, nav } from '../state/live'
@@ -29,8 +30,6 @@ function spawnPoint() {
   const slot = Math.max(0, lobby?.players.findIndex((p) => p.id === myId) ?? 0)
   return spotOnRoute(route, 4 + (slot % 10) * 3)
 }
-
-export interface OnFoot { position: Vector3; heading: number; phase: number; stride: number }
 
 function nearestStop(at: Vector3, kind: Stop['kind'][], local: [number, number, number], reach: number) {
   const point = new Vector3()
@@ -65,7 +64,29 @@ export function Bike() {
   const sim = useRef<BikeSim | null>(null)
   const root = useRef<Group>(null)
   const tilt = useRef<Group>(null)
-  const foot = useRef<OnFoot>({ position: new Vector3(), heading: 0, phase: 0, stride: 0 })
+  const walk = useMemo(() => new WalkSim(), [])
+  const foot = useRef(walk)
+  const footing = useMemo<Footing>(() => {
+    const ray = new rapier.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 })
+    return {
+      below(x, y, z) {
+        ray.origin = { x, y: y + 0.5, z }
+        ray.dir = { x: 0, y: -1, z: 0 }
+        const hit = world.castRay(ray, 9, true, undefined, undefined, undefined, body.current!)
+        return hit && y + 0.5 - hit.timeOfImpact
+      },
+      ahead(x, y, z, dx, dz, reach) {
+        ray.origin = { x, y, z }
+        ray.dir = { x: dx, y: 0, z: dz }
+        const hit = world.castRayAndGetNormal(ray, reach, true)
+        if (!hit) return null
+        const flat = Math.hypot(hit.normal.x, hit.normal.z)
+        // A slope gentle enough to walk up is not a wall; nor is something one is already inside.
+        if (flat < 0.75 || hit.timeOfImpact === 0) return null
+        return { distance: hit.timeOfImpact, nx: hit.normal.x / flat, nz: hit.normal.z / flat }
+      },
+    }
+  }, [world, rapier])
   const placed = useRef(-1)
   const lamp = useMemo(() => {
     const light = new SpotLight('#fff1cf', 0, 45, 0.55, 0.5, 1.2)
@@ -128,7 +149,8 @@ export function Bike() {
       sim.current.reset(s.x, s.y, s.z, s.heading)
     }
     let input = readRideInput()
-    if (useUi.getState().mode !== 'riding') input = { throttle: 0, brake: 0, steer: 0, rearBrake: false, stop: true }
+    const { mode, panel } = useUi.getState()
+    if (mode !== 'riding' || panel === 'arrived' || panel === 'hotel') input = { throttle: 0, brake: 0, steer: 0, rearBrake: false, stop: true }
     else if (useTrip.getState().fuel <= 0) {
       // Out of petrol: push it, slowly.
       input = { ...input, boost: false, throttle: sim.current.state.speed > 2 ? 0 : input.throttle * 0.25 }
@@ -185,7 +207,8 @@ export function Bike() {
 
     // ---- getting off, walking, eating, refuelling ----
     const bikeGround = new Vector3(pos.x, pos.y - RIDE_HEIGHT, pos.z)
-    const use = take('use'), dismount = take('dismount')
+    const use = take('use'), dismount = take('dismount'), jump = take('jump')
+    const arrived = hasArrived()
     let prompt = ''
     if (riding) {
       if (rider.group.parent !== avatar.group) avatar.group.add(rider.group)
@@ -201,11 +224,12 @@ export function Bike() {
       if (speed < 1.5) {
         if (pump) prompt = 'E  Fill petrol   ·   F  Get off'
         else if (food) prompt = `F  Get off and eat at ${food.name}`
+        else if (arrived) prompt = 'E  Next destination or hotel   ·   F  Get off'
         else prompt = trip.fuel <= 0 ? 'Out of petrol. Hold W to push to a pump.' : ''
         if (use && pump) useUi.setState({ panel: 'fuel', panelStop: pump.name })
+        else if (use && arrived) useUi.setState({ panel: 'arrived' })
         if (dismount) {
-          me.heading = s.heading
-          me.position.set(pos.x - Math.cos(s.heading) * 0.9, bikeGround.y, pos.z - Math.sin(s.heading) * 0.9)
+          me.place(pos.x - Math.cos(s.heading) * 0.9, bikeGround.y, pos.z - Math.sin(s.heading) * 0.9, s.heading)
           scene.add(rider.group)
           useUi.setState({ mode: 'walking' })
         }
@@ -218,37 +242,23 @@ export function Bike() {
       const nearBike = me.position.distanceTo(bikeGround) < 2.2
       if (ui.mode === 'walking') {
         const input = ui.panel || ui.menu || ui.chatting ? null : readRideInput()
-        const move = input ? input.throttle - input.brake : 0
-        me.heading += (input?.steer ?? 0) * 2.6 * dt
-        const pace = move * (input?.boost ? 4 : 1.9)
-        if (pace) {
-          const fx = Math.sin(me.heading) * Math.sign(pace), fz = -Math.cos(me.heading) * Math.sign(pace)
-          const ahead = new rapier.Ray({ x: me.position.x, y: me.position.y + 0.9, z: me.position.z }, { x: fx, y: 0, z: fz })
-          if (!world.castRay(ahead, 0.4, true, undefined, undefined, undefined, body.current!)) {
-            me.position.x += Math.sin(me.heading) * pace * dt
-            me.position.z -= Math.cos(me.heading) * pace * dt
-          }
-        }
-        const down = new rapier.Ray({ x: me.position.x, y: me.position.y + 1.2, z: me.position.z }, { x: 0, y: -1, z: 0 })
-        const hit = world.castRay(down, 6, true, undefined, undefined, undefined, body.current!)
-        if (hit) me.position.y += (me.position.y + 1.2 - hit.timeOfImpact - me.position.y) * Math.min(1, dt * 12)
-        me.stride += ((pace ? 1 : 0) - me.stride) * Math.min(1, dt * 8)
-        me.phase += pace * dt * 3.6
-        rider.pose(walkingPose(me.phase, me.stride))
+        me.step(dt, { move: input ? input.throttle - input.brake : 0, turn: input?.steer ?? 0, run: !!input?.boost, jump: !!input && jump }, footing)
+        rider.pose(walkingPose(me.phase, me.speed, me))
         rider.group.position.copy(me.position)
-        rider.group.rotation.set(0, -me.heading, 0)
+        rider.group.position.y += me.lift
+        rider.group.rotation.set(0, -me.heading, -me.bank, 'YXZ')
         meal.visible = false
-        prompt = counter ? `E  See the menu at ${counter.name}` : pump ? 'E  Fill petrol' : nearBike ? 'F  Get back on' : 'W S walk · A D turn · F near the bike to ride'
+        prompt = counter ? `E  See the menu at ${counter.name}` : pump ? 'E  Fill petrol' : nearBike ? 'F  Get back on   ·   Space  Jump' : arrived ? 'E  Next destination or hotel   ·   Shift  Run   ·   Space  Jump' : 'W S walk · A D turn · Shift run · Space jump · F near the bike to ride'
         if (use && counter) useUi.setState({ panel: 'food', panelStop: counter.id })
         else if (use && pump) useUi.setState({ panel: 'fuel', panelStop: pump.name })
+        else if (use && arrived) useUi.setState({ panel: 'arrived' })
         if (dismount && nearBike) useUi.setState({ mode: 'riding', panel: null })
         if (ui.panel === null && trip.meal) {
           // An order was placed: go and sit down.
           const stop = MAP.stops.find((x) => x.id === ui.panelStop)
           if (stop) {
             const seat = stopPoint(stop, stop.kind === 'stall' ? [-1.6, 0, -0.2] : SEAT)
-            me.position.copy(seat)
-            me.heading = stop.facing
+            me.place(seat.x, seat.y, seat.z, stop.facing)
             clock.current.eating = 0
             useUi.setState({ mode: 'eating' })
           }
@@ -301,7 +311,7 @@ export function Bike() {
     }
 
     myPose.splice(0, 13, pos.x, pos.y - RIDE_HEIGHT, pos.z, s.heading, s.lean, s.slope, s.speed, s.steer,
-      riding ? 0 : ui.mode === 'walking' ? 1 : 2, me.position.x, me.position.y, me.position.z, me.heading)
+      riding ? 0 : ui.mode === 'eating' ? 2 : me.grounded ? 1 : 3, me.position.x, me.position.y, me.position.z, me.heading)
     if (connected() && (c.send += dt) >= 1 / 15) {
       c.send = 0
       send('pose', myPose.map((v) => Math.round(v * 100) / 100))

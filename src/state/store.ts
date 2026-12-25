@@ -47,7 +47,8 @@ export const useUi = create(() => ({
   mode: 'riding' as 'riding' | 'walking' | 'eating',
   /** A hint such as "Press E to order" */
   prompt: '',
-  panel: null as null | 'food' | 'fuel',
+  /** 'arrived' offers what to do at the destination; 'hotel' is the night's sleep */
+  panel: null as null | 'food' | 'fuel' | 'arrived' | 'hotel',
   panelStop: '',
 }))
 
