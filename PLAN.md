@@ -11,7 +11,7 @@ Each phase ends with run and test instructions, then waits for approval.
 | 1 | Good handling, bike choice | Keyboard and gamepad riding | Built, awaiting your test |
 | 2 | Room codes, lobby, synced riders, chat, horn, missions, menu, minimap | 10 simulated riders in one room | Built, with six-digit codes and Wi-Fi play (`npm run play`). Emotes and shared map markers still to do |
 | 3 | Real terrain (first stretch: 2 km at Kagbeni, semi-realistic) | Measured and approved before extending; then Pokhara to Beni | Kagbeni built. Elsewhere is a generated open world with regional town styles, rivers and turn-by-turn directions |
-| 4 | Walking and breaks | Dismount, walk, chai, Thakali lunch, photos | Walking, restaurants, chiya stalls and overnight hotels built. Photos to do |
+| 4 | Walking and breaks | Dismount, walk, chai, Thakali lunch, photos | Walking, running, jumping, restaurants, chiya stalls, overnight hotels and the arrival choices of group rides built. Photos to do |
 | 5 | Damage, fuel, repair | Server-owned damage and fuel; friends help repair | Fuel, petrol pumps and budget built (kept per player, not yet server-owned). Damage from falls and repair at pumps built (also per player) |
 | 6 | Zones, climate, day/night | Zones blend; cited temperatures; synced time and weather | Day/night, synced clock and high-altitude snow built. Other weather and temperatures to do |
 | 7 | Garage polish | Sketchfab models installed and checked, handling tuned from play | Importer ready, needs a Sketchfab token |

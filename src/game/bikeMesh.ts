@@ -91,6 +91,8 @@ export interface BikeModel {
   steer: Group
   wheels: Group[]
   setSteer(angle: number): void
+  /** Slide the fork and swing the rear arm; metres of compression at each wheel */
+  setSuspension(fork: number, shock: number): void
   /** Hand grips in bike space for the current steering angle: left, right */
   grips: [Vector3, Vector3]
   pegs: [Vector3, Vector3]
@@ -126,10 +128,11 @@ export function buildBike(bike: BikeConfig): BikeModel {
   const axisZ = (y: number) => -half + (y - r) * Math.tan(rake)
   const head: V3 = [0, headY, axisZ(headY)]
   const front = new Builder()
+  const lower = new Builder() // slides on the fork with the wheel
   for (const x of [-0.105, 0.105]) {
-    front.rod([x, r, -half], [x, r + 0.34, axisZ(r + 0.34)], 0.036, MAT.alloy) // slider
-    front.rod([x, r + 0.3, axisZ(r + 0.3)], [x, headY + 0.1, axisZ(headY + 0.1)], 0.025, forkMat) // stanchion
-    front.box([x * 0.95, r + 0.1, axisZ(r + 0.1) + 0.06], [0.045, 0.1, 0.05], MAT.red) // caliper
+    lower.rod([x, r, -half], [x, r + 0.34, axisZ(r + 0.34)], 0.036, MAT.alloy) // slider
+    front.rod([x, r + 0.16, axisZ(r + 0.16)], [x, headY + 0.1, axisZ(headY + 0.1)], 0.025, forkMat) // stanchion
+    lower.box([x * 0.95, r + 0.1, axisZ(r + 0.1) + 0.06], [0.045, 0.1, 0.05], MAT.red) // caliper
     front.tube([[x * 0.9, bars - 0.02, head[2] + 0.02], [x * 1.1, headY - 0.2, axisZ(headY - 0.2) - 0.09], [x, r + 0.14, axisZ(r + 0.14) + 0.07]], 0.006, MAT.black) // brake hose
   }
   front.rod([-0.12, headY + 0.08, axisZ(headY + 0.08)], [0.12, headY + 0.08, axisZ(headY + 0.08)], 0.028, MAT.cast) // top yoke
@@ -182,7 +185,7 @@ export function buildBike(bike: BikeConfig): BikeModel {
       { p: [0, r * 2 + 0.06, -half - 0.36], w: 0.025, h: 0.012 }, { p: [0, r * 2 + 0.11, -half - 0.2], w: 0.07, h: 0.022 },
       { p: [0, r * 2 + 0.13, -half - 0.02], w: 0.095, h: 0.028 }, { p: [0, r * 2 + 0.09, -half + 0.17], w: 0.075, h: 0.02 },
     ], body)
-  } else front.shell(arch(-half, r + 0.04, -0.85, 0.95, tyre * 0.62), body)
+  } else lower.shell(arch(-half, r + 0.04, -0.85, 0.95, tyre * 0.62), body)
 
   // Screen and dash surround
   if (style === 'adventure') {
@@ -201,7 +204,9 @@ export function buildBike(bike: BikeConfig): BikeModel {
 
   const frontWheel = wheel(look, tyre, detail.rim ? std(detail.rim, 0.6, 0.35) : rim, detail.discs ?? (style === 'naked' || style === 'faired' ? 2 : 1))
   frontWheel.position.set(0, r - head[1], -half - head[2])
-  steer.add(frontWheel)
+  const slider = new Group()
+  slider.add(lower.build(head), frontWheel)
+  steer.add(slider)
 
   const local = (p: V3) => new Vector3(p[0] - head[0], p[1] - head[1], p[2] - head[2])
 
@@ -225,13 +230,12 @@ export function buildBike(bike: BikeConfig): BikeModel {
 
   // ---- rear wheel and frame ----
   const rearWheel = wheel(look, tyre * (style === 'dirt' ? 1.15 : 1.35), detail.rim ? std(detail.rim, 0.6, 0.35) : rim, 0)
-  rearWheel.position.set(0, r, half)
-  group.add(rearWheel)
-
   const b = frame
   const pivot: V3 = [0, 0.43, 0.16]
+  const swing = new Builder() // turns about the pivot with the wheel
+  rearWheel.position.set(0, r - pivot[1], half - pivot[2])
   for (const x of [-0.1, 0.1]) {
-    b.rod([x, pivot[1], pivot[2]], [x, r, half], 0.034, retro ? MAT.black : MAT.alloy, 0.022) // swingarm
+    swing.rod([x, pivot[1], pivot[2]], [x, r, half], 0.034, retro ? MAT.black : MAT.alloy, 0.022) // swingarm
     b.tube([[x * 0.5, headY, head[2] + 0.03], [x, seat - 0.12, -0.14], [x, pivot[1] + 0.1, pivot[2]]], 0.028, MAT.black)
     b.tube([[x * 0.5, headY - 0.1, head[2]], [x * 0.9, 0.38, -0.26], [x, 0.24, -0.06], [x, pivot[1] - 0.08, pivot[2]]], 0.024, MAT.black)
     b.tube([[x, seat - 0.14, -0.1], [x * 0.95, seat - 0.1, half - 0.25], [x * 0.5, seat - 0.06, half + 0.02]], 0.018, MAT.black) // subframe
@@ -270,8 +274,8 @@ export function buildBike(bike: BikeConfig): BikeModel {
   // Chain and sprockets (left side)
   const cx = -0.085
   b.cyl([cx, 0.39, 0.1], 0.045, 0.012, MAT.cast)
-  b.cyl([cx, r, half], 0.1, 0.01, MAT.alloy)
-  for (const dy of [-1, 1]) b.rod([cx, 0.39 + dy * 0.045, 0.1], [cx, r + dy * 0.1, half], 0.009, MAT.cast)
+  swing.cyl([cx, r, half], 0.1, 0.01, MAT.alloy)
+  for (const dy of [-1, 1]) swing.rod([cx, 0.39 + dy * 0.045, 0.1], [cx, r + dy * 0.1, half], 0.009, MAT.cast)
 
   // Exhaust
   if (!detail.exhaust) {
@@ -354,6 +358,10 @@ export function buildBike(bike: BikeConfig): BikeModel {
 
   detailFrame(b, group, bike, detail, { seat, bars, half, r, tankW, tankH, tankY, headZ: head[2], tailUp })
   group.add(b.build())
+  const arm = new Group()
+  arm.position.set(...pivot)
+  arm.add(swing.build(pivot), rearWheel)
+  group.add(arm)
   const sign = plate()
   sign.position.set(0, plateY, end + 0.095)
   sign.rotation.x = -0.2
@@ -368,6 +376,10 @@ export function buildBike(bike: BikeConfig): BikeModel {
     restGrips.forEach((g, i) => grips[i].copy(g).applyQuaternion(turn).add(steer.position))
   }
   setSteer(0)
+  const setSuspension = (fork: number, shock: number) => {
+    slider.position.copy(axis).multiplyScalar(fork)
+    arm.rotation.x = -Math.asin(shock / (half - pivot[2]))
+  }
 
   let mirrorMaterial: MeshBasicMaterial | null = null
   const setMirror = (texture: Texture | null) => {
@@ -377,7 +389,7 @@ export function buildBike(bike: BikeConfig): BikeModel {
 
   const hip = new Vector3(0, seat + 0.09, style === 'cruiser' ? 0.24 : 0.2)
   return {
-    group, steer, wheels: [frontWheel, rearWheel], setSteer, grips, hip, crouch: look.crouch, drawDash: dash.draw, setMirror,
+    group, steer, wheels: [frontWheel, rearWheel], setSteer, setSuspension, grips, hip, crouch: look.crouch, drawDash: dash.draw, setMirror,
     pegs: [new Vector3(-0.19, 0.4, 0.06), new Vector3(0.19, 0.4, 0.06)],
     meter: new Vector3(0, dashAt[1], dashAt[2]),
     eye: new Vector3(0, hip.y + 0.72, hip.z - Math.sin(look.crouch) * 0.52 - 0.02),

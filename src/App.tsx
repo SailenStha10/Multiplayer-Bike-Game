@@ -59,8 +59,9 @@ export function App() {
 
   return (
     <>
+      {/* With effects on, edges are smoothed in the effects pass, so the canvas need not do it again. */}
       {/* The menus cover the valley; drawing it slower there keeps the previews smooth. */}
-      <Canvas shadows dpr={Math.max(quality.sharp, Math.min(window.devicePixelRatio, quality.dpr)) * (quality.adaptive ? scale : 1)} camera={{ fov: 62, near: 0.4, far: 40000 }} gl={{ powerPreference: 'high-performance' }}>
+      <Canvas shadows dpr={Math.max(quality.sharp, Math.min(window.devicePixelRatio, quality.dpr)) * (quality.adaptive ? scale : 1)} camera={{ fov: 62, near: 0.4, far: 40000 }} gl={{ powerPreference: 'high-performance', antialias: !quality.effects }}>
         <Suspense fallback={null}>
           <DaySky quality={quality} />
           <Adaptive />

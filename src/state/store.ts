@@ -68,7 +68,8 @@ export const useUi = create(() => ({
   mode: 'riding' as 'riding' | 'walking' | 'eating' | 'pillion',
   /** A hint such as "Press E to order" */
   prompt: '',
-  panel: null as null | 'food' | 'fuel' | 'hotel' | 'phone' | 'jobs' | 'riders',
+  /** 'arrived' offers what to do at the destination; 'asleep' and 'dawn' are the night there */
+  panel: null as null | 'food' | 'fuel' | 'hotel' | 'phone' | 'jobs' | 'riders' | 'arrived' | 'asleep' | 'dawn',
   panelStop: '',
   /** The dark of a night passing */
   night: false,
@@ -77,7 +78,7 @@ export const useUi = create(() => ({
 }))
 
 /** Money, petrol and energy for the current ride. */
-export const useTrip = create(() => ({ money: 3000, fuel: 0.6, energy: 100, meal: '', spent: 0, km: 0, damage: 0 }))
+export const useTrip = create(() => ({ money: 3000, fuel: 0.6, energy: 100, meal: '', spent: 0, km: 0, damage: 0, /** Paid for tonight's bed, until morning */ room: 0 }))
 
 /** Live values for the dashboard. */
 export const useHud = create(() => ({
@@ -90,10 +91,10 @@ export const cycleCamera = () =>
   useSettings.setState((s) => ({ camera: CAMERAS[(CAMERAS.findIndex((c) => c.id === s.camera) + 1) % CAMERAS.length].id }))
 
 export const startRiding = () => {
-  useTrip.setState({ money: useSettings.getState().budget, fuel: START_FUEL, energy: 100, meal: '', spent: 0, km: 0, damage: 0 })
+  useTrip.setState({ money: useSettings.getState().budget, fuel: START_FUEL, energy: 100, meal: '', spent: 0, km: 0, damage: 0, room: 0 })
   // In a group the server keeps the time. The open map begins around your own home.
   const { from, home } = useSettings.getState()
   if (from.startsWith('d:')) useSettings.setState({ from: home })
   if (useUi.getState().solo) setClock(useSettings.getState().startTime)
-  useUi.setState((s) => ({ screen: 'ride', menu: false, bigMap: false, mode: 'riding', panel: null, prompt: '', spawn: s.spawn + 1 }))
+  useUi.setState((s) => ({ screen: 'ride', menu: false, bigMap: false, mode: 'riding', panel: null, prompt: '', night: false, crashed: false, spawn: s.spawn + 1 }))
 }

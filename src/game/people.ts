@@ -8,6 +8,8 @@ import { gltfLoader } from '../world/geometry'
 import { accessories, dress, tailor } from './outfits'
 import { bend, UP_Y, type Pose, type Rider } from './rider'
 
+const RIGHT_X = new Vector3(1, 0, 0)
+
 export const PASSERS = ['didi', 'bahini', 'dai', 'suman', 'tenzing', 'aasha', 'bikash']
 const IDS = ['aasha', 'bikash', 'dawa', 'sabina', 'suman', 'tenzing', 'didi', 'bahini', 'dai']
 const models = new Map<string, Object3D>()
@@ -96,11 +98,10 @@ export function buildPerson(who: Character): Rider {
     }
   })
   if (skull.isEmpty()) skull.set(new Vector3(-0.1, 0.03, -0.13), new Vector3(0.1, 0.23, 0.12))
-  const helmet = helmetFor(who, skull)
+  // Made when first worn: it is slow to build, and passers-by never need one.
+  let helmet: Object3D | null = null
   const headRest = headBone.getWorldQuaternion(new Quaternion()).invert()
   const turned = new Quaternion()
-  helmet.visible = false
-  group.add(helmet)
 
   const world = new Quaternion()
   const target = new Vector3(), root = new Vector3(), joint = new Vector3(), hint = new Vector3(), dir = new Vector3()
@@ -120,9 +121,8 @@ export function buildPerson(who: Character): Rider {
     const bone = get(name)
     worldQ.copy(world)
     if (turn) worldQ.multiply(q.setFromAxisAngle(UP_Y, turn))
+    if (tip) worldQ.multiply(q.setFromAxisAngle(RIGHT_X, -tip))
     // rest orientation was measured with the group unrotated
-    // Toes down (+) or heel first (-).
-    if (tip) worldQ.multiply(q.setFromAxisAngle(a.set(1, 0, 0), -tip))
     worldQ.multiply(restWorld.get(name)!)
     bone.parent!.getWorldQuaternion(parentQ).invert()
     bone.quaternion.copy(parentQ.multiply(worldQ))
@@ -139,7 +139,7 @@ export function buildPerson(who: Character): Rider {
       group.updateWorldMatrix(true, true)
       group.getWorldQuaternion(world)
       const now = performance.now() / 1000 + phase
-      const gripping = p.hands[0].z < -0.2 // hands held out to bars or a table
+      const gripping = !p.loose && p.hands[0].z < -0.2 // hands held out to bars or a table
 
       const pelvis = get('Pelvis')
       toWorld(target.copy(p.hip).setY(p.hip.y - 0.02), target)
@@ -197,7 +197,7 @@ export function buildPerson(who: Character): Rider {
       }
 
       for (const e of extras) {
-        e.object.visible = !firstPerson && !(helmet.visible && e.bone === 'Head')
+        e.object.visible = !firstPerson && !(helmet?.visible && e.bone === 'Head')
         get(e.bone).getWorldPosition(target)
         e.object.position.copy(group.worldToLocal(target))
         e.object.position.y += e.lift
@@ -205,7 +205,7 @@ export function buildPerson(who: Character): Rider {
         e.object.rotation.y = p.turn ?? 0
       }
 
-      if (helmet.visible) {
+      if (helmet?.visible) {
         get('Head').getWorldPosition(target)
         helmet.position.copy(group.worldToLocal(target))
         // Tip and turn exactly as the head does.
@@ -218,12 +218,19 @@ export function buildPerson(who: Character): Rider {
       hand.getWorldPosition(out)
       return true
     },
-    setHelmet(on) { helmet.visible = on },
+    setHelmet(on) {
+      if (on && !helmet) {
+        helmet = helmetFor(who, skull)
+        helmet.scale.setScalar(firstPerson ? 0 : 1)
+        group.add(helmet)
+      }
+      if (helmet) helmet.visible = on
+    },
     setFirstPerson(on) {
       if (on === firstPerson) return
       firstPerson = on
       for (const m of headMeshes) m.visible = !on
-      helmet.scale.setScalar(on ? 0 : 1)
+      helmet?.scale.setScalar(on ? 0 : 1)
     },
   }
 }

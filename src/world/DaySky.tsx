@@ -54,6 +54,8 @@ void main() {
 })
 
 const a = new Color(), b = new Color()
+const UP = new Vector3(0, 1, 0)
+const across = new Vector3(), along = new Vector3(), centre = new Vector3()
 
 export function DaySky({ quality }: { quality: Quality }) {
   const scene = useThree((s) => s.scene)
@@ -116,8 +118,14 @@ export function DaySky({ quality }: { quality: Quality }) {
 
     sun.current!.color.copy(u.glow.value)
     sun.current!.intensity = strength * 1.3
-    sun.current!.position.copy(focus).addScaledVector(direction, 120)
-    target.current!.position.copy(focus)
+    // Move the shadow map in whole texels, or shadow edges shimmer as the bike rides.
+    const texel = (2 * quality.shadowRange) / sun.current!.shadow.mapSize.x
+    across.crossVectors(UP, direction).normalize()
+    along.crossVectors(direction, across)
+    const u0 = focus.dot(across), v0 = focus.dot(along)
+    centre.copy(focus).addScaledVector(across, Math.round(u0 / texel) * texel - u0).addScaledVector(along, Math.round(v0 / texel) * texel - v0)
+    sun.current!.position.copy(centre).addScaledVector(direction, 120)
+    target.current!.position.copy(centre)
     ambient.current!.intensity = soft * 0.72
     ambient.current!.color.copy(u.horizon.value).lerp(a.set('#f4eee4'), 0.6 * (1 - night))
     fog.color.copy(u.horizon.value).multiplyScalar(0.95)

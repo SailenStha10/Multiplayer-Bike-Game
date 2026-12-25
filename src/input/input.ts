@@ -4,16 +4,17 @@ import { cycleLamp, gesture, indicate, toggleEngine } from '../state/controls'
 import { CAMERAS, cycleCamera, useSettings, useUi } from '../state/store'
 
 const held = new Set<string>()
-const requests = { reset: false, horn: false, dismount: false, use: false, up: false, down: false, seat: false }
+const requests = { reset: false, horn: false, dismount: false, use: false, jump: false, up: false, down: false, seat: false }
 let padButtons: boolean[] = []
 
 function act(code: string) {
   const ui = useUi.getState()
-  if (ui.screen !== 'ride') return
+  if (ui.screen !== 'ride' || ui.panel === 'asleep' || ui.panel === 'dawn') return
   if (code === 'Escape') useUi.setState(ui.panel ? { panel: null } : ui.bigMap ? { bigMap: false } : { menu: !ui.menu })
   if (ui.menu) return
   if (code === 'KeyF') requests.dismount = true
   if (code === 'KeyE') requests.use = true
+  if (code === 'Space') requests.jump = true
   if (code === 'KeyR') requests.reset = true
   if (code === 'KeyH') requests.horn = true
   if (code === 'KeyC') cycleCamera()
@@ -39,6 +40,8 @@ const typing = (e: Event) => e.target instanceof HTMLElement && /^(INPUT|TEXTARE
 
 window.addEventListener('keydown', (e) => {
   if (typing(e)) return
+  // The arrival card is worked with buttons, so leave it the keys that press them.
+  if (useUi.getState().panel === 'arrived' && (e.code === 'Space' || e.code === 'Enter')) return
   if (useUi.getState().screen === 'ride' && (e.code === 'Space' || e.code.startsWith('Arrow') || e.code === 'Enter')) e.preventDefault()
   held.add(e.code)
   if (!e.repeat) act(e.code)
@@ -66,6 +69,7 @@ export function pollGamepad(dt: number) {
   const pad = gamepad()
   const now = pad ? pad.buttons.map((b) => b.pressed) : []
   const pressed = (i: number) => now[i] && !padButtons[i]
+  if (pressed(0)) act('Space') // A: jump, on foot
   if (pressed(3)) act('KeyR') // Y
   if (pressed(2)) act('KeyC') // X
   if (pressed(9)) act('Escape') // Start

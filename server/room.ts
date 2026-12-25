@@ -9,13 +9,13 @@ import { applyAction, homeOf, inFront, morningAfter, newJourney, stepJourney, ty
 import { buildNepal, type National } from '../src/shared/nepal'
 import { applySeat, release, type SeatAction, type Spot } from '../src/shared/seats'
 import { score, topScores } from './boards'
-import { MISSIONS, startMission, stepMission, type MissionContext, type MissionProgress } from '../src/shared/missions'
+import { atDestination, MISSIONS, personAway, startMission, stepMission, type MissionContext, type MissionProgress } from '../src/shared/missions'
 import {
   cleanName, INVITE_REACH, PUBLIC_LIMIT, CODE_ALPHABET, CODE_LENGTH, DEFAULT_LIMIT, HOLD_SECONDS, MAX_LIMIT, MIN_LIMIT, MORNING, POSE_LENGTH,
   type Lobby, type MissionId, type PlayerInfo, type Pose,
 } from '../src/shared/protocol'
 
-interface Place { id: string; x: number; z: number }
+interface Place { id: string; name: string; x: number; z: number }
 const read = (file: string) => JSON.parse(readFileSync(new URL(`../public/world/${file}`, import.meta.url), 'utf8'))
 const KAGBENI: Place[] = read('kagbeni/manifest.json').places
 const NEPAL = buildNepal(read('nepal.json') as National)
@@ -68,6 +68,7 @@ export class RideRoom extends Room {
   private clockSet = { minutes: 8 * 60, at: Date.now() }
   private mission: MissionProgress = startMission('arrive')
   private started = false
+  private arrived = new Set<string>()
   private sleeping = new Set<string>()
   private journey: Journey | null = null
   private open = false
@@ -109,8 +110,11 @@ export class RideRoom extends Room {
       this.to = m.to
       this.places = journey ? tripPlaces(m.from, m.to) : KAGBENI
       this.mission = startMission(this.mission.id)
+      this.arrived.clear()
+      if (!this.journey) this.sleeping.clear()
       this.sendLobby()
       this.sendMission()
+      if (this.started && !this.journey) this.announce(`Next destination: ${this.placeName()}. Follow the yellow line.`)
     })
     this.onHost('mission', (m: { id: MissionId }) => {
       if (!MISSIONS.some((x) => x.id === m.id)) return
@@ -125,6 +129,8 @@ export class RideRoom extends Room {
     })
     this.onHost('start', () => {
       this.started = true
+      this.arrived.clear()
+      this.sleeping.clear()
       this.journey = isDistrict(this.from) ? newJourney() : null
       this.mission = startMission(this.mission.id)
       this.sendLobby()
@@ -147,6 +153,8 @@ export class RideRoom extends Room {
     // Any rider may set the plan from the group chat.
     this.onMessage('journey', (_client, action: JourneyAction) => {
       if (!this.journey || !action) return
+      // Nobody is ridden away from while they sleep.
+      if ((this.journey.stage === 'stay' || this.journey.stage === 'decide') && this.sleeping.size) return
       const next = applyAction(NEPAL, this.journey, action)
       if (next !== this.journey) this.moveOn(next)
     })
@@ -157,13 +165,18 @@ export class RideRoom extends Room {
     })
     // The night passes once every rider still here has checked in to a hotel.
     this.onMessage('sleep', (client, on: unknown) => {
+      const p = this.players.get(client.sessionId)
+      // On a ride without a journey the hotel is at the destination.
+      if (!p?.connected || (this.started && !this.journey && !this.arrived.has(p.id))) return
       // Strangers in the public world do not wait for one another.
       if (this.open) {
         if (on) client.send('morning')
         return
       }
-      if (on) this.sleeping.add(client.sessionId)
-      else this.sleeping.delete(client.sessionId)
+      if (on && !this.sleeping.has(p.id)) {
+        this.sleeping.add(p.id)
+        this.announce(`${p.name} has checked in for the night.`)
+      } else if (!on) this.sleeping.delete(p.id)
       this.settleNight()
     })
     this.onMessage('horn', (client) => this.broadcast('horn', client.sessionId, { except: client }))
@@ -252,9 +265,7 @@ export class RideRoom extends Room {
     p.connected = false
     p.voice = false
     p.pillion = p.borrowed = ''
-    release(this.players, client.sessionId)
-    this.poses.delete(client.sessionId)
-    this.sleeping.delete(client.sessionId)
+    this.forget(client.sessionId)
     this.passHost(client.sessionId)
     this.settleNight()
     // The slot is held; onLeave runs if the rider does not come back in time.
@@ -301,14 +312,30 @@ export class RideRoom extends Room {
     if (!this.players.has(id)) return
     this.passHost(id)
     this.players.delete(id)
-    this.poses.delete(id)
-    release(this.players, id)
+    this.forget(id)
     this.invites.delete(id)
     this.tidyGroups()
-    this.sleeping.delete(id)
     this.settleNight()
   }
 
+  private sendLobby() {
+    const lobby: Lobby = {
+      code: this.roomId, hostId: this.hostId, limit: this.limit, from: this.from, to: this.to,
+      mission: this.mission.id, clock: (this.clockSet.minutes + (Date.now() - this.clockSet.at) / 1000) % 1440, started: this.started, sleeping: [...this.sleeping], lan: LAN, players: [...this.players.values()],
+      journey: this.journey, arrived: [...this.arrived], open: this.open, dests: Object.fromEntries(this.dests),
+    }
+    this.broadcast('lobby', lobby)
+  }
+
+  /** Someone is no longer on the road. */
+  private forget(id: string) {
+    release(this.players, id)
+    this.poses.delete(id)
+    this.arrived.delete(id)
+    this.sleeping.delete(id)
+  }
+
+  /** Morning comes once every rider still here has checked in. */
   private settleNight() {
     const here = [...this.players.values()].filter((p) => p.connected)
     if (here.length && here.every((p) => this.sleeping.has(p.id))) {
@@ -336,12 +363,31 @@ export class RideRoom extends Room {
     for (const id of this.dests.keys()) if ((size.get(id) ?? 0) < 2) this.dests.delete(id)
   }
 
-  private sendLobby() {
-    const lobby: Lobby = {
-      code: this.roomId, hostId: this.hostId, limit: this.limit, from: this.from, to: this.to,
-      mission: this.mission.id, clock: (this.clockSet.minutes + (Date.now() - this.clockSet.at) / 1000) % 1440, started: this.started, sleeping: [...this.sleeping], lan: LAN, players: [...this.players.values()], journey: this.journey, open: this.open, dests: Object.fromEntries(this.dests),
+  private placeName() {
+    return this.places.find((p) => p.id === this.to)?.name ?? 'the destination'
+  }
+
+  /** News of the ride, shown among the chat. */
+  private announce(text: string) {
+    this.broadcast('chat', { name: 'Ride', text })
+  }
+
+  /** On rides without a journey: who has reached the destination, and who has since ridden off again. */
+  private checkArrivals() {
+    const { destination } = this.context()
+    let changed = false
+    for (const [id, pose] of this.poses) {
+      if (!this.arrived.has(id)) {
+        if (!atDestination(pose, destination)) continue
+        this.arrived.add(id)
+        this.announce(`${this.players.get(id)?.name} has reached ${this.placeName()}.`)
+        changed = true
+      } else if (!this.sleeping.has(id) && personAway(pose, destination) > 150) {
+        this.arrived.delete(id)
+        changed = true
+      }
     }
-    this.broadcast('lobby', lobby)
+    if (changed) this.sendLobby()
   }
 
   private sendMission() {
@@ -390,7 +436,7 @@ export class RideRoom extends Room {
     if (this.journey) {
       const next = stepJourney(this.journey, this.riderSpots())
       if (next !== this.journey) this.moveOn(next)
-    }
+    } else this.checkArrivals()
     const wasDone = this.mission.done
     stepMission(this.mission, this.poses, this.context(), dt)
     if (++this.ticks % 5 === 0 || this.mission.done !== wasDone) this.sendMission()

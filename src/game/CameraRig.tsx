@@ -1,53 +1,61 @@
-import { indoors } from '../state/live'
-import { fallen } from '../state/live'
 import { useFrame, useThree } from '@react-three/fiber'
 import { useRapier } from '@react-three/rapier'
 import { useRef, type RefObject } from 'react'
-import { Vector3, type Group, type PerspectiveCamera, Quaternion } from 'three'
-import type { BikeSim } from '../physics/bikeSim'
-import { orbit } from '../state/live'
+import { Vector3, type Group, type PerspectiveCamera } from 'three'
+import { fallen, indoors, orbit } from '../state/live'
 import { useSettings, useUi } from '../state/store'
 import type { Avatar } from './avatar'
-import type { OnFoot } from './Bike'
+import { RUN, type WalkSim } from '../physics/walkSim'
 
-interface Props { avatar: Avatar; sim: RefObject<BikeSim | null>; root: RefObject<Group | null>; tilt: RefObject<Group | null>; foot: RefObject<OnFoot> }
+/** The bike as drawn this frame. */
+export interface View { heading: number; lean: number; pitch: number; slope: number; speed: number; boosting: boolean }
+interface Props { avatar: Avatar; view: RefObject<View>; root: RefObject<Group | null>; tilt: RefObject<Group | null>; foot: RefObject<WalkSim> }
 
 /** Classic chase, far sight, the rider's own eyes and a free 360° view; third person on foot. */
-
-const turned = new Quaternion()
-
-export function CameraRig({ avatar, sim, root, tilt, foot }: Props) {
+export function useCameraRig({ avatar, view, root, tilt, foot }: Props) {
   const camera = useThree((s) => s.camera) as PerspectiveCamera
   const chosen = useSettings((s) => s.camera)
   // After a fall, watch from behind whatever view was picked.
   const crashed = useUi((s) => s.crashed)
   const mode = crashed ? 'classic' : chosen
   const { world, rapier } = useRapier()
-  const v = useRef({ pos: new Vector3(), want: new Vector3(), look: new Vector3() })
+  const v = useRef({ pos: new Vector3(), want: new Vector3(), look: new Vector3(), offset: new Vector3(), shift: new Vector3(), heading: 0, roll: 0, chasing: false, level: 0 })
 
-  useFrame((_, dt) => {
-    const s = sim.current?.state
-    if (!s || !root.current || !tilt.current) return
-    const { pos, want, look } = v.current
+  useFrame((_, rawDt) => {
+    const dt = Math.min(rawDt, 0.1)
+    const s = view.current
+    if (!root.current || !tilt.current) return
+    const { pos, want, look, offset } = v.current
+    // The camera's own heading and roll follow the bike's a moment later, like a rider's head.
+    const turn = Math.atan2(Math.sin(s.heading - v.current.heading), Math.cos(s.heading - v.current.heading))
+    v.current.heading += turn * (1 - Math.exp(-10 * dt))
+    v.current.roll += (s.lean * 0.38 - v.current.roll) * (1 - Math.exp(-9 * dt))
     root.current.getWorldPosition(pos)
     camera.up.set(0, 1, 0)
     // While someone is down, frame both them and the bike, from a little higher.
-    if (crashed) pos.set((pos.x + fallen.x) / 2, pos.y + 0.5, (pos.z + fallen.z) / 2)
+    if (crashed) want.set((fallen.x - pos.x) / 2, 0.5, (fallen.z - pos.z) / 2)
+    else want.set(0, 0, 0)
+    pos.add(v.current.shift.lerp(want, 1 - Math.exp(-5 * dt)))
     const state = useUi.getState().mode
-    // Follow the bike as it is drawn, between physics steps, or the view judders on fast screens.
-    root.current.getWorldQuaternion(turned)
-    const heading = -2 * Math.atan2(turned.y, turned.w)
     let near = 0.4
-    let fov = 62 + Math.min(18, Math.abs(s.speed) * 0.3) + (s.boostLeft > 0 ? 8 : 0)
+    let fov = 62 + Math.min(18, Math.abs(s.speed) * 0.3) + (s.boosting ? 8 : 0)
+
+    const chasing = state === 'riding' && mode !== 'pov' && mode !== 'orbit'
+    if (chasing && !v.current.chasing) offset.copy(camera.position).sub(pos).clampLength(0, 25)
+    v.current.chasing = chasing
 
     if (state !== 'riding') {
       const me = foot.current!
       const eating = state === 'eating'
       const a = me.heading + (eating ? 2.4 : 0) + orbit.yaw * (mode === 'orbit' ? 1 : 0)
-      const inside = indoors.kind === 'home'
+      const inside = indoors.kind === 'home', lobby = indoors.kind === 'hotel'
       const back = inside ? 1 : eating ? 2.6 : 3.4
-      want.set(me.position.x - Math.sin(a) * back, me.position.y + (inside ? 4.8 : eating ? 1.7 : 2.1), me.position.z + Math.cos(a) * back)
-      if (indoors.kind === 'hotel') {
+      // Follows a jump only partly, so that the person is seen to leave the ground.
+      const gap = me.position.y - v.current.level
+      v.current.level = Math.abs(gap) > 4 ? me.position.y : v.current.level + gap * (1 - Math.exp(-(me.grounded ? 8 : 2.5) * dt))
+      const { level } = v.current
+      want.set(me.position.x - Math.sin(a) * back, level + (inside ? 4.8 : eating ? 1.7 : 2.1), me.position.z + Math.cos(a) * back)
+      if (lobby) {
         // From the back of the lobby, facing the doors, drifting a little with the rider.
         const c = Math.cos(indoors.facing), sn = Math.sin(indoors.facing)
         const lx = (c * (me.position.x - indoors.x) + sn * (me.position.z - indoors.z)) * 0.5 - 3.2, lz = 7.15
@@ -55,33 +63,36 @@ export function CameraRig({ avatar, sim, root, tilt, foot }: Props) {
         if (camera.position.distanceTo(want) > 6) camera.position.copy(want)
         else camera.position.lerp(want, 1 - Math.exp(-4 * dt))
       } else camera.position.lerp(want, 1 - Math.exp(-5 * dt))
-      look.set(me.position.x, me.position.y + (inside ? 0.7 : eating ? 0.95 : 1.25), me.position.z)
-      fov = inside || indoors.kind === 'hotel' ? 68 : 55
+      look.set(me.position.x, level + (inside ? 0.7 : eating ? 0.95 : 1.25), me.position.z)
+      fov = inside || lobby ? 68 : 55 + (eating ? 0 : 6 * Math.min(1, Math.max(0, me.speed / RUN)))
     } else if (mode === 'pov') {
       camera.position.copy(tilt.current.localToWorld(want.copy(avatar.model.eye)))
       // Look down the road, tipped far enough that the instruments stay in view on crouched bikes.
       const { eye, meter } = avatar.model
       const down = Math.min(0.75, Math.max(0.39, Math.atan2(eye.y - meter.y, eye.z - meter.z) - 0.42))
       tilt.current.localToWorld(look.set(eye.x, eye.y - Math.tan(down) * 3, eye.z - 3))
-      const roll = s.lean * 0.55
-      camera.up.set(Math.cos(heading) * Math.sin(roll), Math.cos(roll), Math.sin(heading) * Math.sin(roll))
+      // Eyes stay mostly on the road while the bike dives and squats beneath them.
+      look.y -= Math.tan(s.pitch - s.slope) * 3 * 0.6
+      const { roll } = v.current
+      camera.up.set(Math.cos(s.heading) * Math.sin(roll), Math.cos(roll), Math.sin(s.heading) * Math.sin(roll))
       near = 0.12
       fov += 10
     } else if (mode === 'orbit') {
-      const a = heading + orbit.yaw
+      const a = s.heading + orbit.yaw
       const flat = Math.cos(orbit.pitch) * orbit.distance
       camera.position.set(pos.x - Math.sin(a) * flat, pos.y + 0.4 + Math.sin(orbit.pitch) * orbit.distance, pos.z + Math.cos(a) * flat)
       look.set(pos.x, pos.y + 0.3, pos.z)
     } else {
       const far = mode === 'far'
-      const fx = Math.sin(heading), fz = -Math.cos(heading)
-      const back = (far ? 17 : 4.4) + Math.abs(s.speed) * 0.035
-      want.set(pos.x - fx * back, pos.y + (far ? 7.5 : 1.4) - Math.sin(s.pitch) * back, pos.z - fz * back)
-      camera.position.lerp(want, 1 - Math.exp(-7 * dt))
-      // Never lag far behind, even at Hayabusa speeds.
-      const slack = far ? 6 : 2.5
-      if (camera.position.distanceTo(want) > slack) camera.position.sub(want).setLength(slack).add(want)
-      look.set(pos.x + fx * (far ? 12 : 4), pos.y + (far ? 0 : 0.45), pos.z + fz * (far ? 12 : 4))
+      const fx = Math.sin(s.heading), fz = -Math.cos(s.heading)
+      // Drops back with speed. Easing the offset, not the position, keeps the bike steady on
+      // screen however uneven the frame rate is.
+      const back = (far ? 17 : 4.4) + Math.abs(s.speed) * 0.035 + Math.min(far ? 6 : 2.5, Math.abs(s.speed) / 7)
+      want.set(-fx * back, (far ? 7.5 : 1.4) - Math.sin(s.slope) * back, -fz * back)
+      offset.lerp(want, 1 - Math.exp(-7 * dt))
+      camera.position.copy(pos).add(offset)
+      const ahead = far ? 12 : 4
+      look.set(pos.x + Math.sin(v.current.heading) * ahead, pos.y + (far ? 0 : 0.45), pos.z - Math.cos(v.current.heading) * ahead)
     }
     // Pull the camera in rather than let a wall come between it and the rider.
     if (mode !== 'pov' && state === 'riding') {
@@ -101,5 +112,4 @@ export function CameraRig({ avatar, sim, root, tilt, foot }: Props) {
       camera.updateProjectionMatrix()
     }
   })
-  return null
 }

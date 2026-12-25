@@ -1,14 +1,15 @@
 import { Phone } from './Phone'
-import { send, useNet } from '../net/client'
+import { useNet } from '../net/client'
 import { MORNING } from '../shared/protocol'
-import { ROOM_PRICE, wake } from '../state/night'
-import { useRef, useState } from 'react'
+import { checkIn, checkOut, ROOM_PRICE } from '../state/night'
+import { useState } from 'react'
 import { filled } from '../audio/dialogue'
 import { bikeById } from '../config/bikes'
 import { MENU, PETROL_PER_LITRE, REPAIR_PRICE } from '../config/economy'
 import { clockText, period, useClock } from '../state/clock'
 import { useSettings, useTrip, useUi } from '../state/store'
 import { MAP } from '../world/map'
+import { Arrived, Night } from './Arrival'
 
 /** Money, petrol and energy at a glance. */
 export function Wallet() {
@@ -41,7 +42,6 @@ function Hotel() {
   const money = useTrip((s) => s.money)
   const { lobby, myId } = useNet()
   const waiting = !solo && !!lobby?.sleeping.includes(myId)
-  const paid = useRef(ROOM_PRICE)
   const here = lobby?.players.filter((p) => p.connected).length ?? 1
   return (
     <>
@@ -49,18 +49,12 @@ function Hotel() {
       {waiting ? (
         <>
           <p>You have checked in. The night passes when everyone has: <b>{lobby!.sleeping.length} of {here}</b>.</p>
-          <button onClick={() => { send('sleep', false); useTrip.setState((s) => ({ money: s.money + paid.current, spent: s.spent - paid.current })) }}>Check out and get the money back</button>
+          <button onClick={checkOut}>Check out and get the money back</button>
         </>
       ) : (
         <>
           <p>A room for the night is <b>Rs {ROOM_PRICE.toLocaleString('en-US')}</b>. You wake at {clockText(MORNING)}, rested. You have Rs {money.toLocaleString('en-US')}.</p>
-          <button className="primary" onClick={() => {
-            // A rider short of money is put up on credit, so nobody is left out.
-            paid.current = Math.min(money, ROOM_PRICE)
-            useTrip.setState((s) => ({ money: s.money - paid.current, spent: s.spent + paid.current }))
-            if (solo) wake()
-            else send('sleep', true)
-          }}>Stay the night</button>
+          <button className="primary" onClick={checkIn}>Stay the night</button>
         </>
       )}
     </>
@@ -132,7 +126,9 @@ export function Panels() {
     <>
       {prompt && !panel && <div className="prompt">{prompt}</div>}
       <div className={night ? 'night on' : 'night'}><p>शुभ रात्री · Good night</p></div>
-      {panel && panel !== 'jobs' && panel !== 'riders' && (
+      {panel === 'arrived' && <Arrived />}
+      {(panel === 'asleep' || panel === 'dawn') && <Night />}
+      {(panel === 'food' || panel === 'fuel' || panel === 'hotel' || panel === 'phone') && (
         <div className="overlay clear">
           <div className={`card shop ${panel === 'phone' ? 'phone' : ''}`}>
             {panel === 'food' ? <Food /> : panel === 'fuel' ? <Fuel /> : panel === 'phone' ? <Phone /> : <Hotel />}

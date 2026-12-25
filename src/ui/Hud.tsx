@@ -9,6 +9,7 @@ import { Jobs } from './Jobs'
 import { Dashboard } from './Dashboard'
 import { JourneyHud, PhoneButton } from './JourneyHud'
 import { Riders } from './Riders'
+import { useArrival } from './Arrival'
 import { Menu } from './Menu'
 import { MiniMap } from './MiniMap'
 import { Speedo } from './Speedo'
@@ -38,7 +39,7 @@ function Chat() {
   const stop = () => { setText(''); useUi.setState({ chatting: false }) }
   return (
     <div className="chat">
-      {chat.filter((c) => chatting || Date.now() - c.at < 9000).map((c) => <p key={c.at + c.name}><b>{c.name}</b> {c.text}</p>)}
+      {chat.filter((c) => chatting || Date.now() - c.at < 9000).map((c) => <p key={c.at + c.name + c.text}><b>{c.name}</b> {c.text}</p>)}
       {chatting && (
         <input autoFocus value={text} maxLength={140} placeholder="Say something, then Enter" onChange={(e) => setText(e.target.value)} onBlur={stop}
           onKeyDown={(e) => {
@@ -53,6 +54,7 @@ function Chat() {
 export function Hud() {
   const { menu, solo, worldReady, panel } = useUi()
   const online = useNet((s) => s.online)
+  useArrival()
   const open = useSettings((s) => s.from.startsWith('d:'))
   // Jobs and switches belong to one ride.
   useEffect(() => () => { useActivity.setState({ now: null }); useControls.setState({ engine: true, lamp: 0, indicator: 0 }) }, [])

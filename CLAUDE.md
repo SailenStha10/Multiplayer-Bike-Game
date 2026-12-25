@@ -56,6 +56,7 @@ Vite, React, TypeScript, React Three Fiber, drei, Rapier, Zustand. Colyseus 0.18
 - The open world must stay deterministic: the server and every player build it from `public/world/nepal.json` alone. No `Math.random` in `src/shared/`.
 - Rivers, lakes and the border in `src/shared/geography.ts` are hand-placed approximations.
 - A full day passes in 24 minutes; the host sets the start time. Fuel use comes from each bike's `mileage`.
+- In a group ride the server decides who has arrived. At the destination a card offers riding on or a night in the hotel: on a journey any rider may choose once all are there and nobody is asleep; in the Kagbeni valley only the host sets the next place and friends suggest one. A night moves the whole room's clock to 6:30.
 - Nepal drives on the left. Temperatures (phase 6) use researched, cited monthly averages.
 
 ## Commands
@@ -74,7 +75,7 @@ Vite, React, TypeScript, React Three Fiber, drei, Rapier, Zustand. Colyseus 0.18
 ## Layout
 
 - `src/config/`: bikes, surfaces, graphics presets, districts
-- `src/physics/`: bike simulation, plain TypeScript
+- `src/physics/`: bike and walking simulation, plain TypeScript
 - `src/shared/`: protocol, missions, road network and open-world generation, used by browser and server
 - `src/world/`: map queries, chunk streaming, regional architecture, water, sky, materials
 - `src/audio/`, `src/game/`, `src/ui/`, `src/net/`, `src/input/`, `src/state/`

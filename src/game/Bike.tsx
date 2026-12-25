@@ -1,16 +1,18 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { CuboidCollider, RigidBody, useBeforePhysicsStep, useRapier, type RapierRigidBody } from '@react-three/rapier'
 import { useEffect, useMemo, useRef } from 'react'
-import { Group, PerspectiveCamera, RepeatWrapping, SpotLight, Vector3, WebGLRenderTarget } from 'three'
+import { Group, PerspectiveCamera, Quaternion, RepeatWrapping, SpotLight, Vector3, WebGLRenderTarget } from 'three'
 import { bikeById } from '../config/bikes'
 import { appearanceKey, characterById } from '../config/characters'
 import { FALL_DAMAGE, MENU, METRES_PER_KM, TIRING } from '../config/economy'
 import { pollGamepad, readRideInput, take } from '../input/input'
 import { connected, send, useNet } from '../net/client'
 import { BikeSim, RIDE_HEIGHT } from '../physics/bikeSim'
+import { WalkSim, type Footing } from '../physics/walkSim'
 import { startMission, stepMission, type MissionProgress } from '../shared/missions'
 import type { Stop } from '../shared/region'
-import { remotePoses, rideFrom, bump, debug, fallen, focus, indoors, myPose, nav, nearby } from '../state/live'
+import { remotePoses, rideFrom, bump, debug, distant, fallen, focus, indoors, myPose, nav, nearby } from '../state/live'
+import { atArrival } from '../state/arrival'
 import { clockText, gameMinutes } from '../state/clock'
 import { useHud, useMission, useSettings, useTrip, useUi } from '../state/store'
 import { afterwards, chat, order, talkAt } from '../audio/dialogue'
@@ -22,7 +24,7 @@ import { findRoute, MAP, placeById, roadside, spotOnRoute, surfaceAt } from '../
 import { stopPoint } from '../world/Stops'
 import { COUNTER, DOOR, PUMP, SEATS } from '../world/structures'
 import { buildAvatar } from './avatar'
-import { CameraRig } from './CameraRig'
+import { useCameraRig, type View } from './CameraRig'
 import { suspension } from './suspension'
 import { CRASH_IMPACT, CRASH_SECONDS, fall } from './crash'
 import { signals } from './signals'
@@ -33,7 +35,7 @@ import { record, useProgress, visit } from '../state/progress'
 import { decodeCustom } from '../config/custom'
 import { withGesture } from './gestures'
 import { gesturing, packFlags, useControls } from '../state/controls'
-import { gaitAmount, ridingPose, sittingPose, strideRate, walkingPose } from './rider'
+import { ridingPose, sittingPose, walkingPose } from './rider'
 
 /** Where this rider lines up: behind the start place, one bike length per slot. */
 function spawnPoint() {
@@ -57,11 +59,10 @@ function spawnPoint() {
   return { ...spotOnRoute(route, 4 + (slot % 10) * 3), house: undefined }
 }
 
-export interface OnFoot { position: Vector3; heading: number; phase: number; stride: number }
-
 function nearestStop(at: Vector3, kind: Stop['kind'][], local: [number, number, number], reach: number) {
   const point = new Vector3()
-  return MAP.stops.find((s) => kind.includes(s.kind) && stopPoint(s, local, point).distanceTo(at) < reach)
+  // Rule out the far ones cheaply first: there are hundreds, and this runs every frame.
+  return MAP.stops.find((s) => Math.abs(s.x - at.x) < 25 && Math.abs(s.z - at.z) < 25 && kind.includes(s.kind) && stopPoint(s, local, point).distanceTo(at) < reach)
 }
 
 export function Bike() {
@@ -82,18 +83,40 @@ export function Bike() {
   const spring = useMemo(() => suspension(avatar, bike), [avatar, bike])
   const flash = useMemo(() => signals(bike), [bike])
   const braking = useRef(false)
-  const turned = useRef(0)
+  const signalled = useRef(0)
   const meal = useRef<Meal | null>(null)
   const motor = useRef<Engine | null>(null)
   const throttle = useRef(0)
-  const heard = useRef({ loan: '', gear: 'N', step: 0, gulp: false, nearWater: 0, waterIn: 0, turn: 0, pace: 0 })
+  const heard = useRef({ loan: '', gear: 'N', step: 0, gulp: false, nearWater: 0, waterIn: 0 })
   const { world, rapier } = useRapier()
   const { gl, scene } = useThree()
   const body = useRef<RapierRigidBody>(null)
   const sim = useRef<BikeSim | null>(null)
   const root = useRef<Group>(null)
   const tilt = useRef<Group>(null)
-  const foot = useRef<OnFoot>({ position: new Vector3(), heading: 0, phase: 0, stride: 0 })
+  const walk = useMemo(() => new WalkSim(), [])
+  const foot = useRef(walk)
+  const footing = useMemo<Footing>(() => {
+    const ray = new rapier.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 })
+    return {
+      below(x, y, z) {
+        ray.origin = { x, y: y + 0.5, z }
+        ray.dir = { x: 0, y: -1, z: 0 }
+        const hit = world.castRay(ray, 9, true, undefined, undefined, undefined, body.current!)
+        return hit && y + 0.5 - hit.timeOfImpact
+      },
+      ahead(x, y, z, dx, dz, reach) {
+        ray.origin = { x, y, z }
+        ray.dir = { x: dx, y: 0, z: dz }
+        const hit = world.castRayAndGetNormal(ray, reach, true)
+        if (!hit) return null
+        const flat = Math.hypot(hit.normal.x, hit.normal.z)
+        // A slope gentle enough to walk up is not a wall; nor is something one is already inside.
+        if (flat < 0.75 || hit.timeOfImpact === 0) return null
+        return { distance: hit.timeOfImpact, nx: hit.normal.x / flat, nz: hit.normal.z / flat }
+      },
+    }
+  }, [world, rapier])
   const placed = useRef(-1)
   const lamp = useMemo(() => {
     const light = new SpotLight('#fff1cf', 0, 45, 0.55, 0.5, 1.2)
@@ -102,6 +125,10 @@ export function Bike() {
     return light
   }, [])
   const stopped = useRef(1)
+  // What is drawn: the simulation's 60 steps a second, smoothed to however fast the screen refreshes.
+  const view = useRef<View>({ heading: 0, lean: 0, pitch: 0, slope: 0, speed: 0, boosting: false })
+  const turned = useRef(new Quaternion())
+  const used = useRef({ km: 0, fuel: 0, energy: 0 })
   const motion = useRef({ speed: 0, brake: 0, drive: 0, rough: 0, lean: 0, pitch: 0 })
   const crash = useRef({ t: 0, side: 1 })
   const midway = useRef({ key: '', x: 0, z: 0 })
@@ -151,8 +178,7 @@ export function Bike() {
       if (s.house) {
         // Begin indoors, facing the door.
         const inside = inFront(s.house, 0.3, 0.9)
-        foot.current.position.set(inside.x, inside.y, inside.z)
-        foot.current.heading = s.house.facing
+        foot.current.place(inside.x, inside.y, inside.z, s.house.facing)
         scene.add(avatar.rider.group)
         useUi.setState({ mode: 'walking' })
       }
@@ -177,7 +203,8 @@ export function Bike() {
     const up = take('up'), down = take('down')
     input = { ...input, engine: useControls.getState().engine, manual: useSettings.getState().manual, shift: up ? 1 : down ? -1 : 0 }
     braking.current = input.brake > 0.05 || !!input.stop || input.rearBrake
-    if (useUi.getState().mode !== 'riding' || crash.current.t > 0) input = { throttle: 0, brake: 0, steer: 0, rearBrake: false, stop: true }
+    const { mode, panel } = useUi.getState()
+    if (mode !== 'riding' || crash.current.t > 0 || panel === 'arrived' || panel === 'asleep' || panel === 'dawn') input = { throttle: 0, brake: 0, steer: 0, rearBrake: false, stop: true }
     else if (useTrip.getState().fuel <= 0) {
       // Out of petrol: push it, slowly.
       input = { ...input, boost: false, throttle: sim.current.state.speed > 2 ? 0 : input.throttle * 0.25 }
@@ -220,7 +247,16 @@ export function Bike() {
     const speed = Math.abs(s.speed)
     const riding0 = () => useUi.getState().mode === 'riding'
 
-    tilt.current.rotation.set(s.pitch + s.stunt, 0, -s.lean, 'YXZ')
+    const drawn = view.current
+    const k = 1 - Math.exp(-28 * dt)
+    root.current!.getWorldQuaternion(turned.current)
+    drawn.heading = -2 * Math.atan2(turned.current.y, turned.current.w)
+    drawn.lean += (s.lean - drawn.lean) * k
+    drawn.pitch += (s.pitch - drawn.pitch) * k
+    drawn.slope += (s.slope - drawn.slope) * k
+    drawn.speed = s.speed
+    drawn.boosting = s.boostLeft > 0
+    tilt.current.rotation.set(drawn.pitch + s.stunt, 0, -drawn.lean, 'YXZ')
     // A wheelie turns about the back wheel, a stoppie about the front one.
     const pivot = (s.stunt > 0 ? 1 : -1) * (bike.wheelbase / 2)
     tilt.current.position.set(0, Math.sin(s.stunt) * pivot, (1 - Math.cos(s.stunt)) * pivot)
@@ -229,13 +265,13 @@ export function Bike() {
     flash.set({ lamp: switches.lamp, left: switches.indicator < 0, right: switches.indicator > 0, brake: braking.current && riding0() })
     // The indicator cancels itself once the turn is made.
     if (switches.indicator) {
-      turned.current += s.steer * switches.indicator * Math.min(speed, 12) * dt
-      if (turned.current > 3 && Math.abs(s.steer) < 0.15) { useControls.setState({ indicator: 0 }); turned.current = 0 }
-    } else turned.current = 0
+      signalled.current += s.steer * switches.indicator * Math.min(speed, 12) * dt
+      if (signalled.current > 3 && Math.abs(s.steer) < 0.15) { useControls.setState({ indicator: 0 }); signalled.current = 0 }
+    } else signalled.current = 0
     // The bars turn a lot at walking pace and only slightly at speed.
     model.setSteer(s.steer * (0.07 + 0.45 / (1 + speed * 0.35)))
     model.wheels.forEach((w) => (w.rotation.x -= (s.speed * dt) / 0.32))
-    spring(dt, s.speed, s.surface)
+    spring(dt, s.speed, s.surface, s)
     bump.jolt *= Math.exp(-7 * dt)
     tilt.current.position.y += Math.abs(Math.sin(performance.now() / 45)) * bump.jolt
     const trip = useTrip.getState()
@@ -250,7 +286,15 @@ export function Bike() {
       // Mileage in km per litre, worse when boosting or revving hard.
       const km = (speed * dt) / METRES_PER_KM
       const thirst = (s.boostLeft > 0 ? 1.8 : 1) * (s.rpm > 7500 ? 1.25 : 1)
-      useTrip.setState({ km: trip.km + km, fuel: Math.max(0, trip.fuel - (km * thirst) / bike.mileage / bike.fuel), energy: Math.max(0, trip.energy - (speed > 1 ? TIRING * dt : 0)) })
+      const u = used.current
+      u.km += km
+      u.fuel += (km * thirst) / bike.mileage / bike.fuel
+      u.energy += speed > 1 ? TIRING * dt : 0
+      // Handed over a few times a second: every change redraws the trip panel.
+      if (clock.current.frame % 10 === 0) {
+        useTrip.setState({ km: trip.km + u.km, fuel: Math.max(0, trip.fuel - u.fuel), energy: Math.max(0, trip.energy - u.energy) })
+        used.current = { km: 0, fuel: 0, energy: 0 }
+      }
     }
 
     // ---- sound ----
@@ -270,7 +314,8 @@ export function Bike() {
 
     // ---- getting off, walking, eating, refuelling ----
     const bikeGround = new Vector3(pos.x, pos.y - RIDE_HEIGHT, pos.z)
-    const use = take('use'), dismount = take('dismount')
+    const use = take('use'), dismount = take('dismount'), jump = take('jump')
+    const arrived = atArrival()
     let prompt = ''
     const seat = seatOptions(riding, speed, me.position)
     const swap = take('seat')
@@ -294,8 +339,7 @@ export function Bike() {
     if (driver && ui.mode !== 'pillion') { scene.add(rider.group); useUi.setState({ mode: 'pillion', panel: null }) }
     if (!myRow?.pillion && ui.mode === 'pillion') {
       // Off on the left side.
-      me.position.x -= Math.cos(me.heading) * 0.9
-      me.position.z -= Math.sin(me.heading) * 0.9
+      me.place(me.position.x - Math.cos(me.heading) * 0.9, me.position.y, me.position.z - Math.sin(me.heading) * 0.9, me.heading)
       useUi.setState({ mode: 'walking' })
     }
     if (ui.mode === 'pillion') {
@@ -329,7 +373,7 @@ export function Bike() {
       m.rough += ((s.surface === 'asphalt' || s.surface === 'snow' ? 0 : 1) - m.rough) * ease
       m.speed = speed
       m.lean = s.lean
-      m.pitch = s.pitch
+      m.pitch = s.slope
       const seated = withGesture(ridingPose(model, s.steer, stopped.current, m), gesturing())
       const c = crash.current
       if (c.t) c.t += Math.min(dt, 0.05)
@@ -345,7 +389,7 @@ export function Bike() {
         fallen.z = rider.group.position.z
         rider.pose(f.pose)
         // The bike lies over, away from where the rider landed.
-        tilt.current!.rotation.z = -s.lean + c.side * 1.3 * f.down
+        tilt.current!.rotation.z = -drawn.lean + c.side * 1.3 * f.down
       } else rider.pose(seated)
       rider.setFirstPerson(camera === 'pov' && !c.t)
       table.visible = false
@@ -358,13 +402,14 @@ export function Bike() {
         const person = nearby.walker
         if (pump) prompt = 'E  Petrol and repairs   ·   F  Get off'
         else if (food) prompt = `F  Get off and eat at ${food.name}`
+        else if (arrived) prompt = 'E  Next destination or hotel   ·   F  Get off'
         else if (inn) prompt = `F  Get off and stay at ${inn.name}`
         else prompt = trip.fuel <= 0 ? 'Out of petrol. Hold W to push to a pump.' : person ? 'E  Talk' : ''
         if (use && pump) { useUi.setState({ panel: 'fuel', panelStop: pump.name }); talkAt('petrol', female) }
+        else if (use && arrived) useUi.setState({ panel: 'arrived' })
         else if (use && person) { person.engage(); chat(person.female, female) }
         if (dismount) {
-          me.heading = s.heading
-          me.position.set(pos.x - Math.cos(s.heading) * 0.9, bikeGround.y, pos.z - Math.sin(s.heading) * 0.9)
+          me.place(pos.x - Math.cos(s.heading) * 0.9, bikeGround.y, pos.z - Math.sin(s.heading) * 0.9, s.heading)
           scene.add(rider.group)
           useUi.setState({ mode: 'walking' })
         }
@@ -378,40 +423,25 @@ export function Bike() {
       const inn = indoors.kind === 'hotel' ? MAP.stops.find((x) => x.id === indoors.id) : nearestStop(me.position, ['hotel'], DOOR, 4.5)
       if (ui.mode === 'walking') {
         const input = ui.panel || ui.menu || ui.chatting ? null : readRideInput()
-        const move = input ? input.throttle - input.brake : 0
-        // Turning and setting off ease in rather than snapping.
-        heard.current.turn += ((input?.steer ?? 0) * 2.6 - heard.current.turn) * Math.min(1, dt * 10)
-        me.heading += heard.current.turn * dt
-        heard.current.pace += (move * (input?.boost && move > 0 ? 4.2 : 1.5) - heard.current.pace) * Math.min(1, dt * 7)
-        const pace = Math.abs(heard.current.pace) < 0.05 ? 0 : heard.current.pace
-        if (pace) {
-          const fx = Math.sin(me.heading) * Math.sign(pace), fz = -Math.cos(me.heading) * Math.sign(pace)
-          const ahead = new rapier.Ray({ x: me.position.x, y: me.position.y + 0.9, z: me.position.z }, { x: fx, y: 0, z: fz })
-          if (!world.castRay(ahead, 0.4, true, undefined, undefined, undefined, body.current!)) {
-            me.position.x += Math.sin(me.heading) * pace * dt
-            me.position.z -= Math.cos(me.heading) * pace * dt
-          }
-        }
-        const down = new rapier.Ray({ x: me.position.x, y: me.position.y + 1.2, z: me.position.z }, { x: 0, y: -1, z: 0 })
-        const hit = world.castRay(down, 6, true, undefined, undefined, undefined, body.current!)
-        if (hit) me.position.y += (me.position.y + 1.2 - hit.timeOfImpact - me.position.y) * Math.min(1, dt * 12)
-        me.stride += (gaitAmount(Math.abs(pace)) - me.stride) * Math.min(1, dt * 12)
-        me.phase += pace * dt * strideRate(me.stride)
+        me.step(dt, { move: input ? input.throttle - input.brake : 0, turn: input?.steer ?? 0, run: !!input?.boost, jump: !!input && jump }, footing)
+        // A foot comes down at every half turn of the gait.
         const step = Math.floor(me.phase / Math.PI)
-        if (pace && step !== h.step) {
+        if (step !== h.step && me.grounded) {
           h.step = step
           const under = surfaceAt(me.position.x, me.position.z)
-          footstep(indoors.id ? 'wood' : under === 'snow' ? 'snow' : town || under === 'asphalt' ? 'paved' : 'dirt', Math.abs(pace) > 2.2)
+          footstep(indoors.id ? 'wood' : under === 'snow' ? 'snow' : town || under === 'asphalt' ? 'paved' : 'dirt', Math.abs(me.speed) > 2.4)
         }
-        rider.pose(withGesture(walkingPose(me.phase, me.stride), gesturing()))
+        rider.pose(withGesture(walkingPose(me.phase, me.speed, me), gesturing()))
         rider.group.position.copy(me.position)
-        rider.group.rotation.set(0, -me.heading, 0)
+        rider.group.position.y += me.lift
+        rider.group.rotation.set(0, -me.heading, -me.bank, 'YXZ')
         table.visible = false
         const person = counter || pump || inn ? null : nearby.walker
-        prompt = counter ? `E  Talk and order at ${counter.name}` : pump ? 'E  Petrol and repairs' : inn ? `E  Stay the night at ${inn.name}` : person ? 'E  Talk' : nearBike ? 'F  Get back on' : 'W S walk · A D turn · F near the bike to ride'
+        prompt = counter ? `E  Talk and order at ${counter.name}` : pump ? 'E  Petrol and repairs' : inn ? `E  Stay the night at ${inn.name}` : person ? 'E  Talk' : nearBike ? 'F  Get back on   ·   Space  Jump' : arrived ? 'E  Next destination or hotel   ·   Shift  Run   ·   Space  Jump' : 'W S walk · A D turn · Shift run · Space jump · F near the bike to ride'
         if (use && counter) { useUi.setState({ panel: 'food', panelStop: counter.id }); talkAt(counter.kind, female) }
         else if (use && pump) { useUi.setState({ panel: 'fuel', panelStop: pump.name }); talkAt('petrol', female) }
         else if (use && inn) useUi.setState({ panel: 'hotel', panelStop: inn.name })
+        else if (use && !person && arrived) useUi.setState({ panel: 'arrived' })
         else if (use && person) { person.engage(); chat(person.female, female) }
         if (dismount && nearBike) useUi.setState({ mode: 'riding', panel: null })
         if (ui.panel === null && trip.meal) {
@@ -423,8 +453,7 @@ export function Bike() {
             const slot = Math.max(0, lobby?.players.findIndex((p) => p.id === myId) ?? 0)
             const [sx, sz, turned] = SEATS[stop.kind === 'stall' ? 'stall' : 'restaurant'][slot % 10]
             const seat = stopPoint(stop, [sx, 0, sz])
-            me.position.copy(seat)
-            me.heading = stop.facing + turned * Math.PI
+            me.place(seat.x, seat.y, seat.z, stop.facing + turned * Math.PI)
             clock.current.eating = 0
             table.clear()
             meal.current = buildMeal(trip.meal === 'breakfast' ? 'selroti' : trip.meal)
@@ -467,8 +496,7 @@ export function Bike() {
         if (t >= 11 && dish && clock.current.eating - dt < 11) { useTrip.setState({ energy: Math.min(100, trip.energy + dish.energy) }); afterwards(female) }
         if (dismount && t > 1.5) {
           useTrip.setState({ meal: '' })
-          me.position.x -= Math.sin(me.heading) * 0.55
-          me.position.z += Math.cos(me.heading) * 0.55
+          me.place(me.position.x - Math.sin(me.heading) * 0.55, me.position.y, me.position.z + Math.cos(me.heading) * 0.55, me.heading)
           useUi.setState({ mode: 'walking' })
         }
       }
@@ -489,20 +517,26 @@ export function Bike() {
     const c = clock.current
     const mirrors = riding && camera === 'pov' && useSettings.getState().quality !== 'low'
     model.setMirror(mirrors ? rear.target.texture : null)
-    if (mirrors && c.frame % 2 === 0) {
+    if (mirrors && c.frame % 3 === 0) {
       const fx = Math.sin(s.heading), fz = -Math.cos(s.heading)
       rear.eye.position.set(pos.x - fx * 1.25, pos.y + 0.55, pos.z - fz * 1.25)
       rear.eye.lookAt(rear.look.set(pos.x - fx * 12, pos.y + 0.1, pos.z - fz * 12))
       const shadows = gl.shadowMap.autoUpdate
       gl.shadowMap.autoUpdate = false
+      // Positions are already worked out, and far-off detail is too small to see in a mirror.
+      scene.matrixWorldAutoUpdate = false
+      const hidden = [...distant].filter((o) => o.visible)
+      hidden.forEach((o) => (o.visible = false))
       gl.setRenderTarget(rear.target)
       gl.render(scene, rear.eye)
       gl.setRenderTarget(null)
       gl.shadowMap.autoUpdate = shadows
+      scene.matrixWorldAutoUpdate = true
+      hidden.forEach((o) => (o.visible = true))
     }
 
-    myPose.splice(0, 16, pos.x, pos.y - RIDE_HEIGHT, pos.z, s.heading, s.lean, s.pitch + s.stunt, s.speed, s.steer,
-      riding ? 0 : ui.mode === 'walking' ? 1 : ui.mode === 'pillion' ? 3 : 2, me.position.x, me.position.y, me.position.z, me.heading, crash.current.t * crash.current.side, packFlags(braking.current && riding), gesturing())
+    myPose.splice(0, 16, pos.x, pos.y - RIDE_HEIGHT, pos.z, s.heading, s.lean, s.slope + s.stunt, s.speed, s.steer,
+      riding ? 0 : ui.mode === 'pillion' ? 4 : ui.mode === 'eating' ? 2 : me.grounded ? 1 : 3, me.position.x, me.position.y, me.position.z, me.heading, crash.current.t * crash.current.side, packFlags(braking.current && riding), gesturing())
     if (connected() && (c.send += dt) >= 1 / 15) {
       c.send = 0
       send('pose', myPose.map((v) => Math.round(v * 100) / 100))
@@ -544,6 +578,9 @@ export function Bike() {
     }
   })
 
+  // After the bike has moved, so the camera never trails it by a frame.
+  useCameraRig({ avatar, view, root, tilt, foot })
+
   return (
     <>
       <RigidBody ref={body} colliders={false} position={start} canSleep={false}>
@@ -558,7 +595,6 @@ export function Bike() {
           </group>
         </group>
       </RigidBody>
-      <CameraRig avatar={avatar} sim={sim} root={root} tilt={tilt} foot={foot} />
     </>
   )
 }

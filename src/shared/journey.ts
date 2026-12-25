@@ -10,7 +10,7 @@ export type Stage =
   | 'plan'
   /** Riding to the meeting point, then on from checkpoint to checkpoint */
   | 'meet' | 'ride'
-  /** At the destination, waiting for everyone to sleep */
+  /** At the destination: sleep, or ride straight on */
   | 'stay'
   /** A new morning: go home or go further */
   | 'decide'
@@ -117,11 +117,12 @@ export function applyAction(world: Region, j: Journey, action: JourneyAction): J
   if (action.type === 'plan' && j.stage === 'plan' && known(action.meet) && known(action.dest) && action.meet !== action.dest) {
     return { ...newJourney(), stage: 'meet', meet: action.meet, dest: action.dest, stops: [waypoint(world, action.meet, 'meet'), ...leg(world, action.meet, action.dest)] }
   }
-  if (j.stage !== 'decide') return j
+  // At the destination the group may ride straight on; the way home waits for the morning.
+  if (j.stage !== 'decide' && j.stage !== 'stay') return j
   if (action.type === 'extend' && known(action.dest) && action.dest !== j.dest) {
     return { ...j, stage: 'ride', dest: action.dest, stops: leg(world, j.dest, action.dest), next: 0, arrived: [], returning: false }
   }
-  if (action.type === 'return') {
+  if (action.type === 'return' && j.stage === 'decide') {
     if (j.dest === j.meet) return { ...j, stage: 'home', arrived: [] }
     return { ...j, stage: 'ride', dest: j.meet, stops: leg(world, j.dest, j.meet), next: 0, arrived: [], returning: true }
   }

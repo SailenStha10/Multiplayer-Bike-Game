@@ -72,6 +72,28 @@ describe('bike handling', () => {
     expect(state.lean).toBeGreaterThan(0.2)
   })
 
+  it.each(BIKES.map((b) => [b.id]))('%s changes direction smoothly', (id) => {
+    const { run } = rig(id)
+    expect(run(9, { throttle: 1 }).speed).toBeGreaterThan(13)
+    run(2, { throttle: 0.6, steer: 1 })
+    let last = { ...run(DT / 2, { throttle: 0.3, steer: 1 }) }
+    let lastChange = 0, jolt = 0, roll = 0
+    for (let i = 0; i < 120; i++) {
+      const s = { ...run(DT / 2, { throttle: 0.3, steer: -1 }) }
+      const change = s.steer - last.steer
+      expect(change).toBeLessThanOrEqual(1e-9)
+      expect(s.steer).toBeGreaterThanOrEqual(-1)
+      jolt = Math.max(jolt, Math.abs(change - lastChange))
+      roll = Math.max(roll, Math.abs(s.lean - last.lean) / DT)
+      last = s
+      lastChange = change
+    }
+    expect(jolt).toBeLessThan(0.04)
+    // A brisk roll from side to side, not a flick: under about 180 degrees a second.
+    expect(roll).toBeLessThan(3.2)
+    expect(last.steer).toBeLessThan(-0.95)
+  })
+
   it('a road bike slows more on mud than an adventure bike', () => {
     const road = rig('hayabusa', 'mud').run(5, { throttle: 1 }).speed
     const adv = rig('himalayan450', 'mud').run(5, { throttle: 1 }).speed
@@ -141,6 +163,56 @@ describe('gears, ignition and stunts', () => {
     const { run } = rig('duke390')
     run(6, { throttle: 1 })
     expect(run(0.7, { brake: 1, stoppie: true }).stunt).toBeLessThan(-0.15)
+  })
+})
+
+describe('smooth braking and suspension', () => {
+  it('brakes build up, ease off before the stop and do not snap into reverse', () => {
+    const { run } = rig('xpulse200')
+    let last = run(5, { throttle: 1 }).speed
+    const slowing: number[] = []
+    while (last > 0.3) {
+      const { speed } = run(DT / 2, { brake: 1 })
+      slowing.push((last - speed) / DT)
+      last = speed
+    }
+    expect(slowing[0]).toBeLessThan(2)
+    expect(Math.max(...slowing)).toBeGreaterThan(7)
+    expect(slowing.length * DT).toBeLessThan(5)
+    for (let i = 1; i < slowing.length - 3; i++) expect(Math.abs(slowing[i] - slowing[i - 1])).toBeLessThan(1)
+    expect(Math.abs(run(0.3, { brake: 1 }).speed)).toBeLessThan(0.1)
+  })
+
+  it('dives on the brakes, squats under power and settles level', () => {
+    const { run } = rig('himalayan450')
+    expect(run(1, { throttle: 1 }).pitch).toBeGreaterThan(0.005)
+    run(3, { throttle: 1 })
+    const braking = { ...run(0.8, { brake: 1 }) }
+    expect(braking.pitch).toBeLessThan(-0.03)
+    expect(braking.fork).toBeGreaterThan(0.02)
+    expect(braking.shock).toBeLessThan(-0.02)
+    const parked = run(6, { stop: true })
+    expect(Math.abs(parked.pitch)).toBeLessThan(0.005)
+    expect(Math.abs(parked.fork)).toBeLessThan(0.01)
+  })
+
+  it.each([0.12, -0.12])('keeps its ride height on a hill of slope %s', (grade) => {
+    const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 })
+    const angle = Math.atan(grade)
+    // Riding toward -z, so a positive grade climbs.
+    world.createCollider(RAPIER.ColliderDesc.cuboid(50, 1, 3000).setRotation({ x: Math.sin(angle / 2), y: 0, z: 0, w: Math.cos(angle / 2) }).setTranslation(0, -1 / Math.cos(angle), 0))
+    const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(0, RIDE_HEIGHT, 0))
+    world.createCollider(RAPIER.ColliderDesc.cuboid(0.22, 0.25, 0.75).setFriction(0.2), body)
+    world.step()
+    const sim = new BikeSim(RAPIER, world, body, bikeById('duke390'), () => 'asphalt')
+    for (let i = 0; i < 60 * 8; i++) {
+      sim.step(DT, { ...idle, throttle: sim.state.speed < 18 ? 1 : 0.2 })
+      world.step()
+    }
+    const p = body.translation()
+    expect(sim.state.speed).toBeGreaterThan(12)
+    expect(Math.sign(sim.state.pitch)).toBe(Math.sign(grade))
+    expect(Math.abs(p.y - -p.z * grade - RIDE_HEIGHT)).toBeLessThan(0.05)
   })
 })
 

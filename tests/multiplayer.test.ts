@@ -87,6 +87,84 @@ describe('rooms', () => {
     await Promise.all(riders.slice(1, 9).map((r) => r.room.leave()))
   }, 30000)
 
+  it('greets arrivals in the valley, lets them stay the night and sends the group on from there', async () => {
+    const host = await create(4, 'Asha')
+    const friend = await join(host.room.roomId, 'Bikash')
+    let mornings = 0
+    friend.room.onMessage('morning', () => mornings++)
+    const { places } = (await import('../public/world/kagbeni/manifest.json')).default
+    const at = (id: string) => places.find((p) => p.id === id)!
+    const ride = (sim: Sim, id: string, speed = 0) => sim.room.send('pose', [at(id).x, 0, at(id).z, 0, 0, 0, speed, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+    host.room.send('route', { from: 'south', to: 'village' })
+    host.room.send('start')
+    await sleep(150)
+    ride(host, 'south'); ride(friend, 'south')
+    host.room.send('sleep', true) // ignored: not there yet
+    await sleep(250)
+    expect(host.lobby).toMatchObject({ arrived: [], sleeping: [], journey: null })
+
+    // On foot counts as well: the bike is left down the road.
+    host.room.send('pose', [0, 0, 500, 0, 0, 0, 0, 0, 1, at('village').x + 5, 0, at('village').z, 0, 0, 0, 0])
+    await sleep(250)
+    expect(friend.lobby!.arrived).toEqual([host.room.sessionId])
+    expect(friend.chat).toContain('Asha has reached Kagbeni village.')
+    ride(friend, 'village', 8)
+    await sleep(250)
+    expect(host.lobby!.arrived).toHaveLength(2)
+
+    // One goes to bed and waits, and may change their mind; once both have, it is morning.
+    host.room.send('sleep', true)
+    await sleep(250)
+    expect(friend.lobby!.sleeping).toEqual([host.room.sessionId])
+    expect(friend.chat).toContain('Asha has checked in for the night.')
+    host.room.send('sleep', false)
+    friend.room.send('sleep', true)
+    await sleep(250)
+    expect(host.lobby!.sleeping).toEqual([friend.room.sessionId])
+    expect(mornings).toBe(0)
+    host.room.send('sleep', true)
+    await sleep(250)
+    expect(mornings).toBe(1)
+    expect(host.lobby!.sleeping).toEqual([])
+    expect(Math.abs(host.lobby!.clock - 390)).toBeLessThan(3)
+
+    friend.room.send('route', { from: 'village', to: 'north' }) // ignored: not the host
+    await sleep(150)
+    expect(host.lobby!.to).toBe('village')
+    host.room.send('route', { from: 'village', to: 'north' })
+    await sleep(250)
+    expect(friend.lobby).toMatchObject({ from: 'village', to: 'north', arrived: [] })
+    expect(friend.chat.at(-1)).toMatch(/Lo Manthang road lookout/)
+    await friend.room.leave()
+    await host.room.leave()
+  }, 20000)
+
+  it('at the end of a journey the group may ride straight on, but not while someone sleeps', async () => {
+    const host = await create(3, 'Asha')
+    const friend = await join(host.room.roomId, 'Bikash')
+    host.room.send('start')
+    await sleep(200)
+    friend.room.send('journey', { type: 'plan', meet: 'd:kathmandu', dest: 'd:kaski' })
+    await sleep(400)
+    for (let i = 0; i < 12 && host.lobby!.journey!.stage !== 'stay'; i++) {
+      const { stops, next } = host.lobby!.journey!, s = stops[next]
+      for (const r of [host, friend]) r.room.send('pose', [s.x, s.y, s.z, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+      await sleep(250)
+    }
+    expect(host.lobby!.journey!.stage).toBe('stay')
+    host.room.send('sleep', true)
+    friend.room.send('journey', { type: 'extend', dest: 'd:mustang' })
+    await sleep(250)
+    expect(host.lobby!.journey!.stage).toBe('stay')
+    host.room.send('sleep', false)
+    await sleep(150)
+    friend.room.send('journey', { type: 'extend', dest: 'd:mustang' })
+    await sleep(400)
+    expect(host.lobby!.journey).toMatchObject({ stage: 'ride', dest: 'd:mustang', arrived: [] })
+    await friend.room.leave()
+    await host.room.leave()
+  }, 20000)
+
   it('uses six digits, and passes the night only when everyone has checked in', async () => {
     const host = watch(await client().create(ROOM, { name: 'Asha', limit: 3 }))
     expect(host.room.roomId).toMatch(/^\d{6}$/)
