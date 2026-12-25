@@ -8,7 +8,7 @@ import { CHARACTERS } from '../config/characters'
 import { QUALITY } from '../config/quality'
 import { Builder, std } from '../game/builder'
 import { buildRider, walkingPose } from '../game/rider'
-import { noise, type Building, type Nepal } from '../shared/nepal'
+import { noise, UNDER, type Building, type Nepal } from '../shared/nepal'
 import type { Stop } from '../shared/region'
 import { distant, focus } from '../state/live'
 import { useSettings, useUi } from '../state/store'
@@ -21,7 +21,7 @@ import { materials, planarUv } from './materials'
 import { DRIVABLE, quad, roadsideFor, SURFACES, type Block } from './roadside'
 import { FAR_PLANTS, PLANTS } from './plants'
 import { buildStop, SOLIDS } from './structures'
-import { water, waterTime } from './water'
+import { flowing, water, waterTime } from './water'
 import { instances } from './World'
 
 const SIZE = 128
@@ -121,16 +121,23 @@ function* ground(world: Nepal, cx: number, cz: number, cell: number): Generator<
     yield
   }
   const position: number[] = [], normal: number[] = [], color: number[] = [], tint: number[] = []
+  const slope = Float32Array.from(h)
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     if (!i) yield
     const x = cx * SIZE + i * cell, z = cz * SIZE + j * cell
     const k = (j + 1) * w + i + 1
-    const dx = h[k + 1] - h[k - 1], dz = h[k + w] - h[k - w]
+    const dx = slope[k + 1] - slope[k - 1], dz = slope[k + w] - slope[k - w]
     const l = Math.hypot(dx, 2 * cell, dz)
     const zone = world.zone(x, z)
     const paved = world.paved(x, z)
     const near = world.net.nearest(x, z, 1)
-    const wet = world.rivers.length && h[k] < (near?.y ?? h[k]) - 2.2
+    const water = world.shore(x, z)
+    const wet = water.d < 7
+    // Seen from afar in coarse steps, the land must still not rise through a road or hide a river.
+    if (cell > 4) {
+      if (near && near.dist < near.half + cell) h[k] -= 0.3
+      if (water.d < 2) h[k] = Math.min(h[k], water.y - 1)
+    }
     const farm = !paved && zone < 3 && noise(x / 45 + 9, z / 45) > 0.6 && (!near || near.dist > 12) ? 1 : 0
     position.push(x, h[k], z)
     normal.push(-dx / l, (2 * cell) / l, -dz / l)
@@ -173,6 +180,7 @@ function* scatterFor(world: Nepal, c: Contents, cx: number, cz: number, step: nu
     const bored = near && world.net.chains[near.chain].tunnel
     if (bored && near.i >= bored[0] - 3 && near.i < bored[1] + 3 && near.dist < near.half + 16) continue
     if (world.paved(x, z) && rand(z, x) > 0.06) continue
+    if (world.shore(x, z).d < 3) continue
     if (c.buildings.some((b) => Math.hypot(b.x - x, b.z - z) < 7) || c.stops.some((s) => Math.hypot(s.x - x, s.z - z) < 11)) continue
     const y = world.height(x, z)
     if (world.height(x + 3, z) < y - 2.5 || (near && y < near.y - 3)) continue
@@ -194,7 +202,7 @@ function* scatterFor(world: Nepal, c: Contents, cx: number, cz: number, step: nu
     const near = world.net.nearest(x, z, 1)
     if (near && near.dist < near.half + 1.9) continue
     const zone = world.zone(x, z)
-    if (zone === 4) continue
+    if (zone === 4 || world.shore(x, z).d < 1.5) continue
     const y = world.height(x, z)
     if (near && y < near.y - 3) continue
     out.grass.push([x, y, z, 0.7 + rand(z, x) * 0.8, rand(x, z) * 6.28])
@@ -263,13 +271,15 @@ export function OpenWorld() {
     holder.add(warm.current.specks)
     state.current = { contents: sortIntoChunks(open), chunks: new Map(), far, rock: null, job: null, queue: [], urgent: true }
     for (const lake of open.lakes) {
-      const ring: number[] = [], uv: number[] = []
+      const ring: number[] = [], uv: number[] = [], run: number[] = []
+      const far = lake.radius + UNDER, rim = 0.5 + (0.47 * far) / lake.radius
       for (let i = 0; i < 48; i++) {
         const a = (i / 48) * Math.PI * 2, b = ((i + 1) / 48) * Math.PI * 2
-        ring.push(lake.x, lake.y, lake.z, lake.x + Math.cos(b) * (lake.radius + 2), lake.y, lake.z + Math.sin(b) * (lake.radius + 2), lake.x + Math.cos(a) * (lake.radius + 2), lake.y, lake.z + Math.sin(a) * (lake.radius + 2))
-        uv.push(0.5, i, 0.99, i + 1, 0.99, i)
+        ring.push(lake.x, lake.y, lake.z, lake.x + Math.cos(b) * far, lake.y, lake.z + Math.sin(b) * far, lake.x + Math.cos(a) * far, lake.y, lake.z + Math.sin(a) * far)
+        uv.push(0.5, i, rim, i + 1, rim, i)
+        run.push(0, 0, -1, Math.cos(b) * far, Math.sin(b) * far, -1, Math.cos(a) * far, Math.sin(a) * far, -1)
       }
-      holder.add(new Mesh(geometry(ring, uv), water()))
+      holder.add(new Mesh(flowing(geometry(ring, uv), run), water()))
       // A few painted wooden boats, as on Phewa.
       const boats = new Builder()
       for (let i = 0; i < 9; i++) {
@@ -318,7 +328,7 @@ export function OpenWorld() {
       return mesh
     }
 
-    const land = yield* ground(open, chunk.cx, chunk.cz, level ? 16 : 4)
+    const land = yield* ground(open, chunk.cx, chunk.cz, level ? (c.rivers.length ? 8 : 16) : 4)
     add(land, mats.hills).userData.ground = true
     solids.push(land)
 
@@ -336,13 +346,17 @@ export function OpenWorld() {
     chunk.blocks = road.blocks
 
     // Water
-    const wet: number[] = [], uv: number[] = []
+    const wet: number[] = [], uv: number[] = [], run: number[] = []
     for (const [n, i] of c.rivers) {
-      const river = open.rivers[n], p = river.points, w = river.halfWidth + 2.5
+      const river = open.rivers[n], p = river.points, w = river.halfWidth + UNDER, side = (0.47 * w) / river.halfWidth
       quad(wet, p, i, -w, w, 0, 0)
-      uv.push(0, i * 8, 1, i * 8, 0, (i + 1) * 8, 1, i * 8, 1, (i + 1) * 8, 0, (i + 1) * 8)
+      uv.push(0.5 - side, i * 8, 0.5 + side, i * 8, 0.5 - side, (i + 1) * 8, 0.5 + side, i * 8, 0.5 + side, (i + 1) * 8, 0.5 - side, (i + 1) * 8)
+      // How steeply it falls at either end, for the white water.
+      const fall = (k: number) => { const a = p[Math.max(0, k - 1)], b = p[Math.min(p.length - 1, k + 1)]; return (a[1] - b[1]) / (Math.hypot(b[0] - a[0], b[2] - a[2]) || 1) }
+      const f = fall(i), g = fall(i + 1)
+      run.push(-w, i * 8, f, w, i * 8, f, -w, (i + 1) * 8, g, w, i * 8, f, w, (i + 1) * 8, g, -w, (i + 1) * 8, g)
     }
-    if (wet.length) add(geometry(wet, uv), water())
+    if (wet.length) add(flowing(geometry(wet, uv), run), water())
 
     // Buildings, stops, street lamps and bridges share three materials.
     const parts: Record<keyof typeof BAKED, BufferGeometry[]> = { solid: [], pane: [], glow: [] }

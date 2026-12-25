@@ -13,7 +13,7 @@ import { buildStreet, lightColour, type Colour, type Item } from '../shared/stre
 import { gameMinutes } from '../state/clock'
 import { bump, focus } from '../state/live'
 import { warn } from '../state/road'
-import { useHud, useTrip, useUi } from '../state/store'
+import { useHud, useUi } from '../state/store'
 import { MAP } from './map'
 import { buildVehicle, SIZE, type Vehicle } from './vehicles'
 
@@ -21,7 +21,7 @@ const VIEW = 170
 const LAMPS: Record<Colour, [number, string]> = { red: [3.55, '#ff2b1f'], yellow: [3.25, '#ffc21a'], green: [2.95, '#2cff6a'] }
 const ball = new SphereGeometry(0.11, 12, 8)
 const lit = Object.fromEntries(Object.entries(LAMPS).map(([k, [, c]]) => [k, new MeshBasicMaterial({ color: c, toneMapped: false })])) as Record<Colour, MeshBasicMaterial>
-const post = std('#2a2d31', 0.5, 0.5), white = std('#f2efe6', 0, 0.7), red = std('#c4231b', 0, 0.6), yellow = std('#e5b412', 0, 0.7)
+const post = std('#2a2d31', 0.5, 0.5), white = std('#f2efe6', 0, 0.7), red = std('#c4231b', 0, 0.6)
 
 const signs = new Map<string, MeshBasicMaterial>()
 function sign(text: string, ring: string) {
@@ -85,18 +85,6 @@ function make(item: Item): Shown {
   } else if (item.kind === 'warning') {
     b.rod([0, 0, 0], [0, 1.9, 0], 0.05, post)
     board(extra, 'WORKS', '#e5a012', 0, 2.1)
-  } else if (item.kind === 'breaker') {
-    for (let i = 0; i < 12; i++) b.box([-h + (i + 0.5) * (h / 6), 0.075, 0], [h / 6, 0.07, 0.7], i % 2 ? yellow : MAT.black)
-    b.rod([-h - 0.9, 0, 9], [-h - 0.9, 1.9, 9], 0.05, post)
-    const s = new Mesh(disc, sign('BUMP', '#e5a012'))
-    s.position.set(-h - 0.9, 2.1, 9.05)
-    extra.add(s)
-  } else if (item.kind === 'pothole') {
-    const hole = new Mesh(new CircleGeometry(0.55, 11), new MeshBasicMaterial({ color: '#17130f' }))
-    hole.rotation.x = -Math.PI / 2
-    hole.scale.y = 0.75
-    hole.position.y = 0.07
-    extra.add(hole)
   } else if (item.kind === 'works') {
     for (let i = -3; i <= 3; i++) {
       b.cyl([0.55, 0.3, i * 1.8], 0.13, 0.6, i % 2 ? white : red, [0, 0, 0])
@@ -177,7 +165,7 @@ export function Street() {
     r.group.visible = false
     return r
   }), [])
-  const state = useRef({ scan: 0, ahead: new Map<number, number>(), moo: 0 })
+  const state = useRef({ scan: 0, moo: 0 })
 
   const addBody = (x: number, y: number, z: number, heading: number, hx: number, hy: number, hz: number) => {
     const body = world.createRigidBody(rapier.RigidBodyDesc.kinematicPositionBased().setTranslation(x, y, z).setRotation({ x: 0, y: Math.sin(-heading / 2), z: 0, w: Math.cos(-heading / 2) }))
@@ -189,7 +177,6 @@ export function Street() {
     s.group.removeFromParent()
     if (s.body) world.removeRigidBody(s.body as ReturnType<typeof addBody>)
     shown.current.delete(id)
-    state.current.ahead.delete(id)
   }
   const clearJam = () => {
     for (const v of jam.current.vehicles) { v.group.removeFromParent(); world.removeRigidBody(v.body) }
@@ -273,22 +260,9 @@ export function Street() {
         }
       }
       if (!riding) continue
-      // Where the rider is from this thing: along the road, and to its right.
+      // Where the rider is from this thing.
       const dx = focus.x - it.x, dz = focus.z - it.z
-      const ahead = dx * Math.sin(it.heading) - dz * Math.cos(it.heading)
-      const right = dx * Math.cos(it.heading) + dz * Math.sin(it.heading)
       if (Math.abs(dx) > 40 || Math.abs(dz) > 40) continue
-      const before = s.ahead.get(it.id)
-      s.ahead.set(it.id, ahead)
-      if (it.kind === 'breaker' && before !== undefined && (before < 0) !== (ahead < 0) && Math.abs(right) < it.half) {
-        bump.jolt = Math.min(0.14, 0.02 + speed / 600)
-        if (speed > 35) { bump.keep = 0.55; useTrip.setState((t) => ({ damage: Math.min(1, t.damage + 0.03) })); warn('Speed breaker! Slow down for those.') }
-      }
-      if (it.kind === 'pothole' && before !== undefined && (before < 0) !== (ahead < 0) && Math.abs(right) < 0.7 && speed > 8) {
-        bump.jolt = 0.08
-        bump.keep = speed > 40 ? 0.8 : 0.92
-        if (speed > 40) useTrip.setState((t) => ({ damage: Math.min(1, t.damage + 0.02) }))
-      }
       if (it.kind === 'dog' && Math.hypot(dx, dz) < 7 && speed > 8) {
         // It trots out of the way.
         entry.group.position.x += (dx > 0 ? -1 : 1) * dt * 2.5

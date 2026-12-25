@@ -1,5 +1,6 @@
 // The active area: roads, places, stops and routing, for Kagbeni or open Nepal.
 import type { Surface } from '../config/surfaces'
+import type { Water } from '../physics/bikeSim'
 import { kagbeniRegion } from '../shared/kagbeni'
 import { buildNepal, SNOW_Y, type National, type Nepal } from '../shared/nepal'
 import { snowLine } from './snow'
@@ -34,16 +35,25 @@ export const placeById = (id: string): Place => MAP.places.find((p) => p.id === 
 
 export const nearestRoad = (x: number, z: number) => MAP.net.snap(x, z)
 
+/** Water here, if any: the height of its surface and the way it flows (0, 0 where it lies still). */
+export function waterAt(x: number, z: number): Water | null {
+  if (MAP.kind === 'open') {
+    const s = (MAP as Nepal).shore(x, z)
+    return s.d < 1.5 ? s : null
+  }
+  for (const river of MAP.rivers) for (let i = 0; i < river.points.length - 1; i++) {
+    const p = river.points[i], q = river.points[i + 1]
+    if (Math.hypot(p[0] - x, p[2] - z) > river.halfWidth) continue
+    const l = Math.hypot(q[0] - p[0], q[2] - p[2]) || 1
+    return { y: p[1] - 0.55, fx: (q[0] - p[0]) / l, fz: (q[2] - p[2]) / l }
+  }
+  return null
+}
+
 export function surfaceAt(x: number, z: number): Surface {
   const n = MAP.net.nearest(x, z, 1)
   if (n && n.dist <= n.half) return MAP.kind === 'open' && n.y > SNOW_Y ? 'snow' : n.gravel ? 'gravel' : 'asphalt'
-  for (const river of MAP.rivers) {
-    for (let i = 0; i < river.points.length; i += 1) {
-      const p = river.points[i]
-      if (Math.abs(p[0] - x) < river.halfWidth && Math.abs(p[2] - z) < river.halfWidth) return 'mud'
-    }
-  }
-  return 'grass'
+  return waterAt(x, z) ? 'mud' : 'grass'
 }
 
 /** The way from a position to a place. */

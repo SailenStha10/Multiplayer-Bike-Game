@@ -2,7 +2,7 @@ import RAPIER from '@dimforge/rapier3d-compat'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { BIKES, bikeById } from '../src/config/bikes'
 import type { Surface } from '../src/config/surfaces'
-import { BikeSim, RIDE_HEIGHT, type RideInput } from '../src/physics/bikeSim'
+import { BikeSim, RIDE_HEIGHT, type RideInput, type Water } from '../src/physics/bikeSim'
 import { ROAD, SPAWN, TERRAIN, surfaceAt } from './fixtures/track'
 
 beforeAll(() => RAPIER.init())
@@ -10,13 +10,13 @@ beforeAll(() => RAPIER.init())
 const DT = 1 / 60
 const idle: RideInput = { throttle: 0, brake: 0, steer: 0, rearBrake: false }
 
-function rig(id: string, surface: Surface = 'asphalt') {
+function rig(id: string, surface: Surface = 'asphalt', water: Water | null = null) {
   const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 })
   world.createCollider(RAPIER.ColliderDesc.cuboid(4000, 1, 4000).setTranslation(0, -1, 0))
   const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(0, RIDE_HEIGHT, 0))
   world.createCollider(RAPIER.ColliderDesc.cuboid(0.22, 0.25, 0.75).setFriction(0.2), body)
   world.step()
-  const sim = new BikeSim(RAPIER, world, body, bikeById(id), () => surface)
+  const sim = new BikeSim(RAPIER, world, body, bikeById(id), () => surface, () => water)
   const run = (seconds: number, input: Partial<RideInput>) => {
     for (let i = 0; i < seconds / DT; i++) {
       sim.step(DT, { ...idle, ...input })
@@ -36,6 +36,21 @@ const timeTo = (id: string, kmh: number) => {
 }
 
 describe('bike handling', () => {
+  it('ploughs slowly through deep water and is carried by the current', () => {
+    const wade = rig('himalayan450', 'mud', { y: 0.8, fx: 1, fz: 0 })
+    const v = wade.run(6, { throttle: 1 }).speed
+    expect(wade.sim.state.surface).toBe('water')
+    expect(v).toBeGreaterThan(1)
+    expect(v).toBeLessThan(6)
+    const still = rig('himalayan450', 'mud', { y: 0.8, fx: 1, fz: 0 }), x = still.body.translation().x
+    still.run(5, {})
+    expect(still.body.translation().x - x).toBeGreaterThan(0.8)
+    expect(still.body.translation().x - x).toBeLessThan(4)
+    // A splash through a puddle hardly matters.
+    const ford = rig('himalayan450', 'gravel', { y: 0.1, fx: 0, fz: 0 })
+    expect(ford.run(6, { throttle: 1 }).speed).toBeGreaterThan(8)
+  })
+
   it('rests at ride height without creeping', () => {
     const { run, body } = rig('himalayan450')
     expect(Math.abs(run(3, {}).speed)).toBeLessThan(0.05)

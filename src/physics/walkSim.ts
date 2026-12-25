@@ -15,6 +15,8 @@ export interface WalkInput {
 export interface Footing {
   /** Height of the ground under a point, looking down from knee height; null if there is none */
   below(x: number, y: number, z: number): number | null
+  /** Height of the water's surface at a point, if there is water */
+  water?(x: number, z: number): number | null
   /** The nearest wall from a point in a level direction, and which way it faces */
   ahead(x: number, y: number, z: number, dx: number, dz: number, reach: number): { distance: number; nx: number; nz: number } | null
 }
@@ -44,6 +46,8 @@ export class WalkSim {
   /** Upward, metres per second */
   rise = 0
   grounded = true
+  /** Metres of water stood in */
+  depth = 0
   /** 0..1 how far the knees are bent, before a jump and on landing */
   crouch = 0
   /** 0..1 fades the jumping pose in and out */
@@ -94,8 +98,11 @@ export class WalkSim {
     this.heading += this.turning * dt
     const fx = Math.sin(this.heading), fz = -Math.cos(this.heading)
 
+    this.depth = Math.max(0, (ground.water?.(p.x, p.z) ?? -Infinity) - p.y)
+    // Nobody runs with the water over their knees.
+    const wading = Math.min(1, this.depth / 1.1)
     if (this.grounded) {
-      const top = input.move > 0 ? (input.run ? RUN : WALK) : BACKWARD
+      const top = (input.move > 0 ? (input.run && this.depth < 0.45 ? RUN : WALK) : BACKWARD) * (1 - wading * 0.55)
       // Hard work uphill, a touch easier downhill, careful again where it is steep.
       const climb = this.grade * Math.sign(input.move)
       const effort = climb > 0 ? Math.max(0.25, 1 - climb * 1.1) : Math.max(0.5, Math.min(1.08, 1 - climb * 0.4) - Math.max(0, -climb - 0.4))
@@ -116,7 +123,7 @@ export class WalkSim {
     }
     if (this.windUp >= 0 && (this.windUp -= dt) < 0) {
       this.windUp = -1
-      this.rise = LEAP
+      this.rise = LEAP * (1 - wading * 0.75)
       this.grounded = false
     }
 
@@ -147,7 +154,7 @@ export class WalkSim {
       p.y += this.rise * dt - 0.5 * GRAVITY * dt * dt
       this.rise -= GRAVITY * dt
       if (floor !== null && this.rise <= 0 && p.y <= floor) {
-        const impact = -this.rise
+        const impact = -this.rise * (1 - wading * 0.8) // water breaks the fall
         p.y = floor
         this.rise = 0
         this.grounded = true

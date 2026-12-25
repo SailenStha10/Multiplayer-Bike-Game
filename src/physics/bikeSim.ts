@@ -60,6 +60,8 @@ export interface BikeState {
   stunt: number
   /** Went past the balance point and fell */
   tipped: boolean
+  /** Metres of water the wheels stand in */
+  depth: number
 }
 
 export const G = 9.81
@@ -108,13 +110,18 @@ export function driveForce(bike: BikeConfig, speed: number): number {
   return Math.min(fromTorque, fromPower, MAX_ACCEL * (bike.weight + RIDER_KG))
 }
 
+/** Water at a spot: the height of its surface and the way it flows. */
+export interface Water { y: number; fx: number; fz: number }
+/** A current this strong, m/s, carries off whatever stands chest-deep in it */
+const CURRENT = 0.55
+
 /**
  * Arcade-stable motorcycle model. The rigid body only yaws; lean and pitch are derived
  * values for the visuals. Two downward rays act as wheels and suspension.
  * Call step() once before every physics step.
  */
 export class BikeSim {
-  readonly state: BikeState = { speed: 0, lean: 0, pitch: 0, slope: 0, fork: 0, shock: 0, heading: 0, gear: 1, gearLabel: 'N', rpm: 1200, boostLeft: 0, boostWait: 0, grounded: false, surface: 'asphalt', steer: 0, impact: 0, stunt: 0, tipped: false }
+  readonly state: BikeState = { speed: 0, lean: 0, pitch: 0, slope: 0, fork: 0, shock: 0, heading: 0, gear: 1, gearLabel: 'N', rpm: 1200, boostLeft: 0, boostWait: 0, grounded: false, surface: 'asphalt', steer: 0, impact: 0, stunt: 0, tipped: false, depth: 0 }
   private selected = 1
   private lift = 0
   private steer = 0
@@ -124,6 +131,9 @@ export class BikeSim {
   private throttle = 0
   private pedal = 0
   private rearPedal = 0
+  /** How the current is carrying the bike, m/s */
+  private driftX = 0
+  private driftZ = 0
   /** Seconds the brake has been held at a standstill */
   private held = 0
 
@@ -133,6 +143,7 @@ export class BikeSim {
     private body: RigidBody,
     public bike: BikeConfig,
     private surfaceAt: (x: number, z: number) => Surface,
+    private waterAt: (x: number, z: number) => Water | null = () => null,
   ) {
     body.setEnabledRotations(false, true, false, true)
   }
@@ -146,7 +157,7 @@ export class BikeSim {
     this.throttle = this.pedal = this.rearPedal = this.held = 0
     Object.assign(this.state, { speed: 0, lean: 0, pitch: 0, slope: 0, fork: 0, shock: 0, heading, gear: 1, boostLeft: 0, impact: 0, stunt: 0, tipped: false })
     this.selected = 1
-    this.lift = 0
+    this.lift = this.driftX = this.driftZ = 0
   }
 
   step(dt: number, input: RideInput) {
@@ -166,7 +177,11 @@ export class BikeSim {
     const running = input.engine !== false
     if (input.manual && input.shift) this.selected = clamp(this.selected + Math.sign(input.shift), 0, bike.gears)
     else if (!input.manual) this.selected = this.gearFor(Math.abs(state.speed))
-    const surface = this.surfaceAt(pos.x, pos.z)
+    // How deep the wheels stand in water.
+    const water = this.waterAt(pos.x, pos.z)
+    const depth = (state.depth = water ? clamp(water.y - (pos.y - RIDE_HEIGHT), 0, 3) : 0)
+    const wading = Math.min(1, depth / 1.2)
+    const surface = depth > 0.04 ? 'water' : this.surfaceAt(pos.x, pos.z)
     const props = SURFACES[surface]
     const grip = lerp(props.grip, props.offroadGrip, bike.offroadGrip)
 
@@ -187,8 +202,9 @@ export class BikeSim {
     // Throttle opens gently so powerful bikes stay easy to ride.
     this.throttle += ((running ? input.throttle : 0) - this.throttle) * ease(input.throttle > this.throttle ? 5 : 14, dt)
 
-    let forward = vel.x * fx + vel.z * fz
-    let side = vel.x * -fz + vel.z * fx // positive = sliding right
+    const vx = vel.x - this.driftX, vz = vel.z - this.driftZ
+    let forward = vx * fx + vz * fz
+    let side = vx * -fz + vz * fx // positive = sliding right
     let vy = vel.y
     state.impact *= Math.exp(-6 * dt)
     this.turnBars(clamp(input.steer, -1, 1), Math.abs(forward), dt)
@@ -219,7 +235,7 @@ export class BikeSim {
       // Braking shuts the throttle, so the two never fight.
       // Feet down and brakes on, the throttle only revs the engine.
       const declutched = !!input.stop || (input.manual && this.selected === 0)
-      let drive = Math.min(driveForce(bike, Math.abs(forward)), grip * mass * G * 0.95) * this.throttle * (declutched || (input.brake > 0.05 && forward > 0.3) ? 0 : 1)
+      let drive = Math.min(driveForce(bike, Math.abs(forward)), grip * mass * G * 0.95) * (1 - wading * 0.35) * this.throttle * (declutched || (input.brake > 0.05 && forward > 0.3) ? 0 : 1)
       if (input.manual && this.selected > 0) {
         // Each gear runs out at its own speed, and a tall one is sluggish from low down.
         const top = this.shiftSpeed(this.selected) * 1.08, from = this.selected > 1 ? this.shiftSpeed(this.selected - 1) : 0
@@ -272,13 +288,24 @@ export class BikeSim {
       this.yawRate *= 1 - ease(1.5, dt)
     }
 
+    // Water is heavy: it drags harder the deeper and the faster, breaks a fall and carries things along.
+    if (depth > 0) {
+      const thick = Math.exp(-depth * 0.8 * (1 + Math.abs(forward) * 0.2) * dt)
+      forward *= thick
+      side *= thick
+      if (!grounded) vy *= Math.exp(-4 * depth * dt)
+    }
+    const carried = water ? CURRENT * clamp((depth - 0.35) / 0.8, 0, 1) : 0
+    this.driftX += ((water?.fx ?? 0) * carried - this.driftX) * ease(2, dt)
+    this.driftZ += ((water?.fz ?? 0) * carried - this.driftZ) * ease(2, dt)
+
     // Over a crest it keeps its lean rather than snapping upright.
     // The extra bite is not leaned for, which keeps the roll from side to side even and in bounds.
     const lean = Math.atan((forward * this.yawRate) / (G * bite))
     state.lean += (lean - state.lean) * ease(16, dt)
     this.suspend(front, rear, slope, push, dt)
 
-    body.setLinvel({ x: fx * forward - fz * side, y: vy, z: fz * forward + fx * side }, true)
+    body.setLinvel({ x: fx * forward - fz * side + this.driftX, y: vy, z: fz * forward + fx * side + this.driftZ }, true)
     body.setAngvel({ x: 0, y: -this.yawRate, z: 0 }, true)
 
     // Stunts. The throttle lifts the front and gravity brings it back; hold it at the balance

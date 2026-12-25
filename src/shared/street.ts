@@ -1,8 +1,8 @@
-// What stands on and beside the roads: lights, police posts, signs, breakers, potholes, road works
+// What stands on and beside the roads: lights, police posts, signs, road works
 // and strays. All of it follows from the map alone, so every rider finds the same things.
 import { noise, type Nepal } from './nepal'
 
-export type ItemKind = 'light' | 'police' | 'direction' | 'breaker' | 'pothole' | 'works' | 'warning' | 'cow' | 'dog'
+export type ItemKind = 'light' | 'police' | 'direction' | 'works' | 'warning' | 'cow' | 'dog'
 export interface Item {
   id: number
   kind: ItemKind
@@ -66,9 +66,7 @@ export function buildStreet(world: Nepal): Item[] {
     for (let i = 2; i < p.length - 2; i++) {
       const town = world.paved(p[i][0], p[i][2])
       if (chain.kind === 'highway') {
-        // A board and a speed breaker where the open road meets a town, for each direction.
         if (town !== world.paved(p[i - 1][0], p[i - 1][2])) {
-          const out = i + (town ? -5 : 5)
           // A green board before the town, saying which it is and how far.
           const ahead = town ? i - 25 : i + 25
           if (plain(ahead)) {
@@ -76,7 +74,6 @@ export function buildStreet(world: Nepal): Item[] {
             const s = at(town ? p : [...p].reverse(), town ? ahead : p.length - 1 - ahead, -chain.half - 1.8)
             add('direction', s.x, s.y, s.z, s.heading, chain.half, { text: place.name, value: 100 })
           }
-          if (plain(out)) { const s = at(p, out); add('breaker', s.x, s.y, s.z, s.heading, chain.half) }
         }
         police += 4
         works += 4
@@ -87,11 +84,6 @@ export function buildStreet(world: Nepal): Item[] {
           add('works', s.x, s.y, s.z, s.heading, chain.half)
           if (plain(i - 6)) { const w = at(p, i - 6, -chain.half - 1.3); add('warning', w.x, w.y, w.z, w.heading, chain.half) }
         }
-      }
-      // Broken tarmac away from town centres.
-      if (!town && chain.kind !== 'street' && i % 23 === 0 && plain(i) && hash(c, i) < 0.45) {
-        const s = at(p, i, (hash(i, c) - 0.5) * chain.half * 1.4)
-        add('pothole', s.x, s.y, s.z, s.heading, chain.half)
       }
       // Strays wander town streets and village roadsides.
       if (i % 17 === 8 && plain(i) && (town || noise(p[i][0] / 90, p[i][2] / 90) > 0.62) && hash(i + 3, c) < 0.22) {

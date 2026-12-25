@@ -2,7 +2,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { useRapier } from '@react-three/rapier'
 import { useRef, type RefObject } from 'react'
 import { Vector3, type Group, type PerspectiveCamera } from 'three'
-import { climbing, fallen, indoors, orbit } from '../state/live'
+import { climbing, fallen, indoors, orbit, lens } from '../state/live'
 import { useSettings, useUi } from '../state/store'
 import type { Avatar } from './avatar'
 import { RUN, type WalkSim } from '../physics/walkSim'
@@ -77,17 +77,19 @@ export function useCameraRig({ avatar, view, root, tilt, foot }: Props) {
       look.set(me.position.x, level + (inside ? 0.7 : eating ? 0.95 : moving ? 0.95 : 1.25), me.position.z)
       fov = inside || lobby ? 68 : 55 + (eating || moving ? 0 : 6 * Math.min(1, Math.max(0, me.speed / RUN)))
     } else if (mode === 'pov') {
-      camera.position.copy(tilt.current.localToWorld(want.copy(avatar.model.eye)))
-      // Look down the road, tipped far enough that the instruments stay in view on crouched bikes.
+      // An action camera on the helmet: a wide lens with the horizon high in the picture, and the
+      // hands, mirrors and instruments along the bottom of it.
       const { eye, meter } = avatar.model
-      const down = Math.min(0.75, Math.max(0.39, Math.atan2(eye.y - meter.y, eye.z - meter.z) - 0.42))
-      tilt.current.localToWorld(look.set(eye.x, eye.y - Math.tan(down) * 3, eye.z - 3))
+      const y = eye.y + 0.07, z = eye.z + 0.12
+      fov = 88 + Math.min(5, Math.abs(s.speed) * 0.1) + (s.boosting ? 5 : 0)
+      const down = Math.min(0.5, Math.max(0.25, Math.atan2(y - meter.y, z - meter.z) - Math.atan(0.34 * Math.tan((88 * Math.PI) / 360))))
+      camera.position.copy(tilt.current.localToWorld(want.set(eye.x, y, z)))
+      tilt.current.localToWorld(look.set(eye.x, y - Math.tan(down) * 3, z - 3))
       // Eyes stay mostly on the road while the bike dives and squats beneath them.
       look.y -= Math.tan(s.pitch - s.slope) * 3 * 0.6
-      const { roll } = v.current
+      const roll = v.current.roll * 1.6
       camera.up.set(Math.cos(s.heading) * Math.sin(roll), Math.cos(roll), Math.sin(s.heading) * Math.sin(roll))
-      near = 0.12
-      fov += 10
+      near = 0.36 // leaves out the rider's own chest and shoulders, right under the lens
     } else if (mode === 'orbit') {
       const a = s.heading + orbit.yaw
       const flat = Math.cos(orbit.pitch) * orbit.distance
@@ -123,7 +125,9 @@ export function useCameraRig({ avatar, view, root, tilt, foot }: Props) {
       if (slip.length() > 8) slip.set(0, 0, 0)
       v.current.state = state
     }
-    if (mode === 'pov' && state === 'riding') slip.set(0, 0, 0)
+    const worn = mode === 'pov' && state === 'riding'
+    if (worn) slip.set(0, 0, 0)
+    lens.bend += ((worn ? 1 : 0) - lens.bend) * (1 - Math.exp(-8 * dt))
     look.add(slip.multiplyScalar(Math.exp(-4 * dt)))
     last.copy(look)
     camera.lookAt(look)

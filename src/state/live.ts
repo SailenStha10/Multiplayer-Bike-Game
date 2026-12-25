@@ -17,14 +17,17 @@ export const debug: { gl?: import('three').WebGLRenderer; scene?: import('three'
 /** The house the rider is standing in, if any: its roof comes off and the camera looks in. */
 export const indoors = { id: '', kind: '' as '' | 'home' | 'hotel', x: 0, y: 0, z: 0, facing: 0 }
 
-/** What the road is doing to the bike: speed to keep after a knock (1 = untouched) and the jolt felt. */
-export const bump = { keep: 1, jolt: 0 }
+/** What the road is doing to the bike: speed to keep after a knock (1 = untouched). */
+export const bump = { keep: 1 }
 
 /** Set when the bike must jump somewhere: a borrowed bike, or the handlebar passed over. */
 export const rideFrom: { at: null | { x: number; y: number; z: number; heading: number } } = { at: null }
 
 /** Climbing on or off behind someone: watched from the side, like getting on one's own bike. */
 export const climbing = { on: false }
+
+/** How far the picture is bent like an action camera's, 0..1. */
+export const lens = { bend: 0 }
 
 /** Where the rider is during a fall, for the camera. */
 export const fallen = { x: 0, z: 0 }

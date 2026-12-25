@@ -18,9 +18,9 @@ import { useHud, useMission, useSettings, useTrip, useUi } from '../state/store'
 import { afterwards, chat, order, talkAt } from '../audio/dialogue'
 import { inFront, stepJourney } from '../shared/journey'
 import { myHome, setJourney, useJourney } from '../state/journey'
-import { ambience, engine, footstep, horn, munch, shift, sip, type Engine, crashSound } from '../audio/sound'
+import { ambience, engine, footstep, horn, munch, shift, sip, type Engine, crashSound, splash } from '../audio/sound'
 import { buildMeal, type Meal } from './food'
-import { findRoute, MAP, placeById, roadside, spotOnRoute, surfaceAt } from '../world/map'
+import { findRoute, MAP, placeById, roadside, spotOnRoute, surfaceAt, waterAt } from '../world/map'
 import { stopPoint } from '../world/Stops'
 import { COUNTER, DOOR, PUMP, SEATS } from '../world/structures'
 import { buildAvatar } from './avatar'
@@ -106,6 +106,7 @@ export function Bike() {
         const hit = world.castRay(ray, 9, true, undefined, undefined, undefined, body.current!)
         return hit && y + 0.5 - hit.timeOfImpact
       },
+      water: (x, z) => waterAt(x, z)?.y ?? null,
       ahead(x, y, z, dx, dz, reach) {
         ray.origin = { x, y, z }
         ray.dir = { x: dx, y: 0, z: dz }
@@ -155,11 +156,11 @@ export function Bike() {
 
   // Rear view for the mirrors.
   const rear = useMemo(() => {
-    const target = new WebGLRenderTarget(384, 208)
+    const target = new WebGLRenderTarget(640, 320, { samples: 2 })
     target.texture.wrapS = RepeatWrapping
     target.texture.repeat.x = -1
     target.texture.offset.x = 1
-    const eye = new PerspectiveCamera(42, 384 / 208, 0.2, 7000) // far enough to include the sky dome
+    const eye = new PerspectiveCamera(34, 2, 0.2, 7000) // far enough to include the sky dome
     return { target, eye, look: new Vector3() }
   }, [])
   useEffect(() => () => rear.target.dispose(), [rear])
@@ -183,7 +184,7 @@ export function Bike() {
 
   useBeforePhysicsStep(() => {
     if (!body.current) return
-    sim.current ??= new BikeSim(rapier, world, body.current, bike, surfaceAt)
+    sim.current ??= new BikeSim(rapier, world, body.current, bike, surfaceAt, waterAt)
     sim.current.bike = bike
     const p = body.current.translation()
     if (placed.current !== spawn) {
@@ -293,8 +294,6 @@ export function Bike() {
     model.setSteer(s.steer * (0.07 + 0.45 / (1 + speed * 0.35)))
     model.wheels.forEach((w) => (w.rotation.x -= (s.speed * dt) / 0.32))
     spring(dt, s.speed, s.surface, s, standing.current.load)
-    bump.jolt *= Math.exp(-7 * dt)
-    tilt.current.position.y += Math.abs(Math.sin(performance.now() / 45)) * bump.jolt
     const trip = useTrip.getState()
     model.drawDash({ kmh: speed * 3.6, gear: s.gearLabel, rpm: s.rpm, fuel: trip.fuel, km: trip.km, range: trip.fuel * bike.fuel * bike.mileage, clock: clockText(gameMinutes()), turn: nav.turn })
 
@@ -598,7 +597,8 @@ export function Bike() {
         if (step !== h.step && me.grounded) {
           h.step = step
           const under = surfaceAt(me.position.x, me.position.z)
-          footstep(indoors.id ? 'wood' : under === 'snow' ? 'snow' : town || under === 'asphalt' ? 'paved' : 'dirt', Math.abs(me.speed) > 2.4)
+          if (me.depth > 0.05) splash(Math.min(0.25, 0.05 + me.depth * 0.2))
+          else footstep(indoors.id ? 'wood' : under === 'snow' ? 'snow' : town || under === 'asphalt' ? 'paved' : 'dirt', Math.abs(me.speed) > 2.4)
         }
         rider.pose(withGesture(walkingPose(me.phase, me.speed, me), gesturing()))
         rider.group.position.copy(me.position)

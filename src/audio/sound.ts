@@ -184,6 +184,12 @@ export function horn(kind: 'bike' | 'car' | 'bus' | 'truck' = 'bike', volume = 1
 export const sip = () => knock(700, 0.25, 0.12)
 export const munch = () => { knock(1100, 0.08, 0.12); knock(800, 0.08, 0.1, 'bandpass', 0.16) }
 
+/** Something heavy meeting water. `k` 0..1 is how hard. */
+export const splash = (k: number) => {
+  knock(420, 0.35 + k * 0.4, 0.12 + k * 0.4, 'lowpass')
+  for (let i = 0; i < 4; i++) knock(900 + Math.random() * 1500, 0.12 + Math.random() * 0.2, (0.04 + k * 0.1) * Math.random(), 'bandpass', Math.random() * 0.3)
+}
+
 const clips = new Map<string, Promise<AudioBuffer>>()
 /** Play a recorded clip; resolves when it ends. */
 export async function playClip(url: string, volume: number): Promise<void> {

@@ -18,6 +18,12 @@ export const ZONES = ['Terai plains', 'Middle hills', 'High hills', 'Mountain va
 export const SCALE = 45
 /** Game metres of height per real metre of altitude. */
 export const RISE = 0.085
+/** The ground beside a road or a plot lies this far under it: enough to hide, not enough to fall into. */
+export const SUNK = 0.08
+/** The banks reach this far out from the water's edge */
+export const BANK = 14
+/** How far water is drawn under its banks, so that no edge of it ever shows */
+export const UNDER = 6
 /** Snow lies on the ground above this real altitude, metres. */
 export const SNOW_ALT = 3100
 export const SNOW_Y = SNOW_ALT * RISE
@@ -65,12 +71,15 @@ function relax(line: number[][], passes: number) {
 
 export interface TownSite { town: Town; x: number; y: number; z: number; node: number; angle: number; radius: number; style: Style; city: boolean }
 
+export interface Shore { d: number; y: number; fx: number; fz: number }
 export interface Nepal extends Region {
   kind: 'open'
   towns: TownSite[]
   buildingSites: Building[]
   lakes: { name: string; x: number; y: number; z: number; radius: number }[]
   height(x: number, z: number): number
+  /** Distance to the nearest water's edge (negative inside), its level, and which way it runs (0, 0 for a lake). */
+  shore(x: number, z: number): Shore
   zone(x: number, z: number): number
   /** Town streets and forecourts are paved. */
   paved(x: number, z: number): boolean
@@ -473,7 +482,10 @@ export function buildNepal(data: National): Nepal {
       const d = Math.hypot(x - t.x, z - t.z), min = t.radius + l.radius + 25
       if (d < min) { x = t.x + ((x - t.x) / (d || 1)) * min; z = t.z + ((z - t.z) / (d || 1)) * min }
     }
-    return { name: l.name, x, z, y: base(x, z) - 2.5, radius: l.radius }
+    // Lower than every road around it.
+    let y = base(x, z) - 2.5
+    for (const chain of net.chains) for (const p of chain.points) if (Math.hypot(p[0] - x, p[2] - z) < l.radius + 45) y = Math.min(y, p[1] - 2)
+    return { name: l.name, x, z, y, radius: l.radius }
   })
   const rivers: River[] = RIVERS.map((r) => {
     const line = relax(resample(r.line.map(([lat, lon]) => { const [x, z] = project(lat, lon); return [x, 0, z] }), 60), 3)
@@ -497,40 +509,54 @@ export function buildNepal(data: National): Nepal {
       }
       relax(fine, 3)
     }
+    // Below the land and well under every bridge, and never uphill.
     let surface = Infinity
     for (const p of fine) {
-      surface = Math.min(surface, base(p[0], p[2]) - 3.5)
+      const n = net.nearest(p[0], p[2], 2)
+      surface = Math.min(surface, base(p[0], p[2]) - 3.5, n && n.dist < n.half + r.half + 20 ? n.y - 2.8 : Infinity)
       p[1] = surface
     }
     return { name: r.name, halfWidth: r.half, points: fine as [number, number, number][] }
   })
-  const water = new Map<string, { x: number; y: number; z: number; half: number }[]>()
-  // Fill in between the points: where a river steps around a road they can be far apart.
-  for (const r of rivers) r.points.forEach((a, i) => {
-    const b = r.points[Math.min(r.points.length - 1, i + 1)]
-    const steps = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[2] - a[2]) / 4))
-    for (let j = 0; j < steps; j++) {
-      const x = a[0] + ((b[0] - a[0]) * j) / steps, z = a[2] + ((b[2] - a[2]) * j) / steps
-      const k = `${Math.floor(x / 64)},${Math.floor(z / 64)}`
-      if (!water.has(k)) water.set(k, [])
-      water.get(k)!.push({ x, y: a[1] + ((b[1] - a[1]) * j) / steps, z, half: r.halfWidth })
+  // Where rivers meet they meet at one level; and water comes down in rapids, not over ledges.
+  for (let pass = 0; pass < 4; pass++) {
+    for (const r of rivers) for (const o of rivers) {
+      if (o === r) continue
+      // The last stretch, where their banks already touch.
+      for (const q of r.points.slice(-24)) for (const p of o.points) {
+        if (Math.hypot(p[0] - q[0], p[2] - q[2]) < r.halfWidth + o.halfWidth + BANK) p[1] = q[1] = Math.min(p[1], q[1])
+      }
     }
-  })
-  /** Distance to the nearest water's edge (negative inside), and its level. */
-  const shore = (x: number, z: number) => {
-    let d = Infinity, y = 0
-    const gx = Math.floor(x / 64), gz = Math.floor(z / 64)
+    for (const r of rivers) {
+      const p = r.points
+      for (let i = 1; i < p.length; i++) p[i][1] = Math.min(p[i][1], p[i - 1][1])
+      for (let i = p.length - 2; i >= 0; i--) p[i][1] = Math.min(p[i][1], p[i + 1][1] + 0.09 * Math.hypot(p[i + 1][0] - p[i][0], p[i + 1][2] - p[i][2]))
+    }
+  }
+  const WET = 128
+  const water = new Map<string, { a: number[]; b: number[]; half: number }[]>()
+  for (const r of rivers) for (let i = 0; i < r.points.length - 1; i++) {
+    const a = r.points[i], b = r.points[i + 1]
+    const k = `${Math.floor((a[0] + b[0]) / 2 / WET)},${Math.floor((a[2] + b[2]) / 2 / WET)}`
+    if (!water.has(k)) water.set(k, [])
+    water.get(k)!.push({ a, b, half: r.halfWidth })
+  }
+  const shore = (x: number, z: number): Shore => {
+    const out = { d: Infinity, y: 0, fx: 0, fz: 0 }
+    const gx = Math.floor(x / WET), gz = Math.floor(z / WET)
     for (let i = gx - 1; i <= gx + 1; i++) for (let j = gz - 1; j <= gz + 1; j++) {
-      for (const p of water.get(`${i},${j}`) ?? []) {
-        const e = Math.hypot(p.x - x, p.z - z) - p.half
-        if (e < d) { d = e; y = p.y }
+      for (const { a, b, half } of water.get(`${i},${j}`) ?? []) {
+        const dx = b[0] - a[0], dz = b[2] - a[2], l = dx * dx + dz * dz || 1
+        const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[2]) * dz) / l))
+        const e = Math.hypot(x - a[0] - dx * t, z - a[2] - dz * t) - half
+        if (e < out.d) { out.d = e; out.y = a[1] + (b[1] - a[1]) * t; out.fx = dx / Math.sqrt(l); out.fz = dz / Math.sqrt(l) }
       }
     }
     for (const l of lakes) {
       const e = Math.hypot(l.x - x, l.z - z) - l.radius
-      if (e < d) { d = e; y = l.y }
+      if (e < out.d) { out.d = e; out.y = l.y; out.fx = out.fz = 0 }
     }
-    return { d, y }
+    return out
   }
 
   // Buildings, landmarks and roadside stops.
@@ -721,18 +747,26 @@ export function buildNepal(data: National): Nepal {
     const z0 = zone(x, z)
     // Ridges above the road and, in the hills, valleys falling away below it.
     const shape = z0 ? (noise(x / 150, z / 150) - 0.34) * 2.1 + noise(x / 37, z / 37) * 0.3 : 0.25 + noise(x / 110, z / 110) * 1.1
-    h += -0.4 + smooth((d - 13) / (z0 ? 80 : 120)) * RELIEF[z0] * shape + (noise(x / 9, z / 9) - 0.5) * 1.4 * smooth((d - 7) / 14)
+    h += -SUNK + smooth((d - 13) / (z0 ? 80 : 120)) * RELIEF[z0] * shape + (noise(x / 9, z / 9) - 0.5) * 1.4 * smooth((d - 7) / 14)
+    // Water lies in a valley of its own: high land is cut down to it and low land comes up to meet it.
+    const w = shore(x, z)
+    if (w.d < 90) h += (w.y + 0.5 + Math.max(0, w.d) * 0.12 - h) * (1 - smooth((w.d - 8) / 80)) * smooth((d - 7) / 30)
     for (const t of townAt.get(`${Math.floor(x / 256)},${Math.floor(z / 256)}`) ?? []) {
-      const w = 1 - smooth((Math.hypot(x - t.x, z - t.z) - t.radius - 15) / 90)
-      if (w > 0) h += (t.y - 0.4 - h) * w
+      const k = 1 - smooth((Math.hypot(x - t.x, z - t.z) - t.radius - 15) / 90)
+      if (k > 0) h += (t.y - SUNK - h) * k
     }
     for (const p of plots.get(`${Math.floor(x / 64)},${Math.floor(z / 64)}`) ?? []) {
       const gap = Math.hypot(x - p.x, z - p.z)
-      if (gap < p.r + 10) h += (p.y - 0.5 - h) * (1 - smooth((gap - p.r) / 10))
+      if (gap < p.r + 10) h += (p.y - SUNK - h) * (1 - smooth((gap - p.r) / 10))
     }
-    if (n && d < n.half + 3.5) h = Math.min(h, n.y - 0.4)
-    const w = shore(x, z)
-    if (w.d < 14) h = w.d < 0 ? Math.min(h, w.y - 1.6) : Math.min(h, w.y - 0.3 + (w.d / 14) ** 2 * Math.max(0.6, h - w.y))
+    // The verge follows the road, whatever is built on it.
+    if (n && d < n.half + 6) h += (n.y - SUNK - h) * (1 - smooth((d - n.half - 3) / 3))
+    if (d < 11) h = Math.min(h, net.lowest(x, z, 4.5) - SUNK)
+    if (w.d < BANK) {
+      // The bed, the waterline a step inside the bank, and the bank itself.
+      const up = (w.d - 1) / (BANK - 1)
+      h = up < 0 ? w.y - 0.8 * smooth((1 - w.d) / 5) : w.y + 0.25 * Math.min(1, (w.d - 1) / 2) * (1 - up) + up * up * Math.max(0, h - w.y)
+    }
     return h
   }
 
@@ -743,7 +777,7 @@ export function buildNepal(data: National): Nepal {
 
   return {
     styleAt: (x, z) => towns.find((t) => Math.abs(t.x - x) < t.radius && Math.abs(t.z - z) < t.radius)?.style,
-    kind: 'open', title: 'Nepal', net, rivers, lakes, buildings: [], places, stops, area, towns, buildingSites, height, zone,
+    kind: 'open', title: 'Nepal', net, rivers, lakes, buildings: [], places, stops, area, towns, buildingSites, height, shore, zone,
     altitude: (x, z) => (net.nearest(x, z, 2)?.y ?? base(x, z)) / RISE,
     paved: (x, z) => towns.some((t) => Math.abs(t.x - x) < t.radius && Math.abs(t.z - z) < t.radius),
   }

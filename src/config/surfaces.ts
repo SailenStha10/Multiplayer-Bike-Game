@@ -1,4 +1,4 @@
-export type Surface = 'asphalt' | 'gravel' | 'mud' | 'grass' | 'snow'
+export type Surface = 'asphalt' | 'gravel' | 'mud' | 'grass' | 'snow' | 'water'
 
 export interface SurfaceProps {
   label: string
@@ -15,5 +15,6 @@ export const SURFACES: Record<Surface, SurfaceProps> = {
   gravel: { label: 'Gravel', grip: 0.5, offroadGrip: 0.8, drag: 0.06 },
   mud: { label: 'Mud', grip: 0.3, offroadGrip: 0.62, drag: 0.13 },
   snow: { label: 'Snow', grip: 0.72, offroadGrip: 0.86, drag: 0.035 },
+  water: { label: 'Water', grip: 0.4, offroadGrip: 0.6, drag: 0.1 },
   grass: { label: 'Rough ground', grip: 0.45, offroadGrip: 0.72, drag: 0.09 },
 }
