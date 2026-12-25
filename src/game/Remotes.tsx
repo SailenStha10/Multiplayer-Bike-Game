@@ -1,9 +1,9 @@
-import { RIDE_HEIGHT } from '../physics/bikeSim'
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import { CanvasTexture, Sprite, SpriteMaterial, SRGBColorSpace, type Group } from 'three'
 import { bikeById } from '../config/bikes'
 import { useNet } from '../net/client'
+import { strideLength } from '../physics/walkSim'
 import type { PlayerInfo } from '../shared/protocol'
 import { myPose, remotePoses } from '../state/live'
 import { engine, footstep, type Engine } from '../audio/sound'
@@ -11,7 +11,7 @@ import { characterById } from '../config/characters'
 import { buildAvatar } from './avatar'
 import { suspension } from './suspension'
 import { fall } from './crash'
-import { gaitAmount, ridingPose, sittingPose, strideRate, walkingPose } from './rider'
+import { ridingPose, sittingPose, walkingPose } from './rider'
 
 export const RIDER_COLORS = ['#e4572e', '#17bebb', '#ffc914', '#76b041', '#a23b9a', '#2e86ab', '#f18f01', '#d1495b', '#66a182', '#8d6a9f']
 
@@ -40,7 +40,8 @@ function Remote({ player, color }: { player: PlayerInfo; color: string }) {
   const walker = useRef<Group>(null)
   const avatar = useMemo(() => buildAvatar(bikeById(player.bike), characterById(player.character)), [player.bike, player.character])
   const spring = useMemo(() => suspension(avatar, bikeById(player.bike)), [avatar, player.bike])
-  const gait = useRef({ phase: 0, x: 0, y: 0, z: 0, amount: 0, speed: 0 })
+  const gait = useRef({ phase: 0, x: 0, z: 0, at: 0, vx: 0, vz: 0, speed: 0, air: 0, on: false })
+  const pace = useRef(0)
   const tag = useMemo(() => {
     const canvas = document.createElement('canvas')
     canvas.width = 256
@@ -74,8 +75,8 @@ function Remote({ player, color }: { player: PlayerInfo; color: string }) {
     g.rotation.y += Math.atan2(Math.sin(-heading - g.rotation.y), Math.cos(-heading - g.rotation.y)) * k
     tilt.current!.rotation.set(pitch, 0, -lean, 'YXZ')
     // Their braking shows from the change in speed between updates.
-    const gained = (speed - gait.current.speed) / Math.max(dt, 1e-3)
-    gait.current.speed += (speed - gait.current.speed) * Math.min(1, dt * 8)
+    const gained = (speed - pace.current) / Math.max(dt, 1e-3)
+    pace.current += (speed - pace.current) * Math.min(1, dt * 8)
     const { model, rider } = avatar
     spring(Math.min(dt, 0.05), speed, 'asphalt')
     model.setSteer(steer * (0.07 + 0.45 / (1 + Math.abs(speed) * 0.35)))
@@ -96,29 +97,40 @@ function Remote({ player, color }: { player: PlayerInfo; color: string }) {
         const f = fall(Math.abs(crash), Math.sign(crash), seated)
         const cos = Math.cos(heading), sin = Math.sin(heading)
         if (rider.group.parent !== walker.current) walker.current!.add(rider.group)
-        rider.group.position.set(g.position.x + cos * f.x - sin * f.z, g.position.y - RIDE_HEIGHT, g.position.z + sin * f.x + cos * f.z)
+        rider.group.position.set(g.position.x + cos * f.x - sin * f.z, g.position.y, g.position.z + sin * f.x + cos * f.z)
         rider.group.rotation.set(0, -(heading + f.yaw), 0)
         rider.group.updateWorldMatrix(true, false)
         rider.pose(f.pose)
         tilt.current!.rotation.z = -lean + Math.sign(crash) * 1.3 * f.down
       } else rider.pose(seated)
+      gait.current.on = false
     } else {
       // On foot the figure stands apart from the parked bike.
       if (rider.group.parent !== walker.current) walker.current!.add(rider.group)
-      // Positions arrive a few times a second, so glide between them and step at that speed.
-      const w = gait.current
-      if (Math.hypot(px - w.x, pz - w.z) > 8) Object.assign(w, { x: px, y: py, z: pz })
-      const blend = 1 - Math.exp(-10 * dt)
-      const dx = (px - w.x) * blend, dz = (pz - w.z) * blend
-      w.x += dx; w.z += dz; w.y += (py - w.y) * blend
-      const walked = Math.hypot(dx, dz)
-      w.amount += (gaitAmount(Math.min(6, walked / Math.max(dt, 1e-3))) - w.amount) * Math.min(1, dt * 8)
-      const before = Math.floor(w.phase / Math.PI)
-      w.phase += walked * strideRate(w.amount)
-      if (w.amount > 0.3 && Math.floor(w.phase / Math.PI) !== before && Math.hypot(px - myPose[9], pz - myPose[11]) < 12) footstep('paved', w.amount > 1.4)
-      rider.pose(mode === 2 ? sittingPose(0) : walkingPose(w.phase, w.amount < 0.08 ? 0 : w.amount))
-      rider.group.position.set(w.x, w.y, w.z)
-      rider.group.rotation.set(0, -ph, 0)
+      const m = gait.current, at = rider.group.position
+      if (remote.at !== m.at) {
+        // Pace, from how far they came since the last update.
+        const gap = Math.max(0.03, (remote.at - m.at) / 1000)
+        const known = m.on && gap < 0.6 && Math.hypot(px - m.x, pz - m.z) < 5
+        m.vx = known ? (px - m.x) / gap : 0
+        m.vz = known ? (pz - m.z) / gap : 0
+        Object.assign(m, { x: px, z: pz, at: remote.at })
+      }
+      const late = Math.min(0.15, (performance.now() - remote.at) / 1000)
+      const goX = px + m.vx * late, goZ = pz + m.vz * late
+      const jumped = !m.on || Math.hypot(goX - at.x, goZ - at.z) > 5
+      const near = jumped ? 1 : 1 - Math.exp(-14 * dt)
+      m.on = true
+      at.set(at.x + (goX - at.x) * near, at.y + (py - at.y) * (jumped ? 1 : 1 - Math.exp(-22 * dt)), at.z + (goZ - at.z) * near)
+      const turn = Math.atan2(Math.sin(-ph - rider.group.rotation.y), Math.cos(-ph - rider.group.rotation.y))
+      rider.group.rotation.set(0, rider.group.rotation.y + turn * near, 0)
+      const going = m.vx * Math.sin(ph) - m.vz * Math.cos(ph)
+      m.speed += (going - m.speed) * (1 - Math.exp(-8 * dt))
+      m.air += ((mode === 3 ? 1 : 0) - m.air) * (1 - Math.exp(-14 * dt))
+      const before = Math.floor(m.phase / Math.PI)
+      if (mode !== 3) m.phase += ((m.speed * dt) / strideLength(m.speed)) * Math.PI * 2
+      if (Math.abs(m.speed) > 0.3 && Math.floor(m.phase / Math.PI) !== before && Math.hypot(px - myPose[9], pz - myPose[11]) < 12) footstep('paved', Math.abs(m.speed) > 2.4)
+      rider.pose(mode === 2 ? sittingPose(0) : walkingPose(m.phase, m.speed, { air: m.air }))
     }
 
     // The name follows the person, not the parked bike.

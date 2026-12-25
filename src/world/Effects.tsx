@@ -94,7 +94,11 @@ export function Effects({ quality }: { quality: Quality }) {
     const composer = new EffectComposer(gl, target)
     composer.addPass(new RenderPass(scene, camera))
     if (quality.occlusion) composer.addPass(new Occlusion(camera as PerspectiveCamera))
-    composer.addPass(new UnrealBloomPass(new Vector2(256, 256), quality.occlusion ? 0.2 : 0.1, 0.4, 1.6))
+    const bloom = new UnrealBloomPass(new Vector2(256, 256), quality.occlusion ? 0.2 : 0.1, 0.4, 1.6)
+    // Glow is soft anyway: work it out at half size.
+    const resize = bloom.setSize.bind(bloom)
+    bloom.setSize = (w, h) => resize(Math.ceil(w / 2), Math.ceil(h / 2))
+    composer.addPass(bloom)
     composer.addPass(new OutputPass())
     const grade = new ShaderPass(GRADE)
     if (quality.occlusion) {

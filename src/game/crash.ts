@@ -87,7 +87,7 @@ export function fall(t: number, side: number, riding: Pose): Fall {
   if (t < BACK) {
     const k = (t - STANDING) / (BACK - STANDING)
     const walked = smooth(k) * (THROWN - 0.55)
-    const step = walkingPose(walked * strideRate(1), Math.min(1, Math.sin(Math.PI * k) * 2.2))
+    const step = walkingPose(walked * strideRate(1.4), 1.4 * Math.min(1, Math.sin(Math.PI * k) * 2.2))
     return { pose: step, x: out - side * walked, z: 0.6 * (1 - smooth(k)), yaw: facing * smooth(k * 3), down }
   }
   const k = (t - BACK) / (CRASH_SECONDS - BACK)

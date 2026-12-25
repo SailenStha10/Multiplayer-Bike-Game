@@ -70,7 +70,7 @@ function end(error = '') {
   sessionStorage.removeItem(TOKEN)
   remotePoses.clear()
   useNet.setState({ lobby: null, myId: '', busy: false, error, online: true })
-  useUi.setState({ screen: 'home', solo: true, menu: false, bigMap: false, chatting: false })
+  useUi.setState({ screen: 'home', solo: true, menu: false, bigMap: false, chatting: false, panel: null })
 }
 
 async function connect(join: () => Promise<Room>) {

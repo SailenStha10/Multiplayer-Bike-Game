@@ -42,6 +42,8 @@ describe('journeys', () => {
   it('extends the journey from the destination', () => {
     let j = applyAction(world, newJourney(), { type: 'plan', meet: 'd:kathmandu', dest: 'd:kaski' })
     while (j.stage === 'meet' || j.stage === 'ride') j = stepJourney(j, new Map([['a', at(j)]]))
+    // Straight on without a night there, or after one.
+    expect(applyAction(world, j, { type: 'extend', dest: 'd:mustang' })).toMatchObject({ stage: 'ride', dest: 'd:mustang' })
     j = applyAction(world, morningAfter(j), { type: 'extend', dest: 'd:mustang' })
     expect([j.stage, j.dest, j.next, j.stops[j.stops.length - 1].place]).toEqual(['ride', 'd:mustang', 0, 'd:mustang'])
   })

@@ -40,11 +40,14 @@ export interface Lobby {
   players: PlayerInfo[]
   /** Open Nepal rides only */
   journey: Journey | null
+  /** Who is at the destination now, on rides without a journey */
+  arrived: string[]
 }
 
 /**
- * Bike: x, y, z, heading, lean, pitch, speed, steer. Rider: mode (0 riding, 1 walking, 2 seated),
- * then where they are on foot: x, y, z, heading, then seconds into a fall (negative if thrown left).
+ * Bike: x, y, z, heading, lean, pitch, speed, steer. Rider: mode (0 riding, 1 walking, 2 seated,
+ * 3 jumping), then where they are on foot: x, y, z, heading, then seconds into a fall (negative if
+ * thrown left).
  */
 export type Pose = [number, number, number, number, number, number, number, number, number, number, number, number, number, number]
 export const POSE_LENGTH = 14

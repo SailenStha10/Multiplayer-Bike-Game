@@ -4,6 +4,7 @@ import { MISSIONS } from '../shared/missions'
 import { useMission, useSettings, useUi } from '../state/store'
 import { JourneyHud, PhoneButton } from './JourneyHud'
 import { Riders } from './Riders'
+import { useArrival } from './Arrival'
 import { Menu } from './Menu'
 import { MiniMap } from './MiniMap'
 import { Speedo } from './Speedo'
@@ -33,7 +34,7 @@ function Chat() {
   const stop = () => { setText(''); useUi.setState({ chatting: false }) }
   return (
     <div className="chat">
-      {chat.filter((c) => chatting || Date.now() - c.at < 9000).map((c) => <p key={c.at + c.name}><b>{c.name}</b> {c.text}</p>)}
+      {chat.filter((c) => chatting || Date.now() - c.at < 9000).map((c) => <p key={c.at + c.name + c.text}><b>{c.name}</b> {c.text}</p>)}
       {chatting && (
         <input autoFocus value={text} maxLength={140} placeholder="Say something, then Enter" onChange={(e) => setText(e.target.value)} onBlur={stop}
           onKeyDown={(e) => {
@@ -48,6 +49,7 @@ function Chat() {
 export function Hud() {
   const { menu, solo, worldReady } = useUi()
   const online = useNet((s) => s.online)
+  useArrival()
   const open = useSettings((s) => s.from.startsWith('d:'))
   return (
     <>

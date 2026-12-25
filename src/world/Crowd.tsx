@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { Group, Raycaster, Vector3, type Object3D } from 'three'
 import { characterById } from '../config/characters'
 import { PASSERS } from '../game/people'
-import { buildRider, gaitAmount, strideRate, walkingPose, type Rider } from '../game/rider'
+import { buildRider, strideRate, walkingPose, type Rider } from '../game/rider'
 import type { Nepal } from '../shared/nepal'
 import { focus, nearby } from '../state/live'
 import { useHud } from '../state/store'
@@ -30,6 +30,12 @@ export function Crowd() {
     return () => { holder.clear() }
   }, [walkers])
 
+  const search = useRef({ wait: 0, frame: 0 })
+  const lanes = useMemo(() => {
+    const world = MAP as Nepal
+    return world.kind === 'open' ? world.net.chains.flatMap((c, i) => (c.kind !== 'highway' ? [i] : [])) : []
+  }, [])
+
   const scene = useThree((s) => s.scene)
   const ray = useMemo(() => new Raycaster(), [])
   const floor = useRef({ meshes: [] as Object3D[], age: 0, wait: 0 })
@@ -47,13 +53,20 @@ export function Crowd() {
     let closest = 3.6
     const now = performance.now()
     let streets: number[] | null = null
-    for (const w of walkers) {
+    // Looking for a new street is slow work, so only a few times a second.
+    const looking = (search.current.wait -= dt) <= 0
+    if (looking) search.current.wait = 0.3
+    const frame = ++search.current.frame
+    for (const [n, w] of walkers.entries()) {
       const g = w.rider.group
       if (!g.visible || Math.hypot(g.position.x - focus.x, g.position.z - focus.z) > 90) {
         // Start again somewhere along a street near the rider, but not right on top of them.
         g.visible = false
-        if (!world.paved(focus.x, focus.z)) continue
-        streets ??= world.net.chains.flatMap((c, i) => (c.kind !== 'highway' && c.points.some((p) => Math.hypot(p[0] - focus.x, p[2] - focus.z) < 45) ? [i] : []))
+        if (!looking || !world.paved(focus.x, focus.z)) continue
+        streets ??= lanes.filter((i) => {
+          const c = world.net.chains[i], end = c.points[0]
+          return Math.hypot(end[0] - focus.x, end[2] - focus.z) < 45 + c.length && c.points.some((p) => Math.hypot(p[0] - focus.x, p[2] - focus.z) < 45)
+        })
         if (!streets.length) continue
         w.chain = streets[Math.floor(Math.random() * streets.length)]
         const points = world.net.chains[w.chain].points
@@ -81,7 +94,7 @@ export function Crowd() {
       }
       if (!waiting) {
         w.t += (w.way * w.pace * dt) / length
-        w.phase += w.pace * dt * strideRate(gaitAmount(w.pace))
+        w.phase += w.pace * dt * strideRate(w.pace)
         if (w.t > 1 || w.t < 0) {
           w.i += w.way
           w.t = w.way > 0 ? 0 : 1
@@ -111,8 +124,8 @@ export function Crowd() {
       }
       g.position.set(x, foot + w.lift, z)
       g.rotation.y = talking || (waiting && away > 2.2) ? Math.atan2(x - focus.x, z - focus.z) : -Math.atan2((b[0] - a[0]) * w.way, -(b[2] - a[2]) * w.way)
-      // Distant walkers need not move their limbs.
-      if (away < 32) w.rider.pose(walkingPose(w.phase, waiting ? 0 : gaitAmount(w.pace)))
+      // Distant walkers need not move their limbs, and most need not every frame.
+      if (away < 12 || (away < 38 && (frame + n) % 3 === 0)) w.rider.pose(walkingPose(w.phase, waiting ? 0 : w.pace))
     }
   })
 
