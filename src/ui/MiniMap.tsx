@@ -9,6 +9,7 @@ import { useHud, useSettings, useUi } from '../state/store'
 import { useJourney } from '../state/journey'
 import { useActivity } from '../state/progress'
 import { currentTarget } from '../state/target'
+import type { Nepal } from '../shared/nepal'
 import { MAP, routeTo, type Route } from '../world/map'
 
 const MARK = { meet: '#ffb03a', checkpoint: '#4fe08a', destination: '#ff5252', home: '#6cc6ff', place: '#ff4d4d' }
@@ -126,6 +127,8 @@ function draw(canvas: HTMLCanvasElement, route: Route, big: boolean) {
   // Later stops of the journey.
   const j = useJourney.getState()
   j.stops.forEach((s, i) => i > j.next && dot(s.x, s.z, MARK[s.kind], 6, s.name))
+  // The real quarters of the valley, by name.
+  if ('quarters' in MAP) for (const q of (MAP as Nepal).quarters) if (scale > 0.1 && near(q.x, q.z)) dot(q.x, q.z, '#ff8a3d', 3.5, q.name)
   for (const p of MAP.places) if (p.name !== goal?.name && near(p.x, p.z) && (scale > 0.1 || route.checkpoints.some((c) => c.name === p.name))) dot(p.x, p.z, '#ffffff', 3.500, p.name)
   const players = useNet.getState().lobby?.players ?? []
   players.forEach((p, i) => {

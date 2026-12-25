@@ -5,7 +5,8 @@ Browser-based 3D multiplayer motorcycle travel adventure set in Nepal. Relaxed a
 ## Working rules
 
 - Build one phase at a time. After each, explain how to run and test it, then wait for approval.
-- Two maps: one open world of all Nepal (`src/shared/nepal.ts`; ride anywhere, no locked places, directions only guide) and the real-terrain 2 km Kagbeni stretch. Ask before building more real terrain.
+- Two maps: one open world of all Nepal (`src/shared/nepal.ts`; ride anywhere, no locked places, directions only guide) and the real-terrain 2 km Kagbeni stretch. Ask before building more real terrain or streets.
+- On the open map, Thamel, Patan Durbar Square and Bhaktapur Durbar Square are real OpenStreetMap streets at life size beside their towns, on flat ground (`src/shared/quarters.ts`, drawn by `src/world/quarters/`). The user asked for all three.
 - Review and adapt existing code; do not rewrite from scratch.
 - No database until logins or saved trips are needed. Solo settings go in `localStorage`.
 
@@ -54,7 +55,7 @@ Vite, React, TypeScript, React Three Fiber, drei, Rapier, Zustand. Colyseus 0.18
 - Journey generation must stay deterministic: the server and every player build the same road from two ids.
 - Never edit `public/world` or `public/assets/tex` by hand: change `scripts/` and run `npm run world`.
 - Bike names and stats live only in `src/config/bikes.ts`.
-- The open world must stay deterministic: the server and every player build it from `public/world/nepal.json` alone. No `Math.random` in `src/shared/`.
+- The open world must stay deterministic: the server and every player build it from `public/world/nepal.json` and `src/shared/quarters.json` alone. No `Math.random` in `src/shared/`.
 - Rivers, lakes and the border in `src/shared/geography.ts` are hand-placed approximations.
 - A full day passes in 24 minutes; the host sets the start time. Fuel use comes from each bike's `mileage`.
 - In a group ride the server decides who has arrived. At the destination a card offers riding on or a night in the hotel: on a journey any rider may choose once all are there and nobody is asleep; in the Kagbeni valley only the host sets the next place and friends suggest one. A night moves the whole room's clock to 6:30.
@@ -69,6 +70,7 @@ Vite, React, TypeScript, React Three Fiber, drei, Rapier, Zustand. Colyseus 0.18
 - `npm test`: handling, road and 10-rider multiplayer tests
 - `npm run build`: type-check and production build
 - `npm run people`: rebuild `public/people/*.glb` (needs Blender)
+- `npm run fetch:quarters`: download the Thamel, Patan and Bhaktapur streets and their textures
 - `npm run models`: convert the user's downloaded models in `models-inbox/` into `public/models/`
 - `npm run world`: download source data and rebuild terrain, roads, assets and the national road network
 - `SKETCHFAB_TOKEN=… npm run fetch:bikes`: install the models in `scripts/sketchfab-bikes.json`

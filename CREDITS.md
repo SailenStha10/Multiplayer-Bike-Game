@@ -4,6 +4,7 @@
 
 - Elevation: Copernicus DEM GLO-30. © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA; all rights reserved.
 - Roads, rivers, buildings and place names: © OpenStreetMap contributors, [ODbL](https://www.openstreetmap.org/copyright).
+- Thamel, Patan and Bhaktapur: street layouts, building outlines and temple positions © OpenStreetMap contributors, [ODbL](https://www.openstreetmap.org/copyright), fetched by `scripts/fetch-quarters.mjs` into `src/shared/quarters.json`. Building heights are OSM's where given and made up elsewhere; temples and palaces are drawn by the game, not measured. Shop names on the signboards are invented.
 - National road shapes between district headquarters: routed with [OSRM](https://project-osrm.org/) on OpenStreetMap data (ODbL).
 - Rivers, lakes and the country outline on the open map: placed by hand for this game. Approximate, not survey data.
 - National road altitudes: [Open-Meteo](https://open-meteo.com/) elevation API (CC BY 4.0), from Copernicus DEM.
@@ -23,6 +24,14 @@
 | clay_roof_tiles_02 | roofs | https://polyhaven.com/a/clay_roof_tiles_02 |
 | kloofendal_43d_clear_puresky | sky and lighting | https://polyhaven.com/a/kloofendal_43d_clear_puresky |
 | namaqualand_boulder_02 | boulders | https://polyhaven.com/a/namaqualand_boulder_02 |
+| red_brick_03 | Thamel brick | https://polyhaven.com/a/red_brick_03 |
+| brick_wall_001 | Thamel old brick | https://polyhaven.com/a/brick_wall_001 |
+| painted_plaster_wall | Thamel plaster | https://polyhaven.com/a/painted_plaster_wall |
+| concrete_wall_008 | Thamel concrete, poles | https://polyhaven.com/a/concrete_wall_008 |
+| painted_metal_shutter | Thamel shop shutters | https://polyhaven.com/a/painted_metal_shutter |
+| asphalt_04 | Thamel road | https://polyhaven.com/a/asphalt_04 |
+| pavement_02 | Thamel paving | https://polyhaven.com/a/pavement_02 |
+| weathered_brown_planks | Thamel doors, shutters, crates | https://polyhaven.com/a/weathered_brown_planks |
 
 ## People
 

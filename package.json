@@ -11,6 +11,7 @@
     "world": "node scripts/fetch-data.mjs && node scripts/build-world.mjs && node scripts/build-national.mjs",
     "people": "node scripts/build-people.mjs",
     "models": "node scripts/import-models.mjs",
+    "fetch:quarters": "node scripts/fetch-quarters.mjs",
     "fetch:bikes": "node scripts/fetch-sketchfab.mjs",
     "server": "tsx watch --clear-screen=false server/index.ts",
     "dev:lan": "concurrently -k -n web,server \"vite --host\" \"npm run server\"",

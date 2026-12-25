@@ -60,6 +60,7 @@ function sortIntoChunks(world: Nepal) {
     return c
   }
   world.net.chains.forEach((chain, n) => {
+    if (chain.quarter) return
     for (let i = 0; i < chain.points.length - 1; i++) at(chain.points[i][0], chain.points[i][2]).segments.push([n, i])
   })
   world.buildingSites.forEach((b) => at(b.x, b.z).buildings.push(b))
@@ -172,7 +173,7 @@ function* scatterFor(world: Nepal, c: Contents, cx: number, cz: number, step: nu
     if (near && near.dist < near.half + 4) continue
     const bored = near && world.net.chains[near.chain].tunnel
     if (bored && near.i >= bored[0] - 3 && near.i < bored[1] + 3 && near.dist < near.half + 16) continue
-    if (world.paved(x, z) && rand(z, x) > 0.06) continue
+    if (world.quarterAt(x, z) || (world.paved(x, z) && rand(z, x) > 0.06)) continue
     if (c.buildings.some((b) => Math.hypot(b.x - x, b.z - z) < 7) || c.stops.some((s) => Math.hypot(s.x - x, s.z - z) < 11)) continue
     const y = world.height(x, z)
     if (world.height(x + 3, z) < y - 2.5 || (near && y < near.y - 3)) continue

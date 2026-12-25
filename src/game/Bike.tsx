@@ -148,11 +148,11 @@ export function Bike() {
 
   // Rear view for the mirrors.
   const rear = useMemo(() => {
-    const target = new WebGLRenderTarget(384, 208)
+    const target = new WebGLRenderTarget(384, 224)
     target.texture.wrapS = RepeatWrapping
     target.texture.repeat.x = -1
     target.texture.offset.x = 1
-    const eye = new PerspectiveCamera(42, 384 / 208, 0.2, 7000) // far enough to include the sky dome
+    const eye = new PerspectiveCamera(42, 384 / 224, 0.2, 7000) // far enough to include the sky dome
     return { target, eye, look: new Vector3() }
   }, [])
   useEffect(() => () => rear.target.dispose(), [rear])
@@ -322,7 +322,7 @@ export function Bike() {
       for (const r of MAP.rivers) for (const p of r.points) if (Math.abs(p[0] - focus.x) < d && Math.abs(p[2] - focus.z) < d) d = Math.hypot(p[0] - focus.x, p[2] - focus.z)
       h.nearWater = Math.max(0, 1 - d / 80)
     }
-    const town = MAP === undefined ? false : 'paved' in MAP ? (MAP as import('../shared/nepal').Nepal).paved(focus.x, focus.z) : false
+    const town = 'paved' in MAP ? (MAP as import('../shared/nepal').Nepal).paved(focus.x, focus.z) : false
     ambience({ speed: riding ? speed : 0, surface: s.surface, braking: riding && throttle.current === 0 && s.speed > 8 && readRideInput().brake > 0.5, town, water: h.nearWater, quiet: ui.menu })
     const female = !!characterById(look).female
 

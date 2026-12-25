@@ -23,6 +23,7 @@ import { OpenWorld } from './world/OpenWorld'
 import { activateRegion, loadData, nearestRoad, placeById, regionKey } from './world/map'
 import { Stops } from './world/Stops'
 import { KagbeniWorld } from './world/World'
+import { Quarters } from './world/quarters/Quarters'
 
 /** A slow drift over the chosen start while the menus are open. */
 function Flyover() {
@@ -67,7 +68,7 @@ export function App() {
           <Adaptive />
           {/* Solo rides pause with the menu; a group ride never does. */}
           <Physics timeStep={1 / 60} paused={riding && (!ready || (solo && (menu || !!panel)))}>
-            {region.kind === 'open' ? <><OpenWorld key={key} /><Crowd key={`crowd-${key}`} /><Traffic key={`traffic-${key}`} /><Street key={`street-${key}`} /><Snowfall flakes={quality.samples > 2 ? 4000 : quality.effects ? 2200 : 900} /></> : (
+            {region.kind === 'open' ? <><OpenWorld key={key} /><Crowd key={`crowd-${key}`} /><Traffic key={`traffic-${key}`} /><Street key={`street-${key}`} /><Quarters key={`quarters-${key}`} /><Snowfall flakes={quality.samples > 2 ? 4000 : quality.effects ? 2200 : 900} /></> : (
               <>
                 <KagbeniWorld key={key} />
                 <Stops />

@@ -28,3 +28,10 @@ Each phase ends with run and test instructions, then waits for approval.
 ## Added 2026-12-25: online play, riding controls, road life, customising, progression
 
 Built at the user's request in one pass. Speed limits and fines were later removed, and the controls became on-screen buttons. Public world, groups, pillion, bike sharing, voice chat; handlebar controls and stunts; lights, police, signs, potholes, breakers, works, strays, jams; bike parts; story, deliveries, trials, challenges, badges, leaderboards.
+
+## Added 2026-12-26: real valley streets and better graphics
+
+- Thamel (north of Kathmandu), Patan Durbar Square (south of Patan) and Bhaktapur Durbar Square (south of Bhaktapur) on the open map, from OpenStreetMap, joined to their towns by road.
+- Brick and concrete buildings, shop fronts, Nepali signboards, wires, clutter and people; tiled eaves and pagoda temples in the two squares.
+- Ribbed grips, levers, buttons, cables and cupped mirrors on every bike; hands wrap the grips.
+- Medium holds 60 fps there on the development Mac; High runs at 26 to 39.

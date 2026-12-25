@@ -61,6 +61,7 @@ export function buildStreet(world: Nepal): Item[] {
 
   let police = 900, works = 1700
   chains.forEach((chain, c) => {
+    if (chain.quarter) return
     const p = chain.points
     const plain = (i: number) => i > 6 && i < p.length - 7 && !chain.raised && !(chain.tunnel && i >= chain.tunnel[0] - 8 && i <= chain.tunnel[1] + 8)
     for (let i = 2; i < p.length - 2; i++) {

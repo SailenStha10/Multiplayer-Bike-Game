@@ -69,7 +69,7 @@ export function Home() {
         {error && <p className="error">{error}</p>}
         <button className="link" onClick={() => setHelp(true)}><Icon name="keys" size={16} />How to play</button>
       </div>
-      <p className="credit">Terrain © DLR/Airbus, Copernicus DEM · Map data © OpenStreetMap contributors · Elevation by Open-Meteo · Textures and sky by Poly Haven (CC0)</p>
+      <p className="credit">Terrain © DLR/Airbus, Copernicus DEM · Map data and valley streets © OpenStreetMap contributors · Elevation by Open-Meteo · Textures and sky by Poly Haven (CC0)</p>
       {help && (
         <div className="overlay" onClick={() => setHelp(false)}>
           <div className="card help"><h2>Controls</h2><p>While riding, every control is also a button on the screen.</p><Controls /><p>Get off at a restaurant to eat, stop at a pump to fill petrol, and watch your money.</p></div>

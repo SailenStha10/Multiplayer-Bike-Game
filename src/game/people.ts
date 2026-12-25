@@ -119,12 +119,26 @@ export function buildPerson(who: Character): Rider {
 
   /** Aim a hand or finger joint, part of the way while the hand is still closing. */
   const open = new Quaternion()
+  const wrist = new Vector3(), tip = new Vector3(), axis = new Vector3(), have = new Vector3(), want = new Vector3()
   function close(bone: Bone, child: Object3D, direction: Vector3, amount: number) {
     open.copy(bone.quaternion)
     aim(bone, child, direction)
     if (amount >= 1) return
     bone.quaternion.slerpQuaternions(open, bone.quaternion.clone(), amount)
     bone.updateWorldMatrix(false, true)
+  }
+
+  /** Turn a hand about its own length until the knuckles run the way the grip does, palm down. */
+  function level(hand: Bone, middle: Object3D, inner: Object3D, outer: Object3D, outward: Vector3, amount: number) {
+    hand.getWorldPosition(wrist)
+    axis.copy(middle.getWorldPosition(tip)).sub(wrist).normalize()
+    have.copy(outer.getWorldPosition(tip)).sub(inner.getWorldPosition(wrist)).projectOnPlane(axis).normalize()
+    want.copy(outward).projectOnPlane(axis).normalize()
+    const angle = Math.atan2(tip.crossVectors(have, want).dot(axis), have.dot(want)) * Math.min(1, amount)
+    hand.getWorldQuaternion(worldQ).premultiply(q.setFromAxisAngle(axis, angle))
+    hand.parent!.getWorldQuaternion(parentQ).invert()
+    hand.quaternion.copy(parentQ.multiply(worldQ))
+    hand.updateWorldMatrix(false, true)
   }
 
   function keepLevel(name: string, turn = 0, tip = 0) {
@@ -188,14 +202,20 @@ export function buildPerson(who: Character): Rider {
         // The hand target is the grip; the wrist sits just behind and above it.
         toWorld(target.copy(p.hands[i]), target)
         const grip = p.grip?.[i] ?? auto
-        target.addScaledVector(along(a.set(0, 0.012, 0.05), b), grip)
+        target.addScaledVector(along(a.set(-side * 0.008, 0.038, 0.066), b), grip)
         limb(`${s}_UpperArm`, `${s}_Forearm`, `${s}_Hand`, target.clone(), size.upperArm * scale, size.forearm * scale, elbow)
         const hand = get(`${s}_Hand`), middle = bones.get(`${s}_Finger2`)
         if (grip && middle) {
-          close(hand, middle, along(a.set(0, -0.35, -1), hint).clone(), grip)
+          close(hand, middle, along(a.set(0, -0.32, -1), hint).clone(), grip)
+          const index = bones.get(`${s}_Finger1`), little = bones.get(`${s}_Finger4`)
+          if (index && little) level(hand, middle, index, little, along(a.set(side, 0, 0), hint).clone(), grip)
+          // The thumb goes under the grip, pointing inward.
+          const thumb = bones.get(`${s}_Finger0`), mid = bones.get(`${s}_Finger01`), end = bones.get(`${s}_Finger02`)
+          if (thumb && mid) close(thumb, mid, along(a.set(-side * 0.55, -0.65, -0.52), hint).clone(), grip)
+          if (mid && end) close(mid, end, along(a.set(-side * 0.9, -0.3, -0.3), hint).clone(), grip)
           for (let f = 1; f <= 4; f++) {
             const joints = [`${s}_Finger${f}`, `${s}_Finger${f}1`, `${s}_Finger${f}2`, `${s}_Finger${f}Nub`].map((n) => bones.get(n))
-            const curl = [[0, -0.55, -0.85], [0, -1, 0], [0, -0.45, 0.9]]
+            const curl = [[0, -0.45, -0.9], [0, -0.98, 0.2], [0, -0.2, 0.98]]
             for (let j = 0; j < 3; j++) if (joints[j] && joints[j + 1]) close(joints[j]!, joints[j + 1]!, along(a.set(...(curl[j] as [number, number, number])), hint).clone(), grip)
           }
         }

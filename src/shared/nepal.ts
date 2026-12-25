@@ -3,6 +3,7 @@
 import { DESTINATIONS } from './destinations'
 import { LAKES, RIVERS } from './geography'
 import { withPass } from './pass'
+import { addStreets, inQuarter, placeQuarter, QUARTERS, type Quarter } from './quarters'
 import { Network, type RoadPoint } from './network'
 import { beside, type Place, type Region, type River, type Stop, type StopKind } from './region'
 
@@ -70,6 +71,8 @@ export interface Nepal extends Region {
   towns: TownSite[]
   buildingSites: Building[]
   lakes: { name: string; x: number; y: number; z: number; radius: number }[]
+  quarters: Quarter[]
+  quarterAt(x: number, z: number): Quarter | undefined
   height(x: number, z: number): number
   zone(x: number, z: number): number
   /** Town streets and forecourts are paved. */
@@ -424,6 +427,48 @@ export function buildNepal(data: National): Nepal {
       street([j, i], [j + 1, i])
     }
   }
+  // The real quarters, each with two roads in from the grid of its town.
+  const grid_nodes = net.nodes.length
+  const quarters = QUARTERS.flatMap((def) => {
+    const t = towns.find((t) => t.town.id === def.town)
+    if (!t) return []
+    const q = placeQuarter(def, t)
+    const own = [...addStreets(net, q.data, q.x, q.y, q.z).values()]
+    const far = (id: number) => Math.hypot(net.nodes[id].x - t.x, net.nodes[id].z - t.z)
+    own.sort((a, b) => far(a) - far(b))
+    const ends = [own[0], own.find((id) => Math.abs(net.nodes[id].x - net.nodes[own[0]].x) > 60)]
+    for (const end of ends) {
+      if (end === undefined) continue
+      const to = net.nodes[end]
+      let from = t.node, best = Infinity
+      for (let id = 0; id < grid_nodes; id++) {
+        const d = Math.hypot(net.nodes[id].x - to.x, net.nodes[id].z - to.z)
+        if (d < best) { best = d; from = id }
+      }
+      const a = net.nodes[from]
+      const line = road(resample([[a.x, t.y, a.z], [to.x, q.y, to.z]], 4), 0)
+      net.addChain(from, end, line, 3, 'street')
+    }
+    // No house of a quarter may stand on a road of the main map: the roads in from town, and any
+    // lane or corner of the town grid that reaches this far.
+    const through = net.chains.filter((c) => !c.quarter).flatMap((c) => c.points.filter((p) => inQuarter(q, p[0], p[2], 8)).map((p) => ({ x: p[0], z: p[2], gap: c.half + 2.2 })))
+    const onRoad = (x: number, z: number) => through.some((p) => Math.hypot(p.x - x, p.z - z) < p.gap)
+    q.data = {
+      ...q.data,
+      buildings: q.data.buildings.filter((b) => {
+        // Walls, sampled every metre or two, and nothing may be swallowed whole either.
+        const walls = b.p.flatMap((a, i) => {
+          const c = b.p[(i + 1) % b.p.length]
+          const steps = Math.max(1, Math.ceil(Math.hypot(c[0] - a[0], c[1] - a[1]) / 2))
+          return Array.from({ length: steps }, (_, k) => [q.x + a[0] + ((c[0] - a[0]) * k) / steps, q.z + a[1] + ((c[1] - a[1]) * k) / steps])
+        })
+        const middle = walls.reduce((s, w) => [s[0] + w[0] / walls.length, s[1] + w[1] / walls.length], [0, 0])
+        return !onRoad(middle[0], middle[1]) && !walls.some(([x, z]) => onRoad(x, z))
+      }),
+    }
+    return [q]
+  })
+  const quarterAt = (x: number, z: number) => quarters.find((q) => inQuarter(q, x, z))
   net.index()
   flyovers(net, towns)
   tunnels(net, towns)
@@ -538,6 +583,7 @@ export function buildNepal(data: National): Nepal {
   const buildingSites: Building[] = []
   const occupied = new Map<string, { x: number; z: number; r: number }[]>()
   const clear = (x: number, z: number, r: number, roadGap: number) => {
+    if (quarters.some((q) => inQuarter(q, x, z, r + 2))) return false
     const n = net.nearest(x, z, 1)
     if (n && n.dist < n.half + roadGap) return false
     if (shore(x, z).d < 14) return false // the bank slopes away this far; a house here would hang over it
@@ -730,6 +776,11 @@ export function buildNepal(data: National): Nepal {
       const gap = Math.hypot(x - p.x, z - p.z)
       if (gap < p.r + 10) h += (p.y - 0.5 - h) * (1 - smooth((gap - p.r) / 10))
     }
+    // Flat ground under the real quarters, easing into the land round them.
+    for (const q of quarters) {
+      const away = Math.max(Math.abs(x - q.x) - q.hx, Math.abs(z - q.z) - q.hz)
+      if (away < 50) h += (q.y - 0.4 - h) * (1 - smooth((away - 8) / 42))
+    }
     if (n && d < n.half + 3.5) h = Math.min(h, n.y - 0.4)
     const w = shore(x, z)
     if (w.d < 14) h = w.d < 0 ? Math.min(h, w.y - 1.6) : Math.min(h, w.y - 0.3 + (w.d / 14) ** 2 * Math.max(0.6, h - w.y))
@@ -743,8 +794,8 @@ export function buildNepal(data: National): Nepal {
 
   return {
     styleAt: (x, z) => towns.find((t) => Math.abs(t.x - x) < t.radius && Math.abs(t.z - z) < t.radius)?.style,
-    kind: 'open', title: 'Nepal', net, rivers, lakes, buildings: [], places, stops, area, towns, buildingSites, height, zone,
+    kind: 'open', title: 'Nepal', net, rivers, lakes, quarters, quarterAt, buildings: [], places, stops, area, towns, buildingSites, height, zone,
     altitude: (x, z) => (net.nearest(x, z, 2)?.y ?? base(x, z)) / RISE,
-    paved: (x, z) => towns.some((t) => Math.abs(t.x - x) < t.radius && Math.abs(t.z - z) < t.radius),
+    paved: (x, z) => !!quarterAt(x, z) || towns.some((t) => Math.abs(t.x - x) < t.radius && Math.abs(t.z - z) < t.radius),
   }
 }

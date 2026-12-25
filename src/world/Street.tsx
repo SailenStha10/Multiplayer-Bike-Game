@@ -225,7 +225,7 @@ export function Street() {
       const held = jam.current.chain >= 0 ? open.net.chains[jam.current.chain].points : null
       if (held && (!near || Math.hypot(held[0][0] - focus.x, held[0][2] - focus.z) > 220)) clearJam()
       else if (near && !held) {
-        const n = open.net.chains.findIndex((c) => c.kind === 'street' && c.length > 60 && Math.hypot(c.points[0][0] - focus.x, c.points[0][2] - focus.z) > 50 && Math.hypot(c.points[0][0] - focus.x, c.points[0][2] - focus.z) < 130)
+        const n = open.net.chains.findIndex((c) => c.kind === 'street' && !c.quarter && c.length > 60 && Math.hypot(c.points[0][0] - focus.x, c.points[0][2] - focus.z) > 50 && Math.hypot(c.points[0][0] - focus.x, c.points[0][2] - focus.z) < 130)
         if (n >= 0) {
           const chain = open.net.chains[n]
           const count = Math.min(6, Math.floor(chain.length / 9))

@@ -43,7 +43,7 @@ export function surfaceAt(x: number, z: number): Surface {
       if (Math.abs(p[0] - x) < river.halfWidth && Math.abs(p[2] - z) < river.halfWidth) return 'mud'
     }
   }
-  return 'grass'
+  return MAP.kind === 'open' && (MAP as Nepal).quarterAt(x, z) ? 'asphalt' : 'grass'
 }
 
 /** The way from a position to a place. */

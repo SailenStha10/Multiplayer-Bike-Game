@@ -7,6 +7,8 @@ export interface Chain { a: number; b: number; points: RoadPoint[]; half: number
   raised?: boolean
   /** Points between these two indices run through a tunnel */
   tunnel?: [number, number]
+  /** A real street of a valley quarter, drawn by src/world/quarters */
+  quarter?: boolean
 }
 export interface Node { x: number; y: number; z: number; links: number[] }
 export interface Nearest { chain: number; i: number; dist: number; x: number; y: number; z: number; gravel: boolean; half: number }

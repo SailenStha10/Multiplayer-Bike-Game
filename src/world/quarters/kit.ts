@@ -1,0 +1,161 @@
+// What the streets of the valley quarters are built from: surfaces, repeated parts and the painted signboards.
+import {
+  BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Color, CylinderGeometry, DoubleSide,
+  IcosahedronGeometry, Material, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace, TorusGeometry, Vector2,
+} from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { tex } from '../materials'
+
+/** Invented shop names, so that no real business is shown. */
+const SIGNS: [string, string][] = [
+  ['चिया पसल', 'TEA HOUSE'], ['हिमाल ट्रेकिङ', 'TREKKING GEAR'], ['मोमो घर', 'MOMO HOUSE'], ['पश्मिना हाउस', 'PASHMINA'],
+  ['पुस्तक पसल', 'BOOKS & MAPS'], ['नमस्ते गेस्ट हाउस', 'GUEST HOUSE'], ['थकाली भान्सा', 'THAKALI KITCHEN'], ['सगरमाथा टुर्स', 'TOURS & TICKETS'],
+  ['थाङ्का कला', 'THANGKA ART'], ['औषधि पसल', 'PHARMACY'], ['मनी एक्सचेन्ज', 'MONEY EXCHANGE'], ['काठ कला', 'WOOD CRAFTS'],
+  ['ऊनी कपडा', 'WOOL & FELT'], ['बाजा पसल', 'MUSIC SHOP'], ['मिठाई भण्डार', 'SWEETS'], ['साइकल मर्मत', 'BIKE REPAIR'],
+  ['गरम मसला', 'SPICES & TEA'], ['छापाखाना', 'PRINT & COPY'], ['फलफूल पसल', 'FRESH FRUIT'], ['लुगा सिलाई', 'TAILOR'],
+  ['रुफटप क्याफे', 'ROOFTOP CAFÉ'], ['खुकुरी घर', 'KHUKURI HOUSE'], ['दूध डेरी', 'DAIRY'], ['किराना पसल', 'GENERAL STORE'],
+]
+const PAINTS: [string, string][] = [
+  ['#b3262a', '#fff3d6'], ['#14407c', '#ffffff'], ['#1d6a45', '#fdf4cf'], ['#e8b21e', '#43120c'],
+  ['#f0ead8', '#9c1f1f'], ['#5a2a6e', '#ffe9a8'], ['#1b1b1f', '#f2c230'], ['#c8551b', '#fff8ec'],
+]
+export const SIGN_COLS = 4, SIGN_ROWS = 10
+
+function signAtlas() {
+  const canvas = document.createElement('canvas')
+  canvas.width = 1024
+  canvas.height = 960
+  const g = canvas.getContext('2d')!
+  for (let i = 0; i < SIGN_COLS * SIGN_ROWS; i++) {
+    const [nepali, english] = SIGNS[(i * 7) % SIGNS.length]
+    const [back, ink] = PAINTS[(i * 5 + Math.floor(i / 8)) % PAINTS.length]
+    const x = (i % SIGN_COLS) * 256, y = Math.floor(i / SIGN_COLS) * 96
+    g.fillStyle = back
+    g.fillRect(x, y, 256, 96)
+    g.strokeStyle = ink
+    g.lineWidth = 3
+    g.strokeRect(x + 6, y + 6, 244, 84)
+    g.fillStyle = ink
+    g.textAlign = 'center'
+    g.font = 'bold 40px "Kohinoor Devanagari", "Noto Sans Devanagari", system-ui'
+    g.fillText(nepali, x + 128, y + 50, 228)
+    g.font = 'bold 19px system-ui'
+    g.fillText(english, x + 128, y + 78, 228)
+    // Sun-faded and streaked, not fresh from the painter.
+    g.fillStyle = 'rgba(255,240,210,0.09)'
+    g.fillRect(x, y, 256, 96)
+    g.fillStyle = 'rgba(40,28,18,0.16)'
+    for (let s = 0; s < 14; s++) g.fillRect(x + ((s * 83 + i * 37) % 250), y, 1 + (s % 4), 20 + ((s * 29 + i * 11) % 70))
+  }
+  const t = new CanvasTexture(canvas)
+  t.colorSpace = SRGBColorSpace
+  t.anisotropy = 16
+  return t
+}
+
+export type Surface = 'brick' | 'oldbrick' | 'plaster' | 'concrete' | 'wood' | 'tiles' | 'road' | 'paving' | 'sign' | 'dark' | 'shade'
+/** Metres covered by one repeat of each texture */
+export const SCALE: Record<Surface, number> = { brick: 2, oldbrick: 2.2, plaster: 3, concrete: 3.5, wood: 1.6, tiles: 2, road: 4, paving: 2.6, sign: 1, dark: 1, shade: 1 }
+
+export type Part = 'frame' | 'glass' | 'lit' | 'leaves' | 'roll' | 'rail' | 'ac' | 'pipe' | 'tank' | 'gas' | 'crate' | 'sack' | 'pot' | 'bush' | 'goods' | 'cloth' | 'flag' | 'coil' | 'pole' | 'box' | 'strut' | 'finial'
+/** 'near' parts are dropped first as they recede, then 'far' ones; the walls always stay. */
+export const PARTS: Record<Part, { tier: 'far' | 'near'; shadow?: boolean }> = {
+  frame: { tier: 'far' }, glass: { tier: 'far' }, lit: { tier: 'far' }, leaves: { tier: 'far' }, roll: { tier: 'far' },
+  rail: { tier: 'far', shadow: true }, ac: { tier: 'near', shadow: true }, pipe: { tier: 'near' }, tank: { tier: 'far', shadow: true },
+  gas: { tier: 'near', shadow: true }, crate: { tier: 'near', shadow: true }, sack: { tier: 'near' }, pot: { tier: 'near' }, bush: { tier: 'near', shadow: true },
+  goods: { tier: 'near' }, cloth: { tier: 'far', shadow: true }, flag: { tier: 'far' }, coil: { tier: 'near' }, pole: { tier: 'far', shadow: true }, box: { tier: 'near', shadow: true },
+  strut: { tier: 'far' }, finial: { tier: 'far', shadow: true },
+}
+
+const box = (w: number, h: number, d: number, x = 0, y = 0, z = 0) => new BoxGeometry(w, h, d).translate(x, y, z)
+
+export function makeKit(maps: boolean) {
+  const textured = (name: string, extra: object = {}) => {
+    const m = new MeshStandardMaterial({ map: tex(`th_${name}_diff`, true), vertexColors: true, roughness: 0.95, ...extra })
+    if (maps) {
+      const arm = tex(`th_${name}_arm`, false)
+      Object.assign(m, { normalMap: tex(`th_${name}_nor`, false), normalScale: new Vector2(1, 1), aoMap: arm, roughnessMap: arm, roughness: 1 })
+    }
+    return m
+  }
+  const signs = signAtlas()
+  const flat = (color: string, roughness = 0.8, extra: object = {}) => new MeshStandardMaterial({ color, roughness, ...extra })
+  const glass = flat('#1d2a33', 0.08, { metalness: 0.65, envMapIntensity: 2.4 })
+  const lit = flat('#2a3038', 0.15, { metalness: 0.4, emissive: new Color('#ffbf66'), emissiveIntensity: 0, envMapIntensity: 1.8 })
+  const signMaterial = new MeshStandardMaterial({ map: signs, vertexColors: true, roughness: 0.55, emissiveMap: signs, emissive: new Color('#ffffff'), emissiveIntensity: 0, side: DoubleSide })
+
+  const surfaces: Record<Surface, Material> = {
+    brick: textured('brick'), oldbrick: textured('oldbrick'), plaster: textured('plaster'), concrete: textured('concrete'),
+    wood: textured('wood'), road: textured('road'),
+    tiles: new MeshStandardMaterial({ map: tex('roof_diff', true), normalMap: maps ? tex('roof_nor', false) : null, color: '#d0b0a0', vertexColors: true, roughness: 0.85, side: DoubleSide }), paving: textured('paving'), sign: signMaterial,
+    dark: new MeshStandardMaterial({ vertexColors: true, roughness: 1 }),
+    // Soft shading where things meet: cheap, and there at every quality.
+    shade: new MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }),
+  }
+
+  const shutter = textured('shutter', { vertexColors: false, metalness: 0.25 })
+  const roll = new PlaneGeometry(1, 1)
+  const uv = roll.getAttribute('uv') as BufferAttribute
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i), uv.getY(i) * 1.4)
+
+  // Flat where it can be: there are thousands of windows.
+  const flatPart = (w: number, h: number, x: number, y: number, z: number) => new PlaneGeometry(w, h).translate(x, y, z)
+  const solidPart = (w: number, h: number, d: number, x: number, y: number, z: number) => box(w, h, d, x, y, z)
+  const frame = mergeGeometries([
+    solidPart(1.3, 0.09, 0.2, 0, -0.54, 0.09), flatPart(1.14, 0.08, 0, 0.53, 0.09), flatPart(0.08, 1.05, -0.53, 0, 0.09),
+    flatPart(0.08, 1.05, 0.53, 0, 0.09), flatPart(0.045, 1, 0, 0, 0.04), flatPart(1, 0.045, 0, 0.14, 0.04),
+  ])
+  // Uprights are two crossed blades: thin from any side.
+  const rail = mergeGeometries([solidPart(1, 0.06, 0.07, 0, 1, 0), flatPart(1, 0.04, 0, 0.15, 0),
+    ...[-0.4, -0.2, 0, 0.2, 0.4].flatMap((x) => [flatPart(0.03, 1, x, 0.5, 0), flatPart(0.03, 1, 0, 0.5, 0).rotateY(Math.PI / 2).translate(x, 0, 0)])])
+  const gas = mergeGeometries([new CylinderGeometry(0.16, 0.16, 0.55, 12).translate(0, 0.3, 0), new CylinderGeometry(0.08, 0.1, 0.1, 10).translate(0, 0.62, 0)])
+  const crate = mergeGeometries([-0.14, 0, 0.14].flatMap((y) => [box(0.44, 0.09, 0.3, 0, y + 0.19, 0)]))
+  const sack = new IcosahedronGeometry(0.26, 0).scale(1, 1.15, 0.85).translate(0, 0.27, 0)
+  // A few clumps of leaves at different heights, not one ball.
+  const bush = mergeGeometries([[0, 0.42, 0, 0.12], [0.11, 0.37, 0.05, 0.09], [-0.1, 0.39, -0.03, 0.1], [0.02, 0.55, -0.04, 0.08], [-0.05, 0.34, 0.1, 0.08]]
+    .map(([x, y, z, r]) => new IcosahedronGeometry(r, 0).translate(x, y, z)))
+  const flag = new PlaneGeometry(0.26, 0.3).translate(0, -0.16, 0)
+  const cloth = new PlaneGeometry(1, 1, 8, 2)
+  const fold = cloth.getAttribute('position') as BufferAttribute
+  // Folds, deeper toward the loose lower edge.
+  for (let i = 0; i < fold.count; i++) fold.setZ(i, Math.sin(fold.getX(i) * 22) * 0.045 * (0.8 - fold.getY(i)))
+  cloth.computeVertexNormals()
+  cloth.rotateX(-Math.PI / 2 + 0.38).translate(0, 0, 0.42)
+
+  const parts: Record<Part, [BufferGeometry, Material]> = {
+    frame: [frame, flat('#ffffff', 0.7)],
+    glass: [new PlaneGeometry(1, 1).translate(0, 0, 0.02), glass],
+    lit: [new PlaneGeometry(1, 1).translate(0, 0, 0.021), lit],
+    leaves: [mergeGeometries([box(0.46, 1.08, 0.04, -0.8, 0, 0.06), box(0.46, 1.08, 0.04, 0.8, 0, 0.06)]), textured('wood', { vertexColors: false })],
+    roll: [roll, shutter],
+    rail: [rail, flat('#ffffff', 0.55, { metalness: 0.5, side: DoubleSide })],
+    ac: [mergeGeometries([box(0.78, 0.5, 0.26, 0, 0, 0.13), box(0.5, 0.36, 0.02, -0.08, 0, 0.27)]), flat('#d9d9d2', 0.6)],
+    pipe: [new CylinderGeometry(0.05, 0.05, 1, 6).translate(0, 0.5, 0.06), flat('#77736b', 0.7)],
+    tank: [mergeGeometries([new CylinderGeometry(0.55, 0.6, 1.1, 14).translate(0, 1, 0), box(0.9, 0.45, 0.9, 0, 0.22, 0)]), flat('#ffffff', 0.6)],
+    gas: [gas, flat('#b7342c', 0.45, { metalness: 0.4 })],
+    crate: [crate, textured('wood', { vertexColors: false })],
+    sack: [sack, flat('#ffffff', 1, { flatShading: true })],
+    pot: [new CylinderGeometry(0.17, 0.12, 0.3, 12).translate(0, 0.15, 0), flat('#9a5238', 0.9)],
+    bush: [bush, flat('#3f6b2c', 1, { flatShading: true })],
+    goods: [box(1, 1, 1), flat('#ffffff', 0.95)],
+    cloth: [cloth, flat('#ffffff', 0.9, { side: DoubleSide })],
+    flag: [flag, flat('#ffffff', 0.9, { side: DoubleSide })],
+    coil: [new TorusGeometry(0.3, 0.035, 5, 14), flat('#131313', 0.7)],
+    pole: [new CylinderGeometry(0.09, 0.14, 7.4, 8).translate(0, 3.7, 0), textured('concrete', { vertexColors: false })],
+    box: [box(1, 1, 1), flat('#ffffff', 0.75)],
+    strut: [box(1, 1, 1), flat('#ffffff', 0.8)],
+    // The gilt pinnacle of a temple.
+    finial: [mergeGeometries([new CylinderGeometry(0.28, 0.42, 0.22, 12).translate(0, 0.11, 0), new IcosahedronGeometry(0.26, 1).translate(0, 0.42, 0), new CylinderGeometry(0.02, 0.14, 0.7, 10).translate(0, 0.95, 0)]
+      .map((g) => (g.index ? g.toNonIndexed() : g))), flat('#d9a828', 0.25, { metalness: 0.9 })],
+  }
+
+  return {
+    surfaces, parts, glow: { lit, signs: signMaterial },
+    dispose() {
+      for (const m of Object.values(surfaces)) m.dispose()
+      for (const [g, m] of Object.values(parts)) { g.dispose(); m.dispose() }
+      signs.dispose()
+    },
+  }
+}
+export type Kit = ReturnType<typeof makeKit>
