@@ -74,7 +74,7 @@ function Remote({ player, color }: { player: PlayerInfo; color: string }) {
       if (rider.group.parent !== avatar.group) avatar.group.add(rider.group)
       rider.group.position.set(0, 0, 0)
       rider.group.rotation.set(0, 0, 0)
-      rider.pose(ridingPose(model))
+      rider.pose(ridingPose(model, steer, Math.abs(speed) < 0.6 ? 1 : 0))
     } else {
       // On foot the figure stands apart from the parked bike.
       if (rider.group.parent !== walker.current) walker.current!.add(rider.group)

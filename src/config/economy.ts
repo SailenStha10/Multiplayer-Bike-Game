@@ -1,9 +1,12 @@
 // Prices in Nepali rupees and how fast things run out. All tunable.
 export const BUDGETS = [1000, 3000, 5000, 10000]
 export const PETROL_PER_LITRE = 170
-/** Compressed distances need compressed mileage. */
-export const METRES_PER_LITRE = 550
-export const START_FUEL = 0.45
+/**
+ * Game metres that count as one kilometre for mileage. Roads are compressed to 45 m per real km;
+ * counting 100 keeps a full tank good for a long ride while still running out.
+ */
+export const METRES_PER_KM = 100
+export const START_FUEL = 0.6
 /** Energy lost per second of riding, out of 100 */
 export const TIRING = 0.11
 

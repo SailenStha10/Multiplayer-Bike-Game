@@ -32,15 +32,15 @@ export function thumbnail(kind: 'bike' | 'rider', id: string): string {
   else {
     const rider = buildRider(characterById(id))
     rider.setHelmet(false)
-    rider.pose(walkingPose(0, 0))
+    rider.pose({ ...walkingPose(0, 0), turn: 0 })
     holder.add(rider.group)
   }
   scene.add(holder)
   const box = new Box3().setFromObject(holder)
   const centre = box.getCenter(new Vector3())
   const reach = box.getSize(new Vector3()).length()
-  const from = kind === 'bike' ? new Vector3(1, 0.3, -0.55) : new Vector3(0.45, 0.12, -1)
-  camera.position.copy(centre).addScaledVector(from.normalize(), reach * (kind === 'bike' ? 1.65 : 1.9))
+  const from = kind === 'bike' ? new Vector3(1, 0.3, -0.55) : new Vector3(0.32, 0.1, -1)
+  camera.position.copy(centre).addScaledVector(from.normalize(), reach * (kind === 'bike' ? 1.65 : 1.75))
   camera.lookAt(centre)
   renderer.render(scene, camera)
   const url = renderer.domElement.toDataURL('image/png')

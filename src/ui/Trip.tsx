@@ -1,12 +1,14 @@
 import { useState } from 'react'
 import { bikeById } from '../config/bikes'
 import { MENU, PETROL_PER_LITRE } from '../config/economy'
+import { clockText, period, useClock } from '../state/clock'
 import { useSettings, useTrip, useUi } from '../state/store'
 import { MAP } from '../world/map'
 
 /** Money, petrol and energy at a glance. */
 export function Wallet() {
-  const { money, fuel, energy } = useTrip()
+  const { money, fuel, energy, km } = useTrip()
+  const minutes = useClock((s) => s.minutes)
   const meter = (label: string, value: number, text: string) => (
     <div className="meter">
       <span>{label}</span>
@@ -14,11 +16,14 @@ export function Wallet() {
       <em>{text}</em>
     </div>
   )
-  const tank = bikeById(useSettings((s) => s.bikeId)).fuel
+  const bike = bikeById(useSettings((s) => s.bikeId))
+  const tank = bike.fuel
   return (
     <div className="wallet">
+      <div className="clock"><b>{clockText(minutes)}</b><span>{period(minutes)} {minutes > 330 && minutes < 1125 ? '☀' : '☾'}</span></div>
       <b>Rs {money.toLocaleString('en-US')}</b>
       {meter('⛽', fuel, `${(fuel * tank).toFixed(1)} L`)}
+      <small>{bike.mileage} km/L · about {Math.round(fuel * tank * bike.mileage)} km left · ridden {km.toFixed(1)} km</small>
       {meter('🍛', energy / 100, energy < 25 ? 'Take a break' : `${Math.round(energy)}%`)}
     </div>
   )

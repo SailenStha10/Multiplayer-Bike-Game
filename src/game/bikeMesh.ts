@@ -4,6 +4,7 @@ import {
   CanvasTexture, CircleGeometry, Group, LatheGeometry, Mesh, MeshBasicMaterial, PlaneGeometry, Quaternion, SRGBColorSpace, Texture, TorusGeometry, Vector2, Vector3,
 } from 'three'
 import type { BikeConfig, BikeStyle } from '../config/bikes'
+import { detailFrame, detailFront, DETAIL } from './bikeDetail'
 import { Builder, lacquer, MAT, std, type V3 } from './builder'
 
 interface Look {
@@ -112,7 +113,8 @@ export function buildBike(bike: BikeConfig): BikeModel {
   const body = lacquer(bike.color)
   const accent = lacquer(bike.color === '#dfe3e8' || bike.color === '#e5e7eb' ? '#1f4e9b' : '#d8dade')
   const rim = retro ? MAT.chrome : MAT.black
-  const forkMat = retro ? MAT.chrome : style === 'naked' || style === 'faired' ? MAT.gold : MAT.black
+  const detail = DETAIL[bike.id] ?? {}
+  const forkMat = detail.fork === 'gold' ? MAT.gold : detail.fork === 'black' ? MAT.black : retro ? MAT.chrome : style === 'naked' || style === 'faired' ? MAT.gold : MAT.black
 
   const group = new Group()
   const frame = new Builder()
@@ -146,10 +148,13 @@ export function buildBike(bike: BikeConfig): BikeModel {
   const mirrorAt: V3[] = [[-0.39, bars + 0.16, barZ - 0.05], [0.39, bars + 0.16, barZ - 0.05]]
   for (const [x, y, z] of mirrorAt) front.blob([x, y, z - 0.014], [0.15, 0.09, 0.045], MAT.black)
 
+  detailFront(front, bike, detail, { bars, barZ, axisZ, r, half, head })
   // Headlight and surround
   const lampY = bars - 0.17
   const lampZ = axisZ(lampY) - 0.12
-  if (retro) {
+  if (detail.lamp) {
+    // Drawn by detailFront.
+  } else if (retro) {
     front.blob([0, lampY, lampZ + 0.02], [0.2, 0.2, 0.17], style === 'cruiser' ? MAT.chrome : MAT.black)
     front.add(new TorusGeometry(0.082, 0.012, 8, 32), MAT.chrome, [0, lampY, lampZ - 0.055])
     front.blob([0, lampY, lampZ - 0.05], [0.155, 0.155, 0.04], MAT.lamp)
@@ -193,7 +198,7 @@ export function buildBike(bike: BikeConfig): BikeModel {
   steer.add(steerParts)
   steer.position.set(...head)
 
-  const frontWheel = wheel(look, tyre, rim, style === 'naked' || style === 'faired' ? 2 : 1)
+  const frontWheel = wheel(look, tyre, detail.rim ? std(detail.rim, 0.6, 0.35) : rim, detail.discs ?? (style === 'naked' || style === 'faired' ? 2 : 1))
   frontWheel.position.set(0, r - head[1], -half - head[2])
   steer.add(frontWheel)
 
@@ -223,7 +228,7 @@ export function buildBike(bike: BikeConfig): BikeModel {
   group.add(steer)
 
   // ---- rear wheel and frame ----
-  const rearWheel = wheel(look, tyre * (style === 'dirt' ? 1.15 : 1.35), rim, 0)
+  const rearWheel = wheel(look, tyre * (style === 'dirt' ? 1.15 : 1.35), detail.rim ? std(detail.rim, 0.6, 0.35) : rim, 0)
   rearWheel.position.set(0, r, half)
   group.add(rearWheel)
 
@@ -273,11 +278,13 @@ export function buildBike(bike: BikeConfig): BikeModel {
   for (const dy of [-1, 1]) b.rod([cx, 0.39 + dy * 0.045, 0.1], [cx, r + dy * 0.1, half], 0.009, MAT.cast)
 
   // Exhaust
+  if (!detail.exhaust) {
   const tipY = trail ? seat - 0.2 : 0.4
   b.tube([[0.04, 0.62, -0.27], [0.1, 0.45, -0.38], [0.11, 0.24, -0.26], [0.13, 0.23, 0.08], [0.17, tipY * 0.7 + 0.08, half - 0.36], [0.18, tipY, half - 0.22]], 0.027, retro ? MAT.chrome : MAT.alloy)
   b.tube([[0.175, tipY, half - 0.26], [0.19, tipY + 0.035, half - 0.04], [0.19, tipY + 0.07, half + 0.18]], look.pipe, retro ? MAT.chrome : MAT.cast)
   b.cyl([0.19, tipY + 0.074, half + 0.2], look.pipe * 0.75, 0.04, MAT.black, [Math.PI / 2 - 0.15, 0, 0])
   if (!retro) b.box([0.19 + look.pipe * 0.9, tipY + 0.045, half - 0.02], [0.012, look.pipe * 1.1, 0.22], MAT.alloy, [-0.15, 0, 0])
+  }
 
   // Fuel tank with a racing stripe and filler cap
   const tankY = seat + 0.02
@@ -349,6 +356,7 @@ export function buildBike(bike: BikeConfig): BikeModel {
   // Side covers
   for (const s of [-1, 1]) b.shell([{ p: [s * 0.11, seat - 0.14, 0.04], w: 0.008, h: 0.04 }, { p: [s * 0.13, seat - 0.16, 0.2], w: 0.016, h: 0.085, n: 4 }, { p: [s * 0.11, seat - 0.13, 0.36], w: 0.008, h: 0.035 }], style === 'cruiser' || style === 'roadster' ? body : MAT.plastic)
 
+  detailFrame(b, group, bike, detail, { seat, bars, half, r, tankW, tankH, tankY, headZ: head[2], tailUp })
   group.add(b.build())
   const sign = plate()
   sign.position.set(0, plateY, end + 0.095)

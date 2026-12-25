@@ -96,6 +96,7 @@ function makeMaterials(normalMaps: boolean) {
     trim: new MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: DoubleSide }),
     far: new MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: false }),
     leaf: new MeshStandardMaterial({ map: leafTexture(['#3f6b2c', '#507d34', '#345a28', '#648a3a']), alphaTest: 0.5, side: DoubleSide, roughness: 0.9 }),
+    needle: new MeshStandardMaterial({ color: '#2f5236', side: DoubleSide, roughness: 1, flatShading: true }),
     bark: new MeshStandardMaterial({ color: '#6b5640', roughness: 1 }),
     apple: new MeshStandardMaterial({ map: leafTexture(['#7d7a34', '#8f8a3a', '#a07c2c', '#666a30']), alphaTest: 0.5, side: DoubleSide, roughness: 0.9 }),
     poplar: new MeshStandardMaterial({ map: leafTexture(['#c99a2e', '#d8ae3c', '#a87a22', '#8a8a34']), alphaTest: 0.5, side: DoubleSide, roughness: 0.9 }),

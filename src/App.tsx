@@ -8,10 +8,11 @@ import { focus } from './state/live'
 import { useSettings, useUi } from './state/store'
 import { Hud } from './ui/Hud'
 import { Home, Setup } from './ui/Screens'
-import { JourneyWorld } from './world/JourneyWorld'
+import { DaySky } from './world/DaySky'
+import { OpenWorld } from './world/OpenWorld'
 import { activateRegion, loadData, nearestRoad, placeById, regionKey } from './world/map'
 import { Stops } from './world/Stops'
-import { KagbeniWorld, Sky } from './world/World'
+import { KagbeniWorld } from './world/World'
 
 /** A slow drift over the chosen start while the menus are open. */
 function Flyover() {
@@ -37,12 +38,11 @@ export function App() {
   const quality = QUALITY[useSettings((s) => s.quality)]
 
   const from = useSettings((s) => s.from)
-  const to = useSettings((s) => s.to)
 
   useEffect(() => { loadData().then(() => setLoaded(true)) }, [])
   if (!loaded) return <div className="banner">Loading the map of Nepal…</div>
-  const region = activateRegion(from, to)
-  const key = regionKey(from, to)
+  const region = activateRegion(from)
+  const key = regionKey(from)
   const riding = screen === 'ride'
 
   return (
@@ -50,11 +50,15 @@ export function App() {
       {/* The menus cover the valley; drawing it slower there keeps the previews smooth. */}
       <Canvas shadows dpr={Math.min(window.devicePixelRatio, quality.dpr)} camera={{ fov: 62, near: 0.4, far: 40000 }} gl={{ powerPreference: 'high-performance' }}>
         <Suspense fallback={null}>
-          <Sky quality={quality} />
+          <DaySky quality={quality} />
           {/* Solo rides pause with the menu; a group ride never does. */}
           <Physics timeStep={1 / 60} paused={riding && (!ready || (solo && (menu || !!panel)))}>
-            {region.kind === 'kagbeni' ? <KagbeniWorld key={key} /> : <JourneyWorld key={key} />}
-            <Stops key={`stops-${key}`} />
+            {region.kind === 'open' ? <OpenWorld key={key} /> : (
+              <>
+                <KagbeniWorld key={key} />
+                <Stops />
+              </>
+            )}
             {riding && <Bike key={`bike-${key}`} />}
           </Physics>
           {riding ? <Remotes /> : <Flyover />}

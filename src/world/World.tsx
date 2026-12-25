@@ -1,72 +1,16 @@
-import { useFrame, useLoader, useThree } from '@react-three/fiber'
+import { useFrame } from '@react-three/fiber'
 import { useRapier } from '@react-three/rapier'
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import {
-  BufferGeometry, DirectionalLight, EquirectangularReflectionMapping, Group, InstancedMesh, Material, Mesh, Object3D, SRGBColorSpace, TextureLoader, Vector3,
+  BufferGeometry, Group, InstancedMesh, Material, Mesh, Object3D, Vector3,
 } from 'three'
-import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js'
-import { QUALITY, type Quality } from '../config/quality'
+import { QUALITY } from '../config/quality'
 import { useSettings, useUi } from '../state/store'
 import { focus } from '../state/live'
 import { loadParts } from './geometry'
 import { KAGBENI, type ChunkInfo } from './map'
 import { materials, planarUv, type Materials } from './materials'
 import { PLANTS } from './plants'
-
-/** HDR lighting, a matching visible sky, and a sun that agrees with it and follows the rider. */
-export function Sky({ quality }: { quality: Quality }) {
-  const scene = useThree((s) => s.scene)
-  const hdr = useLoader(HDRLoader, '/assets/sky.hdr')
-  const back = useLoader(TextureLoader, '/assets/sky.webp')
-  const sun = useRef<DirectionalLight>(null)
-  const target = useRef<Group>(null)
-
-  const direction = useMemo(() => {
-    const { data, width, height } = hdr.image as { data: Uint16Array; width: number; height: number }
-    let best = 0, at = 0
-    for (let i = 0; i < width * height; i++) {
-      // Half floats sort the same way as their bit patterns for positive values.
-      const l = data[i * 4] + data[i * 4 + 1] + data[i * 4 + 2]
-      if (l > best) { best = l; at = i }
-    }
-    const phi = (((at % width) + 0.5) / width - 0.5) * Math.PI * 2
-    const lat = Math.max(0.35, (0.5 - (Math.floor(at / width) + 0.5) / height) * Math.PI)
-    return new Vector3(Math.cos(lat) * Math.cos(phi), Math.sin(lat), Math.cos(lat) * Math.sin(phi))
-  }, [hdr])
-
-  useEffect(() => {
-    hdr.mapping = back.mapping = EquirectangularReflectionMapping
-    back.colorSpace = SRGBColorSpace
-    scene.environment = hdr
-    scene.environmentIntensity = 0.45
-    scene.background = back
-    scene.backgroundIntensity = 1.15
-  }, [scene, hdr, back])
-
-  useEffect(() => {
-    const light = sun.current!
-    light.target = target.current!
-    light.shadow.map?.dispose()
-    light.shadow.map = null
-    light.shadow.mapSize.setScalar(quality.shadow || 512)
-  }, [quality.shadow])
-
-  useFrame(() => {
-    sun.current!.position.copy(focus).addScaledVector(direction, 120)
-    target.current!.position.copy(focus)
-  })
-
-  return (
-    <>
-      <fogExp2 attach="fog" args={['#c3d3e2', 0.000085]} />
-      {/* Warm light bounced off the dry valley floor, so shaded walls do not turn sky-blue. */}
-      <hemisphereLight args={['#f4eee4', '#c49a6c', 0.9]} />
-      <directionalLight ref={sun} intensity={2.6} color="#fff0d8" castShadow={quality.shadow > 0} shadow-bias={-0.0004} shadow-normalBias={0.04}
-        shadow-camera-left={-35} shadow-camera-right={35} shadow-camera-top={35} shadow-camera-bottom={-35} shadow-camera-near={1} shadow-camera-far={260} />
-      <group ref={target} />
-    </>
-  )
-}
 
 interface Chunk {
   info: ChunkInfo

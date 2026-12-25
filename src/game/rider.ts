@@ -1,14 +1,8 @@
-// A jointed rider in full gear. Limbs are posed each frame with two-bone inverse kinematics,
-// so hands follow the grips, feet stay on the pegs, and the same figure can walk and sit.
-import { Group, Mesh, SphereGeometry, TorusGeometry, Vector3, type BufferGeometry, type Material, type Object3D } from 'three'
+// A rider with a sculpted face that blinks, seamless limbs posed by two-bone inverse kinematics,
+// and a choice of clothes. The same figure rides, stands, walks and eats.
+import { BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, Group, Mesh, MeshStandardMaterial, SphereGeometry, TorusGeometry, Vector3, type Material, type Object3D } from 'three'
 import type { Character } from '../config/characters'
 import { Builder, lacquer, loft, MAT, std, UP, type Ring } from './builder'
-
-/** A tapered limb from y = 0 to y = 1 with a padded profile. */
-function limb(radii: number[], depth = 1): BufferGeometry {
-  const rings: Ring[] = radii.map((r, i) => ({ p: [0, 0, i / (radii.length - 1)], w: r, h: r * depth, n: 2.3 }))
-  return loft(rings, 14, 3).rotateX(-Math.PI / 2)
-}
 
 function mesh(geometry: BufferGeometry, material: Material): Mesh {
   const m = new Mesh(geometry, material)
@@ -36,71 +30,204 @@ function bend(root: Vector3, end: Vector3, a: number, b: number, hint: Vector3, 
   return out.copy(root).addScaledVector(axis, x).addScaledVector(side, Math.sqrt(Math.max(0, a * a - x * x)))
 }
 
+const RINGS = 22, SIDES = 12
+/** One seamless sleeve or trouser leg that bends smoothly at the elbow or knee. */
+class Limb {
+  readonly mesh: Mesh
+  private position = new Float32Array((RINGS * (SIDES + 1) + 2) * 3)
+  private normal = new Float32Array((RINGS * (SIDES + 1) + 2) * 3)
+  private centres = Array.from({ length: RINGS }, () => new Vector3())
+  constructor(private radii: number[], material: Material, /** Ring from which `second` takes over (short sleeves) */ split = RINGS, second = material) {
+    const g = new BufferGeometry()
+    g.setAttribute('position', new BufferAttribute(this.position, 3).setUsage(DynamicDrawUsage))
+    g.setAttribute('normal', new BufferAttribute(this.normal, 3).setUsage(DynamicDrawUsage))
+    const index: number[] = []
+    for (let j = 0; j < RINGS - 1; j++) for (let i = 0; i < SIDES; i++) {
+      const a = j * (SIDES + 1) + i, b = a + SIDES + 1
+      index.push(a, a + 1, b, a + 1, b + 1, b)
+    }
+    const caps = RINGS * (SIDES + 1)
+    for (let i = 0; i < SIDES; i++) index.push(caps, i + 1, i, caps + 1, (RINGS - 1) * (SIDES + 1) + i, (RINGS - 1) * (SIDES + 1) + i + 1)
+    g.setIndex(index)
+    if (split < RINGS) {
+      g.addGroup(0, split * SIDES * 6, 0)
+      g.addGroup(split * SIDES * 6, index.length - split * SIDES * 6, 1)
+    }
+    this.mesh = mesh(g, material)
+    if (split < RINGS) this.mesh.material = [material, second]
+    this.mesh.frustumCulled = false
+  }
+
+  set(a: Vector3, joint: Vector3, b: Vector3) {
+    // Straight to the joint, a rounded corner, then straight on.
+    const p = new Vector3(), q = new Vector3()
+    p.copy(a).lerp(joint, 0.68)
+    q.copy(joint).lerp(b, 0.32)
+    this.centres.forEach((c, j) => {
+      const t = j / (RINGS - 1)
+      if (t < 0.34) c.copy(a).lerp(p, t / 0.34)
+      else if (t > 0.66) c.copy(q).lerp(b, (t - 0.66) / 0.34)
+      else {
+        const u = (t - 0.34) / 0.32
+        c.copy(p).multiplyScalar((1 - u) ** 2).addScaledVector(joint, 2 * u * (1 - u)).addScaledVector(q, u * u)
+      }
+    })
+    const tangent = new Vector3(), n = new Vector3(1, 0, 0), m = new Vector3()
+    for (let j = 0; j < RINGS; j++) {
+      tangent.subVectors(this.centres[Math.min(RINGS - 1, j + 1)], this.centres[Math.max(0, j - 1)]).normalize()
+      n.addScaledVector(tangent, -n.dot(tangent)).normalize()
+      m.crossVectors(tangent, n)
+      const at = (j / (RINGS - 1)) * (this.radii.length - 1)
+      const k = Math.min(this.radii.length - 2, Math.floor(at))
+      const r = this.radii[k] + (this.radii[k + 1] - this.radii[k]) * (at - k)
+      for (let i = 0; i <= SIDES; i++) {
+        const angle = (i / SIDES) * Math.PI * 2, c = Math.cos(angle), s = Math.sin(angle)
+        const o = (j * (SIDES + 1) + i) * 3
+        const nx = n.x * c + m.x * s, ny = n.y * c + m.y * s, nz = n.z * c + m.z * s
+        this.normal[o] = nx; this.normal[o + 1] = ny; this.normal[o + 2] = nz
+        this.position[o] = this.centres[j].x + nx * r
+        this.position[o + 1] = this.centres[j].y + ny * r
+        this.position[o + 2] = this.centres[j].z + nz * r
+      }
+    }
+    const caps = RINGS * (SIDES + 1) * 3
+    a.toArray(this.position, caps)
+    b.toArray(this.position, caps + 3)
+    tangent.subVectors(a, joint).normalize().toArray(this.normal, caps)
+    tangent.subVectors(b, joint).normalize().toArray(this.normal, caps + 3)
+    const g = this.mesh.geometry
+    g.getAttribute('position').needsUpdate = true
+    g.getAttribute('normal').needsUpdate = true
+  }
+}
+
+const skinPaint = new MeshStandardMaterial({ vertexColors: true, roughness: 0.62 })
+/** A head sculpted from a sphere: jaw, chin, cheeks, eye sockets, nose and lips. */
+function skull(c: Character): Mesh {
+  const g = new SphereGeometry(0.5, 56, 44)
+  const p = g.getAttribute('position')
+  const color = new Float32Array(p.count * 3)
+  const skin = new Color(c.skin)
+  const lips = skin.clone().lerp(new Color(c.female ? '#a8323c' : '#8a3f38'), c.female ? 0.75 : 0.45)
+  const blush = skin.clone().lerp(new Color('#b4503f'), 0.22)
+  const stubble = skin.clone().lerp(new Color(c.hair), 0.8)
+  const paint = new Color()
+  const bump = (x: number, y: number, cx: number, cy: number, rx: number, ry: number) => Math.exp(-(((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2))
+  for (let i = 0; i < p.count; i++) {
+    let x = p.getX(i) * 0.176, y = p.getY(i) * 0.232, z = p.getZ(i) * 0.2
+    const front = Math.max(0, Math.min(1, -z / 0.07))
+    if (y < -0.02) {
+      const t = Math.min(1, (-y - 0.02) / 0.095)
+      x *= 1 - t * t * (c.female ? 0.42 : 0.3)
+      z *= 1 - t * t * 0.14
+    }
+    z -= front * bump(x, y, 0, -0.096, 0.028, 0.018) * 0.012 // chin
+    z += front * (bump(x, y, 0.032, 0.014, 0.017, 0.012) + bump(x, y, -0.032, 0.014, 0.017, 0.012)) * 0.012 // eye sockets
+    z -= front * bump(x, y, 0, 0.038, 0.06, 0.01) * 0.006 // brow
+    z -= front * bump(x, y, 0, -0.012, 0.009, 0.026) * 0.017 // nose bridge
+    z -= front * bump(x, y, 0, -0.028, 0.016, 0.011) * 0.015 // nose tip
+    z -= front * bump(x, y, 0, -0.053, 0.022, 0.006) * 0.007 // upper lip
+    z += front * bump(x, y, 0, -0.06, 0.02, 0.0025) * 0.005 // mouth line
+    z -= front * bump(x, y, 0, -0.067, 0.02, 0.006) * 0.006 // lower lip
+    p.setXYZ(i, x, y, z)
+    paint.copy(skin)
+    paint.lerp(blush, front * (bump(x, y, 0.045, -0.022, 0.018, 0.016) + bump(x, y, -0.045, -0.022, 0.018, 0.016)) * (c.female ? 1 : 0.5))
+    if (c.beard) paint.lerp(stubble, front * Math.min(1, bump(x, y, 0, -0.088, 0.072, 0.034) * 1.5))
+    paint.lerp(lips, front * Math.min(1, (bump(x, y, 0, -0.054, 0.019, 0.0045) + bump(x, y, 0, -0.066, 0.018, 0.005)) * 1.5))
+    paint.toArray(color, i * 3)
+  }
+  g.setAttribute('color', new BufferAttribute(color, 3))
+  g.computeVertexNormals()
+  return mesh(g, skinPaint)
+}
+
 function head(c: Character) {
   const group = new Group()
+  group.add(skull(c))
   const skin = std(c.skin, 0, 0.6)
+  const hair = std(c.hair, 0.12, 0.6)
   const b = new Builder()
-  b.shell([
-    { p: [0, -0.01, -0.1], w: 0.03, h: 0.045 }, { p: [0, 0, -0.07], w: 0.082, h: 0.11 }, { p: [0, 0.008, 0], w: 0.092, h: 0.125 },
-    { p: [0, 0.012, 0.07], w: 0.075, h: 0.105 }, { p: [0, 0.015, 0.1], w: 0.03, h: 0.05 },
-  ], skin)
-  b.capsule([0, 0.005, -0.1], [0, -0.03, -0.112], 0.014, skin) // nose
+  const white = std('#f3eee8', 0, 0.25), iris = std('#3a2012', 0, 0.15), pupil = std('#050302', 0, 0.1), shine = std('#ffffff', 0, 0.1, { emissive: '#ffffff', emissiveIntensity: 0.6 })
   for (const s of [-1, 1]) {
-    b.blob([s * 0.033, 0.018, -0.096], [0.024, 0.014, 0.012], std('#f4efe9', 0, 0.3))
-    b.blob([s * 0.033, 0.018, -0.102], [0.01, 0.011, 0.006], std('#2a1a10', 0, 0.2))
-    b.box([s * 0.034, 0.043, -0.098], [0.042, 0.008, 0.008], std(c.hair, 0, 0.9))
-    b.blob([s * 0.093, 0, 0.005], [0.022, 0.048, 0.032], skin)
+    b.blob([s * 0.031, 0.015, -0.081], [0.023, 0.014, 0.014], white)
+    b.blob([s * 0.031, 0.015, -0.0875], [0.011, 0.011, 0.005], iris)
+    b.blob([s * 0.031, 0.015, -0.0898], [0.0055, 0.0055, 0.002], pupil)
+    b.blob([s * 0.031 + 0.0028, 0.0175, -0.0908], [0.0022, 0.0022, 0.001], shine)
+    // Upper lid line and brow
+    b.tube([[s * 0.018, 0.019, -0.0875], [s * 0.031, 0.0232, -0.0905], [s * 0.045, 0.019, -0.084]], 0.0016, c.female ? std('#0d0806', 0, 0.8) : hair)
+    b.tube([[s * 0.014, 0.036, -0.094], [s * 0.032, 0.043, -0.095], [s * 0.05, 0.037, -0.084]], c.female ? 0.0022 : 0.0034, hair)
+    b.blob([s * 0.089, 0.002, 0.008], [0.016, 0.046, 0.03], skin) // ears
+    b.blob([s * 0.0075, -0.035, -0.102], [0.007, 0.005, 0.006], std('#3a201a', 0, 0.8)) // nostrils
+    if (c.female) b.add(new TorusGeometry(0.006, 0.0012, 6, 12), MAT.gold, [s * 0.092, -0.028, 0.006], [0, Math.PI / 2, 0])
   }
-  b.blob([0, -0.058, -0.088], [0.042, 0.011, 0.014], std('#8e4a40', 0, 0.5)) // mouth
   group.add(b.build())
+  // Eyelids, shown for a blink.
+  const lid = new Builder()
+  for (const s of [-1, 1]) lid.blob([s * 0.031, 0.015, -0.0855], [0.026, 0.017, 0.014], skin)
+  const lids = lid.build()
+  lids.visible = false
+  group.add(lids)
 
-  const hair = std(c.hair, 0.1, 0.75)
   const h = new Builder()
-  const cap = (y: number, sx: number, sy: number, sz: number) =>
-    h.add(new SphereGeometry(0.5, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.52), hair, [0, y, 0.01], [0.28, 0, 0], [sx, sy, sz])
-  cap(0.022, 0.205, c.hairStyle === 'cropped' ? 0.23 : 0.27, 0.235)
-  h.blob([0, 0.03, 0.055], [0.18, 0.15, 0.12], hair)
-  if (c.hairStyle === 'ponytail') h.tube([[0, 0.05, 0.1], [0, 0.02, 0.17], [0, -0.09, 0.18], [0.01, -0.19, 0.15]], 0.028, hair)
-  if (c.hairStyle === 'long') h.shell([{ p: [0, 0, 0.04], w: 0.1, h: 0.09 }, { p: [0, -0.11, 0.075], w: 0.105, h: 0.06 }, { p: [0, -0.21, 0.085], w: 0.075, h: 0.025 }].map((r) => ({ ...r, p: r.p as [number, number, number] })), hair)
-  if (c.hairStyle === 'bun') h.blob([0, 0.11, 0.07], [0.09, 0.08, 0.09], hair)
-  if (c.hairStyle === 'swept') h.blob([0.015, 0.115, -0.04], [0.16, 0.07, 0.12], hair, [0.25, 0, -0.2])
+  const cap = (y: number, sx: number, sy: number, sz: number, tilt: number) =>
+    h.add(new SphereGeometry(0.5, 40, 20, 0, Math.PI * 2, 0, Math.PI * 0.5), hair, [0, y, 0.008], [tilt, 0, 0], [sx, sy, sz])
+  cap(0.028, 0.192, c.hairStyle === 'cropped' ? 0.19 : 0.22, 0.214, 0.34)
+  h.blob([0, 0.022, 0.044], [0.172, 0.16, 0.13], hair)
+  // Locks give the hair a surface.
+  if (c.hairStyle !== 'cropped') for (let i = 0; i < 34; i++) {
+    const a = (i / 34) * Math.PI * 2, r = 0.08
+    const x = Math.cos(a) * r, z = Math.sin(a) * r * 1.1 + 0.012
+    if (z < -0.045) continue
+    h.tube([[x * 0.15, 0.132, z * 0.15], [x * 0.78, 0.11, z * 0.8], [x * 1.04, 0.055, z * 1.05]], 0.013, hair)
+  }
+  if (c.hairStyle === 'ponytail') h.tube([[0, 0.06, 0.09], [0, 0.03, 0.165], [0, -0.08, 0.17], [0.01, -0.2, 0.13]], 0.03, hair)
+  if (c.hairStyle === 'long') for (let i = -4; i <= 4; i++) h.tube([[i * 0.018, 0.05, 0.085 - Math.abs(i) * 0.008], [i * 0.024, -0.06, 0.1 - Math.abs(i) * 0.012], [i * 0.022, -0.2 - (i % 2) * 0.02, 0.085 - Math.abs(i) * 0.008]], 0.016, hair)
+  if (c.hairStyle === 'bun') h.blob([0, 0.105, 0.075], [0.088, 0.08, 0.088], hair)
+  if (c.hairStyle === 'swept') for (let i = 0; i < 6; i++) h.tube([[-0.06 + i * 0.022, 0.1, -0.06], [-0.035 + i * 0.022, 0.138, -0.045], [0.0 + i * 0.015, 0.132, 0.02]], 0.012, hair)
   const locks = h.build()
   group.add(locks)
   if (c.beard) {
     const bb = new Builder()
-    bb.shell([{ p: [0, -0.07, -0.085], w: 0.028, h: 0.02 }, { p: [0, -0.078, -0.055], w: 0.07, h: 0.045 }, { p: [0, -0.06, -0.01], w: 0.088, h: 0.045 }], hair)
+    bb.tube([[-0.024, -0.047, -0.099], [0, -0.044, -0.104], [0.024, -0.047, -0.099]], 0.0045, hair)
     group.add(bb.build())
   }
+  // A dhaka topi goes with daura suruwal.
+  const topi = new Builder()
+  if (c.outfit === 'daura' && !c.female) {
+    topi.shell([{ p: [0, 0.115, -0.075], w: 0.064, h: 0.026 }, { p: [0, 0.148, -0.02], w: 0.082, h: 0.044, n: 3 }, { p: [0, 0.132, 0.072], w: 0.06, h: 0.025 }], std('#b9405a', 0, 0.9))
+    for (let i = 0; i < 14; i++) topi.box([Math.cos(i * 2.4) * 0.07, 0.13 + (i % 3) * 0.018, -0.05 + (i % 5) * 0.026], [0.014, 0.014, 0.014], std(i % 2 ? '#f2e6c8' : '#1d1b1a', 0, 0.9))
+  }
+  const hat = topi.build()
+  group.add(hat)
 
   const helmet = new Group()
   const shell = lacquer(c.helmetColor)
-  const visor = std('#0c1016', 0.9, 0.06, { transparent: true, opacity: 0.82 })
+  const visor = std('#0c1016', 0.9, 0.06, { transparent: true, opacity: 0.55 })
   const e = new Builder()
   const open = c.helmet === 'open'
-  // Crown and back
-  e.add(new SphereGeometry(0.5, 32, 20, 0, Math.PI * 2, 0, Math.PI * (open ? 0.5 : 0.58)), shell, [0, 0.022, 0.008], [open ? 0.25 : 0.14, 0, 0], [0.265, 0.285, 0.29])
+  e.add(new SphereGeometry(0.5, 40, 24, 0, Math.PI * 2, 0, Math.PI * (open ? 0.5 : 0.58)), shell, [0, 0.024, 0.008], [open ? 0.25 : 0.14, 0, 0], [0.265, 0.292, 0.295])
   e.add(new TorusGeometry(0.1, 0.012, 8, 28, Math.PI), MAT.rubber, [0, -0.02, 0.055], [-Math.PI / 2, 0, 0], [1.15, 1, 1])
   if (open) {
     for (const s of [-1, 1]) {
       e.shell([{ p: [s * 0.108, -0.04, -0.02], w: 0.016, h: 0.07 }, { p: [s * 0.112, -0.035, 0.06], w: 0.022, h: 0.08 }], shell)
-      e.add(new TorusGeometry(0.03, 0.008, 8, 20), MAT.chrome, [s * 0.038, 0.095, -0.118], [-0.35, 0, 0])
-      e.blob([s * 0.038, 0.095, -0.118], [0.056, 0.05, 0.014], visor, [-0.35, 0, 0])
+      e.add(new TorusGeometry(0.03, 0.008, 8, 20), MAT.chrome, [s * 0.038, 0.098, -0.122], [-0.35, 0, 0])
+      e.blob([s * 0.038, 0.098, -0.122], [0.056, 0.05, 0.014], visor, [-0.35, 0, 0])
     }
-    e.add(new TorusGeometry(0.128, 0.009, 6, 36), MAT.leather, [0, 0.07, 0.008], [Math.PI / 2 - 0.25, 0, 0], [1.02, 1.1, 1])
+    e.add(new TorusGeometry(0.128, 0.009, 6, 36), MAT.leather, [0, 0.072, 0.008], [Math.PI / 2 - 0.25, 0, 0], [1.02, 1.12, 1])
   } else {
-    // Chin bar
-    e.tube([[-0.115, -0.04, 0.02], [-0.098, -0.078, -0.082], [0, -0.092, -0.142], [0.098, -0.078, -0.082], [0.115, -0.04, 0.02]], c.helmet === 'adventure' ? 0.036 : 0.033, shell)
-    e.add(new SphereGeometry(0.5, 28, 12, Math.PI * 1.1, Math.PI * 0.8, Math.PI * 0.36, Math.PI * 0.27), visor, [0, 0.02, 0.0], [0, 0, 0], [0.272, 0.29, 0.3])
+    e.tube([[-0.118, -0.04, 0.02], [-0.1, -0.082, -0.082], [0, -0.098, -0.14], [0.1, -0.082, -0.082], [0.118, -0.04, 0.02]], c.helmet === 'adventure' ? 0.036 : 0.033, shell)
+    e.add(new SphereGeometry(0.5, 32, 14, Math.PI * 1.1, Math.PI * 0.8, Math.PI * 0.36, Math.PI * 0.27), visor, [0, 0.022, 0.0], [0, 0, 0], [0.272, 0.297, 0.305])
     for (const s of [-1, 1]) e.cyl([s * 0.133, 0.012, -0.012], 0.028, 0.012, MAT.plastic)
-    e.blob([0, -0.085, -0.155], [0.07, 0.022, 0.03], MAT.plastic)
+    e.blob([0, -0.09, -0.152], [0.07, 0.022, 0.03], MAT.plastic)
+    for (const x of [-0.03, 0, 0.03]) e.box([x, -0.092, -0.168], [0.012, 0.016, 0.006], MAT.alloy)
   }
-  if (c.helmet === 'adventure') e.shell([{ p: [0, 0.118, -0.2], w: 0.06, h: 0.006 }, { p: [0, 0.122, -0.12], w: 0.105, h: 0.01 }, { p: [0, 0.11, -0.07], w: 0.11, h: 0.008 }], lacquer(c.accent))
-  if (c.helmet === 'sport') e.shell([{ p: [0, 0.07, 0.09], w: 0.07, h: 0.02 }, { p: [0, 0.055, 0.19], w: 0.085, h: 0.008 }], lacquer(c.accent))
-  e.add(new TorusGeometry(0.139, 0.007, 6, 32, Math.PI), lacquer(c.accent), [0, 0.025, 0.01], [0, Math.PI / 2, 0], [1.02, 1.02, 1])
+  if (c.helmet === 'adventure') e.shell([{ p: [0, 0.122, -0.2], w: 0.06, h: 0.006 }, { p: [0, 0.126, -0.12], w: 0.105, h: 0.01 }, { p: [0, 0.114, -0.07], w: 0.11, h: 0.008 }], lacquer(c.accent))
+  if (c.helmet === 'sport') e.shell([{ p: [0, 0.072, 0.09], w: 0.07, h: 0.02 }, { p: [0, 0.058, 0.195], w: 0.085, h: 0.008 }], lacquer(c.accent))
+  e.add(new TorusGeometry(0.141, 0.007, 6, 40, Math.PI), lacquer(c.accent), [0, 0.028, 0.01], [0, Math.PI / 2, 0], [1.02, 1.03, 1])
   helmet.add(e.build())
   group.add(helmet)
 
-  return { group, helmet, locks }
+  return { group, helmet, locks, lids, hat }
 }
 
 export interface Pose {
@@ -111,6 +238,8 @@ export interface Pose {
   feet: [Vector3, Vector3]
   elbows: Vector3
   knees: Vector3
+  /** Head turned left (+) or right (-), radians */
+  turn?: number
 }
 
 export interface Rider {
@@ -121,164 +250,232 @@ export interface Rider {
   setFirstPerson(on: boolean): void
 }
 
+/** The torso and whatever makes this outfit what it is. Built with y running 0 (hips) to 1 (neck). */
+function torsoOf(c: Character, k: number) {
+  const outfit = c.outfit ?? 'suit'
+  const main = outfit === 'leather' ? std(c.jacket, 0.3, 0.38) : std(c.jacket, 0.04, outfit === 'suit' ? 0.62 : 0.85)
+  const accent = std(c.accent, 0.05, 0.6)
+  const t = new Builder()
+  const slim = outfit === 'tshirt' || outfit === 'daura' ? 0.92 : outfit === 'puffer' ? 1.1 : 1
+  const waist = c.female ? 0.9 : 1
+  const ring = (y: number, w: number, d: number): Ring => ({ p: [0, 0, y], w: w * slim, h: d * slim, n: 2.7 })
+  const profile: Ring[] = [
+    ring(0, 0.17 * k, 0.12), ring(0.18, 0.165 * k * waist, 0.112), ring(0.45, 0.172 * k * waist, 0.122), ring(0.72, 0.19 * k, 0.138),
+    ring(0.9, 0.205 * k, 0.122), ring(1.0, 0.15 * k, 0.09), ring(1.06, 0.062, 0.056),
+  ]
+  t.add(loft(profile, 32, 5).rotateX(-Math.PI / 2), main)
+  const front = -0.128 * slim
+  if (outfit === 'suit') {
+    t.box([0, 0.55, front - 0.002], [0.012, 0.78, 0.014], MAT.alloy)
+    t.add(new TorusGeometry(0.17 * k, 0.012, 8, 32), MAT.leather, [0, 0.08, 0], [Math.PI / 2, 0, 0], [1, 0.74, 1])
+    for (const s of [-1, 1]) t.box([s * 0.078 * k, 0.7, front - 0.006], [0.075, 0.07, 0.016], accent)
+    t.box([0, 0.72, 0.14], [0.24 * k, 0.06, 0.012], accent)
+    t.box([0, 0.6, 0.136], [0.2 * k, 0.012, 0.012], std('#e8eef0', 0.6, 0.2))
+    for (const s of [-1, 1]) t.tube([[s * 0.06, 0.95, front + 0.02], [s * 0.15 * k, 0.8, front + 0.015], [s * 0.13 * k, 0.45, front + 0.02]], 0.006, accent)
+  } else if (outfit === 'leather') {
+    t.box([0.02, 0.5, front - 0.004], [0.012, 0.66, 0.012], MAT.chrome)
+    for (const s of [-1, 1]) {
+      t.box([s * 0.07, 0.86, front - 0.008], [0.085, 0.17, 0.016], std(c.jacket, 0.35, 0.3), [0, 0, s * 0.55])
+      t.box([s * 0.085, 0.3, front - 0.004], [0.085, 0.01, 0.012], MAT.chrome, [0, 0, s * 0.4])
+    }
+    t.box([0, 0.96, front + 0.004], [0.06, 0.16, 0.012], std('#ece7dd', 0, 0.9))
+    t.add(new TorusGeometry(0.17 * k, 0.014, 8, 32), std(c.jacket, 0.35, 0.35), [0, 0.06, 0], [Math.PI / 2, 0, 0], [1, 0.74, 1])
+  } else if (outfit === 'puffer') {
+    for (const y of [0.14, 0.3, 0.46, 0.62, 0.78]) t.add(new TorusGeometry(0.168 * k * (y > 0.6 ? 1.14 : waist), 0.03, 8, 36), main, [0, y, 0], [Math.PI / 2, 0, 0], [1, 0.74, 1])
+    t.box([0, 0.5, front - 0.045], [0.014, 0.8, 0.012], MAT.plastic)
+  } else if (outfit === 'hoodie') {
+    t.blob([0, 0.94, 0.12], [0.24, 0.24, 0.11], main) // hood
+    t.box([0, 0.24, front + 0.002], [0.2 * k, 0.2, 0.02], std(c.jacket, 0, 0.95))
+    for (const s of [-1, 1]) t.rod([s * 0.035, 0.98, front + 0.035], [s * 0.04, 0.68, front - 0.01], 0.006, std('#e9e4da', 0, 0.9))
+  } else if (outfit === 'tshirt') {
+    t.blob([0, 0.66, front + 0.005], [0.12, 0.16, 0.012], accent)
+    t.add(new TorusGeometry(0.158 * k, 0.012, 8, 32), MAT.leather, [0, 0.06, 0], [Math.PI / 2, 0, 0], [1, 0.74, 1])
+  } else {
+    // Daura / kurta: a long tunic with a crossed front tie and waistband.
+    t.tube([[0.09 * k, 0.92, front + 0.03], [-0.02, 0.66, front - 0.004], [-0.11 * k, 0.4, front + 0.012]], 0.008, accent)
+    for (const [x, y] of [[0.05, 0.8], [-0.07, 0.5]]) for (const s of [-1, 1]) t.rod([x, y, front], [x + s * 0.035, y - 0.08, front - 0.004], 0.004, accent)
+    t.add(new TorusGeometry(0.152 * k, 0.03, 8, 32), accent, [0, 0.1, 0], [Math.PI / 2, 0, 0], [1, 0.76, 1])
+  }
+  if (c.backpack) {
+    t.shell([{ p: [0, 0.34, 0.155], w: 0.09, h: 0.04, n: 4 }, { p: [0, 0.55, 0.2], w: 0.13, h: 0.075, n: 4 }, { p: [0, 0.84, 0.175], w: 0.1, h: 0.055, n: 4 }], std('#23262b', 0.05, 0.75))
+    for (const s of [-1, 1]) t.tube([[s * 0.1, 0.82, 0.15], [s * 0.12, 1.0, 0.03], [s * 0.11, 0.82, -0.14], [s * 0.11, 0.55, -0.122]], 0.012, MAT.plastic)
+  }
+  return { group: t.build(), main }
+}
+
 export function buildRider(c: Character): Rider {
   const group = new Group()
-  const jacket = std(c.jacket, 0.05, 0.68)
-  const accent = std(c.accent, 0.05, 0.6)
-  const trousers = std(c.trousers, 0, 0.82)
-  const armour = std(c.jacket, 0.1, 0.62)
-  const boots = std(c.boots, 0.15, 0.5)
-  const gloves = std(c.gloves, 0.05, 0.55)
-  const k = c.build
-
-  // Torso: a jacket shell from hips (y 0) to shoulders (y 1), with zip, stripes and pads.
+  const outfit = c.outfit ?? 'suit'
+  const k = c.build * (c.female ? 0.96 : 1)
+  const { group: parts, main } = torsoOf(c, k)
   const torso = new Group()
-  const t = new Builder()
-  const ring = (y: number, w: number, d: number): Ring => ({ p: [0, 0, y], w, h: d, n: 2.8 })
-  const body = loft([ring(0, 0.16 * k, 0.118), ring(0.18, 0.152 * k, 0.112), ring(0.45, 0.166 * k, 0.126), ring(0.72, 0.2 * k, 0.14), ring(0.9, 0.212 * k, 0.124), ring(1.0, 0.152 * k, 0.092), ring(1.06, 0.06, 0.055)], 28, 4).rotateX(-Math.PI / 2)
-  t.add(body, jacket)
-  t.box([0, 0.55, -0.133], [0.012, 0.78, 0.014], MAT.alloy) // zip
-  t.add(new TorusGeometry(0.158 * k, 0.014, 8, 32), MAT.leather, [0, 0.08, 0], [Math.PI / 2, 0, 0], [1, 0.74, 1]) // belt
-  for (const s of [-1, 1]) t.box([s * 0.075 * k, 0.7, -0.137], [0.075, 0.07, 0.016], accent)
-  t.box([0, 0.72, 0.142], [0.24 * k, 0.06, 0.012], accent)
-  t.box([0, 0.6, 0.135], [0.2 * k, 0.012, 0.012], std('#e8eef0', 0.6, 0.2)) // reflective strip
-  if (c.backpack) {
-    t.shell([{ p: [0, 0.34, 0.15], w: 0.09, h: 0.04, n: 4 }, { p: [0, 0.55, 0.19], w: 0.13, h: 0.075, n: 4 }, { p: [0, 0.84, 0.17], w: 0.1, h: 0.055, n: 4 }], std('#23262b', 0.05, 0.75))
-    for (const s of [-1, 1]) t.tube([[s * 0.1, 0.82, 0.14], [s * 0.12, 1.0, 0.03], [s * 0.11, 0.82, -0.13], [s * 0.11, 0.55, -0.11]], 0.012, MAT.plastic)
-  }
-  torso.add(t.build())
+  torso.add(parts)
   group.add(torso)
+  const skin = std(c.skin, 0, 0.62)
+  const trousers = std(c.trousers, 0, outfit === 'suit' ? 0.7 : 0.9)
+  const casual = outfit === 'tshirt' || outfit === 'hoodie' || outfit === 'daura'
+  const boots = std(casual ? (outfit === 'daura' ? '#3a241a' : '#e7e4de') : c.boots, 0.15, 0.5)
+  const gloves = std(c.gloves, 0.05, 0.55)
 
-  const neck = mesh(limb([0.052, 0.046]), std(c.skin, 0, 0.6))
-  const collar = mesh(new TorusGeometry(0.062, 0.022, 10, 28), jacket)
+  const neck = new Limb([0.064, 0.056, 0.056], skin)
+  const collar = mesh(new TorusGeometry(0.068, 0.022, 10, 28), main)
   const face = head(c)
-  face.group.scale.setScalar(1.1)
-  group.add(neck, collar, face.group)
+  face.group.scale.setScalar(1.13)
+  group.add(neck.mesh, collar, face.group)
 
-  const pelvis = mesh(new SphereGeometry(0.5, 20, 14), trousers)
-  pelvis.scale.set(0.31 * k, 0.21, 0.225)
+  const pelvis = mesh(new SphereGeometry(0.5, 24, 16), trousers)
+  pelvis.scale.set(0.3 * k * (c.female ? 1.06 : 1), 0.2, 0.22)
   group.add(pelvis)
+  // The skirt of a tunic.
+  let skirt: Mesh | null = null
+  if (outfit === 'daura') {
+    skirt = mesh(loft([{ p: [0, 0, 0], w: 0.182 * k, h: 0.126, n: 2.6 }, { p: [0, 0, 0.5], w: 0.212 * k, h: 0.15, n: 2.6 }, { p: [0, 0, 1], w: 0.232 * k, h: 0.172, n: 2.6 }], 28, 4).rotateX(-Math.PI / 2), main)
+    group.add(skirt)
+  }
 
   const sides = [-1, 1].map((s) => {
-    const upper = mesh(limb([0.084 * k, 0.074 * k, 0.062, 0.058]), jacket)
-    const fore = mesh(limb([0.062, 0.064, 0.05, 0.042]), jacket)
-    const shoulder = mesh(new SphereGeometry(0.5, 16, 12), armour)
-    shoulder.scale.set(0.15 * k, 0.16, 0.165)
-    const elbow = mesh(new SphereGeometry(0.062, 16, 12), armour)
-    const thigh = mesh(limb([0.118 * k, 0.108, 0.08], 1.05), trousers)
-    const shin = mesh(limb([0.08, 0.084, 0.066, 0.062]), trousers)
-    const knee = mesh(new SphereGeometry(0.081, 16, 12), std(c.trousers, 0.1, 0.65))
+    const puff = outfit === 'puffer' ? 1.25 : outfit === 'hoodie' ? 1.1 : 1
+    const arm = outfit === 'tshirt'
+      ? new Limb([0.066 * k, 0.058, 0.043, 0.046, 0.034, 0.028], main, 8, skin)
+      : new Limb([0.082 * k, 0.07, 0.056, 0.058, 0.048, 0.038].map((r) => r * puff), main)
+    const loose = outfit === 'daura' ? [0.092, 0.08, 0.062, 0.05, 0.04, 0.036] : outfit === 'suit' || casual ? [0.108, 0.09, 0.07, 0.072, 0.058, 0.055] : [0.102, 0.084, 0.064, 0.064, 0.05, 0.046]
+    const leg = new Limb(loose.map((r, i) => r * (i < 2 ? k : 1)), trousers)
 
-    // Gloved hand with fingers curled round the grip
     const h = new Builder()
-    h.blob([0, 0, 0.005], [0.085, 0.052, 0.085], gloves)
+    const bare = casual
+    const hide = bare ? skin : gloves
+    h.blob([0, 0, 0.005], [0.078, 0.042, 0.082], hide)
     for (let i = 0; i < 4; i++) {
-      const x = -0.03 + i * 0.02
-      h.tube([[x, 0.012, -0.02], [x, 0.004, -0.058], [x, -0.028, -0.05], [x, -0.032, -0.022]], 0.0095, gloves)
+      const x = -0.028 + i * 0.0187
+      h.tube([[x, 0.01, -0.022], [x, 0.004, -0.058], [x, -0.026, -0.052], [x, -0.03, -0.026]], 0.0086, hide)
     }
-    h.capsule([-s * 0.035, -0.005, 0.015], [-s * 0.045, -0.032, -0.02], 0.012, gloves)
-    h.box([0, 0.028, -0.012], [0.07, 0.012, 0.035], std(c.accent, 0.3, 0.4)) // knuckle guard
-    h.capsule([0, 0, 0.035], [0, 0, 0.07], 0.035, gloves) // cuff
+    h.tube([[-s * 0.03, -0.002, 0.018], [-s * 0.046, -0.02, -0.002], [-s * 0.04, -0.032, -0.024]], 0.01, hide)
+    if (!bare) {
+      h.box([0, 0.023, -0.012], [0.068, 0.012, 0.032], std(c.accent, 0.3, 0.4))
+      h.capsule([0, 0, 0.03], [0, 0, 0.066], 0.032, gloves)
+    }
     const hand = h.build()
 
     const f = new Builder()
-    f.shell([{ p: [0, 0.0, -0.17], w: 0.038, h: 0.028 }, { p: [0, 0.005, -0.12], w: 0.055, h: 0.04, n: 3 }, { p: [0, 0.015, -0.02], w: 0.056, h: 0.052, n: 3 }, { p: [0, 0.02, 0.055], w: 0.048, h: 0.055 }], boots)
-    f.box([0, -0.034, -0.055], [0.108, 0.024, 0.24], MAT.rubber)
-    f.capsule([0, 0.02, 0.005], [0, 0.13, 0.005], 0.052, boots)
-    f.box([0, 0.075, -0.05], [0.07, 0.018, 0.02], MAT.alloy) // buckle
+    const short = casual
+    f.shell([{ p: [0, -0.008, -0.17], w: 0.036, h: 0.024 }, { p: [0, 0.002, -0.12], w: 0.053, h: 0.037, n: 3 }, { p: [0, 0.013, -0.02], w: 0.054, h: 0.05, n: 3 }, { p: [0, 0.018, 0.055], w: 0.047, h: 0.052 }], boots)
+    f.box([0, -0.036, -0.055], [0.108, 0.022, 0.235], short && outfit !== 'daura' ? std('#f4f2ee', 0, 0.8) : MAT.rubber)
+    if (short) for (let i = 0; i < 3; i++) f.box([0, 0.042 - i * 0.004, -0.07 - i * 0.022], [0.05, 0.006, 0.008], MAT.plastic)
+    else {
+      f.capsule([0, 0.02, 0.005], [0, 0.125, 0.005], 0.052, boots)
+      f.box([0, 0.075, -0.05], [0.07, 0.018, 0.02], MAT.alloy)
+    }
     const foot = f.build()
-
-    group.add(upper, fore, shoulder, elbow, thigh, shin, knee, hand, foot)
-    return { upper, fore, shoulder, elbow, thigh, shin, knee, hand, foot }
+    const shoulder = mesh(new SphereGeometry(0.5, 20, 14), main)
+    shoulder.scale.setScalar((outfit === 'tshirt' ? 0.068 : 0.083 * puff) * k * 1.8)
+    group.add(arm.mesh, leg.mesh, hand, foot, shoulder)
+    return { arm, leg, hand, foot, shoulder }
   })
-  group.scale.setScalar(c.height)
+  group.scale.setScalar(c.height * (c.female ? 0.985 : 1))
 
-  const spine = new Vector3(), shoulderAt = new Vector3(), hipAt = new Vector3(), joint = new Vector3(), hint = new Vector3(), tmp = new Vector3()
+  const spine = new Vector3(), shoulderAt = new Vector3(), hipAt = new Vector3(), joint = new Vector3(), hint = new Vector3(), end = new Vector3()
   let firstPerson = false
+  const phase = c.height * 7 + c.build * 13
 
   return {
     group,
     pose(p) {
-      // Targets arrive in real units; undo the height scaling.
-      const scale = 1 / c.height
-      const hip = tmp.copy(p.hip).multiplyScalar(scale).clone()
+      const now = performance.now() / 1000 + phase
+      const scale = 1 / group.scale.x
+      const hip = p.hip.clone().multiplyScalar(scale)
       const chest = p.chest.clone().multiplyScalar(scale)
+      chest.y += Math.sin(now * 1.7) * 0.004 // breathing
       const headAt = p.head.clone().multiplyScalar(scale)
+      headAt.lerp(chest, 0.14) // keeps the neck short
       span(torso, hip, chest)
       pelvis.position.copy(hip)
       spine.subVectors(chest, hip).normalize()
-      span(neck, chest, joint.copy(headAt).addScaledVector(spine, -0.06))
+      neck.set(chest, joint.copy(chest).lerp(headAt, 0.5), end.copy(headAt).addScaledVector(spine, -0.055))
       collar.position.copy(chest).addScaledVector(spine, 0.03)
       collar.rotation.set(Math.PI / 2 + Math.atan2(spine.z, spine.y), 0, 0)
       face.group.position.copy(headAt)
+      face.group.rotation.set(0, p.turn ?? 0, 0)
+      face.lids.visible = now % 4.3 < 0.13
+      if (skirt) {
+        // Falls from the waist toward the knees.
+        end.set((p.feet[0].x + p.feet[1].x) / 2, (p.feet[0].y + p.feet[1].y) / 2, (p.feet[0].z + p.feet[1].z) / 2).multiplyScalar(scale)
+        const down = end.sub(hip).normalize()
+        const seated = hip.y * group.scale.x < 0.75 || Math.abs(spine.z) > 0.2
+        if (seated) down.set(0, -0.5, -0.87)
+        span(skirt, shoulderAt.copy(hip).addScaledVector(spine, 0.05), joint.copy(hip).addScaledVector(down, 0.34))
+      }
 
       sides.forEach((part, i) => {
         const s = i ? 1 : -1
-        shoulderAt.copy(chest).addScaledVector(spine, -0.055).x += s * 0.215 * k
+        shoulderAt.copy(chest).addScaledVector(spine, -0.085).x += s * 0.176 * k
+        part.shoulder.position.copy(shoulderAt)
         const hand = p.hands[i].clone().multiplyScalar(scale)
         hint.set(s * p.elbows.x, p.elbows.y, p.elbows.z)
         bend(shoulderAt, hand, 0.3, 0.29, hint, joint)
-        part.shoulder.position.copy(shoulderAt)
-        span(part.upper, shoulderAt, joint)
-        span(part.fore, joint, hand)
-        part.elbow.position.copy(joint)
+        part.arm.set(shoulderAt, joint, hand)
         part.hand.position.copy(hand)
 
-        hipAt.copy(hip).x += s * 0.095 * k
+        hipAt.copy(hip).x += s * 0.092 * k
         const foot = p.feet[i].clone().multiplyScalar(scale)
-        const ankle = foot.clone()
-        ankle.y += 0.09
+        end.copy(foot).y += 0.085
         hint.set(s * p.knees.x, p.knees.y, p.knees.z)
-        bend(hipAt, ankle, 0.43, 0.43, hint, joint)
-        span(part.thigh, hipAt, joint)
-        span(part.shin, joint, ankle)
-        part.knee.position.copy(joint)
+        bend(hipAt, end, 0.43, 0.43, hint, joint)
+        part.leg.set(hipAt, joint, end)
         part.foot.position.copy(foot)
       })
     },
     setHelmet(on) {
       face.helmet.visible = on
       face.locks.visible = !on || c.hairStyle === 'ponytail' || c.hairStyle === 'long'
+      face.hat.visible = !on
     },
     setFirstPerson(on) {
       if (on === firstPerson) return
       firstPerson = on
-      face.group.visible = neck.visible = collar.visible = !on
+      face.group.visible = neck.mesh.visible = collar.visible = !on
       torso.visible = !on
-      for (const part of sides) part.shoulder.visible = !on
     },
   }
 }
 
 const v = (x: number, y: number, z: number) => new Vector3(x, y, z)
 
-export function ridingPose(model: { hip: Vector3; crouch: number; grips: [Vector3, Vector3]; pegs: [Vector3, Vector3] }, lookBack = 0): Pose {
+interface Seat { hip: Vector3; crouch: number; grips: [Vector3, Vector3]; pegs: [Vector3, Vector3] }
+/** `steer` -1..1 turns the head into the corner; `stopped` 0..1 puts the left foot down. */
+export function ridingPose(model: Seat, steer = 0, stopped = 0): Pose {
   const { hip, crouch } = model
-  const chest = v(0, hip.y + Math.cos(crouch) * 0.5, hip.z - Math.sin(crouch) * 0.5)
+  const lean = crouch * (1 - stopped * 0.35)
+  const chest = v(0, hip.y + Math.cos(lean) * 0.5, hip.z - Math.sin(lean) * 0.5)
+  const foot = model.pegs[0].clone().lerp(v(-0.38, 0.05, model.pegs[0].z + 0.02), stopped)
   return {
     hip,
     chest,
-    head: v(lookBack, chest.y + 0.2, chest.z - 0.04 - crouch * 0.05),
+    head: v(0, chest.y + 0.21, chest.z - 0.04 - lean * 0.05),
     hands: [model.grips[0].clone().add(v(0, 0.022, 0.012)), model.grips[1].clone().add(v(0, 0.022, 0.012))],
-    feet: model.pegs,
+    feet: [foot, model.pegs[1]],
     elbows: v(0.8, -0.6, 0.2),
-    knees: v(0.25, 0.3, -1),
+    knees: v(0.25 + stopped * 0.2, 0.3, -1),
+    turn: -steer * 0.45,
   }
 }
 
 /** phase advances with distance walked; amount fades the stride in and out. */
 export function walkingPose(phase: number, amount: number): Pose {
-  const swing = Math.sin(phase) * 0.28 * amount
-  const bob = Math.abs(Math.cos(phase)) * 0.03 * amount
-  const step = (s: number) => v(s * 0.11, 0.06 + Math.max(0, Math.cos(phase) * s) * 0.09 * amount, swing * s)
+  const now = performance.now() / 1000
+  const swing = Math.sin(phase) * 0.3 * amount
+  const bob = Math.abs(Math.cos(phase)) * 0.035 * amount
+  const sway = Math.sin(now * 0.7) * 0.012 * (1 - amount)
+  const step = (s: number) => v(s * 0.1, 0.06 + Math.max(0, Math.cos(phase) * s) * 0.11 * amount, swing * s)
   return {
-    hip: v(0, 0.995 + bob, 0),
-    chest: v(0, 1.48 + bob, -0.03 * amount),
-    head: v(0, 1.71 + bob, -0.04 * amount),
-    hands: [v(-0.3, 0.93 + bob, swing * 0.9), v(0.3, 0.93 + bob, -swing * 0.9)],
+    hip: v(sway, 0.985 + bob, 0),
+    chest: v(sway * 0.5, 1.47 + bob, -0.045 * amount),
+    head: v(0, 1.705 + bob, -0.055 * amount),
+    hands: [v(-0.26, 0.88 + bob + Math.abs(swing) * 0.3, swing * 1.1), v(0.26, 0.88 + bob + Math.abs(swing) * 0.3, -swing * 1.1)],
     feet: [step(-1), step(1)],
-    elbows: v(0.3, 0, 1),
+    elbows: v(0.4, 0, 1),
     knees: v(0, 0, -1),
+    // Standing still, look about now and then.
+    turn: (1 - amount) * Math.max(-0.7, Math.min(0.7, Math.sin(now * 0.45) * 1.6 * Math.max(0, Math.sin(now * 0.17)))),
   }
 }
 
@@ -288,10 +485,11 @@ export function sittingPose(bite: number): Pose {
   return {
     hip: v(0, 0.56, 0.02),
     chest: v(0, 1.05, -0.08 - bite * 0.03),
-    head: v(0, 1.27, -0.12 - bite * 0.03),
+    head: v(0, 1.28, -0.12 - bite * 0.035),
     hands: [v(-0.19, 0.79, -0.36), right],
     feet: [v(-0.14, 0.06, -0.44), v(0.14, 0.06, -0.44)],
     elbows: v(0.8, -0.4, 0.4),
     knees: v(0.15, 0.6, -1),
+    turn: (1 - bite) * Math.sin(performance.now() / 2100) * 0.25,
   }
 }

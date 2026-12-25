@@ -1,16 +1,17 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { CuboidCollider, RigidBody, useBeforePhysicsStep, useRapier, type RapierRigidBody } from '@react-three/rapier'
 import { useEffect, useMemo, useRef } from 'react'
-import { CylinderGeometry, Group, Mesh, MeshStandardMaterial, PerspectiveCamera, RepeatWrapping, Vector3, WebGLRenderTarget } from 'three'
+import { CylinderGeometry, Group, Mesh, MeshStandardMaterial, PerspectiveCamera, RepeatWrapping, SpotLight, Vector3, WebGLRenderTarget } from 'three'
 import { bikeById } from '../config/bikes'
-import { characterById } from '../config/characters'
-import { MENU, METRES_PER_LITRE, TIRING } from '../config/economy'
+import { appearanceKey, characterById } from '../config/characters'
+import { MENU, METRES_PER_KM, TIRING } from '../config/economy'
 import { pollGamepad, readRideInput, take } from '../input/input'
 import { connected, send, useNet } from '../net/client'
 import { BikeSim, RIDE_HEIGHT } from '../physics/bikeSim'
 import { startMission, stepMission, type MissionProgress } from '../shared/missions'
 import type { Stop } from '../shared/region'
 import { focus, myPose } from '../state/live'
+import { gameMinutes } from '../state/clock'
 import { useHud, useMission, useSettings, useTrip, useUi } from '../state/store'
 import { horn } from '../ui/sound'
 import { findRoute, MAP, placeById, roadside, spotOnRoute, surfaceAt } from '../world/map'
@@ -50,12 +51,12 @@ function plate() {
 
 export function Bike() {
   const bikeId = useSettings((s) => s.bikeId)
-  const characterId = useSettings((s) => s.characterId)
+  const look = useSettings(appearanceKey)
   const camera = useSettings((s) => s.camera)
   const spawn = useUi((s) => s.spawn)
   const missionId = useSettings((s) => s.mission)
   const bike = bikeById(bikeId)
-  const avatar = useMemo(() => buildAvatar(bike, characterById(characterId)), [bike, characterId])
+  const avatar = useMemo(() => buildAvatar(bike, characterById(look)), [bike, look])
   const meal = useMemo(() => plate(), [])
   const { world, rapier } = useRapier()
   const { gl, scene } = useThree()
@@ -65,6 +66,14 @@ export function Bike() {
   const tilt = useRef<Group>(null)
   const foot = useRef<OnFoot>({ position: new Vector3(), heading: 0, phase: 0, stride: 0 })
   const placed = useRef(-1)
+  const lamp = useMemo(() => {
+    const light = new SpotLight('#fff1cf', 0, 45, 0.55, 0.5, 1.2)
+    light.position.set(0, 0.95, -0.7)
+    light.target.position.set(0, 0.1, -9)
+    return light
+  }, [])
+  const stopped = useRef(1)
+  const midway = useRef({ key: '', x: 0, z: 0 })
   const solo = useRef<MissionProgress>(startMission('none'))
   const clock = useRef({ frame: 0, send: 0, eating: 0 })
   const position = useRef(new Vector3())
@@ -145,8 +154,10 @@ export function Bike() {
     model.drawDash({ kmh: speed * 3.6, gear: s.gearLabel, rpm: s.rpm, fuel: trip.fuel })
 
     if (riding && ui.worldReady && !ui.menu) {
-      const litres = (speed * dt * (s.boostLeft > 0 ? 2 : 1)) / METRES_PER_LITRE
-      useTrip.setState({ fuel: Math.max(0, trip.fuel - litres / bike.fuel), energy: Math.max(0, trip.energy - (speed > 1 ? TIRING * dt : 0)) })
+      // Mileage in km per litre, worse when boosting or revving hard.
+      const km = (speed * dt) / METRES_PER_KM
+      const thirst = (s.boostLeft > 0 ? 1.8 : 1) * (s.rpm > 7500 ? 1.25 : 1)
+      useTrip.setState({ km: trip.km + km, fuel: Math.max(0, trip.fuel - (km * thirst) / bike.mileage / bike.fuel), energy: Math.max(0, trip.energy - (speed > 1 ? TIRING * dt : 0)) })
     }
 
     // ---- getting off, walking, eating, refuelling ----
@@ -158,7 +169,8 @@ export function Bike() {
       rider.group.position.set(0, 0, 0)
       rider.group.rotation.set(0, 0, 0)
       rider.setHelmet(true)
-      rider.pose(ridingPose(model, camera === 'classic' ? 0 : 0))
+      stopped.current += ((speed < 0.6 ? 1 : 0) - stopped.current) * Math.min(1, dt * 6)
+      rider.pose(ridingPose(model, s.steer, stopped.current))
       rider.setFirstPerson(camera === 'pov')
       meal.visible = false
       const pump = nearestStop(bikeGround, ['petrol'], PUMP, 5.5)
@@ -240,6 +252,9 @@ export function Bike() {
     }
     if (prompt !== ui.prompt) useUi.setState({ prompt })
 
+    const hour = gameMinutes() / 60
+    lamp.intensity = hour < 6.2 || hour > 17.9 ? 60 : 0
+
     // ---- mirrors ----
     const c = clock.current
     const mirrors = riding && camera === 'pov' && useSettings.getState().quality !== 'low'
@@ -265,7 +280,12 @@ export function Bike() {
     if (ui.solo && ui.worldReady && !ui.menu) {
       const { from, to } = useSettings.getState()
       const destination = placeById(to === from ? MAP.places[1].id : to)
-      const viewpoint = MAP.places.find((p) => p.id === 'view' || p.id === 'bend') ?? destination
+      if (midway.current.key !== `${from}>${to}`) {
+        const route = findRoute(from, to)
+        const p = route.points[Math.floor(route.points.length / 2)]
+        midway.current = { key: `${from}>${to}`, x: p[0], z: p[2] }
+      }
+      const viewpoint = MAP.places.find((p) => p.id === 'bend') ?? midway.current
       const village = MAP.places.find((p) => p.id === 'village') ?? destination
       const m = stepMission(solo.current, new Map([['me', myPose]]), { destination, viewpoint, village }, dt)
       if (m.id !== 'none') useMission.setState({ id: m.id, progress: m.progress, done: m.done, detail: m.detail })
@@ -282,6 +302,8 @@ export function Bike() {
         <group ref={root}>
           <group position={[0, -RIDE_HEIGHT, 0]}>
             <group ref={tilt}>
+              <primitive object={lamp} />
+              <primitive object={lamp.target} />
               <primitive object={avatar.group} />
             </group>
           </group>

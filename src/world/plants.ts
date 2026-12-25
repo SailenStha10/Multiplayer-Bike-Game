@@ -1,4 +1,4 @@
-import { BufferGeometry, CylinderGeometry, PlaneGeometry } from 'three'
+import { BufferGeometry, ConeGeometry, CylinderGeometry, PlaneGeometry } from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 
 function seeded(seed: number) {
@@ -34,7 +34,13 @@ function trunk(height: number, radius: number, branches: number): BufferGeometry
   return mergeGeometries(parts)
 }
 
+/** Stacked skirts of needles for the high forests. */
+function conifer(): BufferGeometry {
+  return mergeGeometries([0, 1, 2, 3].map((i) => new ConeGeometry(1.5 - i * 0.3, 1.9 - i * 0.2, 9, 1, true).translate(0, 1.9 + i * 1.05, 0)))
+}
+
 export const PLANTS = {
+  pine: { wood: trunk(2.2, 0.18, 0), leaves: conifer() },
   tree: { wood: trunk(1.6, 0.17, 4), leaves: foliage(5, 90, 1.7, 1.25, 2.5, 0.75) },
   poplar: { wood: trunk(3.4, 0.2, 3), leaves: foliage(9, 110, 0.85, 2.9, 4.6, 0.75) },
   shrub: { wood: null, leaves: foliage(13, 26, 0.6, 0.3, 0.28, 0.45) },

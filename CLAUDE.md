@@ -5,7 +5,7 @@ Browser-based 3D multiplayer motorcycle travel adventure set in Nepal. Relaxed a
 ## Working rules
 
 - Build one phase at a time. After each, explain how to run and test it, then wait for approval.
-- Two kinds of map: the real-terrain 2 km Kagbeni stretch, and generated journeys between any two of the 77 districts (`src/shared/journey.ts`; the user asked for no locked places). Ask before building more real terrain.
+- Two maps: one open world of all Nepal (`src/shared/nepal.ts`; ride anywhere, no locked places, directions only guide) and the real-terrain 2 km Kagbeni stretch. Ask before building more real terrain.
 - Review and adapt existing code; do not rewrite from scratch.
 - No database until logins or saved trips are needed. Solo settings go in `localStorage`.
 
@@ -16,7 +16,7 @@ Browser-based 3D multiplayer motorcycle travel adventure set in Nepal. Relaxed a
 - The game is for friends only, so real bike model names are used.
 - Art direction is semi-realistic (replaces the earlier low-poly style).
 - Controls help is shown before the ride and in the menu, never over the road.
-- Riders: 6 characters. Each ride has a player-chosen budget in rupees for food and petrol.
+- Riders: 6 characters, each with a choice of clothes and colour. Each ride has a player-chosen budget in rupees for food and petrol.
 
 ## Stack
 
@@ -31,6 +31,9 @@ Vite, React, TypeScript, React Three Fiber, drei, Rapier, Zustand. Colyseus 0.18
 - Journey generation must stay deterministic: the server and every player build the same road from two ids.
 - Never edit `public/world` or `public/assets/tex` by hand: change `scripts/` and run `npm run world`.
 - Bike names and stats live only in `src/config/bikes.ts`.
+- The open world must stay deterministic: the server and every player build it from `public/world/nepal.json` alone. No `Math.random` in `src/shared/`.
+- Rivers, lakes and the border in `src/shared/geography.ts` are hand-placed approximations.
+- A full day passes in 24 minutes; the host sets the start time. Fuel use comes from each bike's `mileage`.
 - Nepal drives on the left. Temperatures (phase 6) use researched, cited monthly averages.
 
 ## Commands
@@ -46,6 +49,6 @@ Vite, React, TypeScript, React Three Fiber, drei, Rapier, Zustand. Colyseus 0.18
 
 - `src/config/`: bikes, surfaces, graphics presets, districts
 - `src/physics/`: bike simulation, plain TypeScript
-- `src/shared/`: protocol, missions and journey generation, used by browser and server
-- `src/world/`: map queries, chunk streaming, generated terrain, roadside buildings, materials
+- `src/shared/`: protocol, missions, road network and open-world generation, used by browser and server
+- `src/world/`: map queries, chunk streaming, regional architecture, water, sky, materials
 - `src/game/`, `src/ui/`, `src/net/`, `src/input/`, `src/state/`

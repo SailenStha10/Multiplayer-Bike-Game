@@ -13,7 +13,7 @@ beforeAll(async () => {
   await MeshoptDecoder.ready
   vi.stubGlobal('fetch', async (url: string) => ({ json: async () => JSON.parse(readFileSync(`public${url}`, 'utf8')) }))
   await loadData()
-  activateRegion('south', 'north')
+  activateRegion('south')
 })
 
 /** The same road colliders the game builds. */
@@ -55,17 +55,18 @@ describe('Kagbeni stretch', () => {
       let near = 0
       route.points.forEach((q, j) => { if (Math.abs(route.at[j] - along) < 30 && Math.hypot(q[0] - p.x, q[2] - p.z) < Math.hypot(route.points[near][0] - p.x, route.points[near][2] - p.z)) near = j })
       along = Math.max(along, route.at[near])
-      const aim = route.points.findIndex((_, j) => route.at[j] > along + 6)
-      const target = route.points[aim < 0 ? route.points.length - 1 : aim]
-      let error = Math.atan2(target[0] - p.x, -(target[2] - p.z)) - sim.state.heading
-      error = Math.atan2(Math.sin(error), Math.cos(error))
       // Look 20 m up the road and slow down for any bend coming.
       const dirAt = (s: number) => {
         const j = Math.max(1, route.at.findIndex((v) => v >= Math.min(s, route.length)))
         return Math.atan2(route.points[j][0] - route.points[j - 1][0], -(route.points[j][2] - route.points[j - 1][2]))
       }
       const bend = Math.max(...[4, 8, 12, 16, 20].map((d) => { const a = dirAt(along + d) - dirAt(along); return Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) }))
-      const want = bend > 0.5 || Math.abs(error) > 0.25 ? 3.5 : 9
+      const hairpin = bend > 1.8
+      const aim = route.points.findIndex((_, j) => route.at[j] > along + (hairpin ? 4 : 6))
+      const target = route.points[aim < 0 ? route.points.length - 1 : aim]
+      let error = Math.atan2(target[0] - p.x, -(target[2] - p.z)) - sim.state.heading
+      error = Math.atan2(Math.sin(error), Math.cos(error))
+      const want = hairpin ? 2.2 : bend > 0.5 || Math.abs(error) > 0.25 ? 3.5 : 9
       sim.step(1 / 60, { throttle: sim.state.speed < want ? 0.7 : 0, brake: sim.state.speed > want + 1 ? 0.6 : 0, steer: Math.max(-1, Math.min(1, error * 3)), rearBrake: false })
       world.step()
       widest = Math.max(widest, Math.hypot(route.points[near][0] - p.x, route.points[near][2] - p.z))

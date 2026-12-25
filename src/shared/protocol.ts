@@ -25,6 +25,8 @@ export interface Lobby {
   from: string
   to: string
   mission: MissionId
+  /** Minutes after midnight in the game, when this was sent */
+  clock: number
   started: boolean
   players: PlayerInfo[]
 }

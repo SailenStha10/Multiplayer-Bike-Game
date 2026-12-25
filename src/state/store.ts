@@ -1,6 +1,8 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
+import type { OutfitId } from '../config/characters'
 import { START_FUEL } from '../config/economy'
+import { setClock } from './clock'
 import type { QualityName } from '../config/quality'
 import type { Surface } from '../config/surfaces'
 import type { MissionId, MissionState } from '../shared/protocol'
@@ -17,6 +19,10 @@ interface Settings {
   name: string
   bikeId: string
   characterId: string
+  outfit: OutfitId
+  outfitColor: string
+  /** Time of day a ride begins, minutes after midnight */
+  startTime: number
   budget: number
   camera: CameraMode
   quality: QualityName
@@ -26,7 +32,7 @@ interface Settings {
 }
 
 export const useSettings = create<Settings>()(
-  persist((): Settings => ({ name: '', bikeId: 'himalayan450', characterId: 'aasha', budget: 3000, camera: 'classic', quality: 'medium', from: 'd:kathmandu', to: 'd:kaski', mission: 'none' }), { name: 'chunari-settings-v3' }),
+  persist((): Settings => ({ name: '', bikeId: 'himalayan450', characterId: 'aasha', outfit: 'suit', outfitColor: '', startTime: 480, budget: 3000, camera: 'classic', quality: 'medium', from: 'd:kathmandu', to: 'd:kaski', mission: 'none' }), { name: 'chunari-settings-v4' }),
 )
 
 export const useUi = create(() => ({
@@ -46,7 +52,7 @@ export const useUi = create(() => ({
 }))
 
 /** Money, petrol and energy for the current ride. */
-export const useTrip = create(() => ({ money: 3000, fuel: 0.45, energy: 100, meal: '', spent: 0 }))
+export const useTrip = create(() => ({ money: 3000, fuel: 0.6, energy: 100, meal: '', spent: 0, km: 0 }))
 
 /** Live values for the dashboard. */
 export const useHud = create(() => ({
@@ -59,6 +65,8 @@ export const cycleCamera = () =>
   useSettings.setState((s) => ({ camera: CAMERAS[(CAMERAS.findIndex((c) => c.id === s.camera) + 1) % CAMERAS.length].id }))
 
 export const startRiding = () => {
-  useTrip.setState({ money: useSettings.getState().budget, fuel: START_FUEL, energy: 100, meal: '', spent: 0 })
+  useTrip.setState({ money: useSettings.getState().budget, fuel: START_FUEL, energy: 100, meal: '', spent: 0, km: 0 })
+  // In a group the server keeps the time.
+  if (useUi.getState().solo) setClock(useSettings.getState().startTime)
   useUi.setState((s) => ({ screen: 'ride', menu: false, bigMap: false, mode: 'riding', panel: null, prompt: '', spawn: s.spawn + 1 }))
 }

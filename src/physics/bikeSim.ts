@@ -43,6 +43,8 @@ export interface BikeState {
 
 export const G = 9.81
 export const RIDER_KG = 75
+/** How far ahead of its centre the bike touches a wall */
+const NOSE = 1.05
 export const RIDE_HEIGHT = 0.7
 const SPRING_REACH = RIDE_HEIGHT + 0.25
 const MAX_ACCEL = 7.5
@@ -168,6 +170,13 @@ export class BikeSim {
       const maxLat = G * Math.min(Math.tan((bike.maxLean * Math.PI) / 180), grip * 0.95)
       const limit = Math.min(v / (MIN_TURN_RADIUS * (bike.wheelbase / 1.4)), maxLat / Math.max(v, 0.1))
       yawRate = this.steer * limit * Math.sign(forward)
+
+      // Walls stop the bike. Without this, holding the throttle grinds it into them.
+      const way = Math.sign(forward)
+      if (way) for (const offset of [-0.24, 0, 0.24]) {
+        const gap = this.wallAhead(pos.x - fz * offset, pos.y + 0.1, pos.z + fx * offset, fx * way, fz * way, NOSE + Math.abs(forward) * dt)
+        if (gap !== null) forward = way * Math.min(Math.abs(forward), Math.max(0, gap - NOSE) / dt)
+      }
     } else {
       this.throttle *= 0.98
     }
@@ -200,6 +209,14 @@ export class BikeSim {
     let gear = 1
     while (gear < this.bike.gears && speed > this.shiftSpeed(gear)) gear++
     return gear
+  }
+
+  /** Distance to something upright in that direction, ignoring slopes and ramps. */
+  private wallAhead(x: number, y: number, z: number, dx: number, dz: number, reach: number): number | null {
+    const ray = new this.rapier.Ray({ x, y, z }, { x: dx, y: 0, z: dz })
+    const hit = this.world.castRayAndGetNormal(ray, reach, true, undefined, undefined, undefined, this.body)
+    // A zero distance means the ray began inside something: let the bike back out.
+    return hit && hit.timeOfImpact > 0 && Math.abs(hit.normal.y) < 0.35 ? hit.timeOfImpact : null
   }
 
   private wheelRay(x: number, y: number, z: number): number | null {

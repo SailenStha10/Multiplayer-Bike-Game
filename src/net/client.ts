@@ -1,5 +1,7 @@
 import { Client, type Room } from '@colyseus/sdk'
 import { create } from 'zustand'
+import { appearanceKey } from '../config/characters'
+import { setClock } from '../state/clock'
 import { ROOM, SERVER_PORT, type Lobby, type MissionState, type Pose } from '../shared/protocol'
 import { remotePoses } from '../state/live'
 import { startRiding, useMission, useSettings, useUi } from '../state/store'
@@ -29,6 +31,7 @@ function attach(r: Room) {
   r.onMessage('lobby', (lobby: Lobby) => {
     useNet.setState({ lobby })
     useSettings.setState({ from: lobby.from, to: lobby.to, mission: lobby.mission })
+    setClock(lobby.clock)
     for (const id of remotePoses.keys()) {
       if (!lobby.players.some((p) => p.id === id && p.connected)) remotePoses.delete(id)
     }
@@ -66,11 +69,12 @@ async function connect(join: () => Promise<Room>) {
   }
 }
 
-const profile = () => ({ name: useSettings.getState().name, bike: useSettings.getState().bikeId, character: useSettings.getState().characterId })
+const profile = () => ({ name: useSettings.getState().name, bike: useSettings.getState().bikeId, character: appearanceKey(useSettings.getState()) })
 export const createRoom = (limit: number) => connect(async () => {
   const r = await client().create(ROOM, { ...profile(), limit })
   const { from, to, mission } = useSettings.getState()
   r.send('route', { from, to })
+  r.send('clock', { minutes: useSettings.getState().startTime })
   r.send('mission', { id: mission })
   return r
 })

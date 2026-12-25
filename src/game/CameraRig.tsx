@@ -1,4 +1,5 @@
 import { useFrame, useThree } from '@react-three/fiber'
+import { useRapier } from '@react-three/rapier'
 import { useRef, type RefObject } from 'react'
 import { Vector3, type Group, type PerspectiveCamera } from 'three'
 import type { BikeSim } from '../physics/bikeSim'
@@ -13,6 +14,7 @@ interface Props { avatar: Avatar; sim: RefObject<BikeSim | null>; root: RefObjec
 export function CameraRig({ avatar, sim, root, tilt, foot }: Props) {
   const camera = useThree((s) => s.camera) as PerspectiveCamera
   const mode = useSettings((s) => s.camera)
+  const { world, rapier } = useRapier()
   const v = useRef({ pos: new Vector3(), want: new Vector3(), look: new Vector3() })
 
   useFrame((_, dt) => {
@@ -56,6 +58,17 @@ export function CameraRig({ avatar, sim, root, tilt, foot }: Props) {
       const slack = far ? 6 : 2.5
       if (camera.position.distanceTo(want) > slack) camera.position.sub(want).setLength(slack).add(want)
       look.set(pos.x + fx * (far ? 12 : 4), pos.y + (far ? 0 : 0.45), pos.z + fz * (far ? 12 : 4))
+    }
+    // Pull the camera in rather than let a wall come between it and the rider.
+    if (mode !== 'pov' && state === 'riding') {
+      const from = { x: pos.x, y: pos.y + 0.8, z: pos.z }
+      const dx = camera.position.x - from.x, dy = camera.position.y - from.y, dz = camera.position.z - from.z
+      const length = Math.hypot(dx, dy, dz)
+      if (length > 0.5) {
+        const ray = new rapier.Ray(from, { x: dx / length, y: dy / length, z: dz / length })
+        const hit = world.castRay(ray, length, true, rapier.QueryFilterFlags.EXCLUDE_DYNAMIC)
+        if (hit && hit.timeOfImpact > 0) camera.position.set(from.x, from.y, from.z).addScaledVector(want.set(dx, dy, dz).divideScalar(length), Math.max(0.8, hit.timeOfImpact - 0.3))
+      }
     }
     camera.lookAt(look)
     if (Math.abs(camera.fov - fov) > 0.1 || camera.near !== near) {

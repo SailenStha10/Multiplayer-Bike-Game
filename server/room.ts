@@ -1,8 +1,8 @@
 import { Room, ServerError, type Client } from '@colyseus/core'
 import { readFileSync } from 'node:fs'
 import { BIKES } from '../src/config/bikes'
-import { CHARACTERS } from '../src/config/characters'
-import { buildJourney, type National } from '../src/shared/journey'
+import { appearanceKey, characterById } from '../src/config/characters'
+import { buildNepal, type National } from '../src/shared/nepal'
 import { MISSIONS, startMission, stepMission, type MissionContext, type MissionProgress } from '../src/shared/missions'
 import {
   cleanName, CODE_ALPHABET, CODE_LENGTH, DEFAULT_LIMIT, HOLD_SECONDS, MAX_LIMIT, MIN_LIMIT, POSE_LENGTH,
@@ -12,8 +12,8 @@ import {
 interface Place { id: string; x: number; z: number }
 const read = (file: string) => JSON.parse(readFileSync(new URL(`../public/world/${file}`, import.meta.url), 'utf8'))
 const KAGBENI: Place[] = read('kagbeni/manifest.json').places
-const NATIONAL: National = read('nepal.json')
-const isDistrict = (id: unknown) => NATIONAL.towns.some((t) => t.id === id)
+const NEPAL = buildNepal(read('nepal.json') as National)
+const isDistrict = (id: unknown) => NEPAL.places.some((p) => p.id === id)
 const isLocal = (id: unknown) => KAGBENI.some((p) => p.id === id)
 
 /** Where each mission happens, for either kind of map. */
@@ -21,6 +21,14 @@ function missionContext(places: Place[], to: string): MissionContext {
   const at = (id: string) => places.find((p) => p.id === id)
   const destination = at(to)!
   return { destination, viewpoint: at('view') ?? at('bend')!, village: at('village') ?? destination }
+}
+
+/** The towns, plus the halfway point of this trip for the viewpoint mission. */
+function tripPlaces(from: string, to: string): Place[] {
+  const a = NEPAL.places.find((p) => p.id === from)!, b = NEPAL.places.find((p) => p.id === to)!
+  const route = NEPAL.net.route(a.x, a.z, NEPAL.net.nodeAt(b.x, b.z))
+  const mid = route.points[Math.floor(route.points.length / 2)]
+  return [...NEPAL.places, { id: 'view', name: 'Halfway viewpoint', info: '', x: mid[0], z: mid[2] }]
 }
 
 const usedCodes = new Set<string>()
@@ -33,7 +41,11 @@ function newCode() {
 }
 
 const bikeId = (id: unknown) => (BIKES.some((b) => b.id === id) ? (id as string) : 'himalayan450')
-const characterId = (id: unknown) => (CHARACTERS.some((c) => c.id === id) ? (id as string) : CHARACTERS[0].id)
+/** Keep only a known rider, outfit and colour. */
+const characterId = (value: unknown) => {
+  const c = characterById(typeof value === 'string' ? value : '')
+  return appearanceKey({ characterId: c.id, outfit: c.outfit!, outfitColor: c.jacket })
+}
 
 export class RideRoom extends Room {
   maxClients = 64 // the host's limit is enforced in onJoin
@@ -43,7 +55,8 @@ export class RideRoom extends Room {
   private limit = DEFAULT_LIMIT
   private from = 'd:kathmandu'
   private to = 'd:kaski'
-  private places: Place[] = buildJourney(NATIONAL, 'd:kathmandu', 'd:kaski').places
+  private places: Place[] = tripPlaces('d:kathmandu', 'd:kaski')
+  private clockSet = { minutes: 8 * 60, at: Date.now() }
   private mission: MissionProgress = startMission('arrive')
   private started = false
 
@@ -71,7 +84,7 @@ export class RideRoom extends Room {
       if (m.from === m.to || !(journey || (isLocal(m.from) && isLocal(m.to)))) return
       this.from = m.from
       this.to = m.to
-      this.places = journey ? buildJourney(NATIONAL, m.from, m.to).places : KAGBENI
+      this.places = journey ? tripPlaces(m.from, m.to) : KAGBENI
       this.mission = startMission(this.mission.id)
       this.sendLobby()
       this.sendMission()
@@ -81,6 +94,11 @@ export class RideRoom extends Room {
       this.mission = startMission(m.id)
       this.sendLobby()
       this.sendMission()
+    })
+    this.onHost('clock', (m: { minutes?: number }) => {
+      if (!Number.isFinite(m.minutes)) return
+      this.clockSet = { minutes: ((m.minutes! % 1440) + 1440) % 1440, at: Date.now() }
+      this.sendLobby()
     })
     this.onHost('start', () => {
       this.started = true
@@ -98,7 +116,7 @@ export class RideRoom extends Room {
     })
 
     this.onMessage('pose', (client, pose: Pose) => {
-      if (Array.isArray(pose) && pose.length === POSE_LENGTH && pose.every((v) => Number.isFinite(v) && Math.abs(v) < 20000)) {
+      if (Array.isArray(pose) && pose.length === POSE_LENGTH && pose.every((v) => Number.isFinite(v) && Math.abs(v) < 40000)) {
         this.poses.set(client.sessionId, pose)
       }
     })
@@ -179,7 +197,7 @@ export class RideRoom extends Room {
   private sendLobby() {
     const lobby: Lobby = {
       code: this.roomId, hostId: this.hostId, limit: this.limit, from: this.from, to: this.to,
-      mission: this.mission.id, started: this.started, players: [...this.players.values()],
+      mission: this.mission.id, clock: (this.clockSet.minutes + (Date.now() - this.clockSet.at) / 1000) % 1440, started: this.started, players: [...this.players.values()],
     }
     this.broadcast('lobby', lobby)
   }
