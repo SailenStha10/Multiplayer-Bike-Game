@@ -10,19 +10,20 @@ import { connected, send, useNet } from '../net/client'
 import { BikeSim, RIDE_HEIGHT } from '../physics/bikeSim'
 import { startMission, stepMission, type MissionProgress } from '../shared/missions'
 import type { Stop } from '../shared/region'
-import { debug, focus, myPose, nav, nearby } from '../state/live'
+import { debug, fallen, focus, myPose, nav, nearby } from '../state/live'
 import { clockText, gameMinutes } from '../state/clock'
 import { useHud, useMission, useSettings, useTrip, useUi } from '../state/store'
 import { afterwards, chat, order, talkAt } from '../audio/dialogue'
-import { ambience, engine, footstep, horn, munch, shift, sip, type Engine } from '../audio/sound'
+import { ambience, engine, footstep, horn, munch, shift, sip, type Engine, crashSound } from '../audio/sound'
 import { buildMeal, type Meal } from './food'
 import { findRoute, MAP, placeById, roadside, spotOnRoute, surfaceAt } from '../world/map'
 import { stopPoint } from '../world/Stops'
-import { COUNTER, PUMP, SEAT } from '../world/structures'
+import { COUNTER, DOOR, PUMP, SEAT } from '../world/structures'
 import { buildAvatar } from './avatar'
 import { CameraRig } from './CameraRig'
 import { suspension } from './suspension'
-import { ridingPose, sittingPose, walkingPose } from './rider'
+import { CRASH_IMPACT, CRASH_SECONDS, fall } from './crash'
+import { gaitAmount, ridingPose, sittingPose, strideRate, walkingPose } from './rider'
 
 /** Where this rider lines up: behind the start place, one bike length per slot. */
 function spawnPoint() {
@@ -69,6 +70,8 @@ export function Bike() {
     return light
   }, [])
   const stopped = useRef(1)
+  const motion = useRef({ speed: 0, brake: 0, drive: 0, rough: 0, lean: 0, pitch: 0 })
+  const crash = useRef({ t: 0, side: 1 })
   const midway = useRef({ key: '', x: 0, z: 0 })
   const solo = useRef<MissionProgress>(startMission('none'))
   const clock = useRef({ frame: 0, send: 0, eating: 0 })
@@ -125,13 +128,22 @@ export function Bike() {
       debug.teleport = undefined
     }
     let input = readRideInput()
-    if (useUi.getState().mode !== 'riding') input = { throttle: 0, brake: 0, steer: 0, rearBrake: false, stop: true }
+    if (useUi.getState().mode !== 'riding' || crash.current.t > 0) input = { throttle: 0, brake: 0, steer: 0, rearBrake: false, stop: true }
     else if (useTrip.getState().fuel <= 0) {
       // Out of petrol: push it, slowly.
       input = { ...input, boost: false, throttle: sim.current.state.speed > 2 ? 0 : input.throttle * 0.25 }
     }
     throttle.current = input.throttle
     sim.current.step(world.timestep, input)
+    const s = sim.current.state
+    if (!crash.current.t && (s.impact > CRASH_IMPACT || (import.meta.env.DEV && debug.crash)) && useUi.getState().mode === 'riding') {
+      debug.crash = false
+      // Thrown to whichever side has more room.
+      const room = (side: number) => world.castRay(new rapier.Ray({ x: p.x, y: p.y, z: p.z }, { x: Math.cos(s.heading) * side, y: 0, z: Math.sin(s.heading) * side }), 4, true, undefined, undefined, undefined, body.current!)?.timeOfImpact ?? 4
+      crash.current = { t: 0.001, side: room(1) >= room(-1) ? 1 : -1 }
+      useUi.setState({ crashed: true, panel: null })
+      crashSound()
+    }
   })
 
   useFrame((_, rawDt) => {
@@ -190,15 +202,44 @@ export function Bike() {
       rider.group.rotation.set(0, 0, 0)
       rider.setHelmet(true)
       stopped.current += ((speed < 0.6 ? 1 : 0) - stopped.current) * Math.min(1, dt * 6)
-      rider.pose(ridingPose(model, s.steer, stopped.current))
-      rider.setFirstPerson(camera === 'pov')
+      // The rider shifts with what the bike is doing.
+      const m = motion.current
+      const gain = (speed - m.speed) / Math.max(dt, 1e-3)
+      const ease = Math.min(1, dt * 5)
+      m.brake += (Math.min(1, Math.max(0, -gain / 7)) - m.brake) * ease
+      m.drive += (Math.min(1, Math.max(0, gain / 5)) - m.drive) * ease
+      m.rough += ((s.surface === 'asphalt' || s.surface === 'snow' ? 0 : 1) - m.rough) * ease
+      m.speed = speed
+      m.lean = s.lean
+      m.pitch = s.pitch
+      const seated = ridingPose(model, s.steer, stopped.current, m)
+      const c = crash.current
+      if (c.t) c.t += Math.min(dt, 0.05)
+      if (c.t >= CRASH_SECONDS) { c.t = 0; useUi.setState({ crashed: false }) }
+      if (c.t) {
+        const f = fall(c.t, c.side, seated)
+        const cos = Math.cos(s.heading), sin = Math.sin(s.heading)
+        if (rider.group.parent !== scene) scene.add(rider.group)
+        rider.group.position.set(bikeGround.x + cos * f.x - sin * f.z, bikeGround.y, bikeGround.z + sin * f.x + cos * f.z)
+        rider.group.rotation.set(0, -(s.heading + f.yaw), 0)
+        rider.group.updateWorldMatrix(false, false)
+        fallen.x = rider.group.position.x
+        fallen.z = rider.group.position.z
+        rider.pose(f.pose)
+        // The bike lies over, away from where the rider landed.
+        tilt.current!.rotation.z = -s.lean + c.side * 1.3 * f.down
+      } else rider.pose(seated)
+      rider.setFirstPerson(camera === 'pov' && !c.t)
       table.visible = false
       const pump = nearestStop(bikeGround, ['petrol'], PUMP, 5.5)
       const food = nearestStop(bikeGround, ['restaurant', 'stall'], COUNTER, 8)
-      if (speed < 1.5) {
+      const inn = nearestStop(bikeGround, ['hotel'], DOOR, 12)
+      if (c.t) prompt = c.t < 3.4 ? 'Ouch! Getting up…' : ''
+      else if (speed < 1.5) {
         const person = nearby.walker
         if (pump) prompt = 'E  Fill petrol   ·   F  Get off'
         else if (food) prompt = `F  Get off and eat at ${food.name}`
+        else if (inn) prompt = `F  Get off and stay at ${inn.name}`
         else prompt = trip.fuel <= 0 ? 'Out of petrol. Hold W to push to a pump.' : person ? 'E  Talk' : ''
         if (use && pump) { useUi.setState({ panel: 'fuel', panelStop: pump.name }); talkAt('petrol', female) }
         else if (use && person) { person.engage(); chat(person.female, female) }
@@ -215,13 +256,14 @@ export function Bike() {
       const counter = nearestStop(me.position, ['restaurant', 'stall'], COUNTER, 3.2)
       const pump = nearestStop(me.position, ['petrol'], PUMP, 3.5)
       const nearBike = me.position.distanceTo(bikeGround) < 2.2
+      const inn = nearestStop(me.position, ['hotel'], DOOR, 4.5)
       if (ui.mode === 'walking') {
         const input = ui.panel || ui.menu || ui.chatting ? null : readRideInput()
         const move = input ? input.throttle - input.brake : 0
         // Turning and setting off ease in rather than snapping.
         heard.current.turn += ((input?.steer ?? 0) * 2.6 - heard.current.turn) * Math.min(1, dt * 10)
         me.heading += heard.current.turn * dt
-        heard.current.pace += (move * (input?.boost && move > 0 ? 4 : 1.9) - heard.current.pace) * Math.min(1, dt * 7)
+        heard.current.pace += (move * (input?.boost && move > 0 ? 4.2 : 1.5) - heard.current.pace) * Math.min(1, dt * 7)
         const pace = Math.abs(heard.current.pace) < 0.05 ? 0 : heard.current.pace
         if (pace) {
           const fx = Math.sin(me.heading) * Math.sign(pace), fz = -Math.cos(me.heading) * Math.sign(pace)
@@ -234,18 +276,19 @@ export function Bike() {
         const down = new rapier.Ray({ x: me.position.x, y: me.position.y + 1.2, z: me.position.z }, { x: 0, y: -1, z: 0 })
         const hit = world.castRay(down, 6, true, undefined, undefined, undefined, body.current!)
         if (hit) me.position.y += (me.position.y + 1.2 - hit.timeOfImpact - me.position.y) * Math.min(1, dt * 12)
-        me.stride += ((pace ? 1 + Math.max(0, pace - 1.9) / 2.6 : 0) - me.stride) * Math.min(1, dt * 8)
-        me.phase += pace * dt * (input?.boost ? 2.4 : 3.6)
+        me.stride += (gaitAmount(Math.abs(pace)) - me.stride) * Math.min(1, dt * 12)
+        me.phase += pace * dt * strideRate(me.stride)
         const step = Math.floor(me.phase / Math.PI)
         if (pace && step !== h.step) { h.step = step; footstep(town) }
         rider.pose(walkingPose(me.phase, me.stride))
         rider.group.position.copy(me.position)
         rider.group.rotation.set(0, -me.heading, 0)
         table.visible = false
-        const person = counter || pump ? null : nearby.walker
-        prompt = counter ? `E  Talk and order at ${counter.name}` : pump ? 'E  Talk and fill petrol' : person ? 'E  Talk' : nearBike ? 'F  Get back on' : 'W S walk · A D turn · F near the bike to ride'
+        const person = counter || pump || inn ? null : nearby.walker
+        prompt = counter ? `E  Talk and order at ${counter.name}` : pump ? 'E  Talk and fill petrol' : inn ? `E  Stay the night at ${inn.name}` : person ? 'E  Talk' : nearBike ? 'F  Get back on' : 'W S walk · A D turn · F near the bike to ride'
         if (use && counter) { useUi.setState({ panel: 'food', panelStop: counter.id }); talkAt(counter.kind, female) }
         else if (use && pump) { useUi.setState({ panel: 'fuel', panelStop: pump.name }); talkAt('petrol', female) }
+        else if (use && inn) useUi.setState({ panel: 'hotel', panelStop: inn.name })
         else if (use && person) { person.engage(); chat(person.female, female) }
         if (dismount && nearBike) useUi.setState({ mode: 'riding', panel: null })
         if (ui.panel === null && trip.meal) {
@@ -324,8 +367,8 @@ export function Bike() {
       gl.shadowMap.autoUpdate = shadows
     }
 
-    myPose.splice(0, 13, pos.x, pos.y - RIDE_HEIGHT, pos.z, s.heading, s.lean, s.pitch, s.speed, s.steer,
-      riding ? 0 : ui.mode === 'walking' ? 1 : 2, me.position.x, me.position.y, me.position.z, me.heading)
+    myPose.splice(0, 14, pos.x, pos.y - RIDE_HEIGHT, pos.z, s.heading, s.lean, s.pitch, s.speed, s.steer,
+      riding ? 0 : ui.mode === 'walking' ? 1 : 2, me.position.x, me.position.y, me.position.z, me.heading, crash.current.t * crash.current.side)
     if (connected() && (c.send += dt) >= 1 / 15) {
       c.send = 0
       send('pose', myPose.map((v) => Math.round(v * 100) / 100))

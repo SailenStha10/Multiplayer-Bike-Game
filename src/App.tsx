@@ -1,3 +1,4 @@
+import { Snowfall } from './world/Snowfall'
 import { Canvas, useFrame } from '@react-three/fiber'
 import { Physics } from '@react-three/rapier'
 import { Suspense, useEffect, useState } from 'react'
@@ -63,7 +64,7 @@ export function App() {
           <Adaptive />
           {/* Solo rides pause with the menu; a group ride never does. */}
           <Physics timeStep={1 / 60} paused={riding && (!ready || (solo && (menu || !!panel)))}>
-            {region.kind === 'open' ? <><OpenWorld key={key} /><Crowd key={`crowd-${key}`} /><Traffic key={`traffic-${key}`} /></> : (
+            {region.kind === 'open' ? <><OpenWorld key={key} /><Crowd key={`crowd-${key}`} /><Traffic key={`traffic-${key}`} /><Snowfall flakes={quality.samples > 2 ? 4000 : quality.effects ? 2200 : 900} /></> : (
               <>
                 <KagbeniWorld key={key} />
                 <Stops />

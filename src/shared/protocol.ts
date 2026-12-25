@@ -2,8 +2,10 @@
 export const SERVER_PORT = 2567
 export const ROOM = 'ride'
 export const CODE_LENGTH = 6
-/** No 0/O, 1/I/L, so codes are easy to read out. */
-export const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
+/** Digits only, so a code is easy to read out and to type on any device. */
+export const CODE_ALPHABET = '0123456789'
+/** Where the clock jumps to after a night's sleep. */
+export const MORNING = 6 * 60 + 30
 export const MIN_LIMIT = 2
 export const MAX_LIMIT = 10
 export const DEFAULT_LIMIT = 4
@@ -28,15 +30,19 @@ export interface Lobby {
   /** Minutes after midnight in the game, when this was sent */
   clock: number
   started: boolean
+  /** Riders who have checked in to sleep */
+  sleeping: string[]
+  /** An address other devices on the same network can use to reach the server */
+  lan: string
   players: PlayerInfo[]
 }
 
 /**
  * Bike: x, y, z, heading, lean, pitch, speed, steer. Rider: mode (0 riding, 1 walking, 2 seated),
- * then where they are on foot: x, y, z, heading.
+ * then where they are on foot: x, y, z, heading, then seconds into a fall (negative if thrown left).
  */
-export type Pose = [number, number, number, number, number, number, number, number, number, number, number, number, number]
-export const POSE_LENGTH = 13
+export type Pose = [number, number, number, number, number, number, number, number, number, number, number, number, number, number]
+export const POSE_LENGTH = 14
 
 export type MissionId = 'none' | 'arrive' | 'convoy' | 'photo' | 'chai'
 

@@ -39,6 +39,8 @@ export interface BikeState {
   surface: Surface
   /** Smoothed steering, -1..1, for turning the handlebar */
   steer: number
+  /** Speed just lost against something solid, m/s */
+  impact: number
 }
 
 export const G = 9.81
@@ -75,7 +77,7 @@ export function driveForce(bike: BikeConfig, speed: number): number {
  * Call step() once before every physics step.
  */
 export class BikeSim {
-  readonly state: BikeState = { speed: 0, lean: 0, pitch: 0, heading: 0, gear: 1, gearLabel: 'N', rpm: 1200, boostLeft: 0, boostWait: 0, grounded: false, surface: 'asphalt', steer: 0 }
+  readonly state: BikeState = { speed: 0, lean: 0, pitch: 0, heading: 0, gear: 1, gearLabel: 'N', rpm: 1200, boostLeft: 0, boostWait: 0, grounded: false, surface: 'asphalt', steer: 0, impact: 0 }
   private steer = 0
   private throttle = 0
 
@@ -96,7 +98,7 @@ export class BikeSim {
     this.body.setRotation({ x: 0, y: Math.sin(-heading / 2), z: 0, w: Math.cos(-heading / 2) }, true)
     this.steer = 0
     this.throttle = 0
-    Object.assign(this.state, { speed: 0, lean: 0, pitch: 0, heading, gear: 1, boostLeft: 0 })
+    Object.assign(this.state, { speed: 0, lean: 0, pitch: 0, heading, gear: 1, boostLeft: 0, impact: 0 })
   }
 
   step(dt: number, input: RideInput) {
@@ -135,6 +137,7 @@ export class BikeSim {
     let side = vel.x * -fz + vel.z * fx // positive = sliding right
     let vy = vel.y
     let yawRate = 0
+    state.impact *= Math.exp(-6 * dt)
 
     if (grounded) {
       const mass = bike.weight + RIDER_KG
@@ -175,7 +178,10 @@ export class BikeSim {
       const way = Math.sign(forward)
       if (way) for (const offset of [-0.24, 0, 0.24]) {
         const gap = this.wallAhead(pos.x - fz * offset, pos.y + 0.1, pos.z + fx * offset, fx * way, fz * way, NOSE + Math.abs(forward) * dt)
-        if (gap !== null) forward = way * Math.min(Math.abs(forward), Math.max(0, gap - NOSE) / dt)
+        if (gap === null) continue
+        const before = Math.abs(forward)
+        forward = way * Math.min(before, Math.max(0, gap - NOSE) / dt)
+        state.impact += before - Math.abs(forward)
       }
     } else {
       this.throttle *= 0.98

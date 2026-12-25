@@ -25,6 +25,7 @@ function watch(room: Room): Sim {
   room.onMessage('chat', (c: { text: string }) => sim.chat.push(c.text))
   room.onMessage('start', () => {})
   room.onMessage('horn', () => {})
+  room.onMessage('morning', () => {})
   return sim
 }
 const client = () => new Client(`ws://localhost:${PORT}`)
@@ -59,7 +60,7 @@ describe('rooms', () => {
     expect(host.lobby!.limit).toBe(10) // cannot drop below those joined
     expect(riders[9].lobby!.started).toBe(true)
 
-    riders.forEach((r, i) => r.room.send('pose', [i, 0, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0]))
+    riders.forEach((r, i) => r.room.send('pose', [i, 0, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0]))
     await sleep(300)
     expect(riders[0].poses.size).toBe(10)
 
@@ -75,7 +76,7 @@ describe('rooms', () => {
 
     const { places } = (await import('../public/world/kagbeni/manifest.json')).default
     const village = places.find((p) => p.id === 'village')!
-    riders.slice(0, 9).forEach((r) => r.room.send('pose', [village.x, 0, village.z, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]))
+    riders.slice(0, 9).forEach((r) => r.room.send('pose', [village.x, 0, village.z, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]))
     await sleep(700)
     expect(host.mission).toMatchObject({ id: 'arrive', done: true })
 
@@ -85,6 +86,23 @@ describe('rooms', () => {
     expect(riders[1].lobby!.hostId).toBe(riders[1].room.sessionId)
     await Promise.all(riders.slice(1, 9).map((r) => r.room.leave()))
   }, 30000)
+
+  it('uses six digits, and passes the night only when everyone has checked in', async () => {
+    const host = watch(await client().create(ROOM, { name: 'Asha', limit: 3 }))
+    expect(host.room.roomId).toMatch(/^\d{6}$/)
+    const friend = watch(await client().joinById(host.room.roomId, { name: 'Bikash' }))
+    host.room.send('clock', { minutes: 22 * 60 })
+    host.room.send('sleep', true)
+    await sleep(200)
+    expect(friend.lobby!.sleeping).toHaveLength(1)
+    expect(friend.lobby!.clock).toBeGreaterThan(21 * 60)
+    friend.room.send('sleep', true)
+    await sleep(200)
+    expect(host.lobby!.sleeping).toHaveLength(0)
+    expect(Math.round(host.lobby!.clock / 10)).toBe(39) // half past six
+    await host.room.leave()
+    await friend.room.leave()
+  })
 
   it('holds a dropped rider’s slot and lets them back in', async () => {
     const host = await create(2)

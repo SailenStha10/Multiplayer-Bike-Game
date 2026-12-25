@@ -192,3 +192,9 @@ label, .group { display: flex; flex-direction: column; gap: 6px; }
 
 .card .page label.volume { display: grid; grid-template-columns: 180px 1fr 44px; align-items: center; gap: 10px; margin: 4px 0; }
 .card .page label.volume input { width: 100%; min-width: 0; margin: 0; box-sizing: border-box; }
+
+.night { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: #03060f; opacity: 0; pointer-events: none; transition: opacity 0.8s; }
+.night.on { opacity: 1; pointer-events: auto; }
+.night p { color: #f6e7b4; font-size: 26px; }
+.invite { font-size: 13px; opacity: 0.8; margin: 4px 0; }
+.journey .about { display: block; opacity: 0.75; margin: 4px 0 8px; }

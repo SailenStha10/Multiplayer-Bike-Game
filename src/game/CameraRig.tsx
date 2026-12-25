@@ -1,3 +1,4 @@
+import { fallen } from '../state/live'
 import { useFrame, useThree } from '@react-three/fiber'
 import { useRapier } from '@react-three/rapier'
 import { useRef, type RefObject } from 'react'
@@ -13,7 +14,10 @@ interface Props { avatar: Avatar; sim: RefObject<BikeSim | null>; root: RefObjec
 /** Classic chase, far sight, the rider's own eyes and a free 360° view; third person on foot. */
 export function CameraRig({ avatar, sim, root, tilt, foot }: Props) {
   const camera = useThree((s) => s.camera) as PerspectiveCamera
-  const mode = useSettings((s) => s.camera)
+  const chosen = useSettings((s) => s.camera)
+  // After a fall, watch from behind whatever view was picked.
+  const crashed = useUi((s) => s.crashed)
+  const mode = crashed ? 'classic' : chosen
   const { world, rapier } = useRapier()
   const v = useRef({ pos: new Vector3(), want: new Vector3(), look: new Vector3() })
 
@@ -23,6 +27,8 @@ export function CameraRig({ avatar, sim, root, tilt, foot }: Props) {
     const { pos, want, look } = v.current
     root.current.getWorldPosition(pos)
     camera.up.set(0, 1, 0)
+    // While someone is down, frame both them and the bike, from a little higher.
+    if (crashed) pos.set((pos.x + fallen.x) / 2, pos.y + 0.5, (pos.z + fallen.z) / 2)
     const state = useUi.getState().mode
     let near = 0.4
     let fov = 62 + Math.min(18, Math.abs(s.speed) * 0.3) + (s.boostLeft > 0 ? 8 : 0)

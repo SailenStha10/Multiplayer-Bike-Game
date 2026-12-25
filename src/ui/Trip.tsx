@@ -1,3 +1,6 @@
+import { send, useNet } from '../net/client'
+import { MORNING } from '../shared/protocol'
+import { ROOM_PRICE, wake } from '../state/night'
 import { useState } from 'react'
 import { filled } from '../audio/dialogue'
 import { bikeById } from '../config/bikes'
@@ -27,6 +30,35 @@ export function Wallet() {
       <small>{bike.mileage} km/L · about {Math.round(fuel * tank * bike.mileage)} km left · ridden {km.toFixed(1)} km</small>
       {meter('🍛', energy / 100, energy < 25 ? 'Take a break' : `${Math.round(energy)}%`)}
     </div>
+  )
+}
+
+function Hotel() {
+  const { panelStop } = useUi.getState()
+  const solo = useUi((s) => s.solo)
+  const money = useTrip((s) => s.money)
+  const { lobby, myId } = useNet()
+  const waiting = !solo && !!lobby?.sleeping.includes(myId)
+  const here = lobby?.players.filter((p) => p.connected).length ?? 1
+  return (
+    <>
+      <h2>{panelStop}</h2>
+      {waiting ? (
+        <>
+          <p>You have checked in. The night passes when everyone has: <b>{lobby!.sleeping.length} of {here}</b>.</p>
+          <button onClick={() => { send('sleep', false); useTrip.setState((s) => ({ money: s.money + ROOM_PRICE, spent: s.spent - ROOM_PRICE })) }}>Check out and get the money back</button>
+        </>
+      ) : (
+        <>
+          <p>A room for the night is <b>Rs {ROOM_PRICE.toLocaleString('en-US')}</b>. You wake at {clockText(MORNING)}, rested. You have Rs {money.toLocaleString('en-US')}.</p>
+          <button className="primary" disabled={money < ROOM_PRICE} onClick={() => {
+            useTrip.setState((s) => ({ money: s.money - ROOM_PRICE, spent: s.spent + ROOM_PRICE }))
+            if (solo) wake()
+            else send('sleep', true)
+          }}>Stay the night</button>
+        </>
+      )}
+    </>
   )
 }
 
@@ -81,13 +113,15 @@ function Fuel() {
 export function Panels() {
   const panel = useUi((s) => s.panel)
   const prompt = useUi((s) => s.prompt)
+  const night = useUi((s) => s.night)
   return (
     <>
       {prompt && !panel && <div className="prompt">{prompt}</div>}
+      <div className={night ? 'night on' : 'night'}><p>शुभ रात्री · Good night</p></div>
       {panel && (
         <div className="overlay clear">
           <div className="card shop">
-            {panel === 'food' ? <Food /> : <Fuel />}
+            {panel === 'food' ? <Food /> : panel === 'fuel' ? <Fuel /> : <Hotel />}
             <button onClick={() => useUi.setState({ panel: null })}>Close (Esc)</button>
           </div>
         </div>

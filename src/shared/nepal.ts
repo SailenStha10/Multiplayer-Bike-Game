@@ -1,6 +1,8 @@
 // Builds open Nepal from the national road data. Pure and deterministic, so the server and every
 // player get the same roads, towns and buildings.
+import { DESTINATIONS } from './destinations'
 import { LAKES, RIVERS } from './geography'
+import { withPass } from './pass'
 import { Network, type RoadPoint } from './network'
 import { beside, type Place, type Region, type River, type Stop, type StopKind } from './region'
 
@@ -8,14 +10,17 @@ export interface Town { id: string; district: string; name: string; lat: number;
 export interface National { towns: Town[]; edges: { a: number; b: number; real: boolean; km: number; points: [number, number, number][] }[] }
 
 export type Style = 'city' | 'newar' | 'lake' | 'terai' | 'hill' | 'mountain' | 'mustang'
-export type BuildingKind = 'house' | 'temple' | 'stupa' | 'tower' | 'monastery' | 'chorten' | 'flags' | 'palace'
+export type BuildingKind = 'house' | 'temple' | 'stupa' | 'tower' | 'monastery' | 'chorten' | 'flags' | 'palace' | 'janaki' | 'mayadevi' | 'elephant' | 'tea'
 export interface Building { x: number; y: number; z: number; facing: number; style: Style; kind: BuildingKind; variant: number }
 
 export const ZONES = ['Terai plains', 'Middle hills', 'High hills', 'Mountain valleys', 'High desert']
 /** Game metres per real kilometre. */
 export const SCALE = 45
 /** Game metres of height per real metre of altitude. */
-export const RISE = 0.05
+export const RISE = 0.085
+/** Snow lies on the ground above this real altitude, metres. */
+export const SNOW_ALT = 3100
+export const SNOW_Y = SNOW_ALT * RISE
 
 export const project = (lat: number, lon: number): [number, number] => [(lon - 84.1) * 98 * SCALE, -(lat - 28.4) * 111 * SCALE]
 
@@ -226,7 +231,7 @@ export function buildNepal(data: National): Nepal {
     }
   }
 
-  const verts = skeleton(data, sites)
+  const verts = skeleton(withPass(data), sites)
   // Smooth the altitudes between towns so merged routes do not leave sudden steps.
   for (let pass = 0; pass < 60; pass++) for (let i = sites.length; i < verts.length; i++) {
     let sum = verts[i].alt, n = 1
@@ -281,13 +286,21 @@ export function buildNepal(data: National): Nepal {
       })
       // Keep the climb rideable: no steeper than 1 in 10 unless the ends demand it.
       const total = n * 4, ya = verts[start].alt * RISE, yb = verts[at].alt * RISE
-      const grade = Math.max(0.09, (Math.abs(yb - ya) / total) * 1.05)
+      // Mountain passes are allowed to be steeper, so they can reach the heights.
+      const pass = path.some((p) => verts[p].alt > 3300)
+      const grade = Math.max(pass ? 0.16 : 0.1, (Math.abs(yb - ya) / total) * 1.05)
+      const clamped = line.map((p, i) => {
+        const s = i * 4
+        return Math.max(ya - grade * s, yb - grade * (total - s), Math.min(p[1], ya + grade * s, yb + grade * (total - s)))
+      })
       line.forEach((p, i) => {
         const s = i * 4
-        p[1] = Math.max(ya - grade * s, yb - grade * (total - s), Math.min(p[1], ya + grade * s, yb + grade * (total - s)))
+        p[1] = clamped[i]
         // Climbs and descents between the towns, as hill roads have.
-        const hilly = smooth((p[1] / RISE - 450) / 700) * smooth((Math.min(s, total - s) - 40) / 120)
-        p[1] += hilly * (4.2 * Math.sin(s / 52 + phase) + 1.3 * Math.sin(s / 23 + phase * 3))
+        // Less of it where the road is already climbing hard.
+        const slope = Math.abs(clamped[Math.min(n, i + 6)] - clamped[Math.max(0, i - 6)]) / 48
+        const hilly = smooth((p[1] / RISE - 220) / 500) * smooth((Math.min(s, total - s) - 40) / 120) * Math.max(0, 1 - slope / 0.13)
+        p[1] += hilly * (9 * Math.sin(s / 80 + phase) + 1.2 * Math.sin(s / 30 + phase * 3))
       })
       highways.push({ a: node(start), b: node(at), line })
     }
@@ -544,8 +557,8 @@ export function buildNepal(data: National): Nepal {
       const chain = net.chains[chains[(start + Math.floor(k / 12)) % chains.length]]
       const i = Math.max(1, Math.min(chain.points.length - 2, Math.floor(chain.points.length * (0.2 + 0.05 * (k % 12)))))
       const side = (k % 2 ? 1 : -1) as number
-      const wide = kind === 'stall' ? 3.5 : 6
-      const stop = beside(chain.points[i], headingAt(chain.points, i), side, chain.half + (kind === 'stall' ? 5 : 5.8), kind, `${kind}-${stops.length}`, name, variant)
+      const wide = kind === 'stall' ? 3.5 : kind === 'hotel' ? 11 : 6
+      const stop = beside(chain.points[i], headingAt(chain.points, i), side, chain.half + (kind === 'stall' ? 5 : kind === 'hotel' ? 10.5 : 5.8), kind, `${kind}-${stops.length}`, name, variant)
       if (!clear(stop.x, stop.z, wide, 2.6)) continue
       stops.push(stop)
       claim(stop.x, stop.z, wide + 1)
@@ -563,6 +576,9 @@ export function buildNepal(data: National): Nepal {
   const foods = ['Thakali Kitchen', 'Khaja Ghar', 'Himal Bhojanalaya', 'Namaste Restaurant', 'Didi ko Kitchen', 'Newa Lahana']
   towns.forEach((t, n) => {
     const chains = net.nodes[t.node].links.filter((c) => net.chains[c].kind === 'street')
+    // The big hotel goes up first, while there is still room for it.
+    const stay = DESTINATIONS.find((d) => d.id === t.town.id)
+    if (stay && !plant(chains, 3, 'hotel', stay.hotel, n % 3)) plant(net.nodes[t.node].links, 0, 'hotel', stay.hotel, n % 3)
     plant(chains, 0, 'restaurant', `${t.town.name} ${foods[t.style === 'newar' ? 5 : n % 5]}`, n % 3)
     plant(chains, 1, 'petrol', `${t.town.name} Petrol Pump`, 0)
     plant(chains, 2, 'stall', 'Chiya Pasal', n % 3)
@@ -603,6 +619,16 @@ export function buildNepal(data: National): Nepal {
     if (t.style === 'mountain') { landmark(0.5, 0.5, 'monastery', 12); landmark(-0.5, -0.5, 'chorten', 4) }
     if (t.style === 'mountain' || t.style === 'mustang') for (let k = 0; k < 6; k++) build(t.x + Math.cos(k * 1.05) * (t.radius + 14), t.z + Math.sin(k * 1.05) * (t.radius + 14), t.y, k, t.style, 'flags', 3, 2)
     if (t.style === 'hill') landmark(0.5, 0.5, 'temple', 8)
+    // What each place is known for.
+    const place = t.town.id
+    if (place === 'd:dhanusha') landmark(-0.5, -0.5, 'janaki', 15)
+    if (place === 'd:rupandehi') { landmark(-0.5, -0.5, 'mayadevi', 13); landmark(1.5, -0.5, 'stupa', 16) }
+    if (place === 'd:chitwan') for (let k = 0; k < 5; k++) build(t.x + Math.cos(k * 1.3) * (t.radius + 10), t.z + Math.sin(k * 1.3) * (t.radius + 10), t.y, k * 2.2, t.style, 'elephant', 3.5, 4)
+    if (place === 'd:solukhumbu') { landmark(-0.5, 0.5, 'stupa', 16); landmark(0.5, -0.5, 'chorten', 4) }
+    if (place === 'd:ilam') for (let k = 0; k < 60; k++) {
+      const x = t.x + ((k % 10) - 4.5) * 11, z = t.z + t.radius + 14 + Math.floor(k / 10) * 9
+      build(x, z, t.y, 0, t.style, 'tea', 5, 4)
+    }
 
     // Houses along every street, shoulder to shoulder in the old cities.
     const nodes = net.nodes
@@ -656,7 +682,7 @@ export function buildNepal(data: National): Nepal {
     }
   }
 
-  const RELIEF = [1.5, 30, 48, 70, 45]
+  const RELIEF = [1.5, 34, 60, 125, 95]
   const height = (x: number, z: number) => {
     const n = net.nearest(x, z, 4, true)
     const d = n ? n.dist : 170

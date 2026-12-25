@@ -8,7 +8,7 @@ import { engine, horn, type Engine } from '../audio/sound'
 import type { Nepal } from '../shared/nepal'
 import type { Chain } from '../shared/network'
 import { gameMinutes } from '../state/clock'
-import { debug, focus } from '../state/live'
+import { debug, focus, remotePoses } from '../state/live'
 import { MAP } from './map'
 import { buildVehicle, SIZE, type Vehicle, type VehicleKind } from './vehicles'
 
@@ -113,9 +113,16 @@ export function Traffic() {
         live.current.set(index, (entry = { vehicle, body, motor: null }))
       }
 
-      // Anyone in the lane just ahead? Wait, and say so.
-      const ahead = (focus.x - x) * dx + (focus.z - z) * dz, aside = Math.abs((focus.x - x) * dz - (focus.z - z) * dx)
-      const blocked = ahead > 0 && ahead < SIZE[plan.kind][2] + 12 && aside < 1.9 && Math.abs(focus.y - y) < 3
+      // Anyone in the lane just ahead, you or a friend? Wait, and say so.
+      const inWay = (px: number, py: number, pz: number) => {
+        const ahead = (px - x) * dx + (pz - z) * dz, aside = Math.abs((px - x) * dz - (pz - z) * dx)
+        return ahead > 0 && ahead < SIZE[plan.kind][2] + 12 && aside < 1.9 && Math.abs(py - y) < 3
+      }
+      let blocked = inWay(focus.x, focus.y, focus.z)
+      for (const { pose } of remotePoses.values()) {
+        if (blocked) break
+        blocked = pose[8] ? inWay(pose[9], pose[10], pose[11]) : inWay(pose[0], pose[1], pose[2])
+      }
       if (blocked) {
         plan.lag += dt
         if (seconds - plan.honked > 7 || seconds < plan.honked) { plan.honked = seconds; horn(plan.kind, 0.8) }

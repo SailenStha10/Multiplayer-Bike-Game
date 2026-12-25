@@ -1,3 +1,4 @@
+import { snowy } from './snow'
 import {
   Color, DoubleSide, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace, TextureLoader, Vector2, CanvasTexture, type Texture,
 } from 'three'
@@ -152,7 +153,7 @@ function makeMaterials(normalMaps: boolean) {
     new MeshStandardMaterial({ map: tex(`${name}_diff`, true), normalMap: normalMaps ? tex(`${name}_nor`, false) : null, roughness: 0.92, ...params })
   return {
     terrain: terrainMaterial(normalMaps),
-    hills: terrainMaterial(normalMaps, true),
+    hills: snowy(terrainMaterial(normalMaps, true), 1),
     asphalt: surface('asphalt', { color: new Color('#b8bcc2'), roughness: 0.85, side: DoubleSide }),
     gravel: surface('gravel', { color: new Color('#e2d3bd'), side: DoubleSide }),
     shoulder: surface('gravel', { color: new Color('#b7a58a'), side: DoubleSide }),
@@ -184,7 +185,16 @@ function makeMaterials(normalMaps: boolean) {
 export type Materials = ReturnType<typeof makeMaterials>
 const cache = new Map<boolean, Materials>()
 export function materials(normalMaps: boolean): Materials {
-  if (!cache.has(normalMaps)) cache.set(normalMaps, makeMaterials(normalMaps))
+  if (!cache.has(normalMaps)) {
+    const made = makeMaterials(normalMaps)
+    // Traffic keeps a road half clear; verges, roofs and trees hold more.
+    for (const [list, amount, flat] of [
+      [[made.asphalt, made.gravel, made.brickroad, made.cobble, made.concrete], 0.45, 1],
+      [[made.shoulder, made.footpath, made.rock], 0.85, 1],
+      [[made.leaf, made.needle, made.apple, made.poplar, made.shrub, made.bamboo, made.gurans, made.grass, made.bark], 0.7, 0],
+    ] as const) for (const m of list) snowy(m, amount, flat)
+    cache.set(normalMaps, made)
+  }
   return cache.get(normalMaps)!
 }
 

@@ -23,6 +23,12 @@ Browser-based 3D multiplayer motorcycle travel adventure set in Nepal. Relaxed a
 - Low, Medium and High must look clearly different (`src/config/quality.ts`). High is never lowered automatically; Low and Medium may drop resolution a little (`src/world/Adaptive.tsx`).
 - Traffic stays light and slower than any bike, and follows from the game clock so friends see the same vehicles.
 - Road surfaces and furniture differ by place (`src/world/roadside.ts`); flyovers and tunnels are set in `src/shared/nepal.ts`.
+- Journeys are planned between ten places (`src/shared/destinations.ts`); every other town stays rideable.
+- Snow lies above `SNOW_ALT` (`src/shared/nepal.ts`); the Thorong La road (`src/shared/pass.ts`) is added so riders can reach it.
+- Each of the ten places has a big hotel; a night ends for a group only when every rider has checked in.
+- Hard knocks throw the rider (`src/game/crash.ts`); friends see it from the pose's last number.
+- Walking feet must not slide (`tests/gait.test.ts`).
+- Room codes are six digits. `npm run play` serves the built game and rooms on one port.
 - Controls help is shown before the ride and in the menu, never over the road.
 - Riders: 6 characters, each with a choice of clothes and colour. Each ride has a player-chosen budget in rupees for food and petrol.
 
@@ -48,6 +54,7 @@ Vite, React, TypeScript, React Three Fiber, drei, Rapier, Zustand. Colyseus 0.18
 
 - `npm run dev`: game on http://localhost:5273 plus ride server on 2567
 - `npm run dev:lan`: same, reachable by friends on the same network
+- `npm run play`: build and serve everything on port 8080, printing the Wi-Fi address for friends
 - `npm test`: handling, road and 10-rider multiplayer tests
 - `npm run build`: type-check and production build
 - `npm run people`: rebuild `public/people/*.glb` (needs Blender)

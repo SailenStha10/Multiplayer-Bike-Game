@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { Group, Raycaster, Vector3, type Object3D } from 'three'
 import { characterById } from '../config/characters'
 import { PASSERS } from '../game/people'
-import { buildRider, walkingPose, type Rider } from '../game/rider'
+import { buildRider, gaitAmount, strideRate, walkingPose, type Rider } from '../game/rider'
 import type { Nepal } from '../shared/nepal'
 import { focus, nearby } from '../state/live'
 import { useHud } from '../state/store'
@@ -81,7 +81,7 @@ export function Crowd() {
       }
       if (!waiting) {
         w.t += (w.way * w.pace * dt) / length
-        w.phase += w.pace * dt * 3.6
+        w.phase += w.pace * dt * strideRate(gaitAmount(w.pace))
         if (w.t > 1 || w.t < 0) {
           w.i += w.way
           w.t = w.way > 0 ? 0 : 1
@@ -112,7 +112,7 @@ export function Crowd() {
       g.position.set(x, foot + w.lift, z)
       g.rotation.y = talking || (waiting && away > 2.2) ? Math.atan2(x - focus.x, z - focus.z) : -Math.atan2((b[0] - a[0]) * w.way, -(b[2] - a[2]) * w.way)
       // Distant walkers need not move their limbs.
-      if (away < 32) w.rider.pose(walkingPose(w.phase, waiting ? 0 : 1))
+      if (away < 32) w.rider.pose(walkingPose(w.phase, waiting ? 0 : gaitAmount(w.pace)))
     }
   })
 

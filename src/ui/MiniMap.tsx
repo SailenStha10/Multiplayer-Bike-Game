@@ -84,7 +84,7 @@ function draw(canvas: HTMLCanvasElement, route: Route, big: boolean) {
     g.fill()
     g.restore()
   }
-  const COLORS = { restaurant: '#ff8a3d', stall: '#4fe08a', petrol: '#4fc3f7', house: '#a88f72' }
+  const COLORS = { restaurant: '#ff8a3d', stall: '#4fe08a', petrol: '#4fc3f7', house: '#a88f72', hotel: '#b36be0' }
   if (scale > 0.15) for (const s of MAP.stops) {
     if (!near(s.x, s.z)) continue
     const [px, py] = P(s.x, s.z)

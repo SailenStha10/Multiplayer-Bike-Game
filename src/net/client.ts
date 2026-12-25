@@ -6,6 +6,7 @@ import { ROOM, SERVER_PORT, type Lobby, type MissionState, type Pose } from '../
 import { remotePoses } from '../state/live'
 import { startRiding, useMission, useSettings, useUi } from '../state/store'
 import { horn } from '../audio/sound'
+import { wake } from '../state/night'
 
 export const useNet = create(() => ({
   lobby: null as Lobby | null,
@@ -18,7 +19,10 @@ export const useNet = create(() => ({
 
 const TOKEN = 'chunari-rejoin'
 let room: Room | null = null
-const client = () => new Client(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.hostname}:${SERVER_PORT}`)
+// The dev and preview servers only serve pages; the ride server is beside them. Otherwise the
+// ride server is what served this page.
+const serverHost = () => (import.meta.env.DEV || location.port === '4173' ? `${location.hostname}:${SERVER_PORT}` : location.host)
+const client = () => new Client(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${serverHost()}`)
 export const canRejoin = () => !!sessionStorage.getItem(TOKEN)
 
 function attach(r: Room) {
@@ -43,6 +47,7 @@ function attach(r: Room) {
   r.onMessage('mission', (m: MissionState) => useMission.setState(m))
   r.onMessage('chat', (c: { name: string; text: string }) => useNet.setState((s) => ({ chat: [...s.chat.slice(-5), { ...c, at: Date.now() }] })))
   r.onMessage('start', () => startRiding())
+  r.onMessage('morning', () => wake())
   r.onMessage('horn', () => horn('bike', 0.6))
   r.onMessage('kicked', () => end('The host removed you from the ride.'))
   r.onDrop(() => useNet.setState({ online: false }))

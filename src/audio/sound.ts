@@ -152,6 +152,9 @@ export function footstep(paved: boolean) {
 export function shift() {
   knock(1600, 0.05, 0.18)
 }
+/** A bike going down: a heavy thud, the scrape of metal and a second bump. */
+export const crashSound = () => { knock(160, 0.35, 0.9, 'lowpass'); knock(2200, 0.6, 0.2, 'bandpass', 0.08); knock(120, 0.25, 0.5, 'lowpass', 0.55) }
+
 export function horn(kind: 'bike' | 'car' | 'bus' | 'truck' = 'bike', volume = 1) {
   const notes = { bike: [420, 525], car: [330, 415], bus: [220, 277], truck: [175, 220] }[kind]
   note(notes, kind === 'bike' ? 0.35 : 0.5, (kind === 'bike' ? 0.07 : 0.035) * volume, kind === 'bike' ? 'bike' : 'world')

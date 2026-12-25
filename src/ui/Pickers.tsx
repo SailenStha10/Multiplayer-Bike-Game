@@ -1,3 +1,4 @@
+import { DESTINATIONS } from '../shared/destinations'
 import { useMemo } from 'react'
 import { BIKES, bikeById, type BikeConfig } from '../config/bikes'
 import { appearanceKey, CHARACTERS, characterById, OUTFIT_COLORS, OUTFITS, type OutfitId } from '../config/characters'
@@ -107,9 +108,8 @@ export function RoutePicker({ locked }: { locked: boolean }) {
     useSettings.setState({ from: nextFrom, to: nextTo })
     send('route', { from: nextFrom, to: nextTo })
   }
-  const towns = useMemo(() => [...NATIONAL.towns].sort((a, b) => a.district.localeCompare(b.district)), [])
   const options = open
-    ? towns.map((t) => <option key={t.id} value={t.id}>{t.district} — {t.name}</option>)
+    ? DESTINATIONS.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)
     : KAGBENI.places.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)
   const chosen = MISSIONS.find((m) => m.id === mission)!
   // Picking the other end's value swaps the two.
@@ -118,10 +118,11 @@ export function RoutePicker({ locked }: { locked: boolean }) {
   return (
     <div className="journey">
       <div className="segmented">
-        <button disabled={locked} className={open ? 'picked' : ''} onClick={() => set('d:kathmandu', 'd:kaski')}>Open Nepal · all 77 districts</button>
+        <button disabled={locked} className={open ? 'picked' : ''} onClick={() => set('d:kathmandu', 'd:kaski')}>Open Nepal · 10 places</button>
         <button disabled={locked} className={open ? '' : 'picked'} onClick={() => set('south', 'village')}>Kagbeni valley · real terrain</button>
       </div>
       {open && <NepalMap from={from} to={to} disabled={locked} onPick={pick} />}
+      {open && <small className="about">{DESTINATIONS.find((d) => d.id === to)?.about}</small>}
       <div className="fields">
         <label>Travel from
           <select name="from" disabled={locked} value={from} onChange={(e) => pick('from', e.target.value)}>{options}</select>

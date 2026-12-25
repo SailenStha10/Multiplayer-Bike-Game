@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import type { OutfitId } from '../config/characters'
 import { START_FUEL } from '../config/economy'
+import { isDestination } from '../shared/destinations'
 import { setClock } from './clock'
 import type { QualityName } from '../config/quality'
 import type { Surface } from '../config/surfaces'
@@ -37,7 +38,16 @@ interface Settings {
 }
 
 export const useSettings = create<Settings>()(
-  persist((): Settings => ({ name: '', bikeId: 'himalayan450', characterId: 'aasha', outfit: 'real', outfitColor: '', startTime: 480, budget: 3000, camera: 'classic', sound: true, bikeVolume: 0.6, worldVolume: 0.5, voiceVolume: 0.9, quality: 'medium', from: 'd:kathmandu', to: 'd:kaski', mission: 'none' }), { name: 'chunari-settings-v4', version: 1, migrate: (old) => ({ ...(old as Settings), outfit: 'real' }) }),
+  persist((): Settings => ({ name: '', bikeId: 'himalayan450', characterId: 'aasha', outfit: 'real', outfitColor: '', startTime: 480, budget: 3000, camera: 'classic', sound: true, bikeVolume: 0.6, worldVolume: 0.5, voiceVolume: 0.9, quality: 'medium', from: 'd:kathmandu', to: 'd:kaski', mission: 'none' }), {
+    name: 'chunari-settings-v4', version: 2,
+    migrate: (old) => {
+      const s = { ...(old as Settings), outfit: 'real' as const }
+      // Journeys now run between the ten places on offer.
+      if (s.from?.startsWith('d:') && !isDestination(s.from)) s.from = 'd:kathmandu'
+      if (s.to?.startsWith('d:') && !isDestination(s.to)) s.to = 'd:kaski'
+      return s
+    },
+  }),
 )
 
 export const useUi = create(() => ({
@@ -52,8 +62,12 @@ export const useUi = create(() => ({
   mode: 'riding' as 'riding' | 'walking' | 'eating',
   /** A hint such as "Press E to order" */
   prompt: '',
-  panel: null as null | 'food' | 'fuel',
+  panel: null as null | 'food' | 'fuel' | 'hotel',
   panelStop: '',
+  /** The dark of a night passing */
+  night: false,
+  /** Thrown off and not yet back on */
+  crashed: false,
 }))
 
 /** Money, petrol and energy for the current ride. */

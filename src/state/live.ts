@@ -6,11 +6,14 @@ import type { Pose } from '../shared/protocol'
 export const focus = new Vector3()
 /** Latest pose of every other rider. */
 export const remotePoses = new Map<string, { pose: Pose; at: number }>()
-export const myPose: Pose = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+export const myPose: Pose = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
 export const orbit = { yaw: 0, pitch: 0.3, distance: 7 }
 
 /** Lets a test put the bike somewhere (used in development only). */
-export const debug: { gl?: import('three').WebGLRenderer; scene?: import('three').Scene; teleport?: { x: number; y: number; z: number; heading: number }; vehicle?: { x: number; y: number; z: number; heading: number; kind: string } } = {}
+export const debug: { gl?: import('three').WebGLRenderer; scene?: import('three').Scene; teleport?: { x: number; y: number; z: number; heading: number }; vehicle?: { x: number; y: number; z: number; heading: number; kind: string }; crash?: boolean } = {}
+
+/** Where the rider is during a fall, for the camera. */
+export const fallen = { x: 0, z: 0 }
 
 /** The passer-by close enough to talk to, if any; `engage` makes them stop and face you. */
 export const nearby: { walker: null | { female: boolean; engage(): void } } = { walker: null }

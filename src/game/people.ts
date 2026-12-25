@@ -161,7 +161,7 @@ export function buildPerson(who: Character): Rider {
       along(dir.subVectors(p.head, p.chest), hint)
       hint.normalize().lerp(a.set(0, 1, 0), 0.35)
       aim(get('Neck'), get('Head'), hint)
-      keepLevel('Head', p.turn ?? 0)
+      keepLevel('Head', p.turn ?? 0, -(p.recline ?? 0))
 
       // Eyes blink every few seconds.
       if (now % 4.3 < 0.13) for (const s of ['L', 'R']) {

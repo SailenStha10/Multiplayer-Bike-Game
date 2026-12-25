@@ -9,7 +9,10 @@ export const SOLIDS: Record<Stop['kind'], [V3, V3][]> = {
   stall: [[[0, 0.55, 0.6], [1.2, 0.55, 0.6]]],
   petrol: [[[-1.6, 0.8, -0.6], [0.35, 0.8, 0.25]], [[1.6, 0.8, -0.6], [0.35, 0.8, 0.25]], [[0, 1.3, 3.2], [2, 1.3, 1.2]]],
   house: [[[0, 2, 0], [3, 2, 2.4]]],
+  hotel: [[[0, 6, 4.6], [8, 6, 3]], [[-7.6, 1, -1.5], [0.5, 1, 0.5]], [[7.6, 1, -1.5], [0.5, 1, 0.5]]],
 }
+/** The hotel's front door, where a guest checks in. */
+export const DOOR: V3 = [0, 0, 0.6]
 /** Where a customer stands to order or fill up, and where they sit, in local space. */
 export const COUNTER: V3 = [0.6, 0, -0.1]
 export const SEAT: V3 = [-2.6, 0, -0.6]
@@ -50,6 +53,7 @@ const GLASS = std('#22303c', 0.7, 0.15)
 const TIN = std('#4f7f8a', 0.6, 0.45)
 const RUST = std('#9b4a35', 0.5, 0.55)
 const SLATE = std('#4b4f57', 0.2, 0.8)
+const GOLDISH = std('#c9a14a', 0.8, 0.35)
 
 function pad(b: Builder, width: number, front: number, back: number) {
   // Deep enough to stay grounded on a slope; top sits level with the road.
@@ -154,6 +158,34 @@ export function buildStop(stop: Stop): Group {
     const price = sign('Rs 170 / L', 'Petrol', '#123c6b', 1.8)
     place(price, -5.2, 2, -3.2)
     b.rod([-5.2, 0, -3.18], [-5.2, 1.8, -3.18], 0.07, MAT.alloy)
+  } else if (stop.kind === 'hotel') {
+    const wall = [WHITE, std('#e3c9a0', 0, 0.9), std('#b5553f', 0, 0.9)][stop.variant]
+    const roof = [OCHRE, TIN, SLATE][stop.variant]
+    pad(b, 20, -8, 8)
+    b.box([0, 6, 4.6], [16, 12, 6], wall)
+    for (let floor = 0; floor < 4; floor++) {
+      const y = 1.6 + floor * 2.8
+      for (const x of [-6.2, -3.7, 3.7, 6.2]) windows(b, y + 0.2, 1.57, [x])
+      if (floor) {
+        windows(b, y + 0.2, 1.57, [-1.2, 1.2])
+        b.box([0, y - 1.15, 1.2], [16.2, 0.14, 0.9], STONE)
+        for (let x = -7.9; x <= 7.9; x += 0.45) b.rod([x, y - 1.1, 0.8], [x, y - 0.35, 0.8], 0.02, MAT.alloy)
+        b.box([0, y - 0.33, 0.8], [16.1, 0.06, 0.07], WOOD)
+      }
+    }
+    b.box([0, 12.15, 4.6], [16.6, 0.35, 6.6], roof)
+    gableRoof(b, 12.3, 4.6, 17, 7, roof)
+    // Entrance: porch, glass doors, steps and potted palms
+    b.box([0, 2.95, 0], [6, 0.3, 3.4], roof)
+    for (const x of [-2.8, 2.8]) b.box([x, 1.4, -1.5], [0.34, 2.8, 0.34], WHITE)
+    b.box([0, 1.25, 1.55], [2.6, 2.5, 0.1], GLASS)
+    b.box([0, 1.25, 1.49], [0.07, 2.5, 0.04], GOLDISH)
+    b.box([0, 0.04, -0.2], [5.6, 0.08, 3], std('#8c2f2a', 0, 0.95))
+    for (const x of [-7.6, 7.6]) {
+      b.cyl([x, 0.45, -1.5], 0.45, 0.9, std('#a2502f', 0, 0.9), [0, 0, 0])
+      b.blob([x, 1.55, -1.5], [1.2, 1.5, 1.2], std('#3f6b32', 0, 0.9))
+    }
+    place(sign(stop.name, 'होटल · Hotel · Rooms', '#1d2f5e', 8), 0, 3.85, -1.72)
   } else {
     const style = stop.variant
     const wall = [WHITE, MUD, STONE, BRICK][style % 4]

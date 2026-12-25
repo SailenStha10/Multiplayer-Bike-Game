@@ -1,11 +1,12 @@
 import { Room, ServerError, type Client } from '@colyseus/core'
 import { readFileSync } from 'node:fs'
+import { networkInterfaces } from 'node:os'
 import { BIKES } from '../src/config/bikes'
 import { appearanceKey, characterById } from '../src/config/characters'
 import { buildNepal, type National } from '../src/shared/nepal'
 import { MISSIONS, startMission, stepMission, type MissionContext, type MissionProgress } from '../src/shared/missions'
 import {
-  cleanName, CODE_ALPHABET, CODE_LENGTH, DEFAULT_LIMIT, HOLD_SECONDS, MAX_LIMIT, MIN_LIMIT, POSE_LENGTH,
+  cleanName, CODE_ALPHABET, CODE_LENGTH, DEFAULT_LIMIT, HOLD_SECONDS, MAX_LIMIT, MIN_LIMIT, MORNING, POSE_LENGTH,
   type Lobby, type MissionId, type PlayerInfo, type Pose,
 } from '../src/shared/protocol'
 
@@ -30,6 +31,8 @@ function tripPlaces(from: string, to: string): Place[] {
   const mid = route.points[Math.floor(route.points.length / 2)]
   return [...NEPAL.places, { id: 'view', name: 'Halfway viewpoint', info: '', x: mid[0], z: mid[2] }]
 }
+
+const LAN = Object.values(networkInterfaces()).flat().find((n) => n && n.family === 'IPv4' && !n.internal)?.address ?? ''
 
 const usedCodes = new Set<string>()
 function newCode() {
@@ -59,6 +62,7 @@ export class RideRoom extends Room {
   private clockSet = { minutes: 8 * 60, at: Date.now() }
   private mission: MissionProgress = startMission('arrive')
   private started = false
+  private sleeping = new Set<string>()
 
   onCreate(options: { limit?: number }) {
     this.roomId = newCode()
@@ -125,6 +129,12 @@ export class RideRoom extends Room {
       const message = typeof text === 'string' ? text.trim().slice(0, 140) : ''
       if (p && message) this.broadcast('chat', { name: p.name, text: message })
     })
+    // The night passes once every rider still here has checked in to a hotel.
+    this.onMessage('sleep', (client, on: unknown) => {
+      if (on) this.sleeping.add(client.sessionId)
+      else this.sleeping.delete(client.sessionId)
+      this.settleNight()
+    })
     this.onMessage('horn', (client) => this.broadcast('horn', client.sessionId, { except: client }))
 
     // Positions go out 15 times a second; missions are judged at the same rate.
@@ -144,8 +154,9 @@ export class RideRoom extends Room {
     if (!p) return
     p.connected = false
     this.poses.delete(client.sessionId)
+    this.sleeping.delete(client.sessionId)
     this.passHost(client.sessionId)
-    this.sendLobby()
+    this.settleNight()
     // The slot is held; onLeave runs if the rider does not come back in time.
     this.allowReconnection(client, HOLD_SECONDS).catch(() => {})
   }
@@ -191,13 +202,24 @@ export class RideRoom extends Room {
     this.passHost(id)
     this.players.delete(id)
     this.poses.delete(id)
+    this.sleeping.delete(id)
+    this.settleNight()
+  }
+
+  private settleNight() {
+    const here = [...this.players.values()].filter((p) => p.connected)
+    if (here.length && here.every((p) => this.sleeping.has(p.id))) {
+      this.sleeping.clear()
+      this.clockSet = { minutes: MORNING, at: Date.now() }
+      this.broadcast('morning')
+    }
     this.sendLobby()
   }
 
   private sendLobby() {
     const lobby: Lobby = {
       code: this.roomId, hostId: this.hostId, limit: this.limit, from: this.from, to: this.to,
-      mission: this.mission.id, clock: (this.clockSet.minutes + (Date.now() - this.clockSet.at) / 1000) % 1440, started: this.started, players: [...this.players.values()],
+      mission: this.mission.id, clock: (this.clockSet.minutes + (Date.now() - this.clockSet.at) / 1000) % 1440, started: this.started, sleeping: [...this.sleeping], lan: LAN, players: [...this.players.values()],
     }
     this.broadcast('lobby', lobby)
   }

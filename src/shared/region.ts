@@ -2,7 +2,7 @@
 import type { Network } from './network'
 
 export interface Place { id: string; name: string; info: string; x: number; z: number }
-export type StopKind = 'restaurant' | 'stall' | 'petrol' | 'house'
+export type StopKind = 'restaurant' | 'stall' | 'petrol' | 'hotel' | 'house'
 export interface Stop {
   id: string
   kind: StopKind
