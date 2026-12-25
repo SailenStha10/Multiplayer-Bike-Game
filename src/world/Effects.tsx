@@ -24,9 +24,9 @@ void main() {
 }
 
 export function Effects() {
-  const { gl, scene, camera, size } = useThree()
+  const { gl, scene, camera, size, viewport } = useThree()
   const composer = useMemo(() => {
-    const target = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4 })
+    const target = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 2 })
     const composer = new EffectComposer(gl, target)
     composer.addPass(new RenderPass(scene, camera))
     composer.addPass(new UnrealBloomPass(new Vector2(256, 256), 0.12, 0.35, 1.7))
@@ -38,7 +38,7 @@ export function Effects() {
   useEffect(() => {
     composer.setPixelRatio(gl.getPixelRatio())
     composer.setSize(size.width, size.height)
-  }, [composer, gl, size])
+  }, [composer, gl, size, viewport.dpr])
   useEffect(() => () => composer.dispose(), [composer])
 
   // A priority above zero takes over drawing from React Three Fiber.

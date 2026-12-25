@@ -7,7 +7,6 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { CHARACTERS } from '../config/characters'
 import { QUALITY } from '../config/quality'
 import { Builder, std } from '../game/builder'
-import { PASSERS } from '../game/people'
 import { buildRider, walkingPose } from '../game/rider'
 import { noise, type Building, type Nepal } from '../shared/nepal'
 import type { Stop } from '../shared/region'
@@ -20,7 +19,7 @@ import { imported } from './imported'
 import { MAP, type Scatter } from './map'
 import { materials, planarUv } from './materials'
 import { DRIVABLE, quad, roadsideFor, SURFACES, type Block } from './roadside'
-import { PLANTS } from './plants'
+import { FAR_PLANTS, PLANTS } from './plants'
 import { buildStop, SOLIDS } from './structures'
 import { water, waterTime } from './water'
 import { instances } from './World'
@@ -36,6 +35,8 @@ interface Chunk {
   group: Group
   /** 0 = fine, 1 = coarse */
   level: number
+  /** Whether its plants are the full-detail ones */
+  near?: boolean
   scatter?: Record<'rock' | 'shrub' | 'tree' | 'poplar' | 'pine' | 'rhododendron' | 'bamboo' | 'grass', Scatter[]>
   plants?: Group
   keepers?: Group
@@ -254,7 +255,7 @@ export function OpenWorld() {
     }
 
     const land = ground(open, chunk.cx, chunk.cz, level ? 16 : 4)
-    add(land, mats.hills)
+    add(land, mats.hills).userData.ground = true
     solids.push(land)
 
     // Roads and all that lines them
@@ -263,7 +264,7 @@ export function OpenWorld() {
       if (!road.lists[name].length) continue
       const g = geometry(road.lists[name])
       planarUv(g, name === 'asphalt' ? 3 : name === 'lining' || name === 'rock' ? 6 : 3.2, name === 'lining' || name === 'rock')
-      add(g, mats[name], name === 'rock' && !level)
+      add(g, mats[name], name === 'rock' && !level).userData.ground = true
       if (DRIVABLE.includes(name)) solids.push(g)
     }
     chunk.blocks = road.blocks
@@ -375,12 +376,16 @@ export function OpenWorld() {
       else if (d > 200 && chunk.colliders) drop(chunk)
 
       const green = d < quality.scatter && chunk.scatter
-      if (green && !chunk.plants && s.rock) {
+      // Full trees close by; light ones, with no shadows, further off.
+      const near = d < (chunk.near ? 75 : 45)
+      if (green && s.rock && (!chunk.plants || chunk.near !== near)) {
+        chunk.plants?.removeFromParent()
+        chunk.near = near
         const g = (chunk.plants = new Group())
         const scatter = chunk.scatter!
         const mats = materials(quality.normalMaps)
         const count = (list: unknown[]) => Math.ceil(list.length * quality.density)
-        if (scatter.rock.length) g.add(instances(s.rock.geometry, s.rock.material, scatter.rock, count(scatter.rock), 0.15, true))
+        if (scatter.rock.length) g.add(instances(s.rock.geometry, s.rock.material, scatter.rock, count(scatter.rock), 0.15, near))
         const lush = (MAP as Nepal).zone((cx + 0.5) * SIZE, (cz + 0.5) * SIZE) < 3
         for (const kind of ['tree', 'poplar', 'pine', 'rhododendron', 'bamboo', 'shrub', 'grass'] as const) {
           if (!scatter[kind].length) continue
@@ -389,12 +394,12 @@ export function OpenWorld() {
             own[0].traverse((o) => { if (o instanceof Mesh) g.add(instances(o.geometry, o.material as Material, scatter.tree, count(scatter.tree), 0, true)) })
             continue
           }
-          const plant = PLANTS[kind]
+          const plant = (near ? PLANTS : FAR_PLANTS)[kind]
           // Grass is only worth drawing close by.
-          if (kind === 'grass' && level > 0) continue
+          if (kind === 'grass' && !near) continue
           const leaf = kind === 'shrub' ? mats.shrub : kind === 'pine' ? mats.needle : kind === 'rhododendron' ? mats.gurans : kind === 'bamboo' ? mats.bamboo : kind === 'grass' ? mats.grass : lush ? mats.leaf : kind === 'tree' ? mats.apple : mats.poplar
-          g.add(instances(plant.leaves, leaf, scatter[kind], count(scatter[kind]), 0, kind !== 'shrub' && kind !== 'grass'))
-          if (plant.wood) g.add(instances(plant.wood, mats.bark, scatter[kind], count(scatter[kind]), 0.05, true))
+          g.add(instances(plant.leaves, leaf, scatter[kind], count(scatter[kind]), 0, near && kind !== 'shrub' && kind !== 'grass'))
+          if (plant.wood) g.add(instances(plant.wood, mats.bark, scatter[kind], count(scatter[kind]), 0.05, near))
         }
         chunk.group.add(g)
       }
@@ -408,7 +413,8 @@ export function OpenWorld() {
           if (stop.kind !== 'restaurant' && stop.kind !== 'stall') continue
           const n = Math.abs(Math.round(stop.x))
           const who = CHARACTERS[n % CHARACTERS.length]
-          const keeper = buildRider({ ...who, id: PASSERS[n % PASSERS.length], outfit: 'real', backpack: false, gloves: who.skin, boots: '#3a2b20', jacket: ['#7a3b69', '#2f6b5a', '#8c5a2b'][n % 3] })
+          // Men, to match the shopkeeper's recorded voice.
+          const keeper = buildRider({ ...who, id: ['dai', 'suman', 'tenzing', 'bikash'][n % 4], outfit: 'real', backpack: false, gloves: who.skin, boots: '#3a2b20', jacket: ['#7a3b69', '#2f6b5a', '#8c5a2b'][n % 3] })
           keeper.setHelmet(false)
           keeper.pose(walkingPose(0, 0))
           const holder = new Group()

@@ -272,8 +272,10 @@ export function buildNepal(data: National): Nepal {
         const a = line[Math.max(0, i - 1)], b = line[Math.min(n, i + 1)]
         const l = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1
         const s = i * 4
-        const bend = Math.min(1, Math.min(s, (n - i) * 4) / 70) * Math.min(1, p[1] / RISE / 900) * 7
-        const off = bend * Math.sin(s / 38 + phase)
+        const ends = Math.min(1, Math.min(s, (n - i) * 4) / 70)
+        // The plains run nearly straight; in the hills the road winds round spurs and gullies.
+        const hilly = smooth((p[1] / RISE - 450) / 700)
+        const off = ends * (Math.min(1, p[1] / RISE / 900) * 7 * Math.sin(s / 38 + phase) + hilly * (13 * Math.sin(s / 43 + phase) + 4 * Math.sin(s / 19 + phase * 2)))
         p[0] -= ((b[2] - a[2]) / l) * off
         p[2] += ((b[0] - a[0]) / l) * off
       })
@@ -283,6 +285,9 @@ export function buildNepal(data: National): Nepal {
       line.forEach((p, i) => {
         const s = i * 4
         p[1] = Math.max(ya - grade * s, yb - grade * (total - s), Math.min(p[1], ya + grade * s, yb + grade * (total - s)))
+        // Climbs and descents between the towns, as hill roads have.
+        const hilly = smooth((p[1] / RISE - 450) / 700) * smooth((Math.min(s, total - s) - 40) / 120)
+        p[1] += hilly * (4.2 * Math.sin(s / 52 + phase) + 1.3 * Math.sin(s / 23 + phase * 3))
       })
       highways.push({ a: node(start), b: node(at), line })
     }
@@ -651,14 +656,16 @@ export function buildNepal(data: National): Nepal {
     }
   }
 
-  const RELIEF = [1.5, 20, 30, 40, 28]
+  const RELIEF = [1.5, 30, 48, 70, 45]
   const height = (x: number, z: number) => {
     const n = net.nearest(x, z, 4, true)
     const d = n ? n.dist : 170
     let h = base(x, z)
     if (n) h += (n.y - h) * (1 - smooth((d - 8) / 110))
-    const shape = 0.25 + noise(x / 110, z / 110) * 1.1 + noise(x / 37, z / 37) * 0.3
-    h += -0.4 + smooth((d - 16) / 120) * RELIEF[zone(x, z)] * shape + (noise(x / 9, z / 9) - 0.5) * 1.4 * smooth((d - 7) / 14)
+    const z0 = zone(x, z)
+    // Ridges above the road and, in the hills, valleys falling away below it.
+    const shape = z0 ? (noise(x / 150, z / 150) - 0.34) * 2.1 + noise(x / 37, z / 37) * 0.3 : 0.25 + noise(x / 110, z / 110) * 1.1
+    h += -0.4 + smooth((d - 13) / (z0 ? 80 : 120)) * RELIEF[z0] * shape + (noise(x / 9, z / 9) - 0.5) * 1.4 * smooth((d - 7) / 14)
     for (const t of townAt.get(`${Math.floor(x / 256)},${Math.floor(z / 256)}`) ?? []) {
       const w = 1 - smooth((Math.hypot(x - t.x, z - t.z) - t.radius - 15) / 90)
       if (w > 0) h += (t.y - 0.4 - h) * w

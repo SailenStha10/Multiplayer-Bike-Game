@@ -1,38 +1,28 @@
-// People speaking Nepali: the browser's Nepali voice if there is one, else its Hindi voice reading
-// the same Devanagari, with a subtitle either way.
+// People speaking Nepali: recorded clips (scripts/voice-lines.py), with a subtitle.
 import { create } from 'zustand'
-import { useSettings } from '../state/store'
+import LINES from './lines.json'
+import { playClip } from './sound'
 
-export interface Line { who: string; np: string; roman: string; female?: boolean }
+export type LineId = keyof typeof LINES
+export interface Line { who: string; np: string; roman: string; female: boolean }
 export const useSpeech = create(() => ({ lines: [] as (Line & { id: number })[] }))
 
 let count = 0
 let queue = Promise.resolve()
-const voice = () => {
-  const all = window.speechSynthesis?.getVoices() ?? []
-  return all.find((v) => v.lang.startsWith('ne')) ?? all.find((v) => v.lang.startsWith('hi'))
-}
-window.speechSynthesis?.getVoices() // ask early: the list fills in later
+let waiting = 0
 
-/** Say lines one after another, so a conversation takes turns. */
-export function say(...lines: Line[]) {
-  for (const line of lines) {
-    queue = queue.then(() => new Promise<void>((done) => {
+/** Say lines one after another, so a conversation takes turns. `volume` covers distance. */
+export function say(ids: LineId[], volume = 1) {
+  for (const key of ids) {
+    if (waiting > 3) return // too much talk at once helps nobody
+    waiting++
+    queue = queue.then(async () => {
       const id = ++count
-      useSpeech.setState((s) => ({ lines: [...s.lines.slice(-1), { ...line, id }] }))
-      setTimeout(() => useSpeech.setState((s) => ({ lines: s.lines.filter((l) => l.id !== id) })), 5000)
-      const found = voice()
-      // Move on even if the browser never reports that it finished.
-      const limit = setTimeout(done, 1500 + line.np.length * 90)
-      const finish = () => { clearTimeout(limit); setTimeout(done, 200) }
-      if (!found || !useSettings.getState().sound) return
-      const u = new SpeechSynthesisUtterance(line.np)
-      u.voice = found
-      u.lang = found.lang
-      u.pitch = line.female ? 1.15 : 0.7
-      u.rate = 0.95
-      u.onend = u.onerror = finish
-      window.speechSynthesis.speak(u)
-    }))
+      useSpeech.setState((s) => ({ lines: [...s.lines.slice(-1), { ...LINES[key], id }] }))
+      setTimeout(() => useSpeech.setState((s) => ({ lines: s.lines.filter((l) => l.id !== id) })), 4500)
+      await playClip(`/voice/${key}.m4a`, volume)
+      await new Promise((done) => setTimeout(done, 250))
+      waiting--
+    })
   }
 }

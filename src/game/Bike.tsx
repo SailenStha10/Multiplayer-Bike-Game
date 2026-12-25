@@ -13,7 +13,7 @@ import type { Stop } from '../shared/region'
 import { debug, focus, myPose, nav } from '../state/live'
 import { clockText, gameMinutes } from '../state/clock'
 import { useHud, useMission, useSettings, useTrip, useUi } from '../state/store'
-import { afterwards, ask, filled, greet, order, welcome } from '../audio/dialogue'
+import { afterwards, ask, order, welcome } from '../audio/dialogue'
 import { ambience, engine, footstep, horn, munch, shift, sip, type Engine } from '../audio/sound'
 import { buildMeal, type Meal } from './food'
 import { findRoute, MAP, placeById, roadside, spotOnRoute, surfaceAt } from '../world/map'
@@ -136,6 +136,7 @@ export function Bike() {
 
   useFrame((_, rawDt) => {
     const dt = Math.min(rawDt, 0.05)
+    if (import.meta.env.DEV) { debug.gl = gl; debug.scene = scene }
     pollGamepad(dt)
     if (take('horn')) { horn('bike'); send('horn') }
     const s = sim.current?.state
@@ -176,7 +177,7 @@ export function Bike() {
       h.nearWater = Math.max(0, 1 - d / 80)
     }
     const town = MAP === undefined ? false : 'paved' in MAP ? (MAP as import('../shared/nepal').Nepal).paved(focus.x, focus.z) : false
-    ambience({ dt, speed: riding ? speed : 0, surface: s.surface, braking: riding && throttle.current === 0 && s.speed > 8 && readRideInput().brake > 0.5, town, water: h.nearWater, hour: gameMinutes() / 60, quiet: ui.menu })
+    ambience({ speed: riding ? speed : 0, surface: s.surface, braking: riding && throttle.current === 0 && s.speed > 8 && readRideInput().brake > 0.5, town, water: h.nearWater, quiet: ui.menu })
     const female = !!characterById(look).female
 
     // ---- getting off, walking, eating, refuelling ----
@@ -238,7 +239,6 @@ export function Bike() {
         const step = Math.floor(me.phase / Math.PI)
         if (pace && step !== h.step) { h.step = step; footstep(town) }
         if (counter) welcome(counter, female)
-        if (town && !counter && pace && Math.random() < dt * 0.12) greet(Math.random() < 0.5)
         rider.pose(walkingPose(me.phase, me.stride))
         rider.group.position.copy(me.position)
         rider.group.rotation.set(0, -me.heading, 0)

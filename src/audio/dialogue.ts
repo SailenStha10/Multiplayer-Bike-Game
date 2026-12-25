@@ -1,42 +1,39 @@
-// Everyday talk at restaurants, chiya stalls and pumps.
-import { say, type Line } from './voice'
+// Everyday talk at restaurants, chiya stalls and pumps, and on the street.
+import { say, type LineId } from './voice'
 
-const keeper = (np: string, roman: string): Line => ({ who: 'साहुजी · Shopkeeper', np, roman })
-const you = (np: string, roman: string, female?: boolean): Line => ({ who: 'तपाईं · You', np, roman, female })
 const pick = <T,>(list: T[]) => list[Math.floor(Math.random() * list.length)]
-
-const DISH: Record<string, [string, string]> = {
-  thakali: ['थकाली खाना', 'Thakali khana'], momo: ['मोमो', 'momo'], chowmein: ['चाउमिन', 'chowmein'],
-  selroti: ['सेल रोटी', 'sel roti'], lassi: ['लस्सी', 'lassi'], chiya: ['चिया', 'chiya'],
-}
 const last = new Map<string, number>()
-/** At most once a minute for the same place and occasion. */
-function fresh(key: string) {
+/** At most once in `seconds` for the same place and occasion. */
+function fresh(key: string, seconds = 45) {
   const now = performance.now()
-  if (now - (last.get(key) ?? -1e9) < 60000) return false
+  if (now - (last.get(key) ?? -1e9) < seconds * 1000) return false
   last.set(key, now)
   return true
 }
+const s = (female: boolean) => (female ? 'f' : 'm')
 
 export function welcome(stop: { id: string; kind: string }, female: boolean) {
   if (!fresh(`welcome ${stop.id}`)) return
-  const address: [string, string] = female ? ['बहिनी', 'bahini'] : ['भाइ', 'bhai']
-  if (stop.kind === 'petrol') say(keeper(`नमस्ते ${address[0]}, कति लिटर हाल्ने?`, `Namaste ${address[1]}, kati litre halne?`))
-  else say(
-    keeper(`के छ ${address[0]}?`, `K xa ${address[1]}?`),
-    stop.kind === 'stall'
-      ? keeper('तातो चिया छ, बस्नुस् न!', 'Tato chiya xa, basnus na!')
-      : pick([keeper('आउनुस्, आउनुस्! दाइ, तातो मोमो छ!', 'Aaunus, aaunus! Tato momo xa!'), keeper('खाना तयार छ, थकाली सेट पनि छ!', 'Khana tayar xa, Thakali set pani xa!')]),
-  )
+  const who = female ? 'bahini' : 'bhai'
+  if (stop.kind === 'petrol') say([`petrol_${who}`])
+  else say([`hello_${who}`, stop.kind === 'stall' ? 'call_chiya' : pick<LineId>(['call_momo', 'call_thakali'])])
 }
-export const ask = (stop: { id: string }, female: boolean) =>
-  fresh(`ask ${stop.id}`) && say(you(female ? 'दिदी, के के पाइन्छ?' : 'दाइ, के के पाइन्छ?', female ? 'Didi, ke ke paaincha?' : 'Dai, ke ke paaincha?', female), keeper('मोमो, चाउमिन, थकाली खाना, सबै छ!', 'Momo, chowmein, Thakali khana, sabai xa!'))
-export function order(dish: string, female: boolean) {
-  const [np, roman] = DISH[dish] ?? ['खाना', 'khana']
-  say(you(`दाइ, ${np} छ? एउटा दिनुस् न।`, `Dai, ${roman} xa? Euta dinus na.`, female), keeper(`छ नि! बस्नुस्, अहिले ल्याइदिन्छु।`, 'Xa ni! Basnus, ahile lyaidinchu.'))
+export const ask = (stop: { id: string }, female: boolean) => fresh(`ask ${stop.id}`) && say([`ask_${s(female)}`, 'menu'])
+export const order = (dish: string, female: boolean) => say([`order_${dish}_${s(female)}` as LineId, 'coming'])
+export const afterwards = (female: boolean) => say(['liked', `thanks_${s(female)}`])
+export const filled = () => say(['filled'])
+
+/** A passer-by speaks to the rider; `distance` in metres. */
+export function greet(female: boolean, distance = 2) {
+  if (fresh('greet', 7)) say([`greet${Math.floor(Math.random() * 6)}_${s(female)}` as LineId], Math.max(0.25, 1 - distance / 14))
 }
-export const afterwards = (female: boolean) => say(keeper('कस्तो लाग्यो?', 'Kasto lagyo?'), you('एकदम मीठो थियो, धन्यवाद!', 'Ekdam mitho thiyo, dhanyabad!', female))
-export const filled = () => say(keeper('भयो, राम्रोसँग जानुहोस् है!', 'Bhayo, ramrosanga januhos hai!'))
-export function greet(female: boolean) {
-  if (fresh('greet')) say({ ...pick([{ np: 'नमस्ते!', roman: 'Namaste!' }, { np: 'कता जाने हो?', roman: 'Kata jane ho?' }, { np: 'बाइक त दामी रहेछ!', roman: 'Bike ta dami rahechha!' }, { np: 'बिस्तारै जानू है!', roman: 'Bistarai janu hai!' }]), who: 'बटुवा · Passer-by', female })
+/** Two neighbours passing the time within earshot. */
+export function chatter(distance: number) {
+  if (!fresh('chatter', 16)) return
+  const first = Math.random() < 0.5 ? 0 : 2
+  say([`chat${first}` as LineId, `chat${first + 1}` as LineId], Math.max(0.2, 0.8 - distance / 30))
+}
+/** A shopkeeper calling to the street. */
+export function call(kind: string, distance: number) {
+  if (kind !== 'petrol' && fresh('call', 14)) say([kind === 'stall' ? 'call_chiya' : pick<LineId>(['call_momo', 'call_thakali'])], Math.max(0.2, 1 - distance / 30))
 }

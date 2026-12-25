@@ -140,28 +140,38 @@ export function footstep(paved: boolean) {
 }
 export function shift() {
   knock(1600, 0.05, 0.18)
-  note([180], 0.05, 0.05, 'triangle')
 }
 export function horn(kind: 'bike' | 'car' | 'bus' | 'truck' = 'bike', volume = 1) {
-  if (kind === 'bike') note([420, 525], 0.35, 0.08 * volume)
-  else if (kind === 'car') note([370, 466], 0.45, 0.07 * volume)
-  // The two-tone musical air horns of Nepali highways.
-  else for (const [i, f] of [392, 523, 392, 659].entries()) note([f, f * 1.26], 0.22, (kind === 'bus' ? 0.05 : 0.06) * volume, 'sawtooth', i * 0.2)
+  const notes = { bike: [420, 525], car: [330, 415], bus: [220, 277], truck: [175, 220] }[kind]
+  note(notes, kind === 'bike' ? 0.35 : 0.5, (kind === 'bike' ? 0.07 : 0.035) * volume, 'triangle')
 }
-export const sip = () => { knock(700, 0.25, 0.12); note([300], 0.18, 0.03, 'sine', 0.05, 1.8) }
+export const sip = () => knock(700, 0.25, 0.12)
 export const munch = () => { knock(1100, 0.08, 0.12); knock(800, 0.08, 0.1, 'bandpass', 0.16) }
-const bird = (volume: number) => {
-  const base = 2200 + Math.random() * 2200
-  for (let i = 0; i < 2 + Math.random() * 4; i++) note([base * (1 + Math.random() * 0.3)], 0.08, 0.025 * volume, 'sine', i * 0.11, 0.7 + Math.random() * 0.7)
+
+const clips = new Map<string, Promise<AudioBuffer>>()
+/** Play a recorded clip; resolves when it ends. */
+export async function playClip(url: string, volume: number): Promise<void> {
+  const ctx = audio()
+  if (ctx.state !== 'running') return
+  let clip = clips.get(url)
+  if (!clip) clips.set(url, (clip = fetch(url).then((r) => r.arrayBuffer()).then((data) => ctx.decodeAudioData(data))))
+  try {
+    const source = ctx.createBufferSource()
+    source.buffer = await clip
+    const gain = ctx.createGain()
+    gain.gain.value = volume
+    source.connect(gain).connect(master)
+    await new Promise<void>((done) => { source.onended = () => done(); source.start() })
+  } catch (error) {
+    console.warn(`Could not play ${url}`, error)
+  }
 }
-const crow = (volume: number) => { for (const d of [0, 0.35]) note([640, 655], 0.22, 0.012 * volume, 'sawtooth', d, 0.7) }
 
 interface Loops { wind: ReturnType<typeof loop>; road: ReturnType<typeof loop>; skid: ReturnType<typeof loop>; water: ReturnType<typeof loop>; town: ReturnType<typeof loop> }
 let loops: Loops | null = null
-let chirp = 0
 
 /** The rider's own ride and surroundings. Call every frame. */
-export function ambience(a: { dt: number; speed: number; surface: string; braking: boolean; town: boolean; water: number; hour: number; quiet: boolean }) {
+export function ambience(a: { speed: number; surface: string; braking: boolean; town: boolean; water: number; quiet: boolean }) {
   if (!context || context.state !== 'running') return
   loops ??= {
     wind: loop(noise, 'lowpass', 500), road: loop(noise, 'bandpass', 900), skid: loop(noise, 'bandpass', 2400),
@@ -174,10 +184,4 @@ export function ambience(a: { dt: number; speed: number; surface: string; brakin
   loops.skid.set(k * (a.braking && a.speed > 8 ? 0.08 : 0))
   loops.water.set(k * a.water * 0.16)
   loops.town.set(k * (a.town ? 0.09 : 0))
-  if ((chirp -= a.dt) < 0 && !a.quiet) {
-    const day = a.hour > 5.3 && a.hour < 18.3
-    if (day) { if (a.town && Math.random() < 0.3) crow(1); else bird(a.town ? 0.5 : 1) }
-    else for (let i = 0; i < 6; i++) note([4300 + Math.random() * 100], 0.03, 0.008, 'sine', i * 0.05) // crickets
-    chirp = day ? 1.2 + Math.random() * (a.town ? 6 : 3) : 0.7 + Math.random()
-  }
 }

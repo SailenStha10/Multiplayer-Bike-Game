@@ -19,6 +19,6 @@ export interface Quality {
 
 export const QUALITY: Record<QualityName, Quality> = {
   low: { dpr: 0.8, shadow: 0, lod0: 120, lod1: 260, scatter: 140, density: 0.4, normalMaps: false, effects: false },
-  medium: { dpr: 1, shadow: 1024, lod0: 230, lod1: 520, scatter: 260, density: 0.8, normalMaps: true, effects: true },
+  medium: { dpr: 1, shadow: 1024, lod0: 200, lod1: 480, scatter: 220, density: 0.65, normalMaps: true, effects: true },
   high: { dpr: 1.5, shadow: 2048, lod0: 360, lod1: 800, scatter: 420, density: 1, normalMaps: true, effects: true },
 }

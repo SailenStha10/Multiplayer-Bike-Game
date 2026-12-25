@@ -1,11 +1,12 @@
+import { helmetFor } from './helmet'
 // Scanned-quality people (Microsoft Rocketbox, MIT). Their skeletons follow the same poses as the
 // built-in riders, so one set of riding, walking and eating poses drives both.
-import { Group, Mesh, MeshStandardMaterial, Quaternion, Vector3, type Bone, type Object3D } from 'three'
+import { Group, Mesh, MeshStandardMaterial, Quaternion, Vector3, type Bone, type Object3D, Box3, SkinnedMesh } from 'three'
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import type { Character } from '../config/characters'
 import { gltfLoader } from '../world/geometry'
 import { accessories, dress, tailor } from './outfits'
-import { bend, head, UP_Y, type Pose, type Rider } from './rider'
+import { bend, UP_Y, type Pose, type Rider } from './rider'
 
 export const PASSERS = ['didi', 'bahini', 'dai', 'suman', 'tenzing', 'aasha', 'bikash']
 const IDS = ['aasha', 'bikash', 'dawa', 'sabina', 'suman', 'tenzing', 'didi', 'bahini', 'dai']
@@ -77,8 +78,27 @@ export function buildPerson(who: Character): Rider {
   const scale = (0.95 / get('Pelvis').getWorldPosition(new Vector3()).y) * who.height
   body.scale.setScalar(scale)
 
-  const helmet = head(who).helmet
-  helmet.scale.setScalar(1.12)
+  // Measure the skull and hair above the neck, so the helmet fits this head.
+  group.updateWorldMatrix(true, true)
+  const headBone = get('Head'), headAt = headBone.getWorldPosition(new Vector3())
+  const skull = new Box3(), point = new Vector3()
+  body.traverse((o) => {
+    if (!(o instanceof SkinnedMesh) || (o.material as MeshStandardMaterial).name.includes('body')) return
+    const index = o.skeleton.bones.indexOf(headBone)
+    if (index < 0) return
+    const position = o.geometry.getAttribute('position'), joints = o.geometry.getAttribute('skinIndex'), weights = o.geometry.getAttribute('skinWeight')
+    for (let i = 0; i < position.count; i++) {
+      let onHead = 0
+      for (let k = 0; k < 4; k++) if (joints.getComponent(i, k) === index) onHead += weights.getComponent(i, k)
+      if (onHead < 0.9) continue
+      point.fromBufferAttribute(position, i).applyMatrix4(o.bindMatrix).applyMatrix4(o.skeleton.boneInverses[index]).applyMatrix4(headBone.matrixWorld).sub(headAt)
+      if (point.y > 0.03) skull.expandByPoint(point) // long hair below may show
+    }
+  })
+  if (skull.isEmpty()) skull.set(new Vector3(-0.1, 0.03, -0.13), new Vector3(0.1, 0.23, 0.12))
+  const helmet = helmetFor(who, skull)
+  const headRest = headBone.getWorldQuaternion(new Quaternion()).invert()
+  const turned = new Quaternion()
   helmet.visible = false
   group.add(helmet)
 
@@ -188,9 +208,9 @@ export function buildPerson(who: Character): Rider {
       if (helmet.visible) {
         get('Head').getWorldPosition(target)
         helmet.position.copy(group.worldToLocal(target))
-        helmet.rotation.set(0, p.turn ?? 0, 0)
-        helmet.position.y += 0.062
-        helmet.position.z -= 0.004
+        // Tip and turn exactly as the head does.
+        get('Head').getWorldQuaternion(helmet.quaternion).multiply(headRest)
+        helmet.quaternion.premultiply(group.getWorldQuaternion(turned).invert())
       }
     },
     rightHand(out) {
@@ -203,7 +223,7 @@ export function buildPerson(who: Character): Rider {
       if (on === firstPerson) return
       firstPerson = on
       for (const m of headMeshes) m.visible = !on
-      helmet.scale.setScalar(on ? 0 : 1.12)
+      helmet.scale.setScalar(on ? 0 : 1)
     },
   }
 }

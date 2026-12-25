@@ -30,7 +30,10 @@ The lifelike riders and passers-by are avatars from [Microsoft Rocketbox](https:
 
 ## Sound and speech
 
-All sound effects are synthesised by the game. Speech uses the voices already installed with the player's browser.
+All sound effects are synthesised by the game. The spoken Nepali clips in `public/voice/` were made with [Piper](https://github.com/OHF-Voice/piper1-gpl) and two voices from [rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices):
+
+- `ne_NP-chitwan-medium` (men), dataset CC0.
+- `ne_NP-google-medium` (women), trained on [OpenSLR 43](http://www.openslr.org/43/) by Google, CC BY-SA 4.0.
 
 ## Original work
 

@@ -10,7 +10,7 @@ export const myPose: Pose = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
 export const orbit = { yaw: 0, pitch: 0.3, distance: 7 }
 
 /** Lets a test put the bike somewhere (used in development only). */
-export const debug: { teleport?: { x: number; y: number; z: number; heading: number }; vehicle?: { x: number; y: number; z: number; heading: number; kind: string } } = {}
+export const debug: { gl?: import('three').WebGLRenderer; scene?: import('three').Scene; teleport?: { x: number; y: number; z: number; heading: number }; vehicle?: { x: number; y: number; z: number; heading: number; kind: string } } = {}
 
 /** The next turn on the way, for the bike's own screen. */
 export const nav: { turn?: { type: string; metres: number } } = {}

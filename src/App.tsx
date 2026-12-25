@@ -1,11 +1,13 @@
 import { Canvas, useFrame } from '@react-three/fiber'
 import { Physics } from '@react-three/rapier'
-import { Suspense, useEffect, useState } from 'react'
+import { Suspense, useEffect, useState, useMemo } from 'react'
 import { QUALITY } from './config/quality'
 import { Bike } from './game/Bike'
 import { loadPeople } from './game/people'
 import { Remotes } from './game/Remotes'
 import { focus } from './state/live'
+import { usePerf } from './state/perf'
+import { Adaptive } from './world/Adaptive'
 import { useSettings, useUi } from './state/store'
 import { Hud } from './ui/Hud'
 import { Home, Setup } from './ui/Screens'
@@ -40,7 +42,9 @@ export function App() {
   const menu = useUi((s) => s.menu)
   const ready = useUi((s) => s.worldReady)
   const panel = useUi((s) => s.panel)
-  const quality = QUALITY[useSettings((s) => s.quality)]
+  const chosen = QUALITY[useSettings((s) => s.quality)]
+  const { scale, lite } = usePerf()
+  const quality = useMemo(() => (lite ? { ...chosen, shadow: 0, effects: false } : chosen), [chosen, lite])
 
   const from = useSettings((s) => s.from)
 
@@ -53,9 +57,10 @@ export function App() {
   return (
     <>
       {/* The menus cover the valley; drawing it slower there keeps the previews smooth. */}
-      <Canvas shadows dpr={Math.min(window.devicePixelRatio, quality.dpr)} camera={{ fov: 62, near: 0.4, far: 40000 }} gl={{ powerPreference: 'high-performance' }}>
+      <Canvas shadows dpr={Math.min(window.devicePixelRatio, quality.dpr) * scale} camera={{ fov: 62, near: 0.4, far: 40000 }} gl={{ powerPreference: 'high-performance' }}>
         <Suspense fallback={null}>
           <DaySky quality={quality} />
+          <Adaptive />
           {/* Solo rides pause with the menu; a group ride never does. */}
           <Physics timeStep={1 / 60} paused={riding && (!ready || (solo && (menu || !!panel)))}>
             {region.kind === 'open' ? <><OpenWorld key={key} /><Crowd key={`crowd-${key}`} /><Traffic key={`traffic-${key}`} /></> : (

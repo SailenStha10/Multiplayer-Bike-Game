@@ -1,0 +1,260 @@
+{
+ "hello_bhai": {
+  "who": "साहुजी · Shopkeeper",
+  "female": false,
+  "np": "के छ भाइ?",
+  "roman": "K xa bhai?"
+ },
+ "hello_bahini": {
+  "who": "साहुजी · Shopkeeper",
+  "female": false,
+  "np": "के छ बहिनी?",
+  "roman": "K xa bahini?"
+ },
+ "petrol_bhai": {
+  "who": "साहुजी · Shopkeeper",
+  "female": false,
+  "np": "नमस्ते भाइ, कति लिटर हाल्ने?",
+  "roman": "Namaste bhai, kati litre halne?"
+ },
+ "petrol_bahini": {
+  "who": "साहुजी · Shopkeeper",
+  "female": false,
+  "np": "नमस्ते बहिनी, कति लिटर हाल्ने?",
+  "roman": "Namaste bahini, kati litre halne?"
+ },
+ "call_chiya": {
+  "who": "साहुजी · Shopkeeper",
+  "female": false,
+  "np": "तातो चिया छ, बस्नुस् न!",
+  "roman": "Tato chiya xa, basnus na!"
+ },
+ "call_momo": {
+  "who": "साहुजी · Shopkeeper",
+  "female": false,
+  "np": "आउनुस्, आउनुस्! दाइ, तातो मोमो छ!",
+  "roman": "Aaunus, aaunus! Dai, tato momo xa!"
+ },
+ "call_thakali": {
+  "who": "साहुजी · Shopkeeper",
+  "female": false,
+  "np": "खाना तयार छ, थकाली सेट पनि छ!",
+  "roman": "Khana tayar xa, Thakali set pani xa!"
+ },
+ "menu": {
+  "who": "साहुजी · Shopkeeper",
+  "female": false,
+  "np": "मोमो, चाउमिन, थकाली खाना, सबै छ!",
+  "roman": "Momo, chowmein, Thakali khana, sabai xa!"
+ },
+ "coming": {
+  "who": "साहुजी · Shopkeeper",
+  "female": false,
+  "np": "छ नि! बस्नुस्, अहिले ल्याइदिन्छु।",
+  "roman": "Xa ni! Basnus, ahile lyaidinchu."
+ },
+ "liked": {
+  "who": "साहुजी · Shopkeeper",
+  "female": false,
+  "np": "कस्तो लाग्यो?",
+  "roman": "Kasto lagyo?"
+ },
+ "filled": {
+  "who": "साहुजी · Shopkeeper",
+  "female": false,
+  "np": "भयो, राम्रोसँग जानुहोस् है!",
+  "roman": "Bhayo, ramrosanga januhos hai!"
+ },
+ "ask_m": {
+  "who": "तपाईं · You",
+  "female": false,
+  "np": "दाइ, के के पाइन्छ?",
+  "roman": "Dai, ke ke paaincha?"
+ },
+ "thanks_m": {
+  "who": "तपाईं · You",
+  "female": false,
+  "np": "एकदम मीठो थियो, धन्यवाद!",
+  "roman": "Ekdam mitho thiyo, dhanyabad!"
+ },
+ "order_thakali_m": {
+  "who": "तपाईं · You",
+  "female": false,
+  "np": "दाइ, थकाली खाना छ? एउटा दिनुस् न।",
+  "roman": "Dai, Thakali khana xa? Euta dinus na."
+ },
+ "order_momo_m": {
+  "who": "तपाईं · You",
+  "female": false,
+  "np": "दाइ, मोमो छ? एउटा दिनुस् न।",
+  "roman": "Dai, momo xa? Euta dinus na."
+ },
+ "order_chowmein_m": {
+  "who": "तपाईं · You",
+  "female": false,
+  "np": "दाइ, चाउमिन छ? एउटा दिनुस् न।",
+  "roman": "Dai, chowmein xa? Euta dinus na."
+ },
+ "order_selroti_m": {
+  "who": "तपाईं · You",
+  "female": false,
+  "np": "दाइ, सेल रोटी छ? एउटा दिनुस् न।",
+  "roman": "Dai, sel roti xa? Euta dinus na."
+ },
+ "order_lassi_m": {
+  "who": "तपाईं · You",
+  "female": false,
+  "np": "दाइ, लस्सी छ? एउटा दिनुस् न।",
+  "roman": "Dai, lassi xa? Euta dinus na."
+ },
+ "order_chiya_m": {
+  "who": "तपाईं · You",
+  "female": false,
+  "np": "दाइ, चिया छ? एउटा दिनुस् न।",
+  "roman": "Dai, chiya xa? Euta dinus na."
+ },
+ "greet0_m": {
+  "who": "बटुवा · Passer-by",
+  "female": false,
+  "np": "नमस्ते!",
+  "roman": "Namaste!"
+ },
+ "greet1_m": {
+  "who": "बटुवा · Passer-by",
+  "female": false,
+  "np": "कता जाने हो?",
+  "roman": "Kata jane ho?"
+ },
+ "greet2_m": {
+  "who": "बटुवा · Passer-by",
+  "female": false,
+  "np": "बाइक त दामी रहेछ!",
+  "roman": "Bike ta dami rahechha!"
+ },
+ "greet3_m": {
+  "who": "बटुवा · Passer-by",
+  "female": false,
+  "np": "बिस्तारै जानू है!",
+  "roman": "Bistarai janu hai!"
+ },
+ "greet4_m": {
+  "who": "बटुवा · Passer-by",
+  "female": false,
+  "np": "कहाँबाट आउनुभयो?",
+  "roman": "Kaha bata aaunu bhayo?"
+ },
+ "greet5_m": {
+  "who": "बटुवा · Passer-by",
+  "female": false,
+  "np": "आज मौसम कस्तो राम्रो छ!",
+  "roman": "Aaja mausam kasto ramro xa!"
+ },
+ "ask_f": {
+  "who": "तपाईं · You",
+  "female": true,
+  "np": "दिदी, के के पाइन्छ?",
+  "roman": "Didi, ke ke paaincha?"
+ },
+ "thanks_f": {
+  "who": "तपाईं · You",
+  "female": true,
+  "np": "एकदम मीठो थियो, धन्यवाद!",
+  "roman": "Ekdam mitho thiyo, dhanyabad!"
+ },
+ "order_thakali_f": {
+  "who": "तपाईं · You",
+  "female": true,
+  "np": "दाइ, थकाली खाना छ? एउटा दिनुस् न।",
+  "roman": "Dai, Thakali khana xa? Euta dinus na."
+ },
+ "order_momo_f": {
+  "who": "तपाईं · You",
+  "female": true,
+  "np": "दाइ, मोमो छ? एउटा दिनुस् न।",
+  "roman": "Dai, momo xa? Euta dinus na."
+ },
+ "order_chowmein_f": {
+  "who": "तपाईं · You",
+  "female": true,
+  "np": "दाइ, चाउमिन छ? एउटा दिनुस् न।",
+  "roman": "Dai, chowmein xa? Euta dinus na."
+ },
+ "order_selroti_f": {
+  "who": "तपाईं · You",
+  "female": true,
+  "np": "दाइ, सेल रोटी छ? एउटा दिनुस् न।",
+  "roman": "Dai, sel roti xa? Euta dinus na."
+ },
+ "order_lassi_f": {
+  "who": "तपाईं · You",
+  "female": true,
+  "np": "दाइ, लस्सी छ? एउटा दिनुस् न।",
+  "roman": "Dai, lassi xa? Euta dinus na."
+ },
+ "order_chiya_f": {
+  "who": "तपाईं · You",
+  "female": true,
+  "np": "दाइ, चिया छ? एउटा दिनुस् न।",
+  "roman": "Dai, chiya xa? Euta dinus na."
+ },
+ "greet0_f": {
+  "who": "बटुवा · Passer-by",
+  "female": true,
+  "np": "नमस्ते!",
+  "roman": "Namaste!"
+ },
+ "greet1_f": {
+  "who": "बटुवा · Passer-by",
+  "female": true,
+  "np": "कता जाने हो?",
+  "roman": "Kata jane ho?"
+ },
+ "greet2_f": {
+  "who": "बटुवा · Passer-by",
+  "female": true,
+  "np": "बाइक त दामी रहेछ!",
+  "roman": "Bike ta dami rahechha!"
+ },
+ "greet3_f": {
+  "who": "बटुवा · Passer-by",
+  "female": true,
+  "np": "बिस्तारै जानू है!",
+  "roman": "Bistarai janu hai!"
+ },
+ "greet4_f": {
+  "who": "बटुवा · Passer-by",
+  "female": true,
+  "np": "कहाँबाट आउनुभयो?",
+  "roman": "Kaha bata aaunu bhayo?"
+ },
+ "greet5_f": {
+  "who": "बटुवा · Passer-by",
+  "female": true,
+  "np": "आज मौसम कस्तो राम्रो छ!",
+  "roman": "Aaja mausam kasto ramro xa!"
+ },
+ "chat0": {
+  "who": "बटुवा · Passer-by",
+  "female": false,
+  "np": "खाना खानुभयो?",
+  "roman": "Khana khanu bhayo?"
+ },
+ "chat1": {
+  "who": "बटुवा · Passer-by",
+  "female": true,
+  "np": "अँ, भर्खर खाएँ।",
+  "roman": "Ah, bharkhar khaye."
+ },
+ "chat2": {
+  "who": "बटुवा · Passer-by",
+  "female": false,
+  "np": "आज बजार जाने हो?",
+  "roman": "Aaja bajar jane ho?"
+ },
+ "chat3": {
+  "who": "बटुवा · Passer-by",
+  "female": true,
+  "np": "होइन, घरै बस्छु।",
+  "roman": "Hoina, gharai baschu."
+ }
+}

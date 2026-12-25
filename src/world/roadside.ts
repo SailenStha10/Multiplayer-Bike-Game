@@ -12,7 +12,7 @@ export const DRIVABLE: SurfaceName[] = ['asphalt', 'gravel', 'shoulder', 'brickr
 export interface Block { at: V3; half: V3; yaw: number }
 
 const concrete = std('#aba69c', 0, 0.9), pale = std('#d6d2c6', 0, 0.8), steel = std('#8b9096', 0.8, 0.4)
-const red = std('#a5372b', 0.3, 0.55), dark = std('#26282c', 0.2, 0.7), gold = std('#dfc01e', 0, 0.75)
+const red = std('#b81414', 0.3, 0.55), dark = std('#26282c', 0.2, 0.7), gold = std('#dfc01e', 0, 0.75)
 const wood = std('#5c4632', 0, 0.95), wire = std('#1a1a1c', 0.3, 0.6), white = std('#e9e6dc', 0, 0.8)
 
 type Line = ArrayLike<number>[]
@@ -78,7 +78,9 @@ export function roadsideFor(world: Nepal, segments: [number, number][], detail: 
       const open = free((e[0] + f[0]) / 2, (e[2] + f[2]) / 2, n, 1)
       if (chain.raised) {
         // Parapet along the flyover deck.
-        if ((a[1] - world.height(a[0], a[2])) > 0.6) {
+        const deck = edge(p, i, s * (h + 0.3), 0), over = world.net.nearest(deck[0], deck[2], 1)
+        const crossing = over && over.chain !== n && over.dist < over.half + 0.3 && Math.abs(over.y - a[1]) < 1.5
+        if (!crossing && (a[1] - world.height(a[0], a[2])) > 0.6) {
           b.box(mid(s * (h + 0.25), 0.45), [0.3, 0.9, length + 0.15], concrete, [pitch, yaw, 0])
           b.box(mid(s * (h + 0.25), 1.05), [0.1, 0.1, length + 0.15], steel, [pitch, yaw, 0])
           blocks.push({ at: mid(s * (h + 0.3), 0.7), half: [0.18, 0.7, length / 2 + 0.1], yaw })
@@ -193,9 +195,11 @@ export function roadsideFor(world: Nepal, segments: [number, number][], detail: 
       }
     }
     if (chain.raised) continue // the parapets are already there
-    const over = drop > 3.5 && chain.kind === 'highway'
+    const over = drop > 3.5 && chain.kind === 'highway' && !world.paved(p[0], p[2])
     for (const s of [-1, 1]) {
       const off = s * (h + 0.4)
+      // No rail across another road: check both ends and the middle.
+      if (![[p[0], p[2]], [mx, mz], [q[0], q[2]]].every(([x, z]) => free(x + rx * off, z + rz * off, n, 0.6))) continue
       const at = (v: number[], y: number): V3 => [v[0] + rx * off, v[1] + y, v[2] + rz * off]
       b.box([mx + rx * off, my + 1.0, mz + rz * off], [0.12, 0.12, length + 0.2], red, [pitch, yaw, 0])
       b.box([mx + rx * off, my + 0.55, mz + rz * off], [0.06, 0.06, length + 0.2], steel, [pitch, yaw, 0])

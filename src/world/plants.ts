@@ -1,6 +1,6 @@
 // The trees of Nepal, built in code: branching trunks under clusters of leaf sprays. Each kind is
 // one mesh of wood and one of leaves, drawn many times over.
-import { BufferAttribute, BufferGeometry, CylinderGeometry, PlaneGeometry, Quaternion, Vector3 } from 'three'
+import { BufferAttribute, BufferGeometry, CylinderGeometry, Float32BufferAttribute, PlaneGeometry, Quaternion, Vector3 } from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 
 function seeded(seed: number) {
@@ -109,6 +109,30 @@ function grass(seed: number): Plant {
   return { wood: null, leaves: mergeGeometries(leaves) }
 }
 
+/** A distant copy: a third of the leaf sprays, each bigger, and only the trunk. */
+function distant(plant: Plant): Plant {
+  const all = plant.leaves.getAttribute('position'), normals = plant.leaves.getAttribute('normal'), uvs = plant.leaves.getAttribute('uv')
+  const position: number[] = [], normal: number[] = [], uv: number[] = [], index: number[] = []
+  // Each spray is one square: four corners.
+  for (let first = 0; first < all.count; first += 12) {
+    const base = position.length / 3
+    let cx = 0, cy = 0, cz = 0
+    for (let i = first; i < first + 4; i++) { cx += all.getX(i) / 4; cy += all.getY(i) / 4; cz += all.getZ(i) / 4 }
+    for (let i = first; i < first + 4; i++) {
+      position.push(cx + (all.getX(i) - cx) * 1.65, cy + (all.getY(i) - cy) * 1.65, cz + (all.getZ(i) - cz) * 1.65)
+      normal.push(normals.getX(i), normals.getY(i), normals.getZ(i))
+      uv.push(uvs.getX(i), uvs.getY(i))
+    }
+    index.push(base, base + 2, base + 1, base + 2, base + 3, base + 1)
+  }
+  const leaves = new BufferGeometry()
+  leaves.setAttribute('position', new Float32BufferAttribute(position, 3))
+  leaves.setAttribute('normal', new Float32BufferAttribute(normal, 3))
+  leaves.setAttribute('uv', new Float32BufferAttribute(uv, 2))
+  leaves.setIndex(index)
+  return { wood: plant.wood && new CylinderGeometry(0.12, 0.22, 2.6, 4, 1, true).translate(0, 1.2, 0), leaves }
+}
+
 export const PLANTS = {
   pine: pine(3),
   tree: broadleaf(5, { trunk: 2.1, radius: 0.24, limbs: 7, spread: 2.1, rise: 2.2, clump: 0.95, cards: 34, card: 0.8 }),
@@ -119,3 +143,5 @@ export const PLANTS = {
   shrub: broadleaf(13, { trunk: 0.12, radius: 0.05, limbs: 4, spread: 0.45, rise: 0.35, clump: 0.36, cards: 12, card: 0.42 }),
   grass: grass(29),
 }
+
+export const FAR_PLANTS = Object.fromEntries(Object.entries(PLANTS).map(([kind, plant]) => [kind, distant(plant)])) as typeof PLANTS

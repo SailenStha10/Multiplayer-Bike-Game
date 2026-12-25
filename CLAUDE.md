@@ -18,7 +18,8 @@ Browser-based 3D multiplayer motorcycle travel adventure set in Nepal. Relaxed a
 - Riders default to lifelike Rocketbox people (`src/game/people.ts`); the other outfits use the code-built rider (`src/game/rider.ts`). Both follow the same `Pose`.
 - Each bike has its own instruments in `src/game/dash.ts`; the user likes the Classic 350's, so leave it.
 - A rider keeps the same face and body in every outfit (`src/game/outfits.ts`).
-- All sound is synthesised in `src/audio/`; people speak Nepali through the browser's Nepali or Hindi voice, with subtitles.
+- Sound effects are synthesised in `src/audio/`; no beeping bird or alert tones. Spoken Nepali is recorded clips in `public/voice/`, made by `scripts/voice-lines.py` (edit the lines there), with subtitles.
+- Keep it light for weak devices: `src/world/Adaptive.tsx` lowers quality when frames drop; distant trees are simplified.
 - Traffic stays light and slower than any bike, and follows from the game clock so friends see the same vehicles.
 - Road surfaces and furniture differ by place (`src/world/roadside.ts`); flyovers and tunnels are set in `src/shared/nepal.ts`.
 - Controls help is shown before the ride and in the menu, never over the road.
