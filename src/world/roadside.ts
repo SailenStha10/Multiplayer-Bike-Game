@@ -22,8 +22,9 @@ export function edge(points: Line, i: number, off: number, lift: number): V3 {
   const dx = b[0] - a[0], dz = b[2] - a[2], l = Math.hypot(dx, dz) || 1
   return [points[i][0] - (dz / l) * off, points[i][1] + lift, points[i][2] + (dx / l) * off]
 }
-export function quad(out: number[], points: Line, i: number, left: number, right: number, liftL: number, liftR: number) {
-  const a = edge(points, i, left, liftL), b = edge(points, i, right, liftR), c = edge(points, i + 1, left, liftL), d = edge(points, i + 1, right, liftR)
+/** One stretch of ribbon. `then` is how much higher its far end is lifted than its near end. */
+export function quad(out: number[], points: Line, i: number, left: number, right: number, liftL: number, liftR: number, thenL = 0, thenR = thenL) {
+  const a = edge(points, i, left, liftL), b = edge(points, i, right, liftR), c = edge(points, i + 1, left, liftL + thenL), d = edge(points, i + 1, right, liftR + thenR)
   out.push(...a, ...b, ...c, ...b, ...d, ...c)
 }
 
@@ -57,8 +58,33 @@ export function roadsideFor(world: Nepal, segments: [number, number][], detail: 
     return !n || n.chain === own || n.dist > n.half + gap
   }
 
+  /** Whether the verge beside stretch `i` of a road is free of other roads. */
+  const clearSide = (n: number, i: number, s: number) => {
+    const { points: p, half: h } = world.net.chains[n]
+    if (i < 0 || i > p.length - 2) return false
+    const e = edge(p, i, s * (h + 1), 0), f = edge(p, i + 1, s * (h + 1), 0)
+    return free((e[0] + f[0]) / 2, (e[2] + f[2]) / 2, n, 1)
+  }
+  /** Tarmac under a junction, so no ground shows between the roads that meet there. */
+  const apron = (node: number, n: number) => {
+    const { links, x, z } = world.net.nodes[node]
+    const roads = links.map((l) => world.net.chains[l]).filter((c) => !c.raised && !c.quarter)
+    if (roads.length < 2 || roads[0] !== world.net.chains[n]) return
+    const main = roads.reduce((a, c) => (c.half > a.half || (c.half === a.half && a.kind === 'lane') ? c : a))
+    const at = main.points[main.a === node ? 0 : main.points.length - 1], r = main.half * 1.32, last: V3[] = []
+    const out = lists[surfaceOf(main, !!at[3], world.paved(x, z) ? world.styleAt(x, z) : undefined)]
+    for (let k = 0; k <= 20; k++) {
+      const px = x + Math.cos(k * Math.PI / 10) * r, pz = z + Math.sin(k * Math.PI / 10) * r
+      const rim: V3 = [px, world.net.lowest(px, pz, r) + 0.012, pz]
+      if (k) out.push(x, at[1] + 0.012, z, ...rim, ...last[0])
+      last[0] = rim
+    }
+  }
+
   for (const [n, i] of segments) {
     const chain = world.net.chains[n], p = chain.points, h = chain.half
+    if (i === 0) apron(chain.a, n)
+    if (i === p.length - 2) apron(chain.b, n)
     const a = p[i], z = p[i + 1]
     const length = Math.hypot(z[0] - a[0], z[2] - a[2]) || 0.01
     const yaw = -Math.atan2(z[0] - a[0], -(z[2] - a[2]))
@@ -75,8 +101,7 @@ export function roadsideFor(world: Nepal, segments: [number, number][], detail: 
     const urban = !!style && !a[3] && chain.kind !== 'lane'
     const kerbed = urban && !chain.raised && ['city', 'lake', 'newar', 'terai'].includes(style!)
     for (const s of [-1, 1]) {
-      const e = edge(p, i, s * (h + 1), 0), f = edge(p, i + 1, s * (h + 1), 0)
-      const open = free((e[0] + f[0]) / 2, (e[2] + f[2]) / 2, n, 1)
+      const open = clearSide(n, i, s)
       if (chain.raised) {
         // Parapet along the flyover deck.
         const deck = edge(p, i, s * (h + 0.3), 0), over = world.net.nearest(deck[0], deck[2], 1)
@@ -90,15 +115,16 @@ export function roadsideFor(world: Nepal, segments: [number, number][], detail: 
       }
       if (!open || tunnel) continue
       if (kerbed) {
-        // Raised footpath behind a painted kerb.
-        if (s < 0) quad(lists.footpath, p, i, -h - 1.8, -h - 0.22, 0.1, 0.1)
-        else quad(lists.footpath, p, i, h + 0.22, h + 1.8, 0.1, 0.1)
-        b.box(mid(s * (h + 0.11), 0.06), [0.22, 0.14, length + 0.05], style === 'city' || style === 'terai' ? (i % 2 ? gold : dark) : pale, [pitch, yaw, 0])
-        if (s < 0) quad(lists.shoulder, p, i, -h - 2.4, -h - 1.8, -0.4, 0.1)
-        else quad(lists.shoulder, p, i, h + 1.8, h + 2.4, 0.1, -0.4)
+        // Raised footpath behind a painted kerb, ramped down to the ground wherever it ends.
+        const near = clearSide(n, i - 1, s) ? 0.1 : -0.07, then = (clearSide(n, i + 1, s) ? 0.1 : -0.07) - near
+        if (s < 0) quad(lists.footpath, p, i, -h - 1.8, -h - 0.2, near, near, then)
+        else quad(lists.footpath, p, i, h + 0.2, h + 1.8, near, near, then)
+        b.box(mid(s * (h + 0.11), near + then / 2 - 0.06), [0.22, 0.18, length + 0.05], style === 'city' || style === 'terai' ? (i % 2 ? gold : dark) : pale, [pitch + Math.atan2(then, length), yaw, 0])
+        if (s < 0) quad(lists.footpath, p, i, -h - 2.3, -h - 1.8, -0.14, near, 0, then)
+        else quad(lists.footpath, p, i, h + 1.8, h + 2.3, near, -0.14, then, 0)
       } else {
-        if (s < 0) quad(lists.shoulder, p, i, -h - 1.6, -h, -0.45, 0)
-        else quad(lists.shoulder, p, i, h, h + 1.6, 0, -0.45)
+        if (s < 0) quad(lists.shoulder, p, i, -h - 1.6, -h, -0.16, 0.01)
+        else quad(lists.shoulder, p, i, h, h + 1.6, 0.01, -0.16)
         // Where the hillside falls away: painted posts and a steel rail.
         if (chain.kind === 'highway' && !urban) {
           const out = edge(p, i, s * (h + 5), 0)

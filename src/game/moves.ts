@@ -1,20 +1,25 @@
 // Getting on and off the bike, and sitting down and getting up again. Each move is worked out from
 // its clock alone, so the rider and their friends play the same thing. Figures face -z, +x is right.
-import { Euler, Vector3 } from 'three'
+import { Euler, Quaternion, Vector3 } from 'three'
 import { strideLength, type WalkSim } from '../physics/walkSim'
-import { sittingPose, tiptoe, walkingPose, type Pose } from './rider'
+import { sittingPose, tiptoe as onFoot, walkingPose, type Pose } from './rider'
 
 /** How far a parked bike leans on its side stand (left), radians */
+export { onFoot }
 export const PARKED = 0.172
 /** Seconds each move takes */
-export const GET_ON = 3.9, GET_OFF = 3.7
+export const GET_ON = 4.4, GET_OFF = 4.1
 /** Where the rider stands before getting on and after getting off, in the bike's directions */
 export const BESIDE = { x: -0.92, z: 0.18 }
+/** Where a passenger stands before climbing on behind and after climbing off */
+export const WAIT = { x: -1.05, z: 1.05 }
+/** Seconds it takes to put a helmet on and fasten it, and to get on without that */
+export const WORN = 1.05, REMOUNT = GET_ON - WORN
 /** Standing this far in front of a stool, one can sit straight back on to it */
 export const BEFORE_SEAT = 0.42
 
 const v = (x: number, y: number, z: number) => new Vector3(x, y, z)
-const smooth = (x: number) => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t) }
+export const smooth = (x: number) => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t) }
 const mix = (a: number, b: number, t: number) => a + (b - a) * t
 
 /**
@@ -37,11 +42,23 @@ export function curve(keys: [number, number][], t: number): number {
   const [a, b] = [keys[i][1], keys[i + 1][1]]
   return a + (b - a) * u * u * (3 - 2 * u) + h * u * (1 - u) * ((1 - u) * slope(i) - u * slope(i + 1))
 }
-type Key = [number, number, number, number]
-const path = (keys: Key[], t: number) => v(
+export type Key = [number, number, number, number]
+export const path = (keys: Key[], t: number) => v(
   curve(keys.map((k) => [k[0], k[1]]), t), curve(keys.map((k) => [k[0], k[2]]), t), curve(keys.map((k) => [k[0], k[3]]), t))
 
-interface Saddle { hip: Vector3; grips: [Vector3, Vector3]; pegs: [Vector3, Vector3]; box?: boolean }
+/** The rest of the body waits while the helmet strap is done up. */
+export const dressed = (t: number) => (t < 0.55 ? t : Math.max(0.55, t - 0.5))
+/** Hands go up with the helmet, then to the strap under the chin. */
+export function wearing(hand: Vector3, side: number, head: Vector3, t: number) {
+  const strap = smooth((t - 0.42) / 0.2)
+  const at = v(head.x + side * mix(0.15, 0.075, strap), head.y + mix(0.05, -0.21, strap) + strap * Math.sin(t * 22) * 0.005, head.z - mix(0.03, 0.1, strap))
+  return hand.lerp(at, smooth(t / 0.3) * (1 - smooth((t - 1.0) / 0.3)))
+}
+
+/** Elbows drop as the hands go from the helmet to the strap. */
+export const strapping = (t: number) => smooth((t - 0.42) / 0.2) * (1 - smooth((t - 1.0) / 0.3))
+
+export interface Saddle { hip: Vector3; grips: [Vector3, Vector3]; pegs: [Vector3, Vector3]; box?: boolean }
 export interface OnBike {
   /** In the bike's directions, measured from the ground under it */
   pose: Pose
@@ -50,13 +67,17 @@ export interface OnBike {
   /** Side stand: 0 folded, 1 down */
   stand: number
   helmet: boolean
+  /** 0..1 how much of the rider's weight the saddle carries */
+  load: number
 }
 
 /**
  * From standing beside the bike (t = 0) to sitting on it ready to ride (t = GET_ON). `seated` is the
- * pose on the saddle, `pitch` the slope the bike stands on.
+ * pose on the saddle, `pitch` the slope the bike stands on. `worn` starts with the helmet already on and
+ * takes only REMOUNT.
  */
-export function getOn(t: number, bike: Saddle, seated: Pose, pitch = 0): OnBike {
+export function getOn(time: number, bike: Saddle, seated: Pose, pitch = 0, worn = false): OnBike {
+  const t = worn ? time + 0.55 : dressed(time)
   const seat = bike.hip.y - 0.09
   const lean = -PARKED * (1 - smooth((t - 2.55) / 0.5))
   const turned = new Euler(pitch, 0, -lean, 'YXZ')
@@ -99,13 +120,12 @@ export function getOn(t: number, bike: Saddle, seated: Pose, pitch = 0): OnBike 
   const head = chest.clone().add(v(side * 0.3, 0.232 - bend * 0.03, -0.012 - bend * 0.1)).lerp(onBike(seated.head), settled)
 
   // Hands: up to the helmet, then the near grip and the tank, then both grips.
-  const wear = smooth(t / 0.3) * (1 - smooth((t - 0.5) / 0.3))
   const reachL = smooth((t - 0.8) / 0.42), reachTank = smooth((t - 0.95) / 0.42), reachR = smooth((t - 2.12) / 0.4)
   const tank = onBike(v(0.02, seat + 0.17, -0.2))
   const hand = (i: 0 | 1) => {
     const s = i ? 1 : -1
     const free = v(chest.x + s * 0.25, chest.y - 0.59, chest.z - 0.02)
-    free.lerp(v(head.x + s * 0.15, head.y + 0.05, head.z - 0.03), wear)
+    if (!worn) wearing(free, s, head, time)
     const grip = onBike(seated.hands[i])
     if (!i) return free.lerp(grip, reachL)
     free.lerp(tank, reachTank)
@@ -119,7 +139,7 @@ export function getOn(t: number, bike: Saddle, seated: Pose, pitch = 0): OnBike 
   const onSaddle = smooth((t - 2.2) / 0.4)
   const knee = (s: number) => v(s * mix(0.05, seated.knees.x, onSaddle), mix(0, seated.knees.y, onSaddle), -1)
   return {
-    pose: tiptoe({
+    pose: onFoot({
       hip, chest, head,
       hands: [hand(0), hand(1)],
       feet: [left, right],
@@ -127,17 +147,20 @@ export function getOn(t: number, bike: Saddle, seated: Pose, pitch = 0): OnBike 
         curve([[0.98, 0], [1.07, 0.35], [1.25, -0.15], [1.35, 0], [2.86, 0], [3.0, 0.3], [3.35, -0.1], [3.6, 0]], t),
         curve([[0.68, 0], [0.8, 0.3], [0.98, 0], [1.28, 0], [1.42, 0.7], [1.8, 1.0], [2.1, 0.5], [2.34, 0], [3.6, 0]], t),
       ],
-      elbows: v(0.4, -0.3, 1).lerp(v(0.9, 0, 0.3), wear).lerp(seated.elbows, onSaddle),
+      elbows: v(0.45, -0.3, 0.9).lerp(v(0.8, -1, 0.1), worn ? 0 : strapping(time)).lerp(seated.elbows, onSaddle),
       knees: seated.knees,
       legs: [knee(-1), knee(1).lerp(v(0.75, -0.25, -0.55), swing)],
       grip: [reachL * smooth((reachL - 0.7) / 0.3), smooth((reachR - 0.7) / 0.3)],
       twist: curve([[0.7, 0], [1.1, -0.18], [1.8, -0.22], [2.4, 0]], t),
       turn: (stand.turn ?? 0) * (1 - smooth(t / 0.25)) + glance + (seated.turn ?? 0) * settled,
-      recline: -down,
+      recline: bend * 0.45 * (1 - settled) - down,
+      // The hips tip with the back, instead of the waist doing all the bending.
+      trunk: new Quaternion().setFromAxisAngle(v(1, 0, 0), -bend * 0.55 * (1 - settled)),
     }),
     lean,
     stand: 1 - folded,
-    helmet: t > 0.4,
+    helmet: worn || time > 0.4,
+    load: settled,
   }
 }
 
@@ -148,7 +171,7 @@ export const getOff = (t: number, bike: Saddle, seated: Pose, pitch = 0): OnBike
  * How much of the ground beside the bike, rather than under it, the rider stands on during `getOn`:
  * the two differ on a kerb or a side slope.
  */
-export const beside = (t: number) => 1 - smooth(t - 1)
+export const beside = (t: number) => 1 - smooth(t - 1.5)
 
 /** Seconds to sit down, and to swing round to a table afterwards */
 const LOWER = 1.25, SWIVEL = 0.95
@@ -197,8 +220,12 @@ export function sitDown(t: number, swivel: number, drink = false): Sitting {
       hip, chest, head, hands: [hand(0), hand(1)], feet: [foot(0), foot(1)], loose: true,
       elbows: v(0.4, 0, 1).lerp(seated.elbows, smooth(k / LOWER)),
       knees: v(0, 0, -1).lerp(seated.knees, smooth(k / LOWER)),
-      turn: (stand.turn ?? 0) * (1 - smooth(t / 0.25)) + (seated.turn ?? 0) * rest + Math.sign(swivel) * Math.sin(Math.PI * round) * 0.35,
-      recline: -curve([[0, 0], [0.5, 0.3], [LOWER, 0]], k) + (seated.recline ?? 0) * rest,
+      turn: (stand.turn ?? 0) * (1 - smooth(t / 0.25)) + (seated.turn ?? 0) * rest + Math.sign(swivel) * Math.sin(Math.PI * round) * 0.35
+        // Checks where the stool is before trusting it.
+        + curve([[0.05, 0], [0.32, 1], [0.5, 1], [0.85, 0]], t) * 0.85,
+      twist: curve([[0.05, 0], [0.35, 0.3], [0.5, 0.3], [0.9, 0]], t),
+      trunk: new Quaternion().setFromAxisAngle(v(1, 0, 0), -bend * 0.6 * (1 - rest)),
+      recline: bend * 0.45 * (1 - rest) - curve([[0, 0], [0.5, 0.3], [LOWER, 0]], k) + (seated.recline ?? 0) * rest,
     },
     yaw,
   }
@@ -253,8 +280,8 @@ export class Stroll {
 }
 
 /** Points to walk through to reach the bike's left side, going round it if need be (bike's directions). */
-export function wayToBike(x: number, z: number): { x: number; z: number }[] {
-  const end = { ...BESIDE }
+export function wayToBike(x: number, z: number, to = BESIDE): { x: number; z: number }[] {
+  const end = { ...to }
   if (x < -0.6) return [end]
   // Round whichever end is nearer.
   const lengths = [-1.45, 1.45].map((e) => Math.abs(z - e) + Math.abs(e - end.z))

@@ -10,6 +10,16 @@ function go(sim: WalkSim, seconds: number, input: Partial<WalkInput>, ground = f
 }
 
 describe('on foot', () => {
+  it('wades slowly and hardly jumps in deep water', () => {
+    const wet: Footing = { ...flat, water: () => 0.9 }, sim = new WalkSim()
+    go(sim, 3, { move: 1, run: true }, wet)
+    expect(sim.speed).toBeGreaterThan(0.5)
+    expect(sim.speed).toBeLessThan(WALK * 0.7)
+    let top = 0
+    go(sim, 0.8, { jump: true }, wet, () => { top = Math.max(top, sim.position.y) })
+    expect(top).toBeLessThan(0.15)
+  })
+
   it('takes a moment to reach a walk or a run, and to stop', () => {
     const sim = new WalkSim()
     go(sim, 0.1, { move: 1 })

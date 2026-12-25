@@ -1,4 +1,4 @@
-import { pillionPose } from './pillion'
+import { climbOff, climbOn, perchOf, pillionPose } from './pillion'
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import { CanvasTexture, Sprite, SpriteMaterial, SRGBColorSpace, type Group } from 'three'
@@ -11,7 +11,7 @@ import { engine, footstep, type Engine } from '../audio/sound'
 import { characterById } from '../config/characters'
 import { buildAvatar } from './avatar'
 import { suspension } from './suspension'
-import { fall } from './crash'
+import { fall, fallBehind } from './crash'
 import { getOff, getOn, PARKED, sitDown, sitTime } from './moves'
 import { signals } from './signals'
 import { decodeCustom } from '../config/custom'
@@ -51,7 +51,9 @@ function Remote({ player, color, owner, lent }: { player: PlayerInfo; color: str
   const flash = useMemo(() => signals(bikeById(bikeId)), [bikeId])
   const gait = useRef({ phase: 0, x: 0, z: 0, at: 0, vx: 0, vz: 0, speed: 0, air: 0, on: false })
   const pace = useRef(0)
-  const move = useRef({ mode: 0, t: 0 })
+  const move = useRef({ mode: 0, t: 0, load: 1 })
+  /** Whose bike they sit behind on, remembered while they climb off, and what kind it is */
+  const perch = useRef({ id: '', bike: '', seat: perchOf(bikeId, style) })
   const tag = useMemo(() => {
     const canvas = document.createElement('canvas')
     canvas.width = 256
@@ -76,11 +78,16 @@ function Remote({ player, color, owner, lent }: { player: PlayerInfo; color: str
     g.visible = !!remote
     if (!remote) { fresh.current = true; motor.current?.set(1200, 0, 0); return }
     const [x, y, z, heading, lean, pitch, speed, steer, mode, px, py, pz, ph, since, flags, gesture] = remote.pose
-    const crash = mode === 0 ? since : 0
+    const riderOf = player.pillion || perch.current.id
+    const d = riderOf === useNet.getState().myId ? myPose : remotePoses.get(riderOf)?.pose
+    const behind = mode === 4 || mode === 9 || mode === 10
+    // A fall has its own clock, theirs or that of the rider in front.
+    const crash = mode === 0 ? since : mode === 4 && d?.[8] === 0 ? d[13] : 0
+    const clockMode = crash ? -1 : mode
     // Seconds into getting on, off, down or up: runs on by itself and keeps to what they send.
-    const known = since + Math.min(0.2, (performance.now() - remote.at) / 1000)
-    move.current.t = move.current.mode === mode ? move.current.t + dt + (known - move.current.t - dt) * Math.min(1, dt * 6) : known
-    move.current.mode = mode
+    const known = Math.abs(crash || since) + Math.min(0.2, (performance.now() - remote.at) / 1000)
+    move.current.t = move.current.mode === clockMode ? move.current.t + dt + (known - move.current.t - dt) * Math.min(1, dt * 6) : known
+    move.current.mode = clockMode
     const atBike = mode === 5 || mode === 6, sitting = mode === 2 || mode === 7 || mode === 8
     const switches = unpackFlags(flags)
     // Carry on along the heading between updates, then ease toward that point.
@@ -98,8 +105,9 @@ function Remote({ player, color, owner, lent }: { player: PlayerInfo; color: str
     const { model, rider } = avatar
     if (flash.group.parent !== avatar.group) avatar.group.add(flash.group)
     flash.set(switches)
-    spring(Math.min(dt, 0.05), speed, 'asphalt')
-    if (!sitting) model.setSteer(steer * (0.07 + 0.45 / (1 + Math.abs(speed) * 0.35)))
+    spring(Math.min(dt, 0.05), speed, 'asphalt', undefined, move.current.load)
+    move.current.load = mode ? 0 : 1
+    if (!sitting && !behind) model.setSteer(steer * (0.07 + 0.45 / (1 + Math.abs(speed) * 0.35)))
     model.wheels.forEach((w) => (w.rotation.x -= (speed * dt) / 0.32))
     rider.setHelmet(mode === 0 || mode === 4)
     // Their own bike is out with whoever borrowed it.
@@ -116,23 +124,51 @@ function Remote({ player, color, owner, lent }: { player: PlayerInfo; color: str
       rider.group.rotation.set(0, 0, 0)
       const seated = withGesture(ridingPose(model, steer, Math.abs(speed) < 0.6 ? 1 : 0, { speed, lean, pitch, brake: Math.min(1, Math.max(0, -gained / 40)) }), gesture)
       if (crash) {
-        const f = fall(Math.abs(crash), Math.sign(crash), seated)
+        const f = fall(move.current.t, Math.sign(crash), model, seated, pitch)
         const cos = Math.cos(heading), sin = Math.sin(heading)
         if (rider.group.parent !== walker.current) walker.current!.add(rider.group)
-        rider.group.position.set(g.position.x + cos * f.x - sin * f.z, g.position.y, g.position.z + sin * f.x + cos * f.z)
+        rider.group.position.set(g.position.x + cos * f.x - sin * f.z, g.position.y + (Math.abs(py - y) < 0.6 ? py - y : 0), g.position.z + sin * f.x + cos * f.z)
         rider.group.rotation.set(0, -(heading + f.yaw), 0)
         rider.group.updateWorldMatrix(true, false)
         rider.pose(f.pose)
-        tilt.current!.rotation.z = -lean + Math.sign(crash) * 1.3 * f.down
+        tilt.current!.rotation.z = -lean - f.lean
+        model.setStand(f.stand)
+        move.current.load = f.load
       } else rider.pose(seated)
-    } else if (mode === 4) {
+    } else if (behind) {
       // Behind their rider, wherever that rider is.
       if (rider.group.parent !== walker.current) walker.current!.add(rider.group)
-      const d = player.pillion === useNet.getState().myId ? myPose : remotePoses.get(player.pillion)?.pose
+      const p = perch.current
+      if (player.pillion && p.id !== player.pillion) {
+        const all = useNet.getState().lobby?.players, front = all?.find((q) => q.id === player.pillion)
+        const machine = all?.find((q) => q.id === front?.borrowed) ?? front
+        p.id = player.pillion
+        p.seat = perchOf(machine?.bike ?? bikeId, machine?.style)
+      }
       if (d) {
-        rider.group.position.set(d[0], d[1], d[2])
-        rider.group.rotation.set(d[5], -d[3], -d[4], 'YXZ')
-        rider.pose(withGesture(pillionPose(model), gesture))
+        // Eased along like the bike they are on.
+        const at = rider.group.position, near = !gait.current.on && Math.hypot(d[0] - at.x, d[2] - at.z) < 8 && mode === 4 && !crash ? 1 - Math.exp(-14 * dt) : 1
+        const seated = pillionPose(p.seat, { speed: d[6], lean: d[4] })
+        const place = (fx: number, fz: number, yaw: number, y: number) => {
+          at.set(d[0] + Math.cos(d[3]) * fx - Math.sin(d[3]) * fz, y, d[2] + Math.sin(d[3]) * fx + Math.cos(d[3]) * fz)
+          rider.group.rotation.set(0, -(d[3] + yaw), 0)
+          rider.group.updateWorldMatrix(true, false)
+        }
+        if (crash) {
+          const f = fallBehind(move.current.t, Math.sign(crash), seated)
+          place(f.x, f.z, f.yaw, Math.abs(py - d[1]) < 0.6 ? py : d[1])
+          rider.pose(f.pose)
+        } else if (mode === 4) {
+          at.set(at.x + (d[0] - at.x) * near, at.y + (d[1] - at.y) * near, at.z + (d[2] - at.z) * near)
+          rider.group.rotation.set(d[5], -d[3], -d[4], 'YXZ')
+          rider.group.updateWorldMatrix(true, false)
+          rider.pose(withGesture(seated, gesture))
+        } else {
+          const now = mode === 9 ? climbOn(move.current.t, p.seat, seated, since < 0) : climbOff(move.current.t, p.seat, seated)
+          place(0, 0, 0, d[1])
+          rider.setHelmet(now.helmet)
+          rider.pose(now.pose)
+        }
       }
       gait.current.on = false
     } else if (atBike) {
@@ -140,6 +176,7 @@ function Remote({ player, color, owner, lent }: { player: PlayerInfo; color: str
       const now = (mode === 5 ? getOn : getOff)(move.current.t, model, ridingPose(model, steer, 1), pitch)
       tilt.current!.rotation.z = -lean - now.lean
       model.setStand(now.stand)
+      move.current.load = now.load
       rider.setHelmet(now.helmet)
       rider.group.position.set(g.position.x, g.position.y + py - y, g.position.z)
       rider.group.rotation.set(0, -heading, 0)

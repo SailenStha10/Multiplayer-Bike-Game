@@ -105,6 +105,20 @@ export class Network {
     }
   }
 
+  /** The lowest road surface within `margin` metres of a road's edge here: the ground must stay under all of them. */
+  lowest(x: number, z: number, margin: number): number {
+    const gx = Math.floor(x / CELL), gz = Math.floor(z / CELL)
+    let low = Infinity
+    for (let i = gx - 1; i <= gx + 1; i++) for (let j = gz - 1; j <= gz + 1; j++) for (const ref of this.hash.get(key(i, j)) ?? []) {
+      const chain = this.chains[Math.floor(ref / STRIDE)], n = ref % STRIDE
+      if (chain.raised) continue
+      const a = chain.points[n], b = chain.points[n + 1], dx = b[0] - a[0], dz = b[2] - a[2]
+      const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[2]) * dz) / (dx * dx + dz * dz || 1)))
+      if (Math.hypot(x - a[0] - dx * t, z - a[2] - dz * t) < chain.half + margin) low = Math.min(low, a[1] + (b[1] - a[1]) * t)
+    }
+    return low
+  }
+
   /** Like nearest, but searches the whole network if nothing is close. */
   snap(x: number, z: number): Nearest {
     const near = this.nearest(x, z, 8)

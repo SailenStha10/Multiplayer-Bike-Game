@@ -15,7 +15,7 @@ export function seatOptions(riding: boolean, speed: number, me: Vector3): { acti
   }
   if (riding) {
     const passenger = lobby.players.find((p) => p.pillion === myId)
-    return passenger && speed < 1.5 ? { action: { type: 'swap' }, prompt: `G  Swap seats with ${passenger.name}` } : none
+    return passenger && remotePoses.get(passenger.id)?.pose[8] === 4 && speed < 1.5 ? { action: { type: 'swap' }, prompt: `G  Swap seats with ${passenger.name}` } : none
   }
   for (const p of lobby.players) {
     const r = p.id !== myId && p.connected ? remotePoses.get(p.id)?.pose : undefined

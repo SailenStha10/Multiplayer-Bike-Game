@@ -112,7 +112,7 @@ export function Crowd() {
       // Where another road or its footpath runs under their feet, stand on that instead.
       const over = world.net.nearest(x, z, 1)
       const crossing = over && over.chain !== w.chain && over.dist < over.half + 2 && Math.abs(over.y - road_y) < 0.8
-      const foot = crossing ? Math.max(road_y + (kerbed ? 0.1 : -0.25), over.y + (kerbed && over.dist > over.half ? 0.1 : 0)) : road_y + (kerbed ? 0.1 : -0.25)
+      const foot = crossing ? Math.max(road_y + (kerbed ? 0.1 : -0.06), over.y + (kerbed && over.dist > over.half ? 0.1 : 0)) : road_y + (kerbed ? 0.1 : -0.06)
       // The drawn ground has the last word, so nobody sinks into a footpath or forecourt.
       // One walker at a time, and only those near enough to see it.
       if ((w.check -= dt) < 0 && away < 35 && under.wait < 0) {

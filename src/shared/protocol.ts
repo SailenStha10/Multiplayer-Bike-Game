@@ -63,9 +63,10 @@ export interface Lobby {
 
 /**
  * Bike: x, y, z, heading, lean, pitch, speed, steer. Rider: mode (0 riding, 1 walking, 2 seated,
- * 3 jumping, 4 pillion, 5 getting on, 6 getting off, 7 sitting down, 8 getting up), then where they
+ * 3 jumping, 4 pillion, 5 getting on, 6 getting off, 7 sitting down, 8 getting up,
+ * 9 climbing on behind someone, 10 climbing off again), then where they
  * are on foot: x, y, z, heading, then seconds into a fall (negative if thrown left) or into modes 5 to
- * 8, then handlebar switches (see state/controls) and the gesture being made. In modes 2, 7 and 8 the
+ * 10 (negative in 9 if the helmet was on already), then handlebar switches (see state/controls) and the gesture being made. In modes 2, 7 and 8 the
  * steer slot is instead which way they turned to sit (0 with no table).
  */
 export type Pose = [number, number, number, number, number, number, number, number, number, number, number, number, number, number, number, number]

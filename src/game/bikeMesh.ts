@@ -1,13 +1,13 @@
 // Original motorcycle models. Ground is y = 0, the bike faces -Z. The front end is a separate
 // group that turns about the steering axis; wheels spin; dash and mirrors are live surfaces.
 import {
-  SphereGeometry,  CanvasTexture, CircleGeometry, Group, LatheGeometry, Mesh, MeshBasicMaterial, PlaneGeometry, Quaternion, SRGBColorSpace, Texture, TorusGeometry, Vector2, Vector3,
+  CanvasTexture, CircleGeometry, Group, LatheGeometry, Mesh, MeshBasicMaterial, PlaneGeometry, Quaternion, SRGBColorSpace, Texture, TorusGeometry, Vector2, Vector3,
 } from 'three'
 import type { BikeConfig, BikeStyle } from '../config/bikes'
 import { PARKED } from './moves'
 import { detailFrame, detailFront, DETAIL } from './bikeDetail'
 import { buildDash, type DashState } from './dash'
-import { Builder, lacquer, MAT, std, type V3 } from './builder'
+import { Builder, lacquer, loft, MAT, std, type V3 } from './builder'
 
 interface Look {
   wheel: number; tyre: number; seat: number; bars: number; rake: number
@@ -152,7 +152,7 @@ export function buildBike(bike: BikeConfig): BikeModel {
     front.blob([s * 0.415, bars, barZ + 0.009], [0.03, 0.045, 0.045], MAT.chrome)
     front.box([s * 0.262, bars, barZ], [0.05, 0.055, 0.055], MAT.plastic)
     front.tube([[s * 0.265, bars, barZ - 0.035], [s * 0.3, bars - 0.004, barZ - 0.07], [s * 0.4, bars - 0.008, barZ - 0.062]], 0.007, MAT.alloy)
-    front.tube([[s * 0.24, bars + 0.01, barZ - 0.01], [s * 0.3, bars + 0.11, barZ - 0.045], [s * 0.37, bars + 0.15, barZ - 0.05]], 0.007, MAT.black) // mirror stalk
+    front.tube([[s * 0.24, bars + 0.01, barZ - 0.01], [s * 0.31, bars + 0.1, barZ - 0.07], [s * 0.41, bars + 0.165, barZ - 0.095]], 0.007, MAT.black) // mirror stalk
   }
   // What the rider looks down on: risers and clamp, ribbed grips, fluid pots, buttons and cables.
   for (const s of [-1, 1]) {
@@ -171,7 +171,17 @@ export function buildBike(bike: BikeConfig): BikeModel {
   front.blob([0.262, bars + 0.03, barZ + 0.012], [0.022, 0.014, 0.022], MAT.red) // engine stop
   front.blob([-0.262, bars + 0.03, barZ + 0.016], [0.02, 0.012, 0.02], MAT.amber) // indicators
   front.blob([-0.262, bars + 0.028, barZ - 0.014], [0.016, 0.01, 0.016], MAT.alloy) // horn
-  const mirrorAt: V3[] = [[-0.39, bars + 0.16, barZ - 0.05], [0.39, bars + 0.16, barZ - 0.05]]
+  // Mirror housings; the glass is added separately so it can show a live image.
+  // Both are turned to the rider's eye, as anyone sets them.
+  const hip = new Vector3(0, seat + 0.09, style === 'cruiser' ? 0.24 : 0.2)
+  const eye = new Vector3(0, hip.y + 0.72, hip.z - Math.sin(look.crouch) * 0.52 - 0.02)
+  const mirrorAt = ([[-0.43, bars + 0.18, barZ - 0.06], [0.43, bars + 0.18, barZ - 0.06]] as V3[]).map((at) => {
+    const to = eye.clone().sub(new Vector3(...at)).normalize()
+    return { at, to, turn: [-Math.asin(to.y), Math.atan2(to.x, to.z), 0] as V3 }
+  })
+  for (const { at, turn } of mirrorAt) front.add(loft([
+    { p: [0, 0, -0.05], w: 0.022, h: 0.018 }, { p: [0, 0, -0.04], w: 0.055, h: 0.034 }, { p: [0, 0, -0.016], w: 0.088, h: 0.053, n: 3 }, { p: [0, 0, 0.004], w: 0.092, h: 0.057, n: 3.4 },
+  ]), MAT.black, at, turn)
 
   detailFront(front, bike, detail, { bars, barZ, axisZ, r, half, head })
   // Headlight and surround
@@ -238,24 +248,18 @@ export function buildBike(bike: BikeConfig): BikeModel {
 
   // Mirrors: a cupped shell with a rim, and glass that can show the road behind, turned to the rider.
   const blank = std('#6f8494', 1, 0.08)
-  const shell = new SphereGeometry(0.5, 28, 10, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(-Math.PI / 2)
-  const bezel = new TorusGeometry(0.5, 0.036, 10, 44)
-  const glasses = mirrorAt.map(([x, y, z], i) => {
-    const mirror = new Group()
-    mirror.position.copy(local([x, y, z]))
-    mirror.rotation.set(-0.22, (i ? -1 : 1) * 0.2, 0, 'YXZ')
-    const back = new Mesh(shell, MAT.black)
-    back.scale.set(0.152, 0.092, 0.075)
-    const edge = new Mesh(bezel, MAT.black)
-    edge.scale.set(0.144, 0.086, 0.13)
-    edge.position.z = 0.002
-    const stem = new Mesh(new SphereGeometry(0.014, 10, 8), MAT.chrome)
-    stem.position.set(i ? -0.035 : 0.035, -0.04, -0.028)
-    const glass = new Mesh(new CircleGeometry(0.5, 44), blank)
-    glass.scale.set(0.14, 0.082, 1)
-    glass.position.z = 0.003
-    mirror.add(back, edge, stem, glass)
-    steer.add(mirror)
+  const glasses = mirrorAt.map(({ at, to, turn }, i) => {
+    // A rounded pane, each showing its own side of the road behind.
+    const pane = new CircleGeometry(1, 48), p = pane.getAttribute('position'), uv = pane.getAttribute('uv')
+    for (let k = 1; k < p.count; k++) {
+      const x = p.getX(k), y = p.getY(k), e = 2 / 3.4
+      p.setXY(k, Math.sign(x) * Math.abs(x) ** e * 0.083, Math.sign(y) * Math.abs(y) ** e * 0.049)
+    }
+    for (let k = 0; k < p.count; k++) uv.setXY(k, (i ? 0.69 : 0.31) + (p.getX(k) / 0.083) * 0.31, 0.5 + (p.getY(k) / 0.049) * 0.375)
+    const glass = new Mesh(pane, blank)
+    glass.position.copy(local(at)).addScaledVector(to, 0.0075)
+    glass.rotation.set(turn[0], turn[1], 0, 'YXZ')
+    steer.add(glass)
     return glass
   })
   group.add(steer)
@@ -432,11 +436,10 @@ export function buildBike(bike: BikeConfig): BikeModel {
     glasses.forEach((m) => (m.material = (texture ? mirrorMaterial! : blank) as typeof blank))
   }
 
-  const hip = new Vector3(0, seat + 0.09, style === 'cruiser' ? 0.24 : 0.2)
   return {
     group, steer, wheels: [frontWheel, rearWheel], setSteer, setSuspension, setStand, grips, hip, crouch: look.crouch, drawDash: dash.draw, setMirror,
     pegs: [new Vector3(-0.19, 0.4, 0.06), new Vector3(0.19, 0.4, 0.06)],
     meter: new Vector3(0, dashAt[1], dashAt[2]),
-    eye: new Vector3(0, hip.y + 0.72, hip.z - Math.sin(look.crouch) * 0.52 - 0.02),
+    eye,
   }
 }

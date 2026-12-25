@@ -30,13 +30,17 @@ Browser-based 3D multiplayer motorcycle travel adventure set in Nepal. Relaxed a
 - Journeys are planned between ten places (`src/shared/destinations.ts`); every other town stays rideable.
 - Snow lies above `SNOW_ALT` (`src/shared/nepal.ts`); the Thorong La road (`src/shared/pass.ts`) is added so riders can reach it.
 - Each of the ten places has a big hotel; a night ends for a group only when every rider has checked in.
-- Hard knocks throw the rider (`src/game/crash.ts`); friends see it from the pose's last number.
+- Hard knocks throw the rider and whoever sits behind (`src/game/crash.ts`): both lie, get up through hands and knees and walk back; the rider lifts the bike. Friends see it from the pose's last number (`tests/crash.test.ts`).
+- Climbing on and off behind someone is in `src/game/pillion.ts` (modes 9 and 10); the bike is held still meanwhile.
 - Walking feet must not slide (`tests/gait.test.ts`).
 - Getting on, getting off and sitting are worked out from a clock in `src/game/moves.ts`, so friends see the same; planted feet stay put and legs never stretch (`tests/moves.test.ts`).
 - Room codes are six digits. `npm run play` serves the built game and rooms on one port.
 - Every control is also a button on screen (`src/ui/ControlBar.tsx`, and the prompts). The written controls help is shown only before the ride and in the menu.
 - Riders: 6 characters, each with a choice of clothes and colour. Each ride has a player-chosen budget in rupees for food and petrol.
 - The handlebar has ignition, auto or manual gears, indicators, headlight, wheelie, stoppie and gestures (`src/state/controls.ts`).
+- Ground lies `SUNK` (8 cm) under roads and plots, footpaths ramp down where they end, and junctions have tarmac under them, so there are no pits. No speed breakers or potholes: the user had them removed.
+- Water levels follow from the land in `src/shared/nepal.ts`: always downhill, under every bridge, inside its own banks (`shore`, `tests/world.test.ts`). It drags, carries and splashes (`bikeSim.ts`, `walkSim.ts`, `src/world/Splash.tsx`).
+- First person is an action camera: wide lens, bent in `Effects.tsx`, with a near plane that leaves out the rider's own chest. Mirrors face the rider's eye.
 - Road rules and furniture follow from the map (`src/shared/street.ts`); there are no speed limits or fines (the user had them removed).
 - Besides invite-only rooms there is one kind of public room (`open: true`, up to 30), with groups, invites and no host. The user asked for it, so strangers can meet there although rider and bike names were chosen for friends.
 - Pillion, bike sharing and seat swaps are decided by the server (`src/shared/seats.ts`). Voice chat is WebRTC between browsers, off until switched on, with STUN only.

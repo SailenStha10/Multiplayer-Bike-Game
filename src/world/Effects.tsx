@@ -2,6 +2,7 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo } from 'react'
 import type { Quality } from '../config/quality'
+import { lens } from '../state/live'
 import { DepthTexture, HalfFloatType, PerspectiveCamera, ShaderMaterial, UnsignedIntType, Vector2, WebGLRenderer, WebGLRenderTarget } from 'three'
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js'
 import { FullScreenQuad, Pass } from 'three/examples/jsm/postprocessing/Pass.js'
@@ -11,14 +12,17 @@ import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js'
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js'
 
 const GRADE = {
-  uniforms: { tDiffuse: { value: null }, sharpen: { value: 0 }, texel: { value: new Vector2() }, rich: { value: 1.06 } },
+  uniforms: { tDiffuse: { value: null }, sharpen: { value: 0 }, texel: { value: new Vector2() }, rich: { value: 1.06 }, bend: { value: 0 } },
   vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-  fragmentShader: `uniform sampler2D tDiffuse; uniform float sharpen, rich; uniform vec2 texel; varying vec2 vUv;
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float sharpen, rich, bend; uniform vec2 texel; varying vec2 vUv;
 void main() {
-  vec3 c = texture2D(tDiffuse, vUv).rgb;
+  // An action camera's wide lens: the middle swells and straight lines bow, with the corners kept.
+  vec2 off = vUv - 0.5;
+  vec2 at = 0.5 + off * (1.0 + bend * dot(off, off)) / (1.0 + bend * 0.5);
+  vec3 c = texture2D(tDiffuse, at).rgb;
   if (sharpen > 0.0) {
-    vec3 around = texture2D(tDiffuse, vUv + vec2(texel.x, 0.0)).rgb + texture2D(tDiffuse, vUv - vec2(texel.x, 0.0)).rgb
-      + texture2D(tDiffuse, vUv + vec2(0.0, texel.y)).rgb + texture2D(tDiffuse, vUv - vec2(0.0, texel.y)).rgb;
+    vec3 around = texture2D(tDiffuse, at + vec2(texel.x, 0.0)).rgb + texture2D(tDiffuse, at - vec2(texel.x, 0.0)).rgb
+      + texture2D(tDiffuse, at + vec2(0.0, texel.y)).rgb + texture2D(tDiffuse, at - vec2(0.0, texel.y)).rgb;
     c = clamp(c + (c - around * 0.25) * sharpen, 0.0, 1.0);
   }
   float light = dot(c, vec3(0.299, 0.587, 0.114));
@@ -118,6 +122,9 @@ export function Effects({ quality }: { quality: Quality }) {
   useEffect(() => () => composer.dispose(), [composer])
 
   // A priority above zero takes over drawing from React Three Fiber.
-  useFrame((_, dt) => composer.render(dt), 1)
+  useFrame((_, dt) => {
+    ;(composer.passes[composer.passes.length - 1] as ShaderPass).uniforms.bend.value = lens.bend * 0.55
+    composer.render(dt)
+  }, 1)
   return null
 }

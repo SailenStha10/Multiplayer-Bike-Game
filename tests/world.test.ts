@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { bikeById } from '../src/config/bikes'
 import { BikeSim } from '../src/physics/bikeSim'
-import { buildNepal, type National, type Nepal } from '../src/shared/nepal'
+import { buildNepal, UNDER, type National, type Nepal } from '../src/shared/nepal'
 
 const data: National = JSON.parse(readFileSync('public/world/nepal.json', 'utf8'))
 let world: Nepal
@@ -63,6 +63,44 @@ describe('open Nepal', () => {
       }
     }
     expect(wet).toEqual([])
+  }, 30_000)
+
+  /** The ground as it is drawn and ridden on: 4 m triangles. */
+  const ground = (x: number, z: number) => {
+    const i = Math.floor(x / 4), j = Math.floor(z / 4), a = x / 4 - i, b = z / 4 - j, h = (p: number, q: number) => world.height(p * 4, q * 4)
+    return a + b <= 1 ? h(i, j) * (1 - a - b) + h(i + 1, j) * a + h(i, j + 1) * b : h(i + 1, j + 1) * (a + b - 1) + h(i, j + 1) * (1 - a) + h(i + 1, j) * (1 - b)
+  }
+
+  it('keeps water inside its banks and running downhill', () => {
+    let checked = 0
+    for (const r of world.rivers) for (let i = 1; i < r.points.length - 1; i++) {
+      const a = r.points[i - 1], p = r.points[i], b = r.points[i + 1], l = Math.hypot(b[0] - a[0], b[2] - a[2])
+      expect(b[1], `${r.name} climbs at ${i}`).toBeLessThanOrEqual(p[1] + 1e-6)
+      if (i % 9) continue
+      expect(ground(p[0], p[2]), `${r.name} is dry at ${i}`).toBeLessThan(p[1])
+      const road = world.net.nearest(p[0], p[2], 1)
+      if (road && road.dist < road.half + r.halfWidth) expect(road.y - p[1], 'bridge under water').toBeGreaterThan(1.5)
+      for (const s of [-1, 1]) {
+        const e = (r.halfWidth + UNDER) * s, x = p[0] - ((b[2] - a[2]) / l) * e, z = p[2] + ((b[0] - a[0]) / l) * e
+        if (world.shore(x, z).d < UNDER - 2) continue // a bend, or another river's mouth
+        expect(ground(x, z), `${r.name} hangs in the air at ${i}`).toBeGreaterThan(p[1])
+        checked++
+      }
+    }
+    expect(checked).toBeGreaterThan(1500)
+    for (const l of world.lakes) for (let k = 0; k < 40; k++) {
+      const x = l.x + Math.cos(k) * (l.radius + UNDER), z = l.z + Math.sin(k) * (l.radius + UNDER)
+      expect(ground(x, z), l.name).toBeGreaterThan(l.y)
+    }
+  }, 30_000)
+
+  it('has no pits beside town streets and no ground on the road', () => {
+    for (const c of world.net.chains.filter((c, k) => !c.raised && !c.tunnel && k % 4 === 0)) for (let i = 2; i < c.points.length - 2; i += 9) {
+      const p = c.points[i], q = c.points[i + 1], l = Math.hypot(q[0] - p[0], q[2] - p[2])
+      const at = (off: number) => ground(p[0] - ((q[2] - p[2]) / l) * off, p[2] + ((q[0] - p[0]) / l) * off)
+      for (const off of [-c.half, 0, c.half]) expect(at(off), `over the road at ${p}`).toBeLessThan(p[1] + 0.018)
+      if (c.kind === 'street' && world.paved(p[0], p[2]) && world.shore(p[0], p[2]).d > 20) for (const s of [-1, 1]) expect(p[1] - at(s * (c.half + 1.5)), `pit at ${p}`).toBeLessThan(0.2)
+    }
   }, 30_000)
 
   it('can be ridden from Kathmandu to Patan and on toward Bhaktapur', () => {
