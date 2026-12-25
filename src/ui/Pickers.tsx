@@ -45,7 +45,7 @@ export function RiderPicker() {
       <div className="showcase">
         <Preview kind="rider" id={look} />
         <h2>{c.name}</h2>
-        <p>{c.blurb}</p>
+        <p>{outfit === 'real' ? 'Lifelike rider in everyday clothes' : c.blurb}</p>
       </div>
       <div className="wardrobe">
         <h3>Rider</h3>
@@ -59,8 +59,8 @@ export function RiderPicker() {
         </div>
         <h3>Clothes</h3>
         <div className="row">{OUTFITS.map((o) => <button key={o.id} className={outfit === o.id ? 'picked' : ''} onClick={() => wear({ outfit: o.id })}>{o.name}</button>)}</div>
-        <h3>Colour</h3>
-        <div className="row">{OUTFIT_COLORS.map((hex) => <button key={hex} title={hex} className={c.jacket === hex ? 'swatch picked' : 'swatch'} style={{ background: hex }} onClick={() => wear({ outfitColor: hex })} />)}</div>
+        <h3>{outfit === 'real' ? 'Pick an outfit above to choose its colour' : 'Colour'}</h3>
+        {outfit !== 'real' && <div className="row">{OUTFIT_COLORS.map((hex) => <button key={hex} title={hex} className={c.jacket === hex ? 'swatch picked' : 'swatch'} style={{ background: hex }} onClick={() => wear({ outfitColor: hex })} />)}</div>}
       </div>
     </div>
   )

@@ -36,7 +36,7 @@ export function Stops() {
       model.rotation.y = -stop.facing
       if (stop.kind === 'restaurant' || stop.kind === 'stall') {
         const c = CHARACTERS[(n + 3) % CHARACTERS.length]
-        const keeper = buildRider({ ...c, backpack: false, gloves: c.skin, boots: '#3a2b20', jacket: ['#7a3b69', '#2f6b5a', '#8c5a2b'][n % 3], helmet: 'open' })
+        const keeper = buildRider({ ...c, outfit: 'real', backpack: false, gloves: c.skin, boots: '#3a2b20', jacket: ['#7a3b69', '#2f6b5a', '#8c5a2b'][n % 3], helmet: 'open' })
         keeper.setHelmet(false)
         keeper.pose(walkingPose(0, 0))
         keeper.group.position.set(0.6, 0, stop.kind === 'stall' ? 1.45 : 1)

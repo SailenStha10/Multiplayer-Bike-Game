@@ -32,7 +32,7 @@ interface Settings {
 }
 
 export const useSettings = create<Settings>()(
-  persist((): Settings => ({ name: '', bikeId: 'himalayan450', characterId: 'aasha', outfit: 'suit', outfitColor: '', startTime: 480, budget: 3000, camera: 'classic', quality: 'medium', from: 'd:kathmandu', to: 'd:kaski', mission: 'none' }), { name: 'chunari-settings-v4' }),
+  persist((): Settings => ({ name: '', bikeId: 'himalayan450', characterId: 'aasha', outfit: 'real', outfitColor: '', startTime: 480, budget: 3000, camera: 'classic', quality: 'medium', from: 'd:kathmandu', to: 'd:kaski', mission: 'none' }), { name: 'chunari-settings-v4', version: 1, migrate: (old) => ({ ...(old as Settings), outfit: 'real' }) }),
 )
 
 export const useUi = create(() => ({

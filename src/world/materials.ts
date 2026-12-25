@@ -2,8 +2,8 @@ import {
   Color, DoubleSide, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace, TextureLoader, Vector2, CanvasTexture, type Texture,
 } from 'three'
 
-const textures = new TextureLoader()
-function tex(name: string, color: boolean, repeat = 1): Texture {
+export const textures = new TextureLoader()
+export function tex(name: string, color: boolean, repeat = 1): Texture {
   const t = textures.load(`/assets/tex/${name}.webp`)
   t.wrapS = t.wrapT = RepeatWrapping
   t.repeat.set(repeat, repeat)
@@ -38,6 +38,7 @@ function terrainMaterial(normalMaps: boolean, tinted = false) {
   const material = new MeshStandardMaterial({ roughness: 0.95, metalness: 0 })
   const uniforms = {
     tGround: { value: tex('ground_diff', true) }, tCliff: { value: tex('cliff_diff', true) }, tField: { value: tex('field_diff', true) },
+    tPaving: { value: tex('paving_diff', true) }, nPaving: { value: tex('paving_nor', false) },
     tGravel: { value: tex('gravel_diff', true) }, nGround: { value: tex('ground_nor', false) }, nCliff: { value: tex('cliff_nor', false) },
   }
   material.defines = { ...(normalMaps ? { DETAIL_NORMALS: '' } : {}), ...(tinted ? { USE_TINT: '' } : {}) }
@@ -48,7 +49,7 @@ function terrainMaterial(normalMaps: boolean, tinted = false) {
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_TINT\nvTint = tint;\n#endif\nvSplat = color;\nvWorld = (modelMatrix * vec4(position, 1.0)).xyz;\nvWorldN = normalize(mat3(modelMatrix) * normal);')
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
-uniform sampler2D tGround, tCliff, tField, tGravel, nGround, nCliff;
+uniform sampler2D tGround, tCliff, tField, tGravel, tPaving, nGround, nCliff, nPaving;
 varying vec3 vSplat; varying vec3 vWorld; varying vec3 vWorldN;
 #ifdef USE_TINT
 varying vec3 vTint;
@@ -66,12 +67,23 @@ ground *= vTint;
 ground *= vec3(1.12, 1.02, 0.86);
 #endif
 vec3 ground2 = mix(ground, texture2D(tField, vWorld.xz / 5.0).rgb * vec3(1.05, 0.98, 0.7), vSplat.r);
+float paved = 0.0;
+#ifdef USE_TINT
+// Open-world splat: blue 1 is a paved town square, 0.5 river shingle.
+ground2 = mix(ground2, texture2D(tGravel, vWorld.xz / 4.0).rgb * vec3(1.05, 1.05, 1.02), min(1.0, vSplat.b * 2.0));
+paved = smoothstep(0.7, 0.95, vSplat.b);
+ground2 = mix(ground2, texture2D(tPaving, vWorld.xz / 3.2).rgb * (0.85 + 0.6 * texture2D(tGround, vWorld.xz / 41.0).r), paved);
+#else
 ground2 = mix(ground2, texture2D(tGravel, vWorld.xz / 4.0).rgb * vec3(1.05, 1.05, 1.02), vSplat.b);
+#endif
 diffuseColor.rgb = mix(ground2, cliffSample(tCliff) * vec3(1.1, 0.98, 0.86), vSplat.g);`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 #ifdef DETAIL_NORMALS
 {
   vec2 bump = mix(texture2D(nGround, vWorld.xz / 6.0).xy, texture2D(nCliff, vWorld.xz / 9.0).xy, vSplat.g) * 2.0 - 1.0;
+  #ifdef USE_TINT
+  bump = mix(bump, texture2D(nPaving, vWorld.xz / 3.2).xy * 2.0 - 1.0, smoothstep(0.7, 0.95, vSplat.b));
+  #endif
   normal = normalize(normal + mat3(viewMatrix) * vec3(bump.x, 0.0, -bump.y) * 0.8);
 }
 #endif`)

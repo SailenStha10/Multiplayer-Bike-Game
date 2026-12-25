@@ -38,7 +38,10 @@ export function CameraRig({ avatar, sim, root, tilt, foot }: Props) {
       fov = 55
     } else if (mode === 'pov') {
       camera.position.copy(tilt.current.localToWorld(want.copy(avatar.model.eye)))
-      tilt.current.localToWorld(look.set(avatar.model.eye.x, avatar.model.eye.y - 1.25, avatar.model.eye.z - 3))
+      // Look down the road, tipped far enough that the instruments stay in view on crouched bikes.
+      const { eye, meter } = avatar.model
+      const down = Math.min(0.75, Math.max(0.39, Math.atan2(eye.y - meter.y, eye.z - meter.z) - 0.42))
+      tilt.current.localToWorld(look.set(eye.x, eye.y - Math.tan(down) * 3, eye.z - 3))
       const roll = s.lean * 0.55
       camera.up.set(Math.cos(s.heading) * Math.sin(roll), Math.cos(roll), Math.sin(s.heading) * Math.sin(roll))
       near = 0.12

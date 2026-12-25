@@ -24,8 +24,9 @@ export interface Character {
   outfit?: OutfitId
 }
 
-export type OutfitId = 'suit' | 'leather' | 'puffer' | 'hoodie' | 'tshirt' | 'daura'
+export type OutfitId = 'real' | 'suit' | 'leather' | 'puffer' | 'hoodie' | 'tshirt' | 'daura'
 export const OUTFITS: { id: OutfitId; name: string; trousers?: string }[] = [
+  { id: 'real', name: 'Own clothes (lifelike)' },
   { id: 'suit', name: 'Riding suit' },
   { id: 'leather', name: 'Leather jacket & jeans', trousers: '#33496e' },
   { id: 'puffer', name: 'Puffer jacket', trousers: '#2a2d33' },

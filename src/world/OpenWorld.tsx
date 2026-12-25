@@ -7,6 +7,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { CHARACTERS } from '../config/characters'
 import { QUALITY } from '../config/quality'
 import { Builder, std } from '../game/builder'
+import { PASSERS } from '../game/people'
 import { buildRider, walkingPose } from '../game/rider'
 import { noise, type Building, type Nepal } from '../shared/nepal'
 import type { Stop } from '../shared/region'
@@ -95,7 +96,9 @@ function ground(world: Nepal, cx: number, cz: number, cell: number) {
     const farm = !paved && zone < 3 && noise(x / 45 + 9, z / 45) > 0.6 && (!near || near.dist > 12) ? 1 : 0
     position.push(x, h[k], z)
     normal.push(-dx / l, (2 * cell) / l, -dz / l)
-    color.push(farm, Math.max(0, Math.min(1, (1 - (2 * cell) / l - 0.16) / 0.2)), paved || wet ? 1 : 0)
+    // Cobbled squares in the valley and lake towns; earth and shingle elsewhere.
+    const cobbled = paved && ['city', 'newar', 'lake'].includes(world.styleAt(x, z) ?? '')
+    color.push(farm, Math.max(0, Math.min(1, (1 - (2 * cell) / l - 0.16) / 0.2)), cobbled ? 1 : paved || wet ? 0.5 : 0)
     tint.push(...(paved ? [1.02, 0.88, 0.8] : TINT[zone]))
   }
   const index: number[] = []
@@ -279,8 +282,14 @@ export function OpenWorld() {
       const lift = { highway: 0.04, street: 0.028, lane: 0.018 }[chain.kind] + (n % 7) * 0.0009
       const h = chain.half
       quad(p[i][3] ? lists.gravel : lists.asphalt, p, i, -h, h, lift, lift)
-      quad(lists.shoulder, p, i, -h - 1.6, -h, -0.7, 0)
-      quad(lists.shoulder, p, i, h, h + 1.6, 0, -0.7)
+      // No verge where it would lie across another road, as at junctions.
+      for (const s of [-1, 1]) {
+        const e = edge(p, i, s * (h + 1), 0), f = edge(p, i + 1, s * (h + 1), 0)
+        const other = open.net.nearest((e[0] + f[0]) / 2, (e[2] + f[2]) / 2, 1)
+        if (other && other.chain !== n && other.dist < other.half + 1) continue
+        if (s < 0) quad(lists.shoulder, p, i, -h - 1.6, -h, -0.45, 0)
+        else quad(lists.shoulder, p, i, h, h + 1.6, 0, -0.45)
+      }
       if (chain.kind === 'highway' && !p[i][3] && i % 4 < 2 && i > 2 && i < p.length - 4) quad(lists.paint, p, i, -0.07, 0.07, lift + 0.012, lift + 0.012)
     }
     for (const name of ['asphalt', 'gravel', 'shoulder', 'paint'] as const) {
@@ -426,7 +435,7 @@ export function OpenWorld() {
           if (stop.kind !== 'restaurant' && stop.kind !== 'stall') continue
           const n = Math.abs(Math.round(stop.x))
           const who = CHARACTERS[n % CHARACTERS.length]
-          const keeper = buildRider({ ...who, outfit: n % 2 ? 'daura' : 'tshirt', backpack: false, gloves: who.skin, boots: '#3a2b20', jacket: ['#7a3b69', '#2f6b5a', '#8c5a2b'][n % 3] })
+          const keeper = buildRider({ ...who, id: PASSERS[n % PASSERS.length], outfit: 'real', backpack: false, gloves: who.skin, boots: '#3a2b20', jacket: ['#7a3b69', '#2f6b5a', '#8c5a2b'][n % 3] })
           keeper.setHelmet(false)
           keeper.pose(walkingPose(0, 0))
           const holder = new Group()

@@ -1,4 +1,5 @@
 // Buildings and landmarks, each region with its own look. Fronts face local -Z.
+import { tex } from './materials'
 import { BoxGeometry, BufferAttribute, BufferGeometry, ConeGeometry, CylinderGeometry, Group, Mesh, MeshStandardMaterial, SphereGeometry } from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { Builder, MAT, std, type V3 } from '../game/builder'
@@ -9,9 +10,42 @@ export const PANE = std('#2a3a4a', 0.6, 0.2, { name: 'pane' })
 /** Lamps, which glow after dark. */
 export const GLOW = std('#fff1c4', 0, 0.4, { name: 'glow' })
 
+/**
+ * Gives the flat colours a surface, mapped in world space: brickwork on red walls, clay tiles on
+ * red roofs and weathered plaster everywhere else.
+ */
+function textured(material: MeshStandardMaterial): MeshStandardMaterial {
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, { tBrick: { value: tex('brick_diff', true) }, tRoof: { value: tex('roof_diff', true) }, tPlaster: { value: tex('wall_diff', true) } })
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vAt; varying vec3 vFace;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = (modelMatrix * vec4(position, 1.0)).xyz; vFace = normalize(mat3(modelMatrix) * normal);')
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform sampler2D tBrick, tRoof, tPlaster; varying vec3 vAt; varying vec3 vFace;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+{
+  vec3 f = abs(vFace);
+  vec2 wall = vec2(f.x > f.z ? vAt.z : vAt.x, vAt.y);
+  float red = step(vColor.g * 1.7, vColor.r) * step(vColor.b * 1.6, vColor.r);
+  if (f.y < 0.55) {
+    vec3 plaster = texture2D(tPlaster, wall / 2.6).rgb;
+    float weather = texture2D(tPlaster, wall / vec2(11.0, 23.0)).r;
+    vec3 rendered = diffuseColor.rgb * clamp(plaster * 1.75, 0.55, 1.25) * clamp(weather * 1.8, 0.72, 1.12);
+    vec3 bricks = texture2D(tBrick, wall / 2.2).rgb * (0.55 + diffuseColor.r * 1.5);
+    diffuseColor.rgb = mix(rendered, bricks, red);
+  } else {
+    vec3 tiles = texture2D(tRoof, vAt.xz / 2.4).rgb * (1.1 + diffuseColor.r);
+    diffuseColor.rgb = mix(diffuseColor.rgb * clamp(texture2D(tPlaster, vAt.xz / 3.0).rgb * 1.7, 0.6, 1.2), tiles, red);
+  }
+}`)
+  }
+  material.customProgramCacheKey = () => 'textured-solid'
+  return material
+}
+
 /** Baked materials shared by the whole world: colour comes from the vertices. */
 export const BAKED = {
-  solid: new MeshStandardMaterial({ vertexColors: true, roughness: 0.88, metalness: 0.05 }),
+  solid: textured(new MeshStandardMaterial({ vertexColors: true, roughness: 0.88, metalness: 0.02 })),
   pane: new MeshStandardMaterial({ vertexColors: true, roughness: 0.18, metalness: 0.5, emissive: '#ffb45a', emissiveIntensity: 0 }),
   glow: new MeshStandardMaterial({ vertexColors: true, roughness: 0.4, emissive: '#ffd590', emissiveIntensity: 0 }),
 }

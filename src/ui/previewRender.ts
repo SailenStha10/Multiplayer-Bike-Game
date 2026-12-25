@@ -36,9 +36,10 @@ export function thumbnail(kind: 'bike' | 'rider', id: string): string {
     holder.add(rider.group)
   }
   scene.add(holder)
+  // Skinned people report their bounds in their own unposed space, so riders are framed by size.
   const box = new Box3().setFromObject(holder)
-  const centre = box.getCenter(new Vector3())
-  const reach = box.getSize(new Vector3()).length()
+  const centre = kind === 'rider' ? new Vector3(0, 0.9, 0) : box.getCenter(new Vector3())
+  const reach = kind === 'rider' ? 2.3 : box.getSize(new Vector3()).length()
   const from = kind === 'bike' ? new Vector3(1, 0.3, -0.55) : new Vector3(0.32, 0.1, -1)
   camera.position.copy(centre).addScaledVector(from.normalize(), reach * (kind === 'bike' ? 1.65 : 1.75))
   camera.lookAt(centre)

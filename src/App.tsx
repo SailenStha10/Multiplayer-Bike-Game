@@ -3,12 +3,15 @@ import { Physics } from '@react-three/rapier'
 import { Suspense, useEffect, useState } from 'react'
 import { QUALITY } from './config/quality'
 import { Bike } from './game/Bike'
+import { loadPeople } from './game/people'
 import { Remotes } from './game/Remotes'
 import { focus } from './state/live'
 import { useSettings, useUi } from './state/store'
 import { Hud } from './ui/Hud'
 import { Home, Setup } from './ui/Screens'
+import { Crowd } from './world/Crowd'
 import { DaySky } from './world/DaySky'
+import { Effects } from './world/Effects'
 import { OpenWorld } from './world/OpenWorld'
 import { activateRegion, loadData, nearestRoad, placeById, regionKey } from './world/map'
 import { Stops } from './world/Stops'
@@ -39,7 +42,7 @@ export function App() {
 
   const from = useSettings((s) => s.from)
 
-  useEffect(() => { loadData().then(() => setLoaded(true)) }, [])
+  useEffect(() => { Promise.all([loadData(), loadPeople()]).then(() => setLoaded(true)) }, [])
   if (!loaded) return <div className="banner">Loading the map of Nepal…</div>
   const region = activateRegion(from)
   const key = regionKey(from)
@@ -53,7 +56,7 @@ export function App() {
           <DaySky quality={quality} />
           {/* Solo rides pause with the menu; a group ride never does. */}
           <Physics timeStep={1 / 60} paused={riding && (!ready || (solo && (menu || !!panel)))}>
-            {region.kind === 'open' ? <OpenWorld key={key} /> : (
+            {region.kind === 'open' ? <><OpenWorld key={key} /><Crowd key={`crowd-${key}`} /></> : (
               <>
                 <KagbeniWorld key={key} />
                 <Stops />
@@ -62,6 +65,7 @@ export function App() {
             {riding && <Bike key={`bike-${key}`} />}
           </Physics>
           {riding ? <Remotes /> : <Flyover />}
+          {riding && quality.effects && <Effects />}
         </Suspense>
       </Canvas>
       {screen === 'home' && <Home />}

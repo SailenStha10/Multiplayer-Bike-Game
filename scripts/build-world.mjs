@@ -436,7 +436,7 @@ writeFileSync(`${OUT}/manifest.json`, JSON.stringify({
 }))
 
 // ---------- textures, sky and boulder ----------
-for (const name of ['ground', 'cliff', 'field', 'asphalt', 'gravel', 'wall']) {
+for (const name of ['ground', 'cliff', 'field', 'asphalt', 'gravel', 'wall', 'brick', 'paving', 'roof']) {
   let diffuse = sharp(`data/raw/tex/${name}_diff.jpg`)
   // Plaster keeps only its light and shade, so each house supplies its own mud or whitewash colour.
   if (name === 'wall') diffuse = diffuse.greyscale().linear(0.3, 175).toColourspace('srgb')

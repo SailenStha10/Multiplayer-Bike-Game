@@ -14,7 +14,9 @@ Browser-based 3D multiplayer motorcycle travel adventure set in Nepal. Relaxed a
 - Handling is realistic but relaxed and easy, for every bike.
 - Players choose their own bike; the roster is 18 bikes.
 - The game is for friends only, so real bike model names are used.
-- Art direction is semi-realistic (replaces the earlier low-poly style).
+- Art direction is realistic (the user's reference: yatra.teachroster.com, for quality only; never copy its assets).
+- Riders default to lifelike Rocketbox people (`src/game/people.ts`); the other outfits use the code-built rider (`src/game/rider.ts`). Both follow the same `Pose`.
+- Each bike family has its own instruments in `src/game/dash.ts`.
 - Controls help is shown before the ride and in the menu, never over the road.
 - Riders: 6 characters, each with a choice of clothes and colour. Each ride has a player-chosen budget in rupees for food and petrol.
 
@@ -42,6 +44,7 @@ Vite, React, TypeScript, React Three Fiber, drei, Rapier, Zustand. Colyseus 0.18
 - `npm run dev:lan`: same, reachable by friends on the same network
 - `npm test`: handling, road and 10-rider multiplayer tests
 - `npm run build`: type-check and production build
+- `npm run people`: rebuild `public/people/*.glb` (needs Blender)
 - `npm run world`: download source data and rebuild terrain, roads, assets and the national road network
 - `SKETCHFAB_TOKEN=… npm run fetch:bikes`: install the models in `scripts/sketchfab-bikes.json`
 

@@ -8,3 +8,6 @@ export const focus = new Vector3()
 export const remotePoses = new Map<string, { pose: Pose; at: number }>()
 export const myPose: Pose = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
 export const orbit = { yaw: 0, pitch: 0.3, distance: 7 }
+
+/** The next turn on the way, for the bike's own screen. */
+export const nav: { turn?: { type: string; metres: number } } = {}

@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react'
 import { RIDER_COLORS } from '../game/Remotes'
 import { useNet } from '../net/client'
 import type { Turn } from '../shared/network'
-import { remotePoses } from '../state/live'
+import { nav, remotePoses } from '../state/live'
 import { useHud, useSettings, useUi } from '../state/store'
 import { MAP, placeById, routeTo, type Route } from '../world/map'
 
@@ -161,6 +161,7 @@ export function MiniMap() {
   const shown = junction ?? turn
   const behind = route.points.length > 3 && route.length > 30 && Math.cos(Math.atan2(route.points[3][0] - route.points[0][0], -(route.points[3][2] - route.points[0][2])) - hud.heading) < -0.5
   const type: Turn['type'] = behind ? 'back' : route.length < 25 ? 'arrive' : shown.type
+  nav.turn = type === 'arrive' ? undefined : { type, metres: shown.at }
   const town = route.checkpoints.find((c) => c.at > 30 && c.at < route.length - 30)
 
   return (

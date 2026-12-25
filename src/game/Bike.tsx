@@ -10,8 +10,8 @@ import { connected, send, useNet } from '../net/client'
 import { BikeSim, RIDE_HEIGHT } from '../physics/bikeSim'
 import { startMission, stepMission, type MissionProgress } from '../shared/missions'
 import type { Stop } from '../shared/region'
-import { focus, myPose } from '../state/live'
-import { gameMinutes } from '../state/clock'
+import { focus, myPose, nav } from '../state/live'
+import { clockText, gameMinutes } from '../state/clock'
 import { useHud, useMission, useSettings, useTrip, useUi } from '../state/store'
 import { horn } from '../ui/sound'
 import { findRoute, MAP, placeById, roadside, spotOnRoute, surfaceAt } from '../world/map'
@@ -85,7 +85,7 @@ export function Bike() {
     target.texture.wrapS = RepeatWrapping
     target.texture.repeat.x = -1
     target.texture.offset.x = 1
-    const eye = new PerspectiveCamera(42, 384 / 208, 0.2, 900)
+    const eye = new PerspectiveCamera(42, 384 / 208, 0.2, 7000) // far enough to include the sky dome
     return { target, eye, look: new Vector3() }
   }, [])
   useEffect(() => () => rear.target.dispose(), [rear])
@@ -151,7 +151,7 @@ export function Bike() {
     model.setSteer(s.steer * (0.07 + 0.45 / (1 + speed * 0.35)))
     model.wheels.forEach((w) => (w.rotation.x -= (s.speed * dt) / 0.32))
     const trip = useTrip.getState()
-    model.drawDash({ kmh: speed * 3.6, gear: s.gearLabel, rpm: s.rpm, fuel: trip.fuel })
+    model.drawDash({ kmh: speed * 3.6, gear: s.gearLabel, rpm: s.rpm, fuel: trip.fuel, km: trip.km, range: trip.fuel * bike.fuel * bike.mileage, clock: clockText(gameMinutes()), turn: nav.turn })
 
     if (riding && ui.worldReady && !ui.menu) {
       // Mileage in km per litre, worse when boosting or revving hard.

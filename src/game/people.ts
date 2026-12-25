@@ -1,0 +1,180 @@
+// Scanned-quality people (Microsoft Rocketbox, MIT). Their skeletons follow the same poses as the
+// built-in riders, so one set of riding, walking and eating poses drives both.
+import { Group, Mesh, MeshStandardMaterial, Quaternion, Vector3, type Bone, type Object3D } from 'three'
+import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js'
+import type { Character } from '../config/characters'
+import { gltfLoader } from '../world/geometry'
+import { bend, head, UP_Y, type Pose, type Rider } from './rider'
+
+export const PASSERS = ['didi', 'bahini', 'dai', 'suman', 'tenzing', 'aasha', 'bikash']
+const IDS = ['aasha', 'bikash', 'dawa', 'sabina', 'suman', 'tenzing', 'didi', 'bahini', 'dai']
+const models = new Map<string, Object3D>()
+
+export const hasPerson = (id: string) => models.has(id)
+
+/** Load everyone once, before the first screen. A model that fails leaves the built-in rider. */
+export async function loadPeople() {
+  await Promise.all(IDS.map(async (id) => {
+    try {
+      const { scene } = await gltfLoader.loadAsync(`/people/${id}.glb`)
+      scene.traverse((o) => {
+        if (!(o instanceof Mesh)) return
+        o.castShadow = true
+        o.frustumCulled = false
+        const m = o.material as MeshStandardMaterial
+        if (m.name.includes('opacity')) Object.assign(m, { alphaTest: 0.4, transparent: false, depthWrite: true, side: 2 })
+        if (m.map) m.map.anisotropy = 8
+        m.envMapIntensity = 0.8
+      })
+      models.set(id, scene)
+    } catch (error) {
+      console.warn(`Could not load the person "${id}"`, error)
+    }
+  }))
+}
+
+const a = new Vector3(), b = new Vector3(), c = new Vector3()
+const q = new Quaternion(), parentQ = new Quaternion(), worldQ = new Quaternion()
+
+/** Turn a bone so that the line to its child points along `direction` (world space). */
+function aim(bone: Bone, child: Object3D, direction: Vector3) {
+  bone.getWorldPosition(a)
+  child.getWorldPosition(b)
+  q.setFromUnitVectors(b.sub(a).normalize(), c.copy(direction).normalize())
+  bone.getWorldQuaternion(worldQ).premultiply(q)
+  bone.parent!.getWorldQuaternion(parentQ).invert()
+  bone.quaternion.copy(parentQ.multiply(worldQ))
+  bone.updateWorldMatrix(false, true)
+}
+
+export function buildPerson(who: Character): Rider {
+  const group = new Group()
+  const body = clone(models.get(who.id)!)
+  body.rotation.y = Math.PI // they are made facing +z, the game's riders face -z
+  group.add(body)
+
+  const bones = new Map<string, Bone>()
+  body.traverse((o) => { if ((o as Bone).isBone) bones.set(o.name.replace(/^Bip01_?/, ''), o as Bone) })
+  const get = (name: string) => bones.get(name)!
+  const headMeshes: Mesh[] = []
+  body.traverse((o) => { if (o instanceof Mesh && !(o.material as MeshStandardMaterial).name.includes('body')) headMeshes.push(o) })
+
+  // Remember the pose they were made in; every frame starts from it.
+  group.updateWorldMatrix(true, true)
+  const rest = [...bones.values()].map((bone) => ({ bone, position: bone.position.clone(), quaternion: bone.quaternion.clone() }))
+  const restWorld = new Map(['Head', 'L_Foot', 'R_Foot'].map((n) => [n, get(n).getWorldQuaternion(new Quaternion())]))
+  const length = (from: string, to: string) => get(from).getWorldPosition(new Vector3()).distanceTo(get(to).getWorldPosition(new Vector3()))
+  const size = {
+    upperArm: length('L_UpperArm', 'L_Forearm'), forearm: length('L_Forearm', 'L_Hand'),
+    thigh: length('L_Thigh', 'L_Calf'), calf: length('L_Calf', 'L_Foot'),
+  }
+  // Poses are written for someone whose hips stand 0.985 m up.
+  const scale = (0.95 / get('Pelvis').getWorldPosition(new Vector3()).y) * who.height
+  body.scale.setScalar(scale)
+
+  const helmet = head(who).helmet
+  helmet.scale.setScalar(1.12)
+  helmet.visible = false
+  group.add(helmet)
+
+  const world = new Quaternion()
+  const target = new Vector3(), root = new Vector3(), joint = new Vector3(), hint = new Vector3(), dir = new Vector3()
+  const toWorld = (local: Vector3, out: Vector3) => group.localToWorld(out.copy(local))
+  const along = (local: Vector3, out: Vector3) => out.copy(local).applyQuaternion(world)
+
+  function limb(upper: string, lower: string, end: string, goal: Vector3, lengthA: number, lengthB: number, towards: Vector3) {
+    const k = group.getWorldScale(a).x
+    get(upper).getWorldPosition(root)
+    bend(root, goal, lengthA * k, lengthB * k, towards, joint)
+    aim(get(upper), get(lower), dir.subVectors(joint, root))
+    get(lower).getWorldPosition(root)
+    aim(get(lower), get(end), dir.subVectors(goal, root))
+  }
+
+  function keepLevel(name: string, turn = 0) {
+    const bone = get(name)
+    worldQ.copy(world)
+    if (turn) worldQ.multiply(q.setFromAxisAngle(UP_Y, turn))
+    // rest orientation was measured with the group unrotated
+    worldQ.multiply(restWorld.get(name)!)
+    bone.parent!.getWorldQuaternion(parentQ).invert()
+    bone.quaternion.copy(parentQ.multiply(worldQ))
+    bone.updateWorldMatrix(false, true)
+  }
+
+  const phase = who.height * 7 + who.build * 13
+  let firstPerson = false
+
+  return {
+    group,
+    pose(p: Pose) {
+      for (const r of rest) { r.bone.position.copy(r.position); r.bone.quaternion.copy(r.quaternion) }
+      group.updateWorldMatrix(true, true)
+      group.getWorldQuaternion(world)
+      const now = performance.now() / 1000 + phase
+      const gripping = p.hands[0].z < -0.2 // hands held out to bars or a table
+
+      const pelvis = get('Pelvis')
+      toWorld(target.copy(p.hip).setY(p.hip.y - 0.02), target)
+      pelvis.position.copy(pelvis.parent!.worldToLocal(target))
+      pelvis.updateWorldMatrix(false, true)
+
+      // Spine from hips to chest, then the neck up toward the head, with a little breathing.
+      along(dir.subVectors(p.chest, p.hip), hint)
+      aim(get('Spine'), get('Neck'), hint)
+      get('Spine2').scale.setScalar(1 + Math.sin(now * 1.7) * 0.006)
+      along(dir.subVectors(p.head, p.chest), hint)
+      hint.normalize().lerp(a.set(0, 1, 0), 0.35)
+      aim(get('Neck'), get('Head'), hint)
+      keepLevel('Head', p.turn ?? 0)
+
+      // Eyes blink every few seconds.
+      if (now % 4.3 < 0.13) for (const s of ['L', 'R']) {
+        const lid = bones.get(`${s}EyeBlinkTop`)
+        if (!lid) continue
+        lid.getWorldPosition(target).y -= 0.009
+        lid.position.copy(lid.parent!.worldToLocal(target))
+      }
+
+      for (const [s, i] of [['L', 0], ['R', 1]] as const) {
+        const side = i ? 1 : -1
+        along(hint.set(side * p.elbows.x, p.elbows.y, p.elbows.z), dir)
+        const elbow = dir.clone()
+        // The hand target is the grip; the wrist sits just behind and above it.
+        toWorld(target.copy(p.hands[i]), target)
+        if (gripping) target.add(along(a.set(0, 0.012, 0.05), b))
+        limb(`${s}_UpperArm`, `${s}_Forearm`, `${s}_Hand`, target.clone(), size.upperArm * scale, size.forearm * scale, elbow)
+        const hand = get(`${s}_Hand`), middle = bones.get(`${s}_Finger2`)
+        if (gripping && middle) {
+          aim(hand, middle, along(a.set(0, -0.35, -1), hint).clone())
+          for (let f = 1; f <= 4; f++) {
+            const joints = [`${s}_Finger${f}`, `${s}_Finger${f}1`, `${s}_Finger${f}2`, `${s}_Finger${f}Nub`].map((n) => bones.get(n))
+            const curl = [[0, -0.55, -0.85], [0, -1, 0], [0, -0.45, 0.9]]
+            for (let j = 0; j < 3; j++) if (joints[j] && joints[j + 1]) aim(joints[j]!, joints[j + 1]!, along(a.set(...(curl[j] as [number, number, number])), hint).clone())
+          }
+        }
+
+        along(hint.set(side * p.knees.x, p.knees.y, p.knees.z), dir)
+        const knee = dir.clone()
+        toWorld(target.copy(p.feet[i]).setY(p.feet[i].y + 0.045), target)
+        limb(`${s}_Thigh`, `${s}_Calf`, `${s}_Foot`, target.clone(), size.thigh * scale, size.calf * scale, knee)
+        keepLevel(`${s}_Foot`)
+      }
+
+      if (helmet.visible) {
+        get('Head').getWorldPosition(target)
+        helmet.position.copy(group.worldToLocal(target))
+        helmet.rotation.set(0, p.turn ?? 0, 0)
+        helmet.position.y += 0.062
+        helmet.position.z -= 0.004
+      }
+    },
+    setHelmet(on) { helmet.visible = on },
+    setFirstPerson(on) {
+      if (on === firstPerson) return
+      firstPerson = on
+      for (const m of headMeshes) m.visible = !on
+      helmet.scale.setScalar(on ? 0 : 1.12)
+    },
+  }
+}

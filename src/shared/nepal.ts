@@ -69,6 +69,8 @@ export interface Nepal extends Region {
   zone(x: number, z: number): number
   /** Town streets and forecourts are paved. */
   paved(x: number, z: number): boolean
+  /** The look of the town here, if this is a town */
+  styleAt(x: number, z: number): Style | undefined
 }
 
 /** The road graph: sample every route onto a grid so shared highways merge into one. */
@@ -587,6 +589,7 @@ export function buildNepal(data: National): Nepal {
   }))
 
   return {
+    styleAt: (x, z) => towns.find((t) => Math.abs(t.x - x) < t.radius && Math.abs(t.z - z) < t.radius)?.style,
     kind: 'open', title: 'Nepal', net, rivers, lakes, buildings: [], places, stops, area, towns, buildingSites, height, zone,
     altitude: (x, z) => (net.nearest(x, z, 2)?.y ?? base(x, z)) / RISE,
     paved: (x, z) => towns.some((t) => Math.abs(t.x - x) < t.radius && Math.abs(t.z - z) < t.radius),

@@ -20,7 +20,7 @@ const tile = 'Copernicus_DSM_COG_10_N28_00_E083_00_DEM'
 await get(`https://copernicus-dem-30m.s3.amazonaws.com/${tile}/${tile}.tif`, join(RAW, 'dem.tif'))
 await get('https://api.openstreetmap.org/api/0.6/map.json?bbox=83.770,28.820,83.800,28.848', join(RAW, 'osm.json'))
 
-export const TEXTURES = { ground: 'rocky_terrain_02', cliff: 'rock_face_03', field: 'brown_mud_dry', asphalt: 'asphalt_02', gravel: 'gravelly_sand', wall: 'white_rough_plaster' }
+export const TEXTURES = { ground: 'rocky_terrain_02', cliff: 'rock_face_03', field: 'brown_mud_dry', asphalt: 'asphalt_02', gravel: 'gravelly_sand', wall: 'white_rough_plaster', brick: 'brick_wall_001', paving: 'cobblestone_floor_01', roof: 'clay_roof_tiles_02' }
 for (const [name, id] of Object.entries(TEXTURES)) {
   const f = await json(`https://api.polyhaven.com/files/${id}`)
   await get(f.Diffuse['1k'].jpg.url, join(RAW, 'tex', `${name}_diff.jpg`))

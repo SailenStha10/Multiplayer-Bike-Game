@@ -5,6 +5,7 @@ import {
 } from 'three'
 import type { BikeConfig, BikeStyle } from '../config/bikes'
 import { detailFrame, detailFront, DETAIL } from './bikeDetail'
+import { buildDash, type DashState } from './dash'
 import { Builder, lacquer, MAT, std, type V3 } from './builder'
 
 interface Look {
@@ -83,7 +84,6 @@ function plate(): Mesh {
   return new Mesh(new PlaneGeometry(0.16, 0.112), new MeshBasicMaterial({ map }))
 }
 
-export interface DashState { kmh: number; gear: string; rpm: number; fuel: number }
 
 export interface BikeModel {
   group: Group
@@ -98,6 +98,8 @@ export interface BikeModel {
   crouch: number
   /** Where the rider's eyes are */
   eye: Vector3
+  /** Where the instruments are */
+  meter: Vector3
   drawDash(state: DashState): void
   /** Show a rear-view image in the mirrors; null restores plain glass */
   setMirror(texture: Texture | null): void
@@ -191,7 +193,6 @@ export function buildBike(bike: BikeConfig): BikeModel {
     for (const x of [-0.09, 0.09]) front.rod([x, bars - 0.08, head[2] - 0.09], [x, bars + 0.08, head[2] - 0.11], 0.008, MAT.black)
   }
   const dashAt: V3 = [0, bars + 0.045, barZ - 0.09]
-  front.box([0, dashAt[1] - 0.012, dashAt[2] - 0.014], [0.2, 0.1, 0.028], MAT.plastic, [-0.75, 0, 0])
 
   const steer = new Group()
   const steerParts = front.build(head)
@@ -204,16 +205,11 @@ export function buildBike(bike: BikeConfig): BikeModel {
 
   const local = (p: V3) => new Vector3(p[0] - head[0], p[1] - head[1], p[2] - head[2])
 
-  // Dashboard screen on the bike
-  const canvas = document.createElement('canvas')
-  canvas.width = 256
-  canvas.height = 128
-  const dashMap = new CanvasTexture(canvas)
-  dashMap.colorSpace = SRGBColorSpace
-  const screen = new Mesh(new PlaneGeometry(0.18, 0.09), new MeshBasicMaterial({ map: dashMap, toneMapped: false }))
-  screen.position.copy(local(dashAt))
-  screen.rotation.x = -0.75
-  steer.add(screen)
+  // Instruments, tilted up toward the rider
+  const dash = buildDash(bike.id)
+  dash.group.position.copy(local([dashAt[0], dashAt[1] + 0.012, dashAt[2]]))
+  dash.group.rotation.x = -0.75
+  steer.add(dash.group)
 
   // Mirror glass
   const blank = std('#6f8494', 1, 0.08)
@@ -373,41 +369,6 @@ export function buildBike(bike: BikeConfig): BikeModel {
   }
   setSteer(0)
 
-  let drawn = ''
-  const drawDash = ({ kmh, gear, rpm, fuel }: DashState) => {
-    const key = `${Math.round(kmh)}|${gear}|${Math.round(rpm / 250)}|${Math.round(fuel * 20)}`
-    if (key === drawn) return
-    drawn = key
-    const g = canvas.getContext('2d')!
-    g.fillStyle = '#081018'
-    g.fillRect(0, 0, 256, 128)
-    for (let i = 0; i < 20; i++) {
-      g.fillStyle = i < (rpm / 10000) * 20 ? (i > 16 ? '#ff4d4d' : '#4fc3f7') : '#1c2b38'
-      g.fillRect(8 + i * 12, 8 + Math.max(0, 8 - i), 9, 14 - Math.max(0, 8 - i))
-    }
-    g.fillStyle = '#fff'
-    g.textAlign = 'right'
-    g.font = '700 66px system-ui'
-    g.fillText(String(Math.round(kmh)), 150, 90)
-    g.font = '16px system-ui'
-    g.textAlign = 'left'
-    g.fillText('km/h', 156, 90)
-    g.fillStyle = '#f2c230'
-    g.font = '800 48px system-ui'
-    g.textAlign = 'center'
-    g.fillText(gear, 224, 76)
-    g.fillStyle = '#9fb0bf'
-    g.font = '14px system-ui'
-    g.textAlign = 'left'
-    g.fillText('FUEL', 8, 118)
-    g.fillStyle = '#1c2b38'
-    g.fillRect(52, 106, 196, 12)
-    g.fillStyle = fuel < 0.2 ? '#ff4d4d' : '#4fe08a'
-    g.fillRect(52, 106, 196 * Math.max(0, fuel), 12)
-    dashMap.needsUpdate = true
-  }
-  drawDash({ kmh: 0, gear: 'N', rpm: 1200, fuel: 1 })
-
   let mirrorMaterial: MeshBasicMaterial | null = null
   const setMirror = (texture: Texture | null) => {
     if (texture && !mirrorMaterial) mirrorMaterial = new MeshBasicMaterial({ map: texture, toneMapped: false })
@@ -416,8 +377,9 @@ export function buildBike(bike: BikeConfig): BikeModel {
 
   const hip = new Vector3(0, seat + 0.09, style === 'cruiser' ? 0.24 : 0.2)
   return {
-    group, steer, wheels: [frontWheel, rearWheel], setSteer, grips, hip, crouch: look.crouch, drawDash, setMirror,
+    group, steer, wheels: [frontWheel, rearWheel], setSteer, grips, hip, crouch: look.crouch, drawDash: dash.draw, setMirror,
     pegs: [new Vector3(-0.19, 0.4, 0.06), new Vector3(0.19, 0.4, 0.06)],
+    meter: new Vector3(0, dashAt[1], dashAt[2]),
     eye: new Vector3(0, hip.y + 0.72, hip.z - Math.sin(look.crouch) * 0.52 - 0.02),
   }
 }

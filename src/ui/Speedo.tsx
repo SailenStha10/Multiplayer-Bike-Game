@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { bikeById } from '../config/bikes'
 import { BOOST_RECHARGE, BOOST_SECONDS } from '../physics/bikeSim'
 import { SURFACES } from '../config/surfaces'
-import { useHud, useSettings } from '../state/store'
+import { useHud, useSettings, useUi } from '../state/store'
 
 const SWEEP = 240
 const polar = (fraction: number, r: number): [number, number] => {
@@ -30,8 +30,11 @@ export function Speedo() {
   }, [gear])
   const boost = boostLeft > 0 ? boostLeft / BOOST_SECONDS : 1 - boostWait / BOOST_RECHARGE
 
+  // From the saddle the bike's own instruments show speed and revs.
+  const pov = useSettings((s) => s.camera === 'pov')
+  const saddle = useUi((s) => s.mode) === 'riding' && pov
   return (
-    <div className="speedo">
+    <div className={saddle ? 'speedo saddle' : 'speedo'}>
       <svg viewBox="0 0 220 190" width="240">
         <circle cx="110" cy="110" r="104" fill="rgba(10,15,20,0.72)" />
         <path d={arc(0, 1, 96)} stroke="#ffffff22" strokeWidth="6" fill="none" />

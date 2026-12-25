@@ -2,6 +2,7 @@
 // and a choice of clothes. The same figure rides, stands, walks and eats.
 import { BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, Group, Mesh, MeshStandardMaterial, SphereGeometry, TorusGeometry, Vector3, type Material, type Object3D } from 'three'
 import type { Character } from '../config/characters'
+import { buildPerson, hasPerson } from './people'
 import { Builder, lacquer, loft, MAT, std, UP, type Ring } from './builder'
 
 function mesh(geometry: BufferGeometry, material: Material): Mesh {
@@ -21,7 +22,7 @@ function span(object: Object3D, from: Vector3, to: Vector3) {
 
 const axis = new Vector3(), side = new Vector3()
 /** Where the middle joint goes for a limb of lengths a and b reaching from root to end. */
-function bend(root: Vector3, end: Vector3, a: number, b: number, hint: Vector3, out: Vector3) {
+export function bend(root: Vector3, end: Vector3, a: number, b: number, hint: Vector3, out: Vector3) {
   axis.subVectors(end, root)
   const d = Math.min(a + b - 0.001, Math.max(Math.abs(a - b) + 0.001, axis.length()))
   axis.normalize()
@@ -141,7 +142,7 @@ function skull(c: Character): Mesh {
   return mesh(g, skinPaint)
 }
 
-function head(c: Character) {
+export function head(c: Character) {
   const group = new Group()
   group.add(skull(c))
   const skin = std(c.skin, 0, 0.6)
@@ -303,7 +304,10 @@ function torsoOf(c: Character, k: number) {
   return { group: t.build(), main }
 }
 
+export const UP_Y = new Vector3(0, 1, 0)
+
 export function buildRider(c: Character): Rider {
+  if (c.outfit === 'real' && hasPerson(c.id)) return buildPerson(c)
   const group = new Group()
   const outfit = c.outfit ?? 'suit'
   const k = c.build * (c.female ? 0.96 : 1)

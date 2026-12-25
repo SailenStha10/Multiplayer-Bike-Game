@@ -187,3 +187,5 @@ label, .group { display: flex; flex-direction: column; gap: 6px; }
 .nepalmap .town.start circle:first-child { fill: #4fe08a; }
 .nepalmap .town.end circle:first-child { fill: #ff5a5a; }
 .nepalmap text { fill: #fff; stroke: #0b151c; paint-order: stroke; text-anchor: middle; font-weight: 600; pointer-events: none; }
+
+.speedo.saddle svg { display: none; }
