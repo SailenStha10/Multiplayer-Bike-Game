@@ -22,7 +22,8 @@ export function seatOptions(riding: boolean, speed: number, me: Vector3): { acti
     if (!r || p.pillion || Math.hypot(r[0] - me.x, r[2] - me.z) > 3.5) continue
     if (lobby.players.some((o) => o.id !== myId && (o.pillion === p.id || o.borrowed === p.id))) continue
     if (r[8] === 0 && Math.abs(r[6]) < 1.5) return { action: { type: 'ride-with', who: p.id }, prompt: `G  Ride pillion with ${p.name}` }
-    if (r[8] !== 0 && !self.borrowed) return { action: { type: 'borrow', who: p.id }, prompt: `G  Ride ${p.name}’s bike` }
+    // Not while they are climbing on or off it.
+    if (r[8] !== 0 && r[8] !== 5 && r[8] !== 6 && !self.borrowed) return { action: { type: 'borrow', who: p.id }, prompt: `G  Ride ${p.name}’s bike` }
   }
   return self.borrowed ? { action: { type: 'give-back' }, prompt: 'G  Hand the bike back' } : none
 }

@@ -65,7 +65,8 @@ export const useUi = create(() => ({
   worldReady: false,
   /** Bumped to move the rider back to the start of the route. */
   spawn: 0,
-  mode: 'riding' as 'riding' | 'walking' | 'eating' | 'pillion',
+  /** 'mounting' and 'dismounting' last as long as the move takes; 'eating' includes sitting down and getting up */
+  mode: 'riding' as 'riding' | 'walking' | 'eating' | 'mounting' | 'dismounting' | 'pillion',
   /** A hint such as "Press E to order" */
   prompt: '',
   /** 'arrived' offers what to do at the destination; 'asleep' and 'dawn' are the night there */

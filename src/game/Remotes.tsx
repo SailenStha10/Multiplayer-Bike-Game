@@ -12,6 +12,7 @@ import { characterById } from '../config/characters'
 import { buildAvatar } from './avatar'
 import { suspension } from './suspension'
 import { fall } from './crash'
+import { getOff, getOn, PARKED, sitDown, sitTime } from './moves'
 import { signals } from './signals'
 import { decodeCustom } from '../config/custom'
 import { withGesture } from './gestures'
@@ -50,6 +51,7 @@ function Remote({ player, color, owner, lent }: { player: PlayerInfo; color: str
   const flash = useMemo(() => signals(bikeById(bikeId)), [bikeId])
   const gait = useRef({ phase: 0, x: 0, z: 0, at: 0, vx: 0, vz: 0, speed: 0, air: 0, on: false })
   const pace = useRef(0)
+  const move = useRef({ mode: 0, t: 0 })
   const tag = useMemo(() => {
     const canvas = document.createElement('canvas')
     canvas.width = 256
@@ -73,7 +75,13 @@ function Remote({ player, color, owner, lent }: { player: PlayerInfo; color: str
     const remote = remotePoses.get(player.id)
     g.visible = !!remote
     if (!remote) { fresh.current = true; motor.current?.set(1200, 0, 0); return }
-    const [x, y, z, heading, lean, pitch, speed, steer, mode, px, py, pz, ph, crash, flags, gesture] = remote.pose
+    const [x, y, z, heading, lean, pitch, speed, steer, mode, px, py, pz, ph, since, flags, gesture] = remote.pose
+    const crash = mode === 0 ? since : 0
+    // Seconds into getting on, off, down or up: runs on by itself and keeps to what they send.
+    const known = since + Math.min(0.2, (performance.now() - remote.at) / 1000)
+    move.current.t = move.current.mode === mode ? move.current.t + dt + (known - move.current.t - dt) * Math.min(1, dt * 6) : known
+    move.current.mode = mode
+    const atBike = mode === 5 || mode === 6, sitting = mode === 2 || mode === 7 || mode === 8
     const switches = unpackFlags(flags)
     // Carry on along the heading between updates, then ease toward that point.
     const ahead = Math.min(0.25, (performance.now() - remote.at) / 1000) * speed
@@ -82,7 +90,8 @@ function Remote({ player, color, owner, lent }: { player: PlayerInfo; color: str
     fresh.current = false
     g.position.set(g.position.x + (tx - g.position.x) * k, g.position.y + (y - g.position.y) * k, g.position.z + (tz - g.position.z) * k)
     g.rotation.y += Math.atan2(Math.sin(-heading - g.rotation.y), Math.cos(-heading - g.rotation.y)) * k
-    tilt.current!.rotation.set(pitch, 0, -lean, 'YXZ')
+    tilt.current!.rotation.set(pitch, 0, -lean + (mode ? PARKED : 0), 'YXZ')
+    avatar.model.setStand(mode ? 1 : 0)
     // Their braking shows from the change in speed between updates.
     const gained = (speed - pace.current) / Math.max(dt, 1e-3)
     pace.current += (speed - pace.current) * Math.min(1, dt * 8)
@@ -90,7 +99,7 @@ function Remote({ player, color, owner, lent }: { player: PlayerInfo; color: str
     if (flash.group.parent !== avatar.group) avatar.group.add(flash.group)
     flash.set(switches)
     spring(Math.min(dt, 0.05), speed, 'asphalt')
-    model.setSteer(steer * (0.07 + 0.45 / (1 + Math.abs(speed) * 0.35)))
+    if (!sitting) model.setSteer(steer * (0.07 + 0.45 / (1 + Math.abs(speed) * 0.35)))
     model.wheels.forEach((w) => (w.rotation.x -= (speed * dt) / 0.32))
     rider.setHelmet(mode === 0 || mode === 4)
     // Their own bike is out with whoever borrowed it.
@@ -126,6 +135,26 @@ function Remote({ player, color, owner, lent }: { player: PlayerInfo; color: str
         rider.pose(withGesture(pillionPose(model), gesture))
       }
       gait.current.on = false
+    } else if (atBike) {
+      if (rider.group.parent !== walker.current) walker.current!.add(rider.group)
+      const now = (mode === 5 ? getOn : getOff)(move.current.t, model, ridingPose(model, steer, 1), pitch)
+      tilt.current!.rotation.z = -lean - now.lean
+      model.setStand(now.stand)
+      rider.setHelmet(now.helmet)
+      rider.group.position.set(g.position.x, g.position.y + py - y, g.position.z)
+      rider.group.rotation.set(0, -heading, 0)
+      rider.group.updateWorldMatrix(true, false)
+      rider.pose(now.pose)
+      gait.current.on = false
+    } else if (sitting) {
+      if (rider.group.parent !== walker.current) walker.current!.add(rider.group)
+      const swivel = steer, down = sitTime(swivel), { t } = move.current
+      const now = mode === 2 ? { pose: sittingPose(0, swivel !== 0), yaw: 0 } : sitDown(mode === 7 ? t : Math.max(0, down - t), swivel)
+      rider.group.position.set(px, py, pz)
+      rider.group.rotation.set(0, -(ph + now.yaw), 0)
+      rider.group.updateWorldMatrix(true, false)
+      rider.pose(now.pose)
+      gait.current.on = false
     } else {
       // On foot the figure stands apart from the parked bike.
       if (rider.group.parent !== walker.current) walker.current!.add(rider.group)
@@ -152,7 +181,7 @@ function Remote({ player, color, owner, lent }: { player: PlayerInfo; color: str
       const before = Math.floor(m.phase / Math.PI)
       if (mode !== 3) m.phase += ((m.speed * dt) / strideLength(m.speed)) * Math.PI * 2
       if (Math.abs(m.speed) > 0.3 && Math.floor(m.phase / Math.PI) !== before && Math.hypot(px - myPose[9], pz - myPose[11]) < 12) footstep('paved', Math.abs(m.speed) > 2.4)
-      rider.pose(mode === 2 ? sittingPose(0) : withGesture(walkingPose(m.phase, m.speed, { air: m.air }), gesture))
+      rider.pose(withGesture(walkingPose(m.phase, m.speed, { air: m.air }), gesture))
     }
 
     // The name follows the person, not the parked bike.

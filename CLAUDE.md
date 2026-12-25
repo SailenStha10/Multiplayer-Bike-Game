@@ -31,6 +31,7 @@ Browser-based 3D multiplayer motorcycle travel adventure set in Nepal. Relaxed a
 - Each of the ten places has a big hotel; a night ends for a group only when every rider has checked in.
 - Hard knocks throw the rider (`src/game/crash.ts`); friends see it from the pose's last number.
 - Walking feet must not slide (`tests/gait.test.ts`).
+- Getting on, getting off and sitting are worked out from a clock in `src/game/moves.ts`, so friends see the same; planted feet stay put and legs never stretch (`tests/moves.test.ts`).
 - Room codes are six digits. `npm run play` serves the built game and rooms on one port.
 - Controls help is shown before the ride and in the menu, never over the road.
 - Riders: 6 characters, each with a choice of clothes and colour. Each ride has a player-chosen budget in rupees for food and petrol.

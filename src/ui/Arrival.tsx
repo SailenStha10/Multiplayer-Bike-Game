@@ -22,7 +22,7 @@ function useArrivalNow() {
 export function useArrival() {
   const { key } = useArrivalNow()
   const panel = useUi((s) => s.panel)
-  const free = useUi((s) => s.worldReady && !s.panel && !s.menu && !s.chatting && !s.night && !s.crashed && s.mode !== 'eating')
+  const free = useUi((s) => s.worldReady && !s.panel && !s.menu && !s.chatting && !s.night && !s.crashed && !['eating', 'mounting', 'dismounting'].includes(s.mode))
   useEffect(() => {
     if (!key) {
       seen.key = ''
