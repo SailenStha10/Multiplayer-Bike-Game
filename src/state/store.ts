@@ -26,6 +26,10 @@ interface Settings {
   budget: number
   camera: CameraMode
   sound: boolean
+  /** 0..1 each */
+  bikeVolume: number
+  worldVolume: number
+  voiceVolume: number
   quality: QualityName
   from: string
   to: string
@@ -33,7 +37,7 @@ interface Settings {
 }
 
 export const useSettings = create<Settings>()(
-  persist((): Settings => ({ name: '', bikeId: 'himalayan450', characterId: 'aasha', outfit: 'real', outfitColor: '', startTime: 480, budget: 3000, camera: 'classic', sound: true, quality: 'medium', from: 'd:kathmandu', to: 'd:kaski', mission: 'none' }), { name: 'chunari-settings-v4', version: 1, migrate: (old) => ({ ...(old as Settings), outfit: 'real' }) }),
+  persist((): Settings => ({ name: '', bikeId: 'himalayan450', characterId: 'aasha', outfit: 'real', outfitColor: '', startTime: 480, budget: 3000, camera: 'classic', sound: true, bikeVolume: 0.6, worldVolume: 0.5, voiceVolume: 0.9, quality: 'medium', from: 'd:kathmandu', to: 'd:kaski', mission: 'none' }), { name: 'chunari-settings-v4', version: 1, migrate: (old) => ({ ...(old as Settings), outfit: 'real' }) }),
 )
 
 export const useUi = create(() => ({

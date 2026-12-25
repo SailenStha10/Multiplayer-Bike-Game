@@ -6,14 +6,13 @@ import { characterById } from '../config/characters'
 import { PASSERS } from '../game/people'
 import { buildRider, walkingPose, type Rider } from '../game/rider'
 import type { Nepal } from '../shared/nepal'
-import { call, chatter, greet } from '../audio/dialogue'
-import { focus } from '../state/live'
+import { focus, nearby } from '../state/live'
 import { useHud } from '../state/store'
 import { MAP } from './map'
 
 const COUNT = 8
 const WOMEN = new Set(['didi', 'bahini', 'aasha'])
-interface Walker { female: boolean; /** How far the drawn ground is from the estimate, and when to look again */ lift: number; check: number; rider: Rider; chain: number; i: number; t: number; way: 1 | -1; side: 1 | -1; pace: number; phase: number }
+interface Walker { female: boolean; /** Stopped to talk until this time, ms */ held: number; /** How far the drawn ground is from the estimate, and when to look again */ lift: number; check: number; rider: Rider; chain: number; i: number; t: number; way: 1 | -1; side: 1 | -1; pace: number; phase: number }
 
 const from = new Vector3(), down = new Vector3(0, -1, 0)
 
@@ -23,7 +22,7 @@ export function Crowd() {
     const rider = buildRider(characterById(`${PASSERS[n % PASSERS.length]}|real`))
     rider.setHelmet(false)
     rider.group.visible = false
-    return { rider, lift: 0, check: n * 0.05, female: WOMEN.has(PASSERS[n % PASSERS.length]), chain: -1, i: 0, t: 0, way: 1, side: n % 2 ? 1 : -1, pace: 0.9 + (n % 4) * 0.18, phase: n * 1.7 }
+    return { rider, held: 0, lift: 0, check: n * 0.05, female: WOMEN.has(PASSERS[n % PASSERS.length]), chain: -1, i: 0, t: 0, way: 1, side: n % 2 ? 1 : -1, pace: 0.9 + (n % 4) * 0.18, phase: n * 1.7 }
   }), [])
   useEffect(() => {
     const holder = root.current!
@@ -31,7 +30,6 @@ export function Crowd() {
     return () => { holder.clear() }
   }, [walkers])
 
-  const callIn = useRef(1)
   const scene = useThree((s) => s.scene)
   const ray = useMemo(() => new Raycaster(), [])
   const floor = useRef({ meshes: [] as Object3D[], age: 0, wait: 0 })
@@ -45,14 +43,9 @@ export function Crowd() {
       under.meshes = []
       scene.traverse((o) => { if (o.userData.ground) under.meshes.push(o) })
     }
-    // Shopkeepers call out as you go by.
-    if ((callIn.current -= dt) < 0) {
-      callIn.current = 1.5
-      for (const stop of world.stops) {
-        const d = Math.hypot(stop.x - focus.x, stop.z - focus.z)
-        if (d > 9 && d < 26) { call(stop.kind, d); break }
-      }
-    }
+    nearby.walker = null
+    let closest = 3.6
+    const now = performance.now()
     let streets: number[] | null = null
     for (const w of walkers) {
       const g = w.rider.group
@@ -80,10 +73,12 @@ export function Crowd() {
       const z = a[2] + (b[2] - a[2]) * w.t + ((b[0] - a[0]) / length) * off
       // Stop to talk, or wait politely if the bike is in the way.
       const away = Math.hypot(x - focus.x, z - focus.z)
-      const slow = useHud.getState().kmh < 14
-      const waiting = away < 2.2 || (slow && away < 4.5)
-      if (slow && away < 7) greet(w.female, away)
-      else if (away > 7 && away < 16) chatter(away)
+      const talking = now < w.held
+      const waiting = talking || away < 2.2 || (useHud.getState().kmh < 14 && away < 4.5)
+      if (away < closest) {
+        closest = away
+        nearby.walker = { female: w.female, engage: () => { w.held = performance.now() + 8000 } }
+      }
       if (!waiting) {
         w.t += (w.way * w.pace * dt) / length
         w.phase += w.pace * dt * 3.6
@@ -115,7 +110,7 @@ export function Crowd() {
         w.lift = hit && Math.abs(hit.point.y - foot) < 0.7 ? hit.point.y - foot : 0
       }
       g.position.set(x, foot + w.lift, z)
-      g.rotation.y = waiting && away > 2.2 ? Math.atan2(x - focus.x, z - focus.z) : -Math.atan2((b[0] - a[0]) * w.way, -(b[2] - a[2]) * w.way)
+      g.rotation.y = talking || (waiting && away > 2.2) ? Math.atan2(x - focus.x, z - focus.z) : -Math.atan2((b[0] - a[0]) * w.way, -(b[2] - a[2]) * w.way)
       // Distant walkers need not move their limbs.
       if (away < 32) w.rider.pose(walkingPose(w.phase, waiting ? 0 : 1))
     }

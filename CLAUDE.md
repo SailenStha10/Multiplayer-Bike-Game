@@ -19,7 +19,8 @@ Browser-based 3D multiplayer motorcycle travel adventure set in Nepal. Relaxed a
 - Each bike has its own instruments in `src/game/dash.ts`; the user likes the Classic 350's, so leave it.
 - A rider keeps the same face and body in every outfit (`src/game/outfits.ts`).
 - Sound effects are synthesised in `src/audio/`; no beeping bird or alert tones. Spoken Nepali is recorded clips in `public/voice/`, made by `scripts/voice-lines.py` (edit the lines there), with subtitles.
-- Keep it light for weak devices: `src/world/Adaptive.tsx` lowers quality when frames drop; distant trees are simplified.
+- People speak only when the player presses E next to them, with talk that fits who they are (`src/audio/dialogue.ts`). No wind sound; surroundings stay very quiet; bike, surroundings and voices each have a volume slider.
+- Low, Medium and High must look clearly different (`src/config/quality.ts`). High is never lowered automatically; Low and Medium may drop resolution a little (`src/world/Adaptive.tsx`).
 - Traffic stays light and slower than any bike, and follows from the game clock so friends see the same vehicles.
 - Road surfaces and furniture differ by place (`src/world/roadside.ts`); flyovers and tunnels are set in `src/shared/nepal.ts`.
 - Controls help is shown before the ride and in the menu, never over the road.

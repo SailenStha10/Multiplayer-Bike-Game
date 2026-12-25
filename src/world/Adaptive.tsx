@@ -1,12 +1,15 @@
-// Watches the frame rate and lowers the resolution, then drops shadows and glow, on slow devices.
-// It never turns things back up during a ride, so the picture does not flicker between the two.
+// On Low and Medium, lowers the resolution a little if the device cannot keep up. High is left
+// exactly as chosen.
 import { useFrame } from '@react-three/fiber'
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import { usePerf } from '../state/perf'
-import { useUi } from '../state/store'
+import { useSettings, useUi } from '../state/store'
 
 export function Adaptive() {
+  const quality = useSettings((s) => s.quality)
   const seen = useRef({ time: 0, frames: 0, settle: 8 })
+  // A newly chosen setting starts at full resolution.
+  useEffect(() => { usePerf.setState({ scale: 1 }) }, [quality])
   useFrame((_, dt) => {
     const s = seen.current, ui = useUi.getState()
     // Loading, menus and hidden tabs say nothing about how the ride runs.
@@ -17,10 +20,8 @@ export function Adaptive() {
     if (s.time < 3) return
     const fps = s.frames / s.time
     s.time = s.frames = 0
-    if (fps >= 48) return
-    const { scale, lite } = usePerf.getState()
-    if (scale > 0.65) usePerf.setState({ scale: scale * 0.82 })
-    else if (!lite) usePerf.setState({ lite: true })
+    const { scale } = usePerf.getState()
+    if (fps < 42 && scale > 0.8) usePerf.setState({ scale: scale * 0.88 })
     s.settle = 3
   })
   return null

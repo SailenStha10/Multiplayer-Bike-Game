@@ -7,9 +7,9 @@ const ROWS: [string, string, string][] = [
   ['Camera · pick one', 'C · 1–4', 'X'],
   ['Look around in 360°', 'Drag, scroll', 'Right stick'],
   ['Get off / get on the bike', 'F', 'RB'],
-  ['Order food / fill petrol', 'E', 'D-pad up'],
+  ['Talk to people · order · petrol', 'E', 'D-pad up'],
   ['Back to the road', 'R', 'Y'],
-  ['Map · horn · chat', 'M · H · Enter', 'Back · L3'],
+  ['Map · horn · group chat', 'M · H · Enter', 'Back · L3'],
   ['Menu', 'Esc', 'Start'],
 ]
 

@@ -16,20 +16,31 @@ add('call_chiya', K, False, 'तातो चिया छ, बस्नुस�
 add('call_momo', K, False, 'आउनुस्, आउनुस्! दाइ, तातो मोमो छ!', 'Aaunus, aaunus! Dai, tato momo xa!')
 add('call_thakali', K, False, 'खाना तयार छ, थकाली सेट पनि छ!', 'Khana tayar xa, Thakali set pani xa!')
 add('menu', K, False, 'मोमो, चाउमिन, थकाली खाना, सबै छ!', 'Momo, chowmein, Thakali khana, sabai xa!')
+add('menu_stall', K, False, 'तातो चिया, लस्सी, सेल रोटी छ!', 'Tato chiya, lassi, sel roti xa!')
 add('coming', K, False, 'छ नि! बस्नुस्, अहिले ल्याइदिन्छु।', 'Xa ni! Basnus, ahile lyaidinchu.')
 add('liked', K, False, 'कस्तो लाग्यो?', 'Kasto lagyo?')
 add('filled', K, False, 'भयो, राम्रोसँग जानुहोस् है!', 'Bhayo, ramrosanga januhos hai!')
 for sex, female, elder, elder_r in (('m', False, 'दाइ', 'Dai'), ('f', True, 'दिदी', 'Didi')):
-    add(f'ask_{sex}', Y, female, f'{elder}, के के पाइन्छ?', f'{elder_r}, ke ke paaincha?')
+    add(f'ask_{sex}', Y, female, 'दाइ, के के पाइन्छ?', 'Dai, ke ke paaincha?')
+    add(f'askpetrol_{sex}', Y, female, 'दाइ, पेट्रोल हालिदिनुस् न।', 'Dai, petrol halidinus na.')
     add(f'thanks_{sex}', Y, female, 'एकदम मीठो थियो, धन्यवाद!', 'Ekdam mitho thiyo, dhanyabad!')
     for dish, np, roman in (('thakali', 'थकाली खाना', 'Thakali khana'), ('momo', 'मोमो', 'momo'), ('chowmein', 'चाउमिन', 'chowmein'),
                             ('selroti', 'सेल रोटी', 'sel roti'), ('lassi', 'लस्सी', 'lassi'), ('chiya', 'चिया', 'chiya')):
         add(f'order_{dish}_{sex}', Y, female, f'दाइ, {np} छ? एउटा दिनुस् न।', f'Dai, {roman} xa? Euta dinus na.')
-    for i, (np, roman) in enumerate((('नमस्ते!', 'Namaste!'), ('कता जाने हो?', 'Kata jane ho?'), ('बाइक त दामी रहेछ!', 'Bike ta dami rahechha!'),
-            ('बिस्तारै जानू है!', 'Bistarai janu hai!'), ('कहाँबाट आउनुभयो?', 'Kaha bata aaunu bhayo?'), ('आज मौसम कस्तो राम्रो छ!', 'Aaja mausam kasto ramro xa!'))):
-        add(f'greet{i}_{sex}', P, female, np, roman)
-for i, (np, roman) in enumerate((('खाना खानुभयो?', 'Khana khanu bhayo?'), ('अँ, भर्खर खाएँ।', 'Ah, bharkhar khaye.'), ('आज बजार जाने हो?', 'Aaja bajar jane ho?'), ('होइन, घरै बस्छु।', 'Hoina, gharai baschu.'))):
-    add(f'chat{i}', P, bool(i % 2), np, roman)
+
+# Small talk with people on the street: what you say, then their answer.
+TALK = (
+    (('नमस्ते! सन्चै हुनुहुन्छ?', 'Namaste! Sanchai hunuhuncha?'), ('सन्चै छु, तपाईं नि?', 'Sanchai xu, tapai ni?')),
+    (('आज मौसम कस्तो लाग्यो?', 'Aaja mausam kasto lagyo?'), ('एकदम रमाइलो छ, घुम्न ठीक दिन।', 'Ekdam ramailo xa, ghumna thik din.')),
+    (('अगाडिको बाटो कस्तो छ?', 'Agadiko bato kasto xa?'), ('घुम्ती धेरै छन्, बिस्तारै जानू।', 'Ghumti dherai xan, bistarai janu.')),
+    (('यहाँ मीठो खाना कहाँ पाइन्छ?', 'Yaha mitho khana kaha paaincha?'), ('ऊ त्यो खाजा घरमा जानुस्।', 'U tyo khaja gharma janus.')),
+    (('तपाईं यहीँकै हो?', 'Tapai yahikai ho?'), ('हो, सानैदेखि यहीँ बस्छु।', 'Ho, sanaidekhi yahi baschu.')),
+    (('हामी घुम्न आएका हौँ।', 'Hami ghumna aayeka haun.'), ('राम्रो गर्नुभयो, नेपाल घुम्नै पर्छ!', 'Ramro garnubhayo, Nepal ghumnai parcha!')),
+)
+for sex, female in (('m', False), ('f', True)):
+    for i, (mine, theirs) in enumerate(TALK):
+        add(f'talk{i}_you_{sex}', Y, female, *mine)
+        add(f'talk{i}_them_{sex}', P, female, *theirs)
 
 voices = {False: (PiperVoice.load('data/raw/voice/chitwan.onnx'), None), True: (PiperVoice.load('data/raw/voice/google.onnx'), 8)}
 os.makedirs('public/voice', exist_ok=True)

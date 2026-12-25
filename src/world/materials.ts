@@ -7,7 +7,7 @@ export function tex(name: string, color: boolean, repeat = 1): Texture {
   const t = textures.load(`/assets/tex/${name}.webp`)
   t.wrapS = t.wrapT = RepeatWrapping
   t.repeat.set(repeat, repeat)
-  t.anisotropy = 8
+  t.anisotropy = 16
   if (color) t.colorSpace = SRGBColorSpace
   return t
 }
@@ -117,6 +117,10 @@ ground *= vTint;
 #else
 ground *= vec3(1.12, 1.02, 0.86);
 #endif
+// Fine grain underfoot, and broad lighter and darker patches across the hillsides.
+ground *= mix(1.0, 0.45 + 2.2 * texture2D(tGround, vWorld.xz / 1.3).g, 1.0 - smoothstep(8.0, 45.0, length(vWorld - cameraPosition)));
+float patches = texture2D(tCliff, vWorld.xz / 140.0).r + texture2D(tGround, vWorld.xz / 29.0).g;
+ground *= 0.7 + patches * 0.85;
 vec3 ground2 = mix(ground, texture2D(tField, vWorld.xz / 5.0).rgb * vec3(1.05, 0.98, 0.7), vSplat.r);
 float paved = 0.0;
 #ifdef USE_TINT
@@ -173,7 +177,7 @@ function makeMaterials(normalMaps: boolean) {
     shrub: new MeshStandardMaterial({ map: leafTexture(['#6f7d44', '#8a8f55', '#566b38', '#a99a66'], [10, 6]), alphaTest: 0.4, side: DoubleSide, roughness: 0.92 }),
     gurans: new MeshStandardMaterial({ map: leafTexture(['#2f5230', '#3d6438', '#28482a'], [14, 5], 110, '#c4162f'), alphaTest: 0.4, side: DoubleSide, roughness: 0.92 }),
     bamboo: new MeshStandardMaterial({ map: leafTexture(['#6c9a3a', '#86b048', '#58822f'], [20, 3.5], 90), alphaTest: 0.35, side: DoubleSide, roughness: 0.92 }),
-    grass: new MeshStandardMaterial({ map: bladeTexture(['#6f8f3c', '#8da24a', '#a9a85a', '#5c7a34'], false), alphaTest: 0.3, side: DoubleSide, roughness: 0.92 }),
+    grass: new MeshStandardMaterial({ map: bladeTexture(['#8fb04c', '#aac45c', '#c6c470', '#7a9a44'], false), emissive: '#1b260c', alphaTest: 0.3, side: DoubleSide, roughness: 0.92 }),
   }
 }
 

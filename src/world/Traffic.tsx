@@ -74,7 +74,7 @@ export function Traffic() {
 
   const q = useMemo(() => new Quaternion(), []), up = useMemo(() => new Vector3(0, 1, 0), [])
 
-  useFrame((_, rawDt) => {
+  useFrame(({ camera }, rawDt) => {
     const dt = Math.min(rawDt, 0.05)
     const seconds = gameMinutes() // one game minute passes each second
     let nearest = Infinity, loud = -1
@@ -115,7 +115,7 @@ export function Traffic() {
 
       // Anyone in the lane just ahead? Wait, and say so.
       const ahead = (focus.x - x) * dx + (focus.z - z) * dz, aside = Math.abs((focus.x - x) * dz - (focus.z - z) * dx)
-      const blocked = ahead > 0 && ahead < SIZE[plan.kind][2] + 6 && aside < 1.9 && Math.abs(focus.y - y) < 3
+      const blocked = ahead > 0 && ahead < SIZE[plan.kind][2] + 12 && aside < 1.9 && Math.abs(focus.y - y) < 3
       if (blocked) {
         plan.lag += dt
         if (seconds - plan.honked > 7 || seconds < plan.honked) { plan.honked = seconds; horn(plan.kind, 0.8) }
@@ -125,6 +125,10 @@ export function Traffic() {
       const pitch = Math.atan2((b[1] - a[1]) * way, l)
       const g = entry.vehicle.group
       g.position.set(x, y + 0.04, z)
+      // Never draw a vehicle round the camera.
+      const eyeAlong = (camera.position.x - x) * dx + (camera.position.z - z) * dz, eyeAside = (camera.position.x - x) * dz - (camera.position.z - z) * dx
+      const [hw, hh, hl] = SIZE[plan.kind]
+      g.visible = Math.abs(eyeAlong) > hl + 0.8 || Math.abs(eyeAside) > hw + 0.6 || camera.position.y - y > hh * 2 + 0.8
       g.rotation.set(pitch, yaw, 0, 'YXZ')
       if (!blocked) for (const w of entry.vehicle.wheels) w.rotation.x -= (speed * dt) / entry.vehicle.radius
       q.setFromAxisAngle(up, yaw)
@@ -141,7 +145,7 @@ export function Traffic() {
     const entry = live.current.get(loud)
     if (entry) {
       const kind = plans[loud].kind
-      entry.motor ??= engine(kind === 'truck' ? 'classic350' : kind === 'bus' ? 'meteor350' : 'speed400')
+      entry.motor ??= engine(kind === 'truck' ? 'classic350' : kind === 'bus' ? 'meteor350' : 'speed400', 'world')
       entry.motor.set(kind === 'car' ? 2400 : 1500, 0.5, Math.max(0, 1 - nearest / 70) ** 2 * 1.4)
     }
   })

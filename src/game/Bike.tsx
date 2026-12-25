@@ -10,10 +10,10 @@ import { connected, send, useNet } from '../net/client'
 import { BikeSim, RIDE_HEIGHT } from '../physics/bikeSim'
 import { startMission, stepMission, type MissionProgress } from '../shared/missions'
 import type { Stop } from '../shared/region'
-import { debug, focus, myPose, nav } from '../state/live'
+import { debug, focus, myPose, nav, nearby } from '../state/live'
 import { clockText, gameMinutes } from '../state/clock'
 import { useHud, useMission, useSettings, useTrip, useUi } from '../state/store'
-import { afterwards, ask, order, welcome } from '../audio/dialogue'
+import { afterwards, chat, order, talkAt } from '../audio/dialogue'
 import { ambience, engine, footstep, horn, munch, shift, sip, type Engine } from '../audio/sound'
 import { buildMeal, type Meal } from './food'
 import { findRoute, MAP, placeById, roadside, spotOnRoute, surfaceAt } from '../world/map'
@@ -195,13 +195,13 @@ export function Bike() {
       table.visible = false
       const pump = nearestStop(bikeGround, ['petrol'], PUMP, 5.5)
       const food = nearestStop(bikeGround, ['restaurant', 'stall'], COUNTER, 8)
-      if (food && speed < 7) welcome(food, female)
-      else if (pump && speed < 1.5) welcome(pump, female)
       if (speed < 1.5) {
+        const person = nearby.walker
         if (pump) prompt = 'E  Fill petrol   ·   F  Get off'
         else if (food) prompt = `F  Get off and eat at ${food.name}`
-        else prompt = trip.fuel <= 0 ? 'Out of petrol. Hold W to push to a pump.' : ''
-        if (use && pump) useUi.setState({ panel: 'fuel', panelStop: pump.name })
+        else prompt = trip.fuel <= 0 ? 'Out of petrol. Hold W to push to a pump.' : person ? 'E  Talk' : ''
+        if (use && pump) { useUi.setState({ panel: 'fuel', panelStop: pump.name }); talkAt('petrol', female) }
+        else if (use && person) { person.engage(); chat(person.female, female) }
         if (dismount) {
           me.heading = s.heading
           me.position.set(pos.x - Math.cos(s.heading) * 0.9, bikeGround.y, pos.z - Math.sin(s.heading) * 0.9)
@@ -238,14 +238,15 @@ export function Bike() {
         me.phase += pace * dt * (input?.boost ? 2.4 : 3.6)
         const step = Math.floor(me.phase / Math.PI)
         if (pace && step !== h.step) { h.step = step; footstep(town) }
-        if (counter) welcome(counter, female)
         rider.pose(walkingPose(me.phase, me.stride))
         rider.group.position.copy(me.position)
         rider.group.rotation.set(0, -me.heading, 0)
         table.visible = false
-        prompt = counter ? `E  See the menu at ${counter.name}` : pump ? 'E  Fill petrol' : nearBike ? 'F  Get back on' : 'W S walk · A D turn · F near the bike to ride'
-        if (use && counter) { useUi.setState({ panel: 'food', panelStop: counter.id }); ask(counter, female) }
-        else if (use && pump) useUi.setState({ panel: 'fuel', panelStop: pump.name })
+        const person = counter || pump ? null : nearby.walker
+        prompt = counter ? `E  Talk and order at ${counter.name}` : pump ? 'E  Talk and fill petrol' : person ? 'E  Talk' : nearBike ? 'F  Get back on' : 'W S walk · A D turn · F near the bike to ride'
+        if (use && counter) { useUi.setState({ panel: 'food', panelStop: counter.id }); talkAt(counter.kind, female) }
+        else if (use && pump) { useUi.setState({ panel: 'fuel', panelStop: pump.name }); talkAt('petrol', female) }
+        else if (use && person) { person.engage(); chat(person.female, female) }
         if (dismount && nearBike) useUi.setState({ mode: 'riding', panel: null })
         if (ui.panel === null && trip.meal) {
           // An order was placed: go and sit down.

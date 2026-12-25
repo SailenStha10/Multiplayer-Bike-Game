@@ -189,3 +189,6 @@ label, .group { display: flex; flex-direction: column; gap: 6px; }
 .nepalmap text { fill: #fff; stroke: #0b151c; paint-order: stroke; text-anchor: middle; font-weight: 600; pointer-events: none; }
 
 .speedo.saddle svg { display: none; }
+
+.card .page label.volume { display: grid; grid-template-columns: 180px 1fr 44px; align-items: center; gap: 10px; margin: 4px 0; }
+.card .page label.volume input { width: 100%; min-width: 0; margin: 0; box-sizing: border-box; }

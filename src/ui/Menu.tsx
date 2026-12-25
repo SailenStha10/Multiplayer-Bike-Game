@@ -9,7 +9,8 @@ import { limits } from './Screens'
 const TABS = { main: '▶  Ride', bike: '🏍  Change bike', journey: '🗺  Journey', riders: '👥  Riders', controls: '⌨  Controls' }
 
 export function Menu() {
-  const { camera, quality, sound } = useSettings()
+  const settings = useSettings()
+  const { camera, quality, sound } = settings
   const solo = useUi((s) => s.solo)
   const { lobby, myId } = useNet()
   const [tab, setTab] = useState<keyof typeof TABS>('main')
@@ -38,6 +39,12 @@ export function Menu() {
               <div className="row">{(Object.keys(QUALITY) as QualityName[]).map((q) => <button key={q} className={quality === q ? 'picked' : ''} onClick={() => useSettings.setState({ quality: q })}>{q[0].toUpperCase() + q.slice(1)}</button>)}</div>
               <h3>Sound and voices</h3>
               <div className="row">{[true, false].map((on) => <button key={String(on)} className={sound === on ? 'picked' : ''} onClick={() => useSettings.setState({ sound: on })}>{on ? 'On' : 'Off'}</button>)}</div>
+              {sound && ([['bikeVolume', 'Bike engine and horn'], ['worldVolume', 'River, road and traffic'], ['voiceVolume', 'People talking']] as const).map(([key, label]) => (
+                <label key={key} className="volume">{label}
+                  <input type="range" min={0} max={1} step={0.05} value={settings[key]} onChange={(e) => useSettings.setState({ [key]: Number(e.target.value) })} />
+                  <span>{Math.round(settings[key] * 100)}%</span>
+                </label>
+              ))}
               <h3>Journey</h3>
               <button onClick={startRiding}>Restart from the start point</button>
             </>

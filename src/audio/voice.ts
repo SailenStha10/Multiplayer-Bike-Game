@@ -11,10 +11,12 @@ let count = 0
 let queue = Promise.resolve()
 let waiting = 0
 
+export const talking = () => waiting > 0
+
 /** Say lines one after another, so a conversation takes turns. `volume` covers distance. */
 export function say(ids: LineId[], volume = 1) {
   for (const key of ids) {
-    if (waiting > 3) return // too much talk at once helps nobody
+    if (waiting > 4) return // too much talk at once helps nobody
     waiting++
     queue = queue.then(async () => {
       const id = ++count

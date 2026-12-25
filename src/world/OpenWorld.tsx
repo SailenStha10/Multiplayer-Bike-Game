@@ -119,7 +119,7 @@ function ground(world: Nepal, cx: number, cz: number, cell: number) {
   return g
 }
 
-function scatterFor(world: Nepal, c: Contents, cx: number, cz: number) {
+function scatterFor(world: Nepal, c: Contents, cx: number, cz: number, step: number) {
   const out: NonNullable<Chunk['scatter']> = { rock: [], shrub: [], tree: [], poplar: [], pine: [], rhododendron: [], bamboo: [], grass: [] }
   for (let j = 0; j < SIZE; j += 8) for (let i = 0; i < SIZE; i += 8) {
     const x = cx * SIZE + i + rand(cx * SIZE + i, cz * SIZE + j) * 7, z = cz * SIZE + j + rand(cz * SIZE + j, cx * SIZE + i) * 7
@@ -142,8 +142,8 @@ function scatterFor(world: Nepal, c: Contents, cx: number, cz: number) {
     } else if (r > 0.87) out[zone >= 3 && r > 0.93 ? 'rock' : 'shrub'].push(item)
   }
   // Long grass along the verges and across the meadows.
-  for (let j = 0; j < SIZE; j += 3.2) for (let i = 0; i < SIZE; i += 3.2) {
-    const x = cx * SIZE + i + rand(j + cz, i + cx * 7) * 3, z = cz * SIZE + j + rand(i + cx, j + cz * 5) * 3
+  for (let j = 0; j < SIZE; j += step) for (let i = 0; i < SIZE; i += step) {
+    const x = cx * SIZE + i + rand(j + cz, i + cx * 7) * step, z = cz * SIZE + j + rand(i + cx, j + cz * 5) * step
     if (world.paved(x, z) || noise(x / 23 + 3, z / 23) < 0.48) continue
     const near = world.net.nearest(x, z, 1)
     if (near && near.dist < near.half + 1.9) continue
@@ -310,7 +310,7 @@ export function OpenWorld() {
       add(mergeGeometries(parts[k]), BAKED[k], !level && k === 'solid')
       parts[k].forEach((g) => g.dispose())
     }
-    chunk.scatter = level ? undefined : scatterFor(open, c, chunk.cx, chunk.cz)
+    chunk.scatter = level ? undefined : scatterFor(open, c, chunk.cx, chunk.cz, quality.grass)
     chunk.solids = solids
   }
 
@@ -346,7 +346,7 @@ export function OpenWorld() {
     s.far.position.set(focus.x, focus.y, focus.z)
     if ((timer.current += dt) < 0.12) return
     timer.current = 0
-    const view = Math.min(quality.lod1 + 40, 640)
+    const view = Math.min(quality.lod1 + 40, 800)
     const reach = Math.ceil(view / SIZE) + 1
     const gx = Math.floor(focus.x / SIZE), gz = Math.floor(focus.z / SIZE)
     const distance = (cx: number, cz: number) => Math.max(0, Math.hypot((cx + 0.5) * SIZE - focus.x, (cz + 0.5) * SIZE - focus.z) - 90)
@@ -377,7 +377,7 @@ export function OpenWorld() {
 
       const green = d < quality.scatter && chunk.scatter
       // Full trees close by; light ones, with no shadows, further off.
-      const near = d < (chunk.near ? 75 : 45)
+      const near = d < quality.near + (chunk.near ? 30 : 0)
       if (green && s.rock && (!chunk.plants || chunk.near !== near)) {
         chunk.plants?.removeFromParent()
         chunk.near = near
@@ -439,27 +439,62 @@ export function OpenWorld() {
   return <group ref={root} />
 }
 
-/** A ring of far peaks that travels with the rider. */
+/** Ranges of far peaks that travel with the rider: green ridges, then rock, then the snows. */
 function backdrop() {
-  const around = 160, position: number[] = [], color: number[] = [], index: number[] = []
-  const radius = [1, 900, 1500, 2000, 2600]
-  for (let r = 0; r < radius.length; r++) for (let i = 0; i <= around; i++) {
-    const a = ((i % around) / around) * Math.PI * 2
-    const jag = 0.55 + 0.25 * Math.sin(a * 7 + r * 2) + 0.14 * Math.sin(a * 19 + r) + 0.07 * Math.sin(a * 43)
-    const h = r < 2 ? -90 : [140, 330, -100][r - 2] * (r === 3 ? jag * 1.2 : jag)
-    position.push(Math.cos(a) * radius[r], h, Math.sin(a) * radius[r])
-    color.push(...(h > 230 ? [0.9, 0.93, 0.97] : r > 2 ? [0.3, 0.36, 0.42] : [0.16, 0.2, 0.12]))
+  const around = 360, position: number[] = [], color: number[] = [], index: number[] = []
+  const ridge = (a: number, seed: number) => {
+    // Noise sampled round a circle, so the range joins up with itself.
+    let h = 0, amplitude = 1, frequency = 3
+    for (let octave = 0; octave < 5; octave++) {
+      h += amplitude * (1 - Math.abs(noise(Math.cos(a) * frequency + seed, Math.sin(a) * frequency + seed * 2) * 2 - 1))
+      amplitude *= 0.5
+      frequency *= 2.1
+    }
+    return h / 1.94
   }
-  for (let r = 0; r < radius.length - 1; r++) for (let i = 0; i < around; i++) {
-    const a = r * (around + 1) + i, b = a + around + 1
-    index.push(a, a + 1, b, a + 1, b + 1, b)
+  const layers = [
+    { radius: 1100, height: 190, seed: 11, low: [0.13, 0.19, 0.1], high: [0.22, 0.27, 0.14], snow: 9e9 },
+    { radius: 1800, height: 330, seed: 37, low: [0.16, 0.21, 0.19], high: [0.3, 0.3, 0.29], snow: 260 },
+    { radius: 2700, height: 690, seed: 71, low: [0.2, 0.25, 0.32], high: [0.36, 0.37, 0.42], snow: 340 },
+  ]
+  const ROWS = 9
+  for (const layer of layers) {
+    const first = position.length / 3
+    for (let i = 0; i <= around; i++) {
+      const a = ((i % around) / around) * Math.PI * 2
+      const top = layer.height * ridge(a, layer.seed) ** 1.7
+      for (let k = 0; k <= ROWS; k++) {
+        const t = k / ROWS, rough = noise(i * 0.31 + layer.seed, k * 0.9) - 0.5
+        const r = layer.radius + (1 - t) * layer.radius * 0.16 + rough * 60
+        const y = -90 + (top + 90) * t + rough * 26 * t * (1 - t) * 4
+        position.push(Math.cos(a) * r, y, Math.sin(a) * r)
+        const snowy = y > layer.snow + noise(i * 0.17, k * 1.7) * 90 - 45
+        const shade = 0.82 + noise(i * 0.23 + k * 0.4, layer.seed) * 0.36
+        const c = snowy ? [0.92, 0.94, 0.99] : layer.low.map((v, n) => v + (layer.high[n] - v) * t)
+        color.push(c[0] * shade, c[1] * shade, c[2] * shade)
+      }
+    }
+    for (let i = 0; i < around; i++) for (let k = 0; k < ROWS; k++) {
+      const p = first + i * (ROWS + 1) + k, q = p + ROWS + 1
+      index.push(p, p + 1, q, q, p + 1, q + 1)
+    }
   }
   const g = new BufferGeometry()
   g.setAttribute('position', new BufferAttribute(new Float32Array(position), 3))
   g.setAttribute('color', new BufferAttribute(new Float32Array(color), 3))
   g.setIndex(index)
-  g.computeVertexNormals()
-  const mesh = new Mesh(g, new MeshStandardMaterial({ vertexColors: true, roughness: 1, side: 2 }))
+  const faceted = g.toNonIndexed()
+  faceted.computeVertexNormals()
+  const material = new MeshStandardMaterial({ vertexColors: true, roughness: 1, side: 2 })
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying float vAway;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvAway = length(position.xz);')
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vAway;')
+      .replace('#include <fog_fragment>', 'gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, clamp((vAway - 700.0) / 4200.0, 0.1, 0.5));')
+  }
+  const mesh = new Mesh(faceted, material)
   mesh.userData.owned = true
   return mesh
 }

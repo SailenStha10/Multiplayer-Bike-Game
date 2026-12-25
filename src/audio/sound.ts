@@ -29,6 +29,8 @@ const ENGINES: Record<string, EngineVoice> = {
 
 let context: AudioContext | null = null
 let master: GainNode
+/** Separate volume controls for the player: engines, the world around, and people talking. */
+let buses: Record<'bike' | 'world' | 'voice', GainNode>
 let noise: AudioBuffer
 
 function audio(): AudioContext {
@@ -38,7 +40,17 @@ function audio(): AudioContext {
   const squash = context.createDynamicsCompressor()
   master.connect(squash).connect(context.destination)
   master.gain.value = useSettings.getState().sound ? 1 : 0
-  useSettings.subscribe((s) => master.gain.setTargetAtTime(s.sound ? 1 : 0, context!.currentTime, 0.05))
+  const bus = () => { const g = context!.createGain(); g.connect(master); return g }
+  buses = { bike: bus(), world: bus(), voice: bus() }
+  const levels = () => {
+    const s = useSettings.getState(), t = context!.currentTime
+    master.gain.setTargetAtTime(s.sound ? 1 : 0, t, 0.05)
+    buses.bike.gain.setTargetAtTime(s.bikeVolume, t, 0.05)
+    buses.world.gain.setTargetAtTime(s.worldVolume, t, 0.05)
+    buses.voice.gain.setTargetAtTime(s.voiceVolume, t, 0.05)
+  }
+  levels()
+  useSettings.subscribe(levels)
   noise = context.createBuffer(1, context.sampleRate * 2, context.sampleRate)
   const data = noise.getChannelData(0)
   for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
@@ -67,7 +79,7 @@ function beat(ctx: AudioContext, voice: EngineVoice): AudioBuffer {
   return buffer
 }
 
-function loop(buffer: AudioBuffer, filter: BiquadFilterType, frequency: number) {
+function loop(buffer: AudioBuffer, filter: BiquadFilterType, frequency: number, bus: 'bike' | 'world' = 'world') {
   const ctx = audio()
   const source = ctx.createBufferSource()
   source.buffer = buffer
@@ -77,7 +89,7 @@ function loop(buffer: AudioBuffer, filter: BiquadFilterType, frequency: number) 
   tone.frequency.value = frequency
   const gain = ctx.createGain()
   gain.gain.value = 0
-  source.connect(tone).connect(gain).connect(master)
+  source.connect(tone).connect(gain).connect(buses[bus])
   source.start(0, Math.random() * buffer.duration)
   const set = (volume: number, hz?: number, rate?: number) => {
     const t = ctx.currentTime
@@ -89,9 +101,9 @@ function loop(buffer: AudioBuffer, filter: BiquadFilterType, frequency: number) 
 }
 
 /** A running engine: one per rider or vehicle that can be heard. */
-export function engine(bikeId: string) {
+export function engine(bikeId: string, bus: 'bike' | 'world' = 'bike') {
   const voice = ENGINES[bikeId] ?? ENGINES.himalayan450
-  const sound = loop(beat(audio(), voice), 'lowpass', voice.bright)
+  const sound = loop(beat(audio(), voice), 'lowpass', voice.bright, bus)
   return {
     /** `volume` 0..1 covers distance; load 0..1 is how hard it is working. */
     set(rpm: number, load: number, volume: number) {
@@ -113,21 +125,20 @@ function knock(frequency: number, length: number, volume: number, type: BiquadFi
   const gain = ctx.createGain()
   gain.gain.setValueAtTime(volume, t)
   gain.gain.exponentialRampToValueAtTime(0.001, t + length)
-  source.connect(filter).connect(gain).connect(master)
+  source.connect(filter).connect(gain).connect(buses.world)
   source.start(t, Math.random())
   source.stop(t + length)
 }
-function note(frequencies: number[], length: number, volume: number, type: OscillatorType = 'square', delay = 0, slide = 1) {
-  const ctx = audio(), t = ctx.currentTime + delay
+function note(frequencies: number[], length: number, volume: number, bus: 'bike' | 'world') {
+  const ctx = audio(), t = ctx.currentTime
   const gain = ctx.createGain()
   gain.gain.setValueAtTime(volume, t)
   gain.gain.exponentialRampToValueAtTime(0.001, t + length)
-  gain.connect(master)
+  gain.connect(buses[bus])
   for (const f of frequencies) {
     const o = ctx.createOscillator()
-    o.type = type
-    o.frequency.setValueAtTime(f, t)
-    o.frequency.exponentialRampToValueAtTime(f * slide, t + length)
+    o.type = 'triangle'
+    o.frequency.value = f
     o.connect(gain)
     o.start(t)
     o.stop(t + length)
@@ -143,7 +154,7 @@ export function shift() {
 }
 export function horn(kind: 'bike' | 'car' | 'bus' | 'truck' = 'bike', volume = 1) {
   const notes = { bike: [420, 525], car: [330, 415], bus: [220, 277], truck: [175, 220] }[kind]
-  note(notes, kind === 'bike' ? 0.35 : 0.5, (kind === 'bike' ? 0.07 : 0.035) * volume, 'triangle')
+  note(notes, kind === 'bike' ? 0.35 : 0.5, (kind === 'bike' ? 0.07 : 0.035) * volume, kind === 'bike' ? 'bike' : 'world')
 }
 export const sip = () => knock(700, 0.25, 0.12)
 export const munch = () => { knock(1100, 0.08, 0.12); knock(800, 0.08, 0.1, 'bandpass', 0.16) }
@@ -160,28 +171,24 @@ export async function playClip(url: string, volume: number): Promise<void> {
     source.buffer = await clip
     const gain = ctx.createGain()
     gain.gain.value = volume
-    source.connect(gain).connect(master)
+    source.connect(gain).connect(buses.voice)
     await new Promise<void>((done) => { source.onended = () => done(); source.start() })
   } catch (error) {
     console.warn(`Could not play ${url}`, error)
   }
 }
 
-interface Loops { wind: ReturnType<typeof loop>; road: ReturnType<typeof loop>; skid: ReturnType<typeof loop>; water: ReturnType<typeof loop>; town: ReturnType<typeof loop> }
+interface Loops { road: ReturnType<typeof loop>; skid: ReturnType<typeof loop>; water: ReturnType<typeof loop>; town: ReturnType<typeof loop> }
 let loops: Loops | null = null
 
-/** The rider's own ride and surroundings. Call every frame. */
+/** The rider's own ride and surroundings, all kept quiet. Call every frame. */
 export function ambience(a: { speed: number; surface: string; braking: boolean; town: boolean; water: number; quiet: boolean }) {
   if (!context || context.state !== 'running') return
-  loops ??= {
-    wind: loop(noise, 'lowpass', 500), road: loop(noise, 'bandpass', 900), skid: loop(noise, 'bandpass', 2400),
-    water: loop(noise, 'bandpass', 620), town: loop(noise, 'lowpass', 260),
-  }
+  loops ??= { road: loop(noise, 'bandpass', 900), skid: loop(noise, 'bandpass', 2400), water: loop(noise, 'bandpass', 620), town: loop(noise, 'lowpass', 260) }
   const k = a.quiet ? 0 : 1
   const rough = a.surface !== 'asphalt'
-  loops.wind.set(k * Math.min(0.3, (a.speed / 45) ** 2 * 0.3), 300 + a.speed * 40)
-  loops.road.set(k * Math.min(rough ? 0.22 : 0.07, a.speed * (rough ? 0.016 : 0.003)), rough ? 420 : 1100)
-  loops.skid.set(k * (a.braking && a.speed > 8 ? 0.08 : 0))
-  loops.water.set(k * a.water * 0.16)
-  loops.town.set(k * (a.town ? 0.09 : 0))
+  loops.road.set(k * Math.min(rough ? 0.06 : 0.015, a.speed * (rough ? 0.004 : 0.0007)), rough ? 420 : 1100)
+  loops.skid.set(k * (a.braking && a.speed > 8 ? 0.035 : 0))
+  loops.water.set(k * a.water * 0.025)
+  loops.town.set(k * (a.town ? 0.015 : 0))
 }

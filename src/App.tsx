@@ -1,6 +1,6 @@
 import { Canvas, useFrame } from '@react-three/fiber'
 import { Physics } from '@react-three/rapier'
-import { Suspense, useEffect, useState, useMemo } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { QUALITY } from './config/quality'
 import { Bike } from './game/Bike'
 import { loadPeople } from './game/people'
@@ -43,8 +43,8 @@ export function App() {
   const ready = useUi((s) => s.worldReady)
   const panel = useUi((s) => s.panel)
   const chosen = QUALITY[useSettings((s) => s.quality)]
-  const { scale, lite } = usePerf()
-  const quality = useMemo(() => (lite ? { ...chosen, shadow: 0, effects: false } : chosen), [chosen, lite])
+  const scale = usePerf((s) => s.scale)
+  const quality = chosen
 
   const from = useSettings((s) => s.from)
 
@@ -57,7 +57,7 @@ export function App() {
   return (
     <>
       {/* The menus cover the valley; drawing it slower there keeps the previews smooth. */}
-      <Canvas shadows dpr={Math.min(window.devicePixelRatio, quality.dpr) * scale} camera={{ fov: 62, near: 0.4, far: 40000 }} gl={{ powerPreference: 'high-performance' }}>
+      <Canvas shadows dpr={Math.max(quality.sharp, Math.min(window.devicePixelRatio, quality.dpr)) * (quality.adaptive ? scale : 1)} camera={{ fov: 62, near: 0.4, far: 40000 }} gl={{ powerPreference: 'high-performance' }}>
         <Suspense fallback={null}>
           <DaySky quality={quality} />
           <Adaptive />
@@ -72,7 +72,7 @@ export function App() {
             {riding && <Bike key={`bike-${key}`} />}
           </Physics>
           {riding ? <Remotes /> : <Flyover />}
-          {riding && quality.effects && <Effects />}
+          {riding && quality.effects && <Effects quality={quality} />}
         </Suspense>
       </Canvas>
       {screen === 'home' && <Home />}
