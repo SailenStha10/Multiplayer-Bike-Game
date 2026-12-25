@@ -49,6 +49,8 @@ export const RIDER_KG = 75
 const NOSE = 1.05
 export const RIDE_HEIGHT = 0.7
 const SPRING_REACH = RIDE_HEIGHT + 0.25
+/** A bike already on the ground follows it over crests and dips this far below the ride height. */
+const HOLD_REACH = RIDE_HEIGHT + 0.9
 const MAX_ACCEL = 8.5
 /** Watts per horsepower as the game counts them: how hard a bike still pulls once it is moving. */
 const PUNCH = 1300
@@ -115,8 +117,9 @@ export class BikeSim {
     const vel = body.linvel()
 
     const half = bike.wheelbase / 2
-    const front = this.wheelRay(pos.x + fx * half, pos.y, pos.z + fz * half)
-    const rear = this.wheelRay(pos.x - fx * half, pos.y, pos.z - fz * half)
+    const reach = state.grounded ? HOLD_REACH : SPRING_REACH
+    const front = this.wheelRay(pos.x + fx * half, pos.y, pos.z + fz * half, reach)
+    const rear = this.wheelRay(pos.x - fx * half, pos.y, pos.z - fz * half, reach)
     const grounded = front !== null || rear !== null
     const surface = this.surfaceAt(pos.x, pos.z)
     const props = SURFACES[surface]
@@ -148,17 +151,16 @@ export class BikeSim {
     if (grounded) {
       const mass = bike.weight + RIDER_KG
 
-      // Suspension: a damped spring on the average wheel compression.
+      // Suspension. The vertical speed is set afresh from the road each step rather than pushed
+      // against, so a lip or a bump cannot store up and throw the bike into the air.
       const hits = [front, rear].filter((d): d is number => d !== null)
       const dist = hits.reduce((a, b) => a + b, 0) / hits.length
-      // Damp movement towards or away from the road, not the climb or descent along it. Damping all
-      // of it made the bike sink into uphill roads, deeper the faster it went.
-      const climb = (vel.x * fx + vel.z * fz) * Math.tan(front !== null && rear !== null ? Math.atan2(rear - front, bike.wheelbase) : pitch)
-      const lift = G + (RIDE_HEIGHT - dist) * 160 - (vy - climb) * 18
-      vy += Math.max(0, lift) * dt
-      // Where a slope starts sharply, never let the wheels go under.
-      const low = RIDE_HEIGHT - 0.04 - Math.min(dist, front ?? dist)
-      if (low > 0) vy = Math.max(vy, Math.max(0, climb) + low * 22)
+      const climb = (vel.x * fx + vel.z * fz) * Math.tan(clamp(pitch, -0.35, 0.35))
+      const gap = RIDE_HEIGHT - dist
+      vy = climb + clamp(gap * (gap > 0 ? 30 : 14), -6, 5) + G * dt
+      // Where a slope starts sharply, never let the wheels go under: lift the bike, without any speed.
+      const low = RIDE_HEIGHT - 0.07 - Math.min(dist, front ?? dist)
+      if (low > 0) body.setTranslation({ x: pos.x, y: pos.y + Math.min(low, 6 * dt), z: pos.z }, true)
 
       // Engine, hill, air and rolling resistance.
       // Braking shuts the throttle, so the two never fight.
@@ -240,9 +242,9 @@ export class BikeSim {
     return hit && hit.timeOfImpact > 0 && Math.abs(hit.normal.y) < 0.35 ? hit.timeOfImpact : null
   }
 
-  private wheelRay(x: number, y: number, z: number): number | null {
+  private wheelRay(x: number, y: number, z: number, reach: number): number | null {
     const ray = new this.rapier.Ray({ x, y, z }, { x: 0, y: -1, z: 0 })
-    const hit = this.world.castRay(ray, SPRING_REACH, true, undefined, undefined, undefined, this.body)
+    const hit = this.world.castRay(ray, reach, true, undefined, undefined, undefined, this.body)
     return hit ? hit.timeOfImpact : null
   }
 }

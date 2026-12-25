@@ -48,7 +48,8 @@ let lampGroup: ReturnType<typeof lamp> | null = null
 export function roadsideFor(world: Nepal, segments: [number, number][], detail: boolean) {
   const lists = Object.fromEntries(SURFACES.map((n) => [n, [] as number[]])) as Record<SurfaceName, number[]>
   const b = new Builder()
-  const blocks: Block[] = []
+  const blocks: Block[] = [], owners: number[] = []
+  const block = (chain: number, k: Block) => { blocks.push(k); owners.push(chain) }
   const lamps: { at: V3; yaw: number }[] = []
   /** Is this spot clear of every road but the one it belongs to? */
   const free = (x: number, z: number, own: number, gap: number) => {
@@ -83,7 +84,7 @@ export function roadsideFor(world: Nepal, segments: [number, number][], detail: 
         if (!crossing && (a[1] - world.height(a[0], a[2])) > 0.6) {
           b.box(mid(s * (h + 0.25), 0.45), [0.3, 0.9, length + 0.15], concrete, [pitch, yaw, 0])
           b.box(mid(s * (h + 0.25), 1.05), [0.1, 0.1, length + 0.15], steel, [pitch, yaw, 0])
-          blocks.push({ at: mid(s * (h + 0.3), 0.7), half: [0.18, 0.7, length / 2 + 0.1], yaw })
+          block(n, { at: mid(s * (h + 0.3), 0.7), half: [0.18, 0.7, length / 2 + 0.1], yaw })
         }
         continue
       }
@@ -104,7 +105,7 @@ export function roadsideFor(world: Nepal, segments: [number, number][], detail: 
           if (a[1] - world.height(out[0], out[2]) > 1.6 && free(out[0], out[2], n, 1)) {
             b.box(edge(p, i, s * (h + 1.1), 0.35), [0.24, 0.8, 0.24], i % 2 ? white : red, [0, yaw, 0])
             b.box(mid(s * (h + 1.1), 0.62), [0.07, 0.22, length + 0.05], steel, [pitch, yaw, 0])
-            blocks.push({ at: mid(s * (h + 1.15), 0.4), half: [0.12, 0.5, length / 2], yaw })
+            block(n, { at: mid(s * (h + 1.15), 0.4), half: [0.12, 0.5, length / 2], yaw })
           }
         }
       }
@@ -141,10 +142,10 @@ export function roadsideFor(world: Nepal, segments: [number, number][], detail: 
       }
       if (i % 3 === 0) b.box(mid(0, 5.02), [0.35, 0.08, 1.6], GLOW, [0, yaw, 0])
       for (const s of [-1, 1]) {
-        blocks.push({ at: mid(s * (h + 1.15), 1.8), half: [0.15, 1.8, length / 2 + 0.2], yaw })
+        block(n, { at: mid(s * (h + 1.15), 1.8), half: [0.15, 1.8, length / 2 + 0.2], yaw })
         b.box(mid(s * (h + 0.85), 0.2), [0.3, 0.4, length + 0.05], i % 2 ? gold : dark, [pitch, yaw, 0])
       }
-      blocks.push({ at: mid(0, 5.5), half: [h + 1, 0.2, length / 2 + 0.2], yaw })
+      block(n, { at: mid(0, 5.5), half: [h + 1, 0.2, length / 2 + 0.2], yaw })
       continue
     }
 
@@ -204,7 +205,7 @@ export function roadsideFor(world: Nepal, segments: [number, number][], detail: 
       b.box([mx + rx * off, my + 1.0, mz + rz * off], [0.12, 0.12, length + 0.2], red, [pitch, yaw, 0])
       b.box([mx + rx * off, my + 0.55, mz + rz * off], [0.06, 0.06, length + 0.2], steel, [pitch, yaw, 0])
       b.box(at(p, 0.45), [0.16, 1.15, 0.16], pale)
-      blocks.push({ at: [mx + rx * off, my + 0.7, mz + rz * off], half: [0.15, 0.7, length / 2], yaw })
+      block(n, { at: [mx + rx * off, my + 0.7, mz + rz * off], half: [0.15, 0.7, length / 2], yaw })
       if (over) {
         // A steel truss, as on the river bridges along the highways.
         b.rod(at(p, 3.4), at(q, 3.4), 0.11, red)
@@ -214,6 +215,12 @@ export function roadsideFor(world: Nepal, segments: [number, number][], detail: 
     }
   }
 
+  // A rail or tunnel wall from one road must never stand across another: it would be an unseen wall.
+  const across = (k: Block, own: number) => [-1, -0.5, 0, 0.5, 1].some((u) => {
+    const x = k.at[0] - Math.sin(k.yaw) * k.half[2] * u, z = k.at[2] - Math.cos(k.yaw) * k.half[2] * u
+    const n = world.net.nearest(x, z, 1)
+    return !!n && n.chain !== own && n.dist < n.half && Math.abs(n.y - k.at[1]) < 2.5
+  })
   const group = b.build()
   if (lamps.length) {
     lampGroup ??= lamp()
@@ -224,5 +231,5 @@ export function roadsideFor(world: Nepal, segments: [number, number][], detail: 
       group.add(post)
     }
   }
-  return { lists, group, blocks }
+  return { lists, group, blocks: blocks.filter((k, i) => k.half[0] > 1 || !across(k, owners[i])) }
 }

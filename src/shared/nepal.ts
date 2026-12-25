@@ -211,6 +211,12 @@ function tunnels(net: Network, towns: TownSite[]) {
   })
 }
 
+/** Half width and half depth of what is solid in each kind of building; the others can be ridden through. */
+const SPAN: Partial<Record<BuildingKind, [number, number]>> = {
+  house: [3.5, 2.4], temple: [3.6, 3.6], stupa: [7, 7], tower: [2.1, 2.1], palace: [8.5, 3], monastery: [6, 4.5],
+  chorten: [1.6, 1.6], janaki: [9, 5], mayadevi: [6, 5], elephant: [1.1, 2],
+}
+
 export function buildNepal(data: National): Nepal {
   let seed = 11
   const random = () => (seed = (seed * 9301 + 49297) % 233280) / 233280
@@ -552,6 +558,16 @@ export function buildNepal(data: National): Nepal {
   }
 
   /** Try places along the chains near a spot until the plot is clear. */
+  /** Would walls centred `cx, cz` in front of this site stand on any road? */
+  const blocksRoad = (site: { x: number; y: number; z: number; facing: number }, cx: number, cz: number, hx: number, hz: number) => {
+    const c = Math.cos(site.facing), s = Math.sin(site.facing)
+    for (let i = -Math.ceil(hx / 1.5); i <= Math.ceil(hx / 1.5); i++) for (let k = -Math.ceil(hz / 1.5); k <= Math.ceil(hz / 1.5); k++) {
+      const lx = cx + (i / Math.ceil(hx / 1.5)) * hx, lz = cz + (k / Math.ceil(hz / 1.5)) * hz
+      const n = net.nearest(site.x + c * lx - s * lz, site.z + s * lx + c * lz, 1)
+      if (n && n.dist < n.half + 0.3 && Math.abs(n.y - site.y) < 4) return true
+    }
+    return false
+  }
   const plant = (chains: number[], start: number, kind: StopKind, name: string, variant: number) => {
     for (let k = 0; k < chains.length * 12; k++) {
       const chain = net.chains[chains[(start + Math.floor(k / 12)) % chains.length]]
@@ -560,6 +576,9 @@ export function buildNepal(data: National): Nepal {
       const wide = kind === 'stall' ? 3.5 : kind === 'hotel' ? 11 : kind === 'home' ? 4.6 : 6
       const stop = beside(chain.points[i], headingAt(chain.points, i), side, chain.half + (kind === 'stall' ? 5 : kind === 'hotel' ? 10.5 : kind === 'home' ? 7 : 5.8), kind, `${kind}-${stops.length}`, name, variant)
       if (!clear(stop.x, stop.z, wide, 2.6)) continue
+      // The big buildings are wide: check that no other road runs through their walls.
+      if (kind === 'hotel' && blocksRoad(stop, 0, 4.6, 8, 3)) continue
+      if (kind === 'restaurant' && blocksRoad(stop, 0, 2, 4.5, 2)) continue
       stops.push(stop)
       claim(stop.x, stop.z, wide + 1)
       return true
@@ -666,6 +685,12 @@ export function buildNepal(data: National): Nepal {
     }
     const end = h.line[h.line.length - 1]
     build(end[0] + 9, end[2] + 9, end[1], random() * 6, h.style, h.style === 'mountain' || h.style === 'mustang' ? 'chorten' : 'temple', 6, 2)
+  }
+
+  // Nothing solid may stand on a road: riders would hit it as if it were an unseen wall.
+  for (let i = buildingSites.length - 1; i >= 0; i--) {
+    const b = buildingSites[i], span = SPAN[b.kind]
+    if (span && blocksRoad(b, 0, 0, span[0], span[1])) buildingSites.splice(i, 1)
   }
 
   // Level plots under every building.
