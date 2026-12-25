@@ -2,7 +2,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { useRapier } from '@react-three/rapier'
 import { useRef, type RefObject } from 'react'
 import { Vector3, type Group, type PerspectiveCamera } from 'three'
-import { orbit } from '../state/live'
+import { fallen, indoors, orbit } from '../state/live'
 import { useSettings, useUi } from '../state/store'
 import type { Avatar } from './avatar'
 import { RUN, type WalkSim } from '../physics/walkSim'
@@ -14,9 +14,12 @@ interface Props { avatar: Avatar; view: RefObject<View>; root: RefObject<Group |
 /** Classic chase, far sight, the rider's own eyes and a free 360° view; third person on foot. */
 export function useCameraRig({ avatar, view, root, tilt, foot }: Props) {
   const camera = useThree((s) => s.camera) as PerspectiveCamera
-  const mode = useSettings((s) => s.camera)
+  const chosen = useSettings((s) => s.camera)
+  // After a fall, watch from behind whatever view was picked.
+  const crashed = useUi((s) => s.crashed)
+  const mode = crashed ? 'classic' : chosen
   const { world, rapier } = useRapier()
-  const v = useRef({ pos: new Vector3(), want: new Vector3(), look: new Vector3(), offset: new Vector3(), heading: 0, roll: 0, chasing: false, level: 0 })
+  const v = useRef({ pos: new Vector3(), want: new Vector3(), look: new Vector3(), offset: new Vector3(), shift: new Vector3(), heading: 0, roll: 0, chasing: false, level: 0 })
 
   useFrame((_, rawDt) => {
     const dt = Math.min(rawDt, 0.1)
@@ -29,6 +32,10 @@ export function useCameraRig({ avatar, view, root, tilt, foot }: Props) {
     v.current.roll += (s.lean * 0.38 - v.current.roll) * (1 - Math.exp(-9 * dt))
     root.current.getWorldPosition(pos)
     camera.up.set(0, 1, 0)
+    // While someone is down, frame both them and the bike, from a little higher.
+    if (crashed) want.set((fallen.x - pos.x) / 2, 0.5, (fallen.z - pos.z) / 2)
+    else want.set(0, 0, 0)
+    pos.add(v.current.shift.lerp(want, 1 - Math.exp(-5 * dt)))
     const state = useUi.getState().mode
     let near = 0.4
     let fov = 62 + Math.min(18, Math.abs(s.speed) * 0.3) + (s.boosting ? 8 : 0)
@@ -41,15 +48,23 @@ export function useCameraRig({ avatar, view, root, tilt, foot }: Props) {
       const me = foot.current!
       const eating = state === 'eating'
       const a = me.heading + (eating ? 2.4 : 0) + orbit.yaw * (mode === 'orbit' ? 1 : 0)
-      const back = eating ? 2.6 : 3.4
+      const inside = indoors.kind === 'home', lobby = indoors.kind === 'hotel'
+      const back = inside ? 1 : eating ? 2.6 : 3.4
       // Follows a jump only partly, so that the person is seen to leave the ground.
       const gap = me.position.y - v.current.level
       v.current.level = Math.abs(gap) > 4 ? me.position.y : v.current.level + gap * (1 - Math.exp(-(me.grounded ? 8 : 2.5) * dt))
       const { level } = v.current
-      want.set(me.position.x - Math.sin(a) * back, level + (eating ? 1.7 : 2.1), me.position.z + Math.cos(a) * back)
-      camera.position.lerp(want, 1 - Math.exp(-5 * dt))
-      look.set(me.position.x, level + (eating ? 0.95 : 1.25), me.position.z)
-      fov = 55 + (eating ? 0 : 6 * Math.min(1, Math.max(0, me.speed / RUN)))
+      want.set(me.position.x - Math.sin(a) * back, level + (inside ? 4.8 : eating ? 1.7 : 2.1), me.position.z + Math.cos(a) * back)
+      if (lobby) {
+        // From the back of the lobby, facing the doors, drifting a little with the rider.
+        const c = Math.cos(indoors.facing), sn = Math.sin(indoors.facing)
+        const lx = (c * (me.position.x - indoors.x) + sn * (me.position.z - indoors.z)) * 0.5 - 3.2, lz = 7.15
+        want.set(indoors.x + c * lx - sn * lz, indoors.y + 2.85, indoors.z + sn * lx + c * lz)
+        if (camera.position.distanceTo(want) > 6) camera.position.copy(want)
+        else camera.position.lerp(want, 1 - Math.exp(-4 * dt))
+      } else camera.position.lerp(want, 1 - Math.exp(-5 * dt))
+      look.set(me.position.x, level + (inside ? 0.7 : eating ? 0.95 : 1.25), me.position.z)
+      fov = inside || lobby ? 68 : 55 + (eating ? 0 : 6 * Math.min(1, Math.max(0, me.speed / RUN)))
     } else if (mode === 'pov') {
       camera.position.copy(tilt.current.localToWorld(want.copy(avatar.model.eye)))
       // Look down the road, tipped far enough that the instruments stay in view on crouched bikes.

@@ -10,9 +10,10 @@ const ROWS: [string, string, string][] = [
   ['On foot: walk and turn', 'W S · A D', 'RT / LT · left stick'],
   ['On foot: run', 'Shift', 'B'],
   ['On foot: jump', 'Space', 'A'],
-  ['Order food / fill petrol / arrival choices', 'E', 'D-pad up'],
+  ['Talk to people · order · petrol · arrival choices', 'E', 'D-pad up'],
   ['Back to the road', 'R', 'Y'],
-  ['Map · horn · chat', 'M · H · Enter', 'Back · L3'],
+  ['Map · horn · quick message', 'M · H · Enter', 'Back · L3'],
+  ['Group chat and journey plan', 'P', 'D-pad down'],
   ['Menu', 'Esc', 'Start'],
 ]
 

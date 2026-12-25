@@ -1,3 +1,5 @@
+import { newJourney } from '../shared/journey'
+import { notify, useJourney } from '../state/journey'
 import { useState } from 'react'
 import { bikeById } from '../config/bikes'
 import { characterById } from '../config/characters'
@@ -14,7 +16,7 @@ const invite = new URLSearchParams(location.search).get('room') ?? ''
 export function Home() {
   const name = useSettings((s) => s.name)
   const { error, busy } = useNet()
-  const [code, setCode] = useState(invite.toUpperCase())
+  const [code, setCode] = useState(invite.replace(/\D/g, ''))
   const [limit, setLimit] = useState(DEFAULT_LIMIT)
   const [help, setHelp] = useState(false)
   const ready = name.trim().length > 0 && !busy
@@ -24,7 +26,7 @@ export function Home() {
         <span className="kicker">नेपाल · Motorcycle travel adventure</span>
         <h1>Chunari Chunari<em>Group Ride</em></h1>
         <p>Pick a rider, pick a bike and take the long road with your friends. Stop for chiya, share a Thakali set, fill up and ride on.</p>
-        <div className="chips"><span>77 districts</span><span>18 bikes</span><span>6 riders</span><span>Up to 10 friends</span></div>
+        <div className="chips"><span>10 places</span><span>18 bikes</span><span>6 riders</span><span>Up to 10 friends</span></div>
       </div>
       <div className="card start">
         <label>Your name
@@ -45,7 +47,7 @@ export function Home() {
         <div className="group">
           <h3>{invite ? "You're invited" : 'Join friends'}</h3>
           <div className="row">
-            <input className="code grow" value={code} maxLength={CODE_LENGTH} placeholder="ROOM CODE" onChange={(e) => setCode(e.target.value.toUpperCase())}
+            <input className="code grow" value={code} maxLength={CODE_LENGTH} inputMode="numeric" placeholder="6-DIGIT CODE" onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
               onKeyDown={(e) => e.key === 'Enter' && ready && code.length === CODE_LENGTH && joinRoom(code)} />
             <button className={invite ? 'primary' : ''} disabled={!ready || code.length !== CODE_LENGTH} onClick={() => joinRoom(code)}>Join</button>
           </div>
@@ -69,15 +71,31 @@ function Slots() {
   const [copied, setCopied] = useState('')
   if (!lobby) return null
   const host = lobby.hostId === myId
-  const copy = (what: string, text: string) => navigator.clipboard?.writeText(text).then(() => setCopied(what))
+  // "localhost" means nothing to anyone else, so invite them by this computer's address.
+  const local = ['localhost', '127.0.0.1'].includes(location.hostname)
+  const address = local && lobby.lan ? `${location.protocol}//${lobby.lan}${location.port ? `:${location.port}` : ''}` : location.origin
+  const link = `${address}/?room=${lobby.code}`
+  // Browsers only offer the clipboard on secure pages, so keep an older way for Wi-Fi addresses.
+  const copy = (what: string, text: string) => {
+    const done = () => setCopied(what)
+    if (navigator.clipboard) return void navigator.clipboard.writeText(text).then(done)
+    const box = Object.assign(document.createElement('textarea'), { value: text })
+    document.body.append(box)
+    box.select()
+    document.execCommand('copy')
+    box.remove()
+    done()
+  }
   return (
     <aside className="slots">
       <h3>Room code</h3>
       <div className="roomcode">{lobby.code}</div>
       <div className="row">
         <button onClick={() => copy('code', lobby.code)}>{copied === 'code' ? 'Copied ✓' : 'Copy code'}</button>
-        <button onClick={() => copy('link', `${location.origin}/?room=${lobby.code}`)}>{copied === 'link' ? 'Copied ✓' : 'Copy invite link'}</button>
+        <button onClick={() => copy('link', link)}>{copied === 'link' ? 'Copied ✓' : 'Copy invite link'}</button>
       </div>
+      <p className="invite">Friends open <b>{address.replace(/^https?:\/\//, '')}</b> and enter the code.
+        {local && import.meta.env.DEV && ' For other devices, start the game with “npm run play”.'}</p>
       <div className="row between">
         <h3>Riders {lobby.players.length}/{lobby.limit}</h3>
         {host && (
@@ -133,7 +151,7 @@ export function Setup() {
         <span className="spacer" />
         {!solo && !lobby?.started && <button onClick={() => send('profile', { ready: !me?.ready })}>{me?.ready ? 'Not ready' : "I'm ready"}</button>}
         {!last && <button className={solo ? 'primary' : ''} onClick={() => setStep(step + 1)}>Next: {STEPS[step + 1]}</button>}
-        {solo && last && <button className="primary" onClick={startRiding}>Start the ride</button>}
+        {solo && last && <button className="primary" onClick={() => { useJourney.setState(newJourney(), true); startRiding(); notify('Where shall we ride? Open the group chat to set the plan.') }}>Start the ride</button>}
         {!solo && lobby?.started && <button className="primary" onClick={startRiding}>Join the ride</button>}
         {!solo && !lobby?.started && host && <button className="primary" onClick={() => send('start')}>Start the ride</button>}
         {!solo && !lobby?.started && !host && <span className="waiting">Waiting for the host to start…</span>}

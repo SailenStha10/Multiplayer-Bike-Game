@@ -7,17 +7,19 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { CHARACTERS } from '../config/characters'
 import { QUALITY } from '../config/quality'
 import { Builder, std } from '../game/builder'
-import { PASSERS } from '../game/people'
 import { buildRider, walkingPose } from '../game/rider'
 import { noise, type Building, type Nepal } from '../shared/nepal'
 import type { Stop } from '../shared/region'
 import { distant, focus } from '../state/live'
 import { useSettings, useUi } from '../state/store'
-import { BAKED, bake, buildBuilding, footprint, lamp, type Baked } from './architecture'
+import { BAKED, bake, buildBuilding, footprint, type Baked } from './architecture'
 import { loadParts } from './geometry'
+import { formOf } from './homes'
+import { imported } from './imported'
 import { MAP, type Scatter } from './map'
 import { materials, planarUv } from './materials'
-import { PLANTS } from './plants'
+import { DRIVABLE, quad, roadsideFor, SURFACES, type Block } from './roadside'
+import { FAR_PLANTS, PLANTS } from './plants'
 import { buildStop, SOLIDS } from './structures'
 import { water, waterTime } from './water'
 import { instances } from './World'
@@ -34,10 +36,13 @@ interface Chunk {
   /** 0 = fine, 1 = coarse, -1 = not built yet */
   level: number
   gone?: boolean
-  scatter?: Record<'rock' | 'shrub' | 'tree' | 'poplar' | 'pine', Scatter[]>
+  /** Whether its plants are the full-detail ones */
+  near?: boolean
+  scatter?: Record<'rock' | 'shrub' | 'tree' | 'poplar' | 'pine' | 'rhododendron' | 'bamboo' | 'grass', Scatter[]>
   plants?: Group
   keepers?: Group
   solids?: BufferGeometry[]
+  blocks?: Block[]
   colliders?: unknown[]
   /** Every collider is in place */
   solid?: boolean
@@ -71,17 +76,6 @@ function geometry(position: number[], uv?: number[]) {
   return g
 }
 
-/** A point `off` metres right of point i of a line. */
-function edge(points: ArrayLike<number>[], i: number, off: number, lift: number) {
-  const a = points[Math.max(0, i - 1)], b = points[Math.min(points.length - 1, i + 1)]
-  const dx = b[0] - a[0], dz = b[2] - a[2], l = Math.hypot(dx, dz) || 1
-  return [points[i][0] - (dz / l) * off, points[i][1] + lift, points[i][2] + (dx / l) * off]
-}
-function quad(out: number[], points: ArrayLike<number>[], i: number, left: number, right: number, liftL: number, liftR: number) {
-  const a = edge(points, i, left, liftL), b = edge(points, i, right, liftR), c = edge(points, i + 1, left, liftL), d = edge(points, i + 1, right, liftR)
-  out.push(...a, ...b, ...c, ...b, ...d, ...c)
-}
-
 const TINT: [number, number, number][] = [[0.72, 1.04, 0.52], [0.66, 0.98, 0.5], [0.66, 0.88, 0.54], [0.92, 0.94, 0.8], [1.2, 1.0, 0.8]]
 
 /** Nothing in a chunk moves, so work out its place once rather than every frame. */
@@ -106,15 +100,16 @@ function specks(normalMaps: boolean) {
     mesh.castShadow = shadow
     group.add(mesh)
   }
-  for (const material of [m.hills, m.asphalt, m.gravel, m.shoulder, m.paint, water(), BAKED.pane, BAKED.glow]) add(new Mesh(g, material), false)
+  for (const material of [m.hills, ...SURFACES.map((name) => m[name]), water(), BAKED.pane, BAKED.glow]) add(new Mesh(g, material), false)
   add(new Mesh(g, BAKED.solid), true)
+  add(new Mesh(g, m.rock), true)
   // Shop signs, then the lettering on bikes: each has its own picture but they share these shaders.
   for (const look of [{ side: DoubleSide }, { transparent: true, depthWrite: false }]) {
     const sign = new Mesh(g, new MeshStandardMaterial({ map: m.asphalt.map, ...look }))
     add(sign, true)
     sign.receiveShadow = false
   }
-  for (const material of [m.leaf, m.needle, m.apple, m.poplar, m.bark, m.shrub]) add(new InstancedMesh(g, material, 1), material !== m.shrub)
+  for (const material of [m.leaf, m.needle, m.apple, m.poplar, m.gurans, m.bamboo, m.bark, m.shrub, m.grass]) add(new InstancedMesh(g, material, 1), material !== m.shrub && material !== m.grass)
   return group
 }
 
@@ -168,13 +163,15 @@ function* ground(world: Nepal, cx: number, cz: number, cell: number): Generator<
   return g
 }
 
-function* scatterFor(world: Nepal, c: Contents, cx: number, cz: number): Generator<void, NonNullable<Chunk['scatter']>> {
-  const out: NonNullable<Chunk['scatter']> = { rock: [], shrub: [], tree: [], poplar: [], pine: [] }
+function* scatterFor(world: Nepal, c: Contents, cx: number, cz: number, step: number): Generator<void, NonNullable<Chunk['scatter']>> {
+  const out: NonNullable<Chunk['scatter']> = { rock: [], shrub: [], tree: [], poplar: [], pine: [], rhododendron: [], bamboo: [], grass: [] }
   for (let j = 0; j < SIZE; j += 8) for (let i = 0; i < SIZE; i += 8) {
     if (!i) yield
     const x = cx * SIZE + i + rand(cx * SIZE + i, cz * SIZE + j) * 7, z = cz * SIZE + j + rand(cz * SIZE + j, cx * SIZE + i) * 7
     const near = world.net.nearest(x, z, 1)
     if (near && near.dist < near.half + 4) continue
+    const bored = near && world.net.chains[near.chain].tunnel
+    if (bored && near.i >= bored[0] - 3 && near.i < bored[1] + 3 && near.dist < near.half + 16) continue
     if (world.paved(x, z) && rand(z, x) > 0.06) continue
     if (c.buildings.some((b) => Math.hypot(b.x - x, b.z - z) < 7) || c.stops.some((s) => Math.hypot(s.x - x, s.z - z) < 11)) continue
     const y = world.height(x, z)
@@ -184,8 +181,23 @@ function* scatterFor(world: Nepal, c: Contents, cx: number, cz: number): Generat
     const trees = [0.2, 0.55, 0.55, 0.35, 0.015][zone] * (patch > 0.45 ? 1 : 0.14)
     if (r < trees) {
       const kind = zone === 3 ? (r < trees * 0.8 ? 'pine' : 'poplar') : zone === 2 ? (r < trees / 2 ? 'pine' : 'tree') : zone === 4 ? 'poplar' : 'tree'
-      out[kind].push(item)
+      if (zone === 2 && rand(x + 5, z) < 0.35) out.rhododendron.push(item)
+      else if (zone <= 1 && rand(x, z + 5) < 0.18) out.bamboo.push(item)
+      else out[kind].push(item)
     } else if (r > 0.87) out[zone >= 3 && r > 0.93 ? 'rock' : 'shrub'].push(item)
+  }
+  // Long grass along the verges and across the meadows.
+  for (let j = 0; j < SIZE; j += step) for (let i = 0; i < SIZE; i += step) {
+    if (!i) yield
+    const x = cx * SIZE + i + rand(j + cz, i + cx * 7) * step, z = cz * SIZE + j + rand(i + cx, j + cz * 5) * step
+    if (world.paved(x, z) || noise(x / 23 + 3, z / 23) < 0.48) continue
+    const near = world.net.nearest(x, z, 1)
+    if (near && near.dist < near.half + 1.9) continue
+    const zone = world.zone(x, z)
+    if (zone === 4) continue
+    const y = world.height(x, z)
+    if (near && y < near.y - 3) continue
+    out.grass.push([x, y, z, 0.7 + rand(z, x) * 0.8, rand(x, z) * 6.28])
   }
   return out
 }
@@ -200,39 +212,13 @@ const siteMatrix = (x: number, y: number, z: number, facing: number) => {
 
 const models = new Map<string, Baked>()
 function modelFor(b: Building): Baked {
-  const k = `${b.style}|${b.kind}|${b.variant}`
+  const form = formOf(b)
+  const k = `${b.style}|${b.kind}|${b.variant}|${form}`
   let got = models.get(k)
-  if (!got) models.set(k, (got = bake(buildBuilding(b.style, b.kind, b.variant)).baked))
+  if (!got) models.set(k, (got = bake(buildBuilding(b.style, b.kind, b.variant, form)).baked))
   return got
 }
 const stopModels = new Map<string, ReturnType<typeof bake>>()
-let lampModel: Baked | null = null
-
-/** Bridge railings and piers where the land drops away under a road. */
-function bridge(world: Nepal, c: Contents) {
-  const b = new Builder()
-  const concrete = std('#a8a39a', 0, 0.9), rail = std('#c9c4b8', 0, 0.7), red = std('#b5392b', 0.3, 0.5)
-  let any = false
-  for (const [n, i] of c.segments) {
-    const chain = world.net.chains[n]
-    const p = chain.points[i], q = chain.points[i + 1]
-    const drop = p[1] - world.height(p[0], p[2])
-    if (drop < 2.2) continue
-    any = true
-    const heading = Math.atan2(q[0] - p[0], -(q[2] - p[2])), length = Math.hypot(q[0] - p[0], q[2] - p[2])
-    const rx = Math.cos(heading), rz = Math.sin(heading)
-    const mx = (p[0] + q[0]) / 2, mz = (p[2] + q[2]) / 2, my = (p[1] + q[1]) / 2
-    b.box([mx, my - 0.35, mz], [chain.half * 2 + 1, 0.5, length + 0.3], concrete, [0, -heading, 0])
-    for (const side of [-1, 1]) {
-      const off = side * (chain.half + 0.35)
-      b.box([mx + rx * off, my + 0.85, mz + rz * off], [0.14, 0.14, length + 0.2], red, [0, -heading, 0])
-      b.box([p[0] + rx * off, p[1] + 0.4, p[2] + rz * off], [0.18, 1.0, 0.18], rail)
-    }
-    if (i % 5 === 0) b.box([p[0], p[1] - drop / 2 - 0.5, p[2]], [1.4, drop, 1.4], concrete, [0, -heading, 0])
-  }
-  return any ? bake(b.build()).baked : null
-}
-
 export function OpenWorld() {
   const qualityName = useSettings((s) => s.quality)
   const quality = QUALITY[qualityName]
@@ -333,37 +319,21 @@ export function OpenWorld() {
     }
 
     const land = yield* ground(open, chunk.cx, chunk.cz, level ? 16 : 4)
-    add(land, mats.hills)
+    add(land, mats.hills).userData.ground = true
     solids.push(land)
 
-    // Roads
-    const lists = { asphalt: [] as number[], gravel: [] as number[], shoulder: [] as number[], paint: [] as number[] }
-    let step = 0
-    for (const [n, i] of c.segments) {
-      if (++step % 6 === 0) yield
-      const chain = open.net.chains[n], p = chain.points
-      // Slightly different heights stop crossing roads flickering.
-      const lift = { highway: 0.04, street: 0.028, lane: 0.018 }[chain.kind] + (n % 7) * 0.0009
-      const h = chain.half
-      quad(p[i][3] ? lists.gravel : lists.asphalt, p, i, -h, h, lift, lift)
-      // No verge where it would lie across another road, as at junctions.
-      for (const s of [-1, 1]) {
-        const e = edge(p, i, s * (h + 1), 0), f = edge(p, i + 1, s * (h + 1), 0)
-        const other = open.net.nearest((e[0] + f[0]) / 2, (e[2] + f[2]) / 2, 1)
-        if (other && other.chain !== n && other.dist < other.half + 1) continue
-        if (s < 0) quad(lists.shoulder, p, i, -h - 1.6, -h, -0.45, 0)
-        else quad(lists.shoulder, p, i, h, h + 1.6, 0, -0.45)
-      }
-      if (chain.kind === 'highway' && !p[i][3] && i % 4 < 2 && i > 2 && i < p.length - 4) quad(lists.paint, p, i, -0.07, 0.07, lift + 0.012, lift + 0.012)
-    }
-    for (const name of ['asphalt', 'gravel', 'shoulder', 'paint'] as const) {
-      if (!lists[name].length) continue
-      const g = geometry(lists[name])
-      planarUv(g, name === 'asphalt' ? 3 : 4)
-      add(g, mats[name])
-      if (name !== 'paint') solids.push(g)
+    // Roads and all that lines them
+    const road = roadsideFor(open, c.segments, !level)
+    yield
+    for (const name of SURFACES) {
+      if (!road.lists[name].length) continue
+      const g = geometry(road.lists[name])
+      planarUv(g, name === 'asphalt' ? 3 : name === 'lining' || name === 'rock' ? 6 : 3.2, name === 'lining' || name === 'rock')
+      add(g, mats[name], name === 'rock' && !level).userData.ground = true
+      if (DRIVABLE.includes(name)) solids.push(g)
       yield
     }
+    chunk.blocks = road.blocks
 
     // Water
     const wet: number[] = [], uv: number[] = []
@@ -380,8 +350,13 @@ export function OpenWorld() {
       for (const k of ['solid', 'pane', 'glow'] as const) if (model[k]) parts[k].push(model[k]!.clone().applyMatrix4(matrix))
     }
     for (const b of c.buildings) {
-      place(modelFor(b), siteMatrix(b.x, b.y, b.z, b.facing))
-      yield
+      const form = formOf(b)
+      const own = form && imported.get(form)
+      if (!own) { place(modelFor(b), siteMatrix(b.x, b.y, b.z, b.facing)); yield; continue }
+      const house = own[b.variant % own.length].clone()
+      house.position.set(b.x, b.y, b.z)
+      house.rotation.y = -b.facing
+      made.add(house)
     }
     for (const stop of c.stops) {
       const k = `${stop.kind}|${stop.variant}|${stop.name}`
@@ -396,19 +371,7 @@ export function OpenWorld() {
       }
       yield
     }
-    if (!level) {
-      lampModel ??= bake(lamp()).baked
-      for (const [n, i] of c.segments) {
-        const chain = open.net.chains[n]
-        if (chain.kind !== 'street' || i !== 3) continue
-        const [x, y, z] = edge(chain.points, i, chain.half + 0.8, 0)
-        const p = chain.points
-        place(lampModel, siteMatrix(x, y, z, Math.atan2(p[i + 1][0] - p[i][0], -(p[i + 1][2] - p[i][2])) - Math.PI / 2))
-      }
-    }
-    yield
-    const span = bridge(open, c)
-    if (span) place(span)
+    place(bake(road.group).baked)
     yield
     for (const k of ['solid', 'pane', 'glow'] as const) {
       if (!parts[k].length) continue
@@ -419,7 +382,7 @@ export function OpenWorld() {
       add(merged, BAKED[k], !level && k === 'solid')
       yield
     }
-    const scatter = level ? undefined : yield* scatterFor(open, c, chunk.cx, chunk.cz)
+    const scatter = level ? undefined : yield* scatterFor(open, c, chunk.cx, chunk.cz, quality.grass)
     if (chunk.gone) return clear(made)
     freeze(made)
     drop(chunk)
@@ -445,6 +408,7 @@ export function OpenWorld() {
       const turn = new Quaternion().setFromAxisAngle(UP, -facing)
       list.push(world.createCollider(rapier.ColliderDesc.cuboid(hx, hy, hz).setTranslation(x, y, z).setRotation(turn)))
     }
+    for (const block of chunk.blocks ?? []) box(...block.at, ...block.half, -block.yaw)
     for (const b of c?.buildings ?? []) {
       const f = footprint(b)
       if (f) box(b.x, b.y + f[0], b.z, f[1], f[2], f[3], b.facing)
@@ -453,35 +417,49 @@ export function OpenWorld() {
     for (const stop of c?.stops ?? []) {
       const at = (local: [number, number, number]) => v.set(...local).applyAxisAngle(UP, -stop.facing).add(new Vector3(stop.x, stop.y, stop.z))
       for (const [centre, half] of SOLIDS[stop.kind]) { const p = at(centre); box(p.x, p.y, p.z, half[0], half[1], half[2], stop.facing) }
+      const home = stop.kind === 'home'
       const p = at([0, -0.52, -0.6])
-      box(p.x, p.y, p.z, stop.kind === 'stall' ? 2.5 : 6, 0.5, stop.kind === 'stall' ? 3 : 4.8, stop.facing)
+      box(p.x, p.y, p.z, stop.kind === 'stall' ? 2.5 : home ? 3.7 : 6, 0.5, stop.kind === 'stall' ? 3 : home ? 4.2 : 4.8, stop.facing)
     }
-    for (const kind of ['tree', 'poplar', 'pine'] as const) for (const [x, y, z, k] of chunk.scatter?.[kind] ?? []) {
+    for (const kind of ['tree', 'poplar', 'pine', 'rhododendron'] as const) for (const [x, y, z, k] of chunk.scatter?.[kind] ?? []) {
       list.push(world.createCollider(rapier.ColliderDesc.cylinder(k, 0.18 * k).setTranslation(x, y + k, z)))
     }
     chunk.solid = true
   }
 
-  function* plant(chunk: Chunk): Job {
+  /** Trees, rocks and grass, in full near the rider and lighter further off. */
+  function* plant(chunk: Chunk, near: boolean): Job {
     const s = state.current!
-    if (chunk.gone || chunk.plants || !chunk.scatter || !s.rock) return
+    if (chunk.gone || (chunk.plants && chunk.near === near) || !chunk.scatter || !s.rock) return
     const g = new Group()
     const { scatter } = chunk
     const mats = materials(quality.normalMaps)
     const count = (list: unknown[]) => Math.ceil(list.length * quality.density)
-    if (scatter.rock.length) g.add(instances(s.rock.geometry, s.rock.material, scatter.rock, count(scatter.rock), 0.15, true))
+    if (scatter.rock.length) g.add(instances(s.rock.geometry, s.rock.material, scatter.rock, count(scatter.rock), 0.15, near))
     const lush = (MAP as Nepal).zone((chunk.cx + 0.5) * SIZE, (chunk.cz + 0.5) * SIZE) < 3
-    for (const kind of ['tree', 'poplar', 'pine', 'shrub'] as const) {
-      if (!scatter[kind].length) continue
+    for (const kind of ['tree', 'poplar', 'pine', 'rhododendron', 'bamboo', 'shrub', 'grass'] as const) {
+      // Grass is only worth drawing close by.
+      if (!scatter[kind].length || (kind === 'grass' && !near)) continue
       yield
-      const model = PLANTS[kind]
-      const leaf = kind === 'shrub' ? mats.shrub : kind === 'pine' ? mats.needle : lush ? mats.leaf : kind === 'tree' ? mats.apple : mats.poplar
-      g.add(instances(model.leaves, leaf, scatter[kind], count(scatter[kind]), 0, kind !== 'shrub'))
-      if (model.wood) g.add(instances(model.wood, mats.bark, scatter[kind], count(scatter[kind]), 0.05, true))
+      const own = kind === 'tree' && imported.get('tree')
+      if (own) {
+        own[0].traverse((o) => { if (o instanceof Mesh) g.add(instances(o.geometry, o.material as Material, scatter.tree, count(scatter.tree), 0, near)) })
+        continue
+      }
+      const model = (near ? PLANTS : FAR_PLANTS)[kind]
+      const leaf = kind === 'shrub' ? mats.shrub : kind === 'pine' ? mats.needle : kind === 'rhododendron' ? mats.gurans : kind === 'bamboo' ? mats.bamboo : kind === 'grass' ? mats.grass : lush ? mats.leaf : kind === 'tree' ? mats.apple : mats.poplar
+      g.add(instances(model.leaves, leaf, scatter[kind], count(scatter[kind]), 0, near && kind !== 'shrub' && kind !== 'grass'))
+      if (model.wood) g.add(instances(model.wood, mats.bark, scatter[kind], count(scatter[kind]), 0.05, near))
     }
     if (chunk.gone) return clear(g)
     freeze(g)
+    if (chunk.plants) {
+      distant.delete(chunk.plants)
+      chunk.plants.removeFromParent()
+      clear(chunk.plants)
+    }
     chunk.plants = g
+    chunk.near = near
     chunk.group.add(g)
   }
 
@@ -493,7 +471,8 @@ export function OpenWorld() {
       if (stop.kind !== 'restaurant' && stop.kind !== 'stall') continue
       const n = Math.abs(Math.round(stop.x))
       const who = CHARACTERS[n % CHARACTERS.length]
-      const keeper = buildRider({ ...who, id: PASSERS[n % PASSERS.length], outfit: 'real', backpack: false, gloves: who.skin, boots: '#3a2b20', jacket: ['#7a3b69', '#2f6b5a', '#8c5a2b'][n % 3] })
+      // Men, to match the shopkeeper's recorded voice.
+      const keeper = buildRider({ ...who, id: ['dai', 'suman', 'tenzing', 'bikash'][n % 4], outfit: 'real', backpack: false, gloves: who.skin, boots: '#3a2b20', jacket: ['#7a3b69', '#2f6b5a', '#8c5a2b'][n % 3] })
       keeper.setHelmet(false)
       keeper.pose(walkingPose(0, 0))
       const holder = new Group()
@@ -530,7 +509,7 @@ export function OpenWorld() {
     work(s)
     if ((timer.current += dt) < 0.12) return
     timer.current = 0
-    const view = Math.min(quality.lod1 + 40, 640)
+    const view = Math.min(quality.lod1 + 40, 800)
     const reach = Math.ceil(view / SIZE) + 1
     const gx = Math.floor(focus.x / SIZE), gz = Math.floor(focus.z / SIZE)
     const distance = (cx: number, cz: number) => Math.max(0, Math.hypot((cx + 0.5) * SIZE - focus.x, (cz + 0.5) * SIZE - focus.z) - 90)
@@ -565,7 +544,9 @@ export function OpenWorld() {
       } else if (d > 200 && c.colliders) drop(c)
 
       const green = d < quality.scatter && !!c.scatter
-      if (green && !c.plants && s.rock) s.queue.push(() => plant(c))
+      // Full trees close by; light ones, with no shadows, further off.
+      const lavish = d < quality.near + (c.near ? 30 : 0)
+      if (green && s.rock && (!c.plants || c.near !== lavish)) s.queue.push(() => plant(c, lavish))
       if (c.plants) {
         c.plants.visible = green
         if (d > 90) distant.add(c.plants)
@@ -588,27 +569,62 @@ export function OpenWorld() {
   return <group ref={root} />
 }
 
-/** A ring of far peaks that travels with the rider. */
+/** Ranges of far peaks that travel with the rider: green ridges, then rock, then the snows. */
 function backdrop() {
-  const around = 160, position: number[] = [], color: number[] = [], index: number[] = []
-  const radius = [1, 900, 1500, 2000, 2600]
-  for (let r = 0; r < radius.length; r++) for (let i = 0; i <= around; i++) {
-    const a = ((i % around) / around) * Math.PI * 2
-    const jag = 0.55 + 0.25 * Math.sin(a * 7 + r * 2) + 0.14 * Math.sin(a * 19 + r) + 0.07 * Math.sin(a * 43)
-    const h = r < 2 ? -90 : [140, 330, -100][r - 2] * (r === 3 ? jag * 1.2 : jag)
-    position.push(Math.cos(a) * radius[r], h, Math.sin(a) * radius[r])
-    color.push(...(h > 230 ? [0.9, 0.93, 0.97] : r > 2 ? [0.3, 0.36, 0.42] : [0.16, 0.2, 0.12]))
+  const around = 360, position: number[] = [], color: number[] = [], index: number[] = []
+  const ridge = (a: number, seed: number) => {
+    // Noise sampled round a circle, so the range joins up with itself.
+    let h = 0, amplitude = 1, frequency = 3
+    for (let octave = 0; octave < 5; octave++) {
+      h += amplitude * (1 - Math.abs(noise(Math.cos(a) * frequency + seed, Math.sin(a) * frequency + seed * 2) * 2 - 1))
+      amplitude *= 0.5
+      frequency *= 2.1
+    }
+    return h / 1.94
   }
-  for (let r = 0; r < radius.length - 1; r++) for (let i = 0; i < around; i++) {
-    const a = r * (around + 1) + i, b = a + around + 1
-    index.push(a, a + 1, b, a + 1, b + 1, b)
+  const layers = [
+    { radius: 1100, height: 190, seed: 11, low: [0.13, 0.19, 0.1], high: [0.22, 0.27, 0.14], snow: 9e9 },
+    { radius: 1800, height: 330, seed: 37, low: [0.16, 0.21, 0.19], high: [0.3, 0.3, 0.29], snow: 260 },
+    { radius: 2700, height: 690, seed: 71, low: [0.2, 0.25, 0.32], high: [0.36, 0.37, 0.42], snow: 340 },
+  ]
+  const ROWS = 9
+  for (const layer of layers) {
+    const first = position.length / 3
+    for (let i = 0; i <= around; i++) {
+      const a = ((i % around) / around) * Math.PI * 2
+      const top = layer.height * ridge(a, layer.seed) ** 1.7
+      for (let k = 0; k <= ROWS; k++) {
+        const t = k / ROWS, rough = noise(i * 0.31 + layer.seed, k * 0.9) - 0.5
+        const r = layer.radius + (1 - t) * layer.radius * 0.16 + rough * 60
+        const y = -90 + (top + 90) * t + rough * 26 * t * (1 - t) * 4
+        position.push(Math.cos(a) * r, y, Math.sin(a) * r)
+        const snowy = y > layer.snow + noise(i * 0.17, k * 1.7) * 90 - 45
+        const shade = 0.82 + noise(i * 0.23 + k * 0.4, layer.seed) * 0.36
+        const c = snowy ? [0.92, 0.94, 0.99] : layer.low.map((v, n) => v + (layer.high[n] - v) * t)
+        color.push(c[0] * shade, c[1] * shade, c[2] * shade)
+      }
+    }
+    for (let i = 0; i < around; i++) for (let k = 0; k < ROWS; k++) {
+      const p = first + i * (ROWS + 1) + k, q = p + ROWS + 1
+      index.push(p, p + 1, q, q, p + 1, q + 1)
+    }
   }
   const g = new BufferGeometry()
   g.setAttribute('position', new BufferAttribute(new Float32Array(position), 3))
   g.setAttribute('color', new BufferAttribute(new Float32Array(color), 3))
   g.setIndex(index)
-  g.computeVertexNormals()
-  const mesh = new Mesh(g, new MeshStandardMaterial({ vertexColors: true, roughness: 1, side: 2 }))
+  const faceted = g.toNonIndexed()
+  faceted.computeVertexNormals()
+  const material = new MeshStandardMaterial({ vertexColors: true, roughness: 1, side: 2 })
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying float vAway;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvAway = length(position.xz);')
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vAway;')
+      .replace('#include <fog_fragment>', 'gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, clamp((vAway - 700.0) / 4200.0, 0.1, 0.5));')
+  }
+  const mesh = new Mesh(faceted, material)
   mesh.userData.owned = true
   return mesh
 }

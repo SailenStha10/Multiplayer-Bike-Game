@@ -1,3 +1,5 @@
+import { newJourney } from '../shared/journey'
+import { notify, setJourney, useJourney } from '../state/journey'
 import { Client, type Room } from '@colyseus/sdk'
 import { create } from 'zustand'
 import { appearanceKey } from '../config/characters'
@@ -5,7 +7,8 @@ import { setClock } from '../state/clock'
 import { ROOM, SERVER_PORT, type Lobby, type MissionState, type Pose } from '../shared/protocol'
 import { remotePoses } from '../state/live'
 import { startRiding, useMission, useSettings, useUi } from '../state/store'
-import { horn } from '../ui/sound'
+import { horn } from '../audio/sound'
+import { wake } from '../state/night'
 
 export const useNet = create(() => ({
   lobby: null as Lobby | null,
@@ -13,14 +16,18 @@ export const useNet = create(() => ({
   busy: false,
   error: '',
   online: true,
-  /** When this rider last woke in the hotel (performance.now) */
-  wokeAt: 0,
   chat: [] as { name: string; text: string; at: number }[],
 }))
 
 const TOKEN = 'chunari-rejoin'
 let room: Room | null = null
-const client = () => new Client(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.hostname}:${SERVER_PORT}`)
+// The dev and preview servers only serve pages; the ride server is beside them. Otherwise the
+// ride server is what served this page.
+const serverHost = () => (import.meta.env.DEV || location.port === '4173' ? `${location.hostname}:${SERVER_PORT}` : location.host)
+// A static host such as Vercel cannot run rooms, so point the build at the ride server with
+// VITE_SERVER_URL, for example wss://my-ride-server.onrender.com
+const serverUrl = () => import.meta.env.VITE_SERVER_URL || `${location.protocol === 'https:' ? 'wss' : 'ws'}://${serverHost()}`
+const client = () => new Client(serverUrl())
 export const canRejoin = () => !!sessionStorage.getItem(TOKEN)
 
 function attach(r: Room) {
@@ -34,6 +41,7 @@ function attach(r: Room) {
     useNet.setState({ lobby })
     useSettings.setState({ from: lobby.from, to: lobby.to, mission: lobby.mission })
     setClock(lobby.clock)
+    if (lobby.journey && useUi.getState().screen === 'ride') setJourney(lobby.journey)
     for (const id of remotePoses.keys()) {
       if (!lobby.players.some((p) => p.id === id && p.connected)) remotePoses.delete(id)
     }
@@ -44,9 +52,13 @@ function attach(r: Room) {
   })
   r.onMessage('mission', (m: MissionState) => useMission.setState(m))
   r.onMessage('chat', (c: { name: string; text: string }) => useNet.setState((s) => ({ chat: [...s.chat.slice(-5), { ...c, at: Date.now() }] })))
-  r.onMessage('morning', (ids: string[]) => ids.includes(r.sessionId) && useNet.setState({ wokeAt: performance.now() }))
-  r.onMessage('start', () => startRiding())
-  r.onMessage('horn', () => horn())
+  r.onMessage('start', () => {
+    useJourney.setState(useNet.getState().lobby?.journey ?? newJourney(), true)
+    startRiding()
+    if (useNet.getState().lobby?.journey?.stage === 'plan') notify('Where shall we ride? Open the group chat to set the plan.')
+  })
+  r.onMessage('morning', () => wake())
+  r.onMessage('horn', () => horn('bike', 0.6))
   r.onMessage('kicked', () => end('The host removed you from the ride.'))
   r.onDrop(() => useNet.setState({ online: false }))
   r.onReconnect(() => { saveToken(); useNet.setState({ online: true }) })
@@ -67,12 +79,12 @@ async function connect(join: () => Promise<Room>) {
     attach(await join())
   } catch (e) {
     const message = e instanceof Error ? e.message : ''
-    const error = /full/i.test(message) ? 'Room is full' : /not found|invalid|locked/i.test(message) ? 'Invalid code' : 'Could not reach the ride server.'
+    const error = /full/i.test(message) ? 'Room is full' : /not found|invalid|locked/i.test(message) ? 'Invalid code' : `Could not reach the ride server at ${serverUrl()}. Check that it is still running, then reload the page.`
     useNet.setState({ busy: false, error })
   }
 }
 
-const profile = () => ({ name: useSettings.getState().name, bike: useSettings.getState().bikeId, character: appearanceKey(useSettings.getState()) })
+const profile = () => ({ name: useSettings.getState().name, bike: useSettings.getState().bikeId, character: appearanceKey(useSettings.getState()), home: useSettings.getState().home })
 export const createRoom = (limit: number) => connect(async () => {
   const r = await client().create(ROOM, { ...profile(), limit })
   const { from, to, mission } = useSettings.getState()
@@ -99,5 +111,3 @@ export function leaveRoom() {
 
 export const send = (type: string, payload?: unknown) => room?.send(type, payload)
 export const connected = () => !!room
-/** In a group ride, at the place everyone is heading for. */
-export const hasArrived = () => { const { lobby, myId } = useNet.getState(); return !!lobby?.started && lobby.arrived.includes(myId) }

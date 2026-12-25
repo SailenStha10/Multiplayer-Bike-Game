@@ -246,11 +246,17 @@ export interface Pose {
   toes?: [number, number]
   /** Hands hang free, whatever is in front of them */
   loose?: boolean
+  /** Shoulders turned about the spine, radians */
+  twist?: number
+  /** Head tipped back with the body when lying down, radians */
+  recline?: number
 }
 
 export interface Rider {
   group: Group
   pose(p: Pose): void
+  /** Where the right hand really is, in world space; false if the figure cannot say. */
+  rightHand?(out: Vector3): boolean
   setHelmet(on: boolean): void
   /** Hide the head and torso so the rider's own view is not blocked */
   setFirstPerson(on: boolean): void
@@ -312,7 +318,7 @@ function torsoOf(c: Character, k: number) {
 export const UP_Y = new Vector3(0, 1, 0)
 
 export function buildRider(c: Character): Rider {
-  if (c.outfit === 'real' && hasPerson(c.id)) return buildPerson(c)
+  if (hasPerson(c.id)) return buildPerson(c)
   const group = new Group()
   const outfit = c.outfit ?? 'suit'
   const k = c.build * (c.female ? 0.96 : 1)
@@ -451,26 +457,54 @@ export function buildRider(c: Character): Rider {
 const v = (x: number, y: number, z: number) => new Vector3(x, y, z)
 
 interface Seat { hip: Vector3; crouch: number; grips: [Vector3, Vector3]; pegs: [Vector3, Vector3] }
+/** What the bike is doing, so the rider can move with it. */
+export interface Motion {
+  /** m/s */
+  speed: number
+  /** Bike roll, positive leaning right */
+  lean: number
+  /** 0..1 */
+  brake: number
+  /** 0..1, opening the throttle */
+  drive: number
+  /** 0..1, broken ground */
+  rough: number
+  /** Road slope, positive uphill */
+  pitch: number
+}
+
 /** `steer` -1..1 turns the head into the corner; `stopped` 0..1 puts the left foot down. */
-export function ridingPose(model: Seat, steer = 0, stopped = 0): Pose {
-  const { hip, crouch } = model
-  const lean = crouch * (1 - stopped * 0.35)
-  const chest = v(0, hip.y + Math.cos(lean) * 0.5, hip.z - Math.sin(lean) * 0.5)
+export function ridingPose(model: Seat, steer = 0, stopped = 0, motion: Partial<Motion> = {}): Pose {
+  const { speed = 0, lean: roll = 0, brake = 0, drive = 0, rough = 0, pitch = 0 } = motion
+  const moving = 1 - stopped
+  const now = performance.now() / 1000
+  const tuck = smooth((Math.abs(speed) - 12) / 26) // crouch behind the screen at speed
+  const stand = rough * moving * smooth((Math.abs(speed) - 2) / 6) // up on the pegs over bad ground
+  const into = Math.max(-1, Math.min(1, roll / 0.6)) * moving // shift the body into the corner
+  const jolt = stand * Math.sin(now * 17) * 0.012
+  const crouch = model.crouch * (1 - stopped * 0.35) + tuck * 0.2 + drive * 0.06 - brake * 0.12 + pitch * 0.7 * moving + stand * 0.14
+  const lean = Math.max(-0.05, Math.min(1.15, crouch))
+  const hip = model.hip.clone().add(v(into * 0.075, stand * 0.1 + jolt, -brake * 0.05 + tuck * 0.03))
+  const chest = v(into * 0.13, hip.y + Math.cos(lean) * 0.5 + Math.sin(now * 1.6) * 0.003, hip.z - Math.sin(lean) * 0.5)
   const foot = model.pegs[0].clone().lerp(v(-0.38, 0.05, model.pegs[0].z + 0.02), stopped)
   return {
     hip,
     chest,
-    head: v(0, chest.y + 0.21, chest.z - 0.04 - lean * 0.05),
+    head: v(chest.x * 0.9, chest.y + 0.21 - tuck * 0.02, chest.z - 0.04 - lean * 0.05),
     hands: [model.grips[0].clone().add(v(0, 0.022, 0.012)), model.grips[1].clone().add(v(0, 0.022, 0.012))],
     feet: [foot, model.pegs[1]],
-    elbows: v(0.8, -0.6, 0.2),
-    knees: v(0.25 + stopped * 0.2, 0.3, -1),
+    // Elbows bend out further when braced under braking or tucked in.
+    elbows: v(0.8 + brake * 0.3 - tuck * 0.3, -0.6, 0.2),
+    // The inside knee opens out through a corner; knees hug the tank otherwise.
+    knees: v(0.25 + stopped * 0.2 + Math.abs(into) * 0.35 - tuck * 0.1, 0.3, -1),
     turn: -steer * 0.45,
   }
 }
 
-const ease = (t: number) => { const x = Math.max(0, Math.min(1, t)); return x * x * (3 - 2 * x) }
 const mix = (from: number, to: number, t: number) => from + (to - from) * t
+const smooth = (t: number) => { const x = Math.max(0, Math.min(1, t)); return x * x * (3 - 2 * x) }
+/** How far the gait phase advances per metre at this speed (m/s), so planted feet never slide. */
+export const strideRate = (speed: number) => (Math.PI * 2) / strideLength(speed)
 
 export interface Moves {
   /** 0..1 off the ground */
@@ -488,8 +522,8 @@ export interface Moves {
 export function walkingPose(phase: number, speed: number, { air = 0, crouch = 0, lean = 0 }: Moves = {}): Pose {
   const now = performance.now() / 1000
   const pace = Math.abs(speed)
-  const amount = ease(pace / 0.7)
-  const run = ease((pace - 1.9) / 1.6)
+  const amount = smooth(pace / 0.7)
+  const run = smooth((pace - 1.9) / 1.6)
   const idle = 1 - amount
   // Walking always has a foot down; running has moments with neither.
   const planted = mix(0.6, 0.3, run)
@@ -504,11 +538,11 @@ export function walkingPose(phase: number, speed: number, { air = 0, crouch = 0,
       const t = u / planted
       z = mix(-front, back, t)
       // Lands on the heel, rolls over the sole and pushes off with the toes.
-      toe = -0.22 * (1 - ease(t / 0.22)) * (1 - run) + heel * ease((t - 0.55) / 0.45)
+      toe = -0.22 * (1 - smooth(t / 0.22)) * (1 - run) + heel * smooth((t - 0.55) / 0.45)
     } else {
       const t = (u - planted) / (1 - planted)
-      z = mix(back, -front, ease(t))
-      toe = mix(heel, -0.22 * (1 - run), ease(t * 1.15))
+      z = mix(back, -front, smooth(t))
+      toe = mix(heel, -0.22 * (1 - run), smooth(t * 1.15))
       up = Math.sin(Math.PI * t ** 0.8) * mix(0.07, 0.3, run)
     }
     toe *= amount * (1 - air)
@@ -545,6 +579,8 @@ export function walkingPose(phase: number, speed: number, { air = 0, crouch = 0,
     feet: [left.at, right.at],
     toes: [left.toe, right.toe],
     loose: true,
+    // Shoulders turn against the hips, with the arms.
+    twist: -swing * mix(0.09, 0.16, run) * (1 - air),
     elbows: v(0.4, -0.3 * run, 1),
     knees: v(0, 0, -1),
     // Standing still, look about now and then.

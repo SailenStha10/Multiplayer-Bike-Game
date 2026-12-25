@@ -7,14 +7,15 @@ export const PETROL_PER_LITRE = 170
  */
 export const METRES_PER_KM = 100
 export const START_FUEL = 0.6
+/** Harm done by one fall, 0..1, and what putting right a wreck would cost */
+export const FALL_DAMAGE = 0.25
+export const REPAIR_PRICE = 1600
 /** Energy lost per second of riding, out of 100 */
 export const TIRING = 0.11
 
-/** A room for the night; free to anyone who cannot pay */
-export const HOTEL_ROOM = 500
-
 export interface Dish { id: string; name: string; price: number; energy: number }
 export const MENU: Dish[] = [
+  { id: 'breakfast', name: 'Breakfast: puri, tarkari and egg', price: 140, energy: 45 },
   { id: 'thakali', name: 'Thakali khana set', price: 450, energy: 100 },
   { id: 'momo', name: 'Buff momo (10)', price: 180, energy: 55 },
   { id: 'chowmein', name: 'Veg chowmein', price: 160, energy: 50 },

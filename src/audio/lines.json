@@ -1,0 +1,326 @@
+{
+ "hello_bhai": {
+  "who": "साहुजी · Shopkeeper",
+  "female": false,
+  "np": "के छ भाइ?",
+  "roman": "K xa bhai?"
+ },
+ "hello_bahini": {
+  "who": "साहुजी · Shopkeeper",
+  "female": false,
+  "np": "के छ बहिनी?",
+  "roman": "K xa bahini?"
+ },
+ "petrol_bhai": {
+  "who": "साहुजी · Shopkeeper",
+  "female": false,
+  "np": "नमस्ते भाइ, कति लिटर हाल्ने?",
+  "roman": "Namaste bhai, kati litre halne?"
+ },
+ "petrol_bahini": {
+  "who": "साहुजी · Shopkeeper",
+  "female": false,
+  "np": "नमस्ते बहिनी, कति लिटर हाल्ने?",
+  "roman": "Namaste bahini, kati litre halne?"
+ },
+ "call_chiya": {
+  "who": "साहुजी · Shopkeeper",
+  "female": false,
+  "np": "तातो चिया छ, बस्नुस् न!",
+  "roman": "Tato chiya xa, basnus na!"
+ },
+ "call_momo": {
+  "who": "साहुजी · Shopkeeper",
+  "female": false,
+  "np": "आउनुस्, आउनुस्! दाइ, तातो मोमो छ!",
+  "roman": "Aaunus, aaunus! Dai, tato momo xa!"
+ },
+ "call_thakali": {
+  "who": "साहुजी · Shopkeeper",
+  "female": false,
+  "np": "खाना तयार छ, थकाली सेट पनि छ!",
+  "roman": "Khana tayar xa, Thakali set pani xa!"
+ },
+ "menu": {
+  "who": "साहुजी · Shopkeeper",
+  "female": false,
+  "np": "मोमो, चाउमिन, थकाली खाना, सबै छ!",
+  "roman": "Momo, chowmein, Thakali khana, sabai xa!"
+ },
+ "menu_stall": {
+  "who": "साहुजी · Shopkeeper",
+  "female": false,
+  "np": "तातो चिया, लस्सी, सेल रोटी छ!",
+  "roman": "Tato chiya, lassi, sel roti xa!"
+ },
+ "coming": {
+  "who": "साहुजी · Shopkeeper",
+  "female": false,
+  "np": "छ नि! बस्नुस्, अहिले ल्याइदिन्छु।",
+  "roman": "Xa ni! Basnus, ahile lyaidinchu."
+ },
+ "liked": {
+  "who": "साहुजी · Shopkeeper",
+  "female": false,
+  "np": "कस्तो लाग्यो?",
+  "roman": "Kasto lagyo?"
+ },
+ "filled": {
+  "who": "साहुजी · Shopkeeper",
+  "female": false,
+  "np": "भयो, राम्रोसँग जानुहोस् है!",
+  "roman": "Bhayo, ramrosanga januhos hai!"
+ },
+ "ask_m": {
+  "who": "तपाईं · You",
+  "female": false,
+  "np": "दाइ, के के पाइन्छ?",
+  "roman": "Dai, ke ke paaincha?"
+ },
+ "askpetrol_m": {
+  "who": "तपाईं · You",
+  "female": false,
+  "np": "दाइ, पेट्रोल हालिदिनुस् न।",
+  "roman": "Dai, petrol halidinus na."
+ },
+ "thanks_m": {
+  "who": "तपाईं · You",
+  "female": false,
+  "np": "एकदम मीठो थियो, धन्यवाद!",
+  "roman": "Ekdam mitho thiyo, dhanyabad!"
+ },
+ "order_thakali_m": {
+  "who": "तपाईं · You",
+  "female": false,
+  "np": "दाइ, थकाली खाना छ? एउटा दिनुस् न।",
+  "roman": "Dai, Thakali khana xa? Euta dinus na."
+ },
+ "order_momo_m": {
+  "who": "तपाईं · You",
+  "female": false,
+  "np": "दाइ, मोमो छ? एउटा दिनुस् न।",
+  "roman": "Dai, momo xa? Euta dinus na."
+ },
+ "order_chowmein_m": {
+  "who": "तपाईं · You",
+  "female": false,
+  "np": "दाइ, चाउमिन छ? एउटा दिनुस् न।",
+  "roman": "Dai, chowmein xa? Euta dinus na."
+ },
+ "order_selroti_m": {
+  "who": "तपाईं · You",
+  "female": false,
+  "np": "दाइ, सेल रोटी छ? एउटा दिनुस् न।",
+  "roman": "Dai, sel roti xa? Euta dinus na."
+ },
+ "order_lassi_m": {
+  "who": "तपाईं · You",
+  "female": false,
+  "np": "दाइ, लस्सी छ? एउटा दिनुस् न।",
+  "roman": "Dai, lassi xa? Euta dinus na."
+ },
+ "order_chiya_m": {
+  "who": "तपाईं · You",
+  "female": false,
+  "np": "दाइ, चिया छ? एउटा दिनुस् न।",
+  "roman": "Dai, chiya xa? Euta dinus na."
+ },
+ "ask_f": {
+  "who": "तपाईं · You",
+  "female": true,
+  "np": "दाइ, के के पाइन्छ?",
+  "roman": "Dai, ke ke paaincha?"
+ },
+ "askpetrol_f": {
+  "who": "तपाईं · You",
+  "female": true,
+  "np": "दाइ, पेट्रोल हालिदिनुस् न।",
+  "roman": "Dai, petrol halidinus na."
+ },
+ "thanks_f": {
+  "who": "तपाईं · You",
+  "female": true,
+  "np": "एकदम मीठो थियो, धन्यवाद!",
+  "roman": "Ekdam mitho thiyo, dhanyabad!"
+ },
+ "order_thakali_f": {
+  "who": "तपाईं · You",
+  "female": true,
+  "np": "दाइ, थकाली खाना छ? एउटा दिनुस् न।",
+  "roman": "Dai, Thakali khana xa? Euta dinus na."
+ },
+ "order_momo_f": {
+  "who": "तपाईं · You",
+  "female": true,
+  "np": "दाइ, मोमो छ? एउटा दिनुस् न।",
+  "roman": "Dai, momo xa? Euta dinus na."
+ },
+ "order_chowmein_f": {
+  "who": "तपाईं · You",
+  "female": true,
+  "np": "दाइ, चाउमिन छ? एउटा दिनुस् न।",
+  "roman": "Dai, chowmein xa? Euta dinus na."
+ },
+ "order_selroti_f": {
+  "who": "तपाईं · You",
+  "female": true,
+  "np": "दाइ, सेल रोटी छ? एउटा दिनुस् न।",
+  "roman": "Dai, sel roti xa? Euta dinus na."
+ },
+ "order_lassi_f": {
+  "who": "तपाईं · You",
+  "female": true,
+  "np": "दाइ, लस्सी छ? एउटा दिनुस् न।",
+  "roman": "Dai, lassi xa? Euta dinus na."
+ },
+ "order_chiya_f": {
+  "who": "तपाईं · You",
+  "female": true,
+  "np": "दाइ, चिया छ? एउटा दिनुस् न।",
+  "roman": "Dai, chiya xa? Euta dinus na."
+ },
+ "talk0_you_m": {
+  "who": "तपाईं · You",
+  "female": false,
+  "np": "नमस्ते! सन्चै हुनुहुन्छ?",
+  "roman": "Namaste! Sanchai hunuhuncha?"
+ },
+ "talk0_them_m": {
+  "who": "बटुवा · Passer-by",
+  "female": false,
+  "np": "सन्चै छु, तपाईं नि?",
+  "roman": "Sanchai xu, tapai ni?"
+ },
+ "talk1_you_m": {
+  "who": "तपाईं · You",
+  "female": false,
+  "np": "आज मौसम कस्तो लाग्यो?",
+  "roman": "Aaja mausam kasto lagyo?"
+ },
+ "talk1_them_m": {
+  "who": "बटुवा · Passer-by",
+  "female": false,
+  "np": "एकदम रमाइलो छ, घुम्न ठीक दिन।",
+  "roman": "Ekdam ramailo xa, ghumna thik din."
+ },
+ "talk2_you_m": {
+  "who": "तपाईं · You",
+  "female": false,
+  "np": "अगाडिको बाटो कस्तो छ?",
+  "roman": "Agadiko bato kasto xa?"
+ },
+ "talk2_them_m": {
+  "who": "बटुवा · Passer-by",
+  "female": false,
+  "np": "घुम्ती धेरै छन्, बिस्तारै जानू।",
+  "roman": "Ghumti dherai xan, bistarai janu."
+ },
+ "talk3_you_m": {
+  "who": "तपाईं · You",
+  "female": false,
+  "np": "यहाँ मीठो खाना कहाँ पाइन्छ?",
+  "roman": "Yaha mitho khana kaha paaincha?"
+ },
+ "talk3_them_m": {
+  "who": "बटुवा · Passer-by",
+  "female": false,
+  "np": "ऊ त्यो खाजा घरमा जानुस्।",
+  "roman": "U tyo khaja gharma janus."
+ },
+ "talk4_you_m": {
+  "who": "तपाईं · You",
+  "female": false,
+  "np": "तपाईं यहीँकै हो?",
+  "roman": "Tapai yahikai ho?"
+ },
+ "talk4_them_m": {
+  "who": "बटुवा · Passer-by",
+  "female": false,
+  "np": "हो, सानैदेखि यहीँ बस्छु।",
+  "roman": "Ho, sanaidekhi yahi baschu."
+ },
+ "talk5_you_m": {
+  "who": "तपाईं · You",
+  "female": false,
+  "np": "हामी घुम्न आएका हौँ।",
+  "roman": "Hami ghumna aayeka haun."
+ },
+ "talk5_them_m": {
+  "who": "बटुवा · Passer-by",
+  "female": false,
+  "np": "राम्रो गर्नुभयो, नेपाल घुम्नै पर्छ!",
+  "roman": "Ramro garnubhayo, Nepal ghumnai parcha!"
+ },
+ "talk0_you_f": {
+  "who": "तपाईं · You",
+  "female": true,
+  "np": "नमस्ते! सन्चै हुनुहुन्छ?",
+  "roman": "Namaste! Sanchai hunuhuncha?"
+ },
+ "talk0_them_f": {
+  "who": "बटुवा · Passer-by",
+  "female": true,
+  "np": "सन्चै छु, तपाईं नि?",
+  "roman": "Sanchai xu, tapai ni?"
+ },
+ "talk1_you_f": {
+  "who": "तपाईं · You",
+  "female": true,
+  "np": "आज मौसम कस्तो लाग्यो?",
+  "roman": "Aaja mausam kasto lagyo?"
+ },
+ "talk1_them_f": {
+  "who": "बटुवा · Passer-by",
+  "female": true,
+  "np": "एकदम रमाइलो छ, घुम्न ठीक दिन।",
+  "roman": "Ekdam ramailo xa, ghumna thik din."
+ },
+ "talk2_you_f": {
+  "who": "तपाईं · You",
+  "female": true,
+  "np": "अगाडिको बाटो कस्तो छ?",
+  "roman": "Agadiko bato kasto xa?"
+ },
+ "talk2_them_f": {
+  "who": "बटुवा · Passer-by",
+  "female": true,
+  "np": "घुम्ती धेरै छन्, बिस्तारै जानू।",
+  "roman": "Ghumti dherai xan, bistarai janu."
+ },
+ "talk3_you_f": {
+  "who": "तपाईं · You",
+  "female": true,
+  "np": "यहाँ मीठो खाना कहाँ पाइन्छ?",
+  "roman": "Yaha mitho khana kaha paaincha?"
+ },
+ "talk3_them_f": {
+  "who": "बटुवा · Passer-by",
+  "female": true,
+  "np": "ऊ त्यो खाजा घरमा जानुस्।",
+  "roman": "U tyo khaja gharma janus."
+ },
+ "talk4_you_f": {
+  "who": "तपाईं · You",
+  "female": true,
+  "np": "तपाईं यहीँकै हो?",
+  "roman": "Tapai yahikai ho?"
+ },
+ "talk4_them_f": {
+  "who": "बटुवा · Passer-by",
+  "female": true,
+  "np": "हो, सानैदेखि यहीँ बस्छु।",
+  "roman": "Ho, sanaidekhi yahi baschu."
+ },
+ "talk5_you_f": {
+  "who": "तपाईं · You",
+  "female": true,
+  "np": "हामी घुम्न आएका हौँ।",
+  "roman": "Hami ghumna aayeka haun."
+ },
+ "talk5_them_f": {
+  "who": "बटुवा · Passer-by",
+  "female": true,
+  "np": "राम्रो गर्नुभयो, नेपाल घुम्नै पर्छ!",
+  "roman": "Ramro garnubhayo, Nepal ghumnai parcha!"
+ }
+}

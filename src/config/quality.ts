@@ -1,9 +1,13 @@
 export type QualityName = 'low' | 'medium' | 'high'
 
 export interface Quality {
+  /** Drawing resolution, in pixels per screen pixel: at least `sharp`, at most `dpr` */
+  sharp: number
   dpr: number
   /** Shadow map size; 0 turns shadows off */
   shadow: number
+  /** Half-width of the area that casts shadows, metres */
+  shadowRange: number
   /** Chunks nearer than this use the finest mesh */
   lod0: number
   /** Chunks nearer than this use the middle mesh */
@@ -12,13 +16,25 @@ export interface Quality {
   scatter: number
   /** Fraction of scatter items drawn */
   density: number
+  /** Full-detail plants and grass within this distance */
+  near: number
+  /** Spacing of grass tufts, metres */
+  grass: number
   normalMaps: boolean
   /** Glow and colour grading */
   effects: boolean
+  /** Soft shading where things meet, and crisper edges */
+  occlusion: boolean
+  /** Anti-aliasing samples */
+  samples: number
+  /** Thickness of the haze */
+  fog: number
+  /** May the game lower the resolution by itself to stay smooth? */
+  adaptive: boolean
 }
 
 export const QUALITY: Record<QualityName, Quality> = {
-  low: { dpr: 0.8, shadow: 0, lod0: 120, lod1: 260, scatter: 140, density: 0.4, normalMaps: false, effects: false },
-  medium: { dpr: 1, shadow: 1024, lod0: 230, lod1: 520, scatter: 260, density: 0.8, normalMaps: true, effects: true },
-  high: { dpr: 1.5, shadow: 2048, lod0: 360, lod1: 800, scatter: 420, density: 1, normalMaps: true, effects: true },
+  low: { sharp: 0.7, dpr: 0.75, shadow: 0, shadowRange: 30, lod0: 110, lod1: 240, scatter: 110, density: 0.3, near: 22, grass: 7, normalMaps: false, effects: false, occlusion: false, samples: 0, fog: 0.0026, adaptive: true },
+  medium: { sharp: 1, dpr: 1.15, shadow: 1024, shadowRange: 35, lod0: 200, lod1: 480, scatter: 220, density: 0.65, near: 45, grass: 3.2, normalMaps: true, effects: true, occlusion: false, samples: 2, fog: 0.0016, adaptive: true },
+  high: { sharp: 1.5, dpr: 2, shadow: 4096, shadowRange: 60, lod0: 320, lod1: 760, scatter: 440, density: 1, near: 110, grass: 2.2, normalMaps: true, effects: true, occlusion: true, samples: 4, fog: 0.001, adaptive: false },
 }

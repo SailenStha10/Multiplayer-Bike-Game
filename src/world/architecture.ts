@@ -1,5 +1,7 @@
+import { snowy } from './snow'
 // Buildings and landmarks, each region with its own look. Fronts face local -Z.
 import { tex } from './materials'
+import { buildHome, formOf, trimmings, type Form } from './homes'
 import { BoxGeometry, BufferAttribute, BufferGeometry, ConeGeometry, CylinderGeometry, Group, Mesh, MeshStandardMaterial, SphereGeometry } from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { Builder, MAT, std, type V3 } from '../game/builder'
@@ -26,7 +28,7 @@ function textured(material: MeshStandardMaterial): MeshStandardMaterial {
 {
   vec3 f = abs(vFace);
   vec2 wall = vec2(f.x > f.z ? vAt.z : vAt.x, vAt.y);
-  float red = step(vColor.g * 1.7, vColor.r) * step(vColor.b * 1.6, vColor.r);
+  float red = step(0.18, vColor.r) * step(vColor.g, vColor.r * 0.37) * step(vColor.r * 0.1, vColor.g) * step(vColor.b * 1.6, vColor.r);
   if (f.y < 0.55) {
     vec3 plaster = texture2D(tPlaster, wall / 2.6).rgb;
     float weather = texture2D(tPlaster, wall / vec2(11.0, 23.0)).r;
@@ -45,7 +47,7 @@ function textured(material: MeshStandardMaterial): MeshStandardMaterial {
 
 /** Baked materials shared by the whole world: colour comes from the vertices. */
 export const BAKED = {
-  solid: textured(new MeshStandardMaterial({ vertexColors: true, roughness: 0.88, metalness: 0.02 })),
+  solid: snowy(textured(new MeshStandardMaterial({ vertexColors: true, roughness: 0.88, metalness: 0.02 })), 0.9),
   pane: new MeshStandardMaterial({ vertexColors: true, roughness: 0.18, metalness: 0.5, emissive: '#ffb45a', emissiveIntensity: 0 }),
   glow: new MeshStandardMaterial({ vertexColors: true, roughness: 0.4, emissive: '#ffd590', emissiveIntensity: 0 }),
 }
@@ -414,17 +416,78 @@ function chorten(b: Builder) {
   for (let i = 0; i < 7; i++) b.box([0, 4.4 + i * 0.2, 0], [0.8 - i * 0.09, 0.13, 0.8 - i * 0.09], GOLD)
 }
 
+/** Janaki Mandir: a white arcaded palace with painted bands, domed towers and a great central dome. */
+function janaki(b: Builder) {
+  const pink = c('#d98a9a'), trim = c('#2f7f8a'), dome = (x: number, y: number, z: number, s: number) => {
+    drum(b, [x, y + s * 0.5, z], s * 0.85, s * 0.85, s, WHITE, 10)
+    b.add(new SphereGeometry(s, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), c('#e9e2d6'), [x, y + s, z], [0, 0, 0], [1, 1.15, 1])
+    b.rod([x, y + s * 2.1, z], [x, y + s * 3, z], 0.07, GOLD)
+  }
+  b.box([0, -0.4, 0], [20, 1.6, 12], WHITE)
+  for (const [y, w] of [[2.3, 18], [5.6, 15]]) {
+    b.box([0, y, 0.6], [w, 3.2, 8], WHITE)
+    b.box([0, y + 1.75, 0.6], [w + 0.4, 0.3, 8.4], pink)
+    for (let x = -w / 2 + 1; x < w / 2; x += 1.7) {
+      b.box([x, y - 0.35, -3.42], [0.95, 1.8, 0.08], trim)
+      b.add(new SphereGeometry(0.48, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), pink, [x, y + 0.55, -3.42], [0, 0, 0], [1, 1, 0.15])
+    }
+  }
+  for (const x of [-8.2, 8.2]) { b.box([x, 6.6, 0.6], [2.6, 4.6, 2.6], WHITE); dome(x, 8.9, 0.6, 1.3) }
+  for (const x of [-4, 4]) dome(x, 7.4, -1.6, 0.9)
+  b.box([0, 8.6, 0.6], [6, 2.8, 6], WHITE)
+  dome(0, 10, 0.6, 2.9)
+}
+
+/** Maya Devi temple at Lumbini: the white shrine with its gilded cap, the Ashoka pillar and sacred pool. */
+function mayadevi(b: Builder) {
+  b.box([0, -0.35, 0], [18, 1.2, 16], c('#b8a58c'))
+  b.box([0, 2.3, 2], [9, 4, 8], WHITE)
+  b.box([0, 4.5, 2], [9.4, 0.4, 8.4], c('#cfc6b4'))
+  b.box([0, 6, 2], [3.2, 2.6, 3.2], WHITE)
+  hipRoof(b, 7.3, 4, 1.6, GOLD)
+  b.add(new ConeGeometry(0.35, 1.6, 10), GOLD, [0, 9.6, 2])
+  b.box([0, 1.6, -2.05], [1.8, 2.6, 0.1], c('#2a1d14'))
+  drum(b, [-6, 3.2, -3], 0.32, 0.4, 6, c('#c9a77c'), 14)
+  b.box([0, 0.3, -5.6], [9, 0.1, 3.4], c('#2f6f78'))
+  for (const [x, z, w, d] of [[0, -3.8, 9.6, 0.4], [0, -7.4, 9.6, 0.4], [-4.7, -5.6, 0.4, 4], [4.7, -5.6, 0.4, 4]]) b.box([x, 0.45, z], [w, 0.5, d], BRICK)
+  for (const x of [-7.5, 7.5]) flagString(b, [0, 8.8, 2], [x, 0.5, -6], 22)
+}
+
+function elephant(b: Builder) {
+  const skin = c('#7b746e'), dark = c('#5f5853')
+  b.add(new SphereGeometry(1, 16, 12), skin, [0, 2.05, 0.2], [0, 0, 0], [1.05, 1.05, 1.55])
+  for (const x of [-0.6, 0.6]) for (const z of [-0.7, 1.15]) drum(b, [x, 0.75, z], 0.3, 0.34, 1.6, skin, 10)
+  b.add(new SphereGeometry(0.72, 14, 10), skin, [0, 2.45, -1.45], [0, 0, 0], [1, 1.05, 0.9])
+  for (const s of [-1, 1]) {
+    b.add(new SphereGeometry(0.7, 12, 8), dark, [s * 0.85, 2.4, -1.15], [0, s * 0.5, 0], [0.9, 1.15, 0.12])
+    b.rod([s * 0.28, 1.95, -1.95], [s * 0.34, 1.55, -2.55], 0.07, c('#e9e2cc'))
+    b.add(new SphereGeometry(0.07, 8, 6), c('#14100c'), [s * 0.36, 2.6, -2.06])
+  }
+  const trunk: [number, number, number][] = [[0, 2.3, -2.0], [0, 1.7, -2.35], [0, 1.0, -2.4], [0, 0.55, -2.15]]
+  for (let i = 0; i < 3; i++) b.rod(trunk[i], trunk[i + 1], 0.24 - i * 0.05, skin)
+  b.rod([0, 2.4, 1.7], [0, 1.5, 2.05], 0.07, dark)
+  b.box([0, 3.12, 0.2], [1.5, 0.12, 1.7], c('#b3282d'))
+}
+
+/** A bed of clipped tea bushes. */
+function tea(b: Builder) {
+  for (let row = -1.5; row <= 1.5; row++) for (let x = -4.5; x <= 4.5; x += 0.9) {
+    b.add(new SphereGeometry(0.62, 8, 6), c((x * 10 + row * 7) % 2 > 0 ? '#3f7a34' : '#4c8a3c'), [x, 0.28, row * 2], [0, 0, 0], [1, 0.75, 1.1])
+  }
+}
+
 function flags(b: Builder) {
   for (const x of [-4, 4]) b.rod([x, -1, 0], [x, 4.4, 0], 0.06, DARKWOOD)
   flagString(b, [-4, 4.3, 0], [4, 4.3, 0], 22)
   flagString(b, [-4, 3.6, 0], [4, 3.2, 0], 20)
 }
 
-export function buildBuilding(style: Style, kind: BuildingKind, variant: number): Group {
+export function buildBuilding(style: Style, kind: BuildingKind, variant: number, form: Form | null = null): Group {
   const b = new Builder()
-  if (kind === 'house') HOUSES[style](b, variant)
+  if (kind === 'house' && form) buildHome(b, form, variant)
+  else if (kind === 'house') { HOUSES[style](b, variant); trimmings(b, variant) }
   else if (kind === 'temple') temple(b, variant % 3, style)
-  else ({ stupa, tower, palace, monastery, chorten, flags })[kind](b)
+  else ({ stupa, tower, palace, monastery, chorten, flags, janaki, mayadevi, elephant, tea })[kind](b)
   return b.build()
 }
 
@@ -432,8 +495,10 @@ export function buildBuilding(style: Style, kind: BuildingKind, variant: number)
 export function footprint(b: Building): [number, number, number, number] | null {
   // As tall as the house looks, so the camera does not peer through the upper floors.
   const tall = b.style === 'city' ? 6 : b.style === 'newar' || b.style === 'lake' ? 4.5 : 3
+  const form = formOf(b)
+  if (form) return [form === 'ruin' || form === 'cabin' ? 2 : 3, 2.8, form === 'ruin' || form === 'cabin' ? 2 : 3, 2.3]
   if (b.kind === 'house') return [tall, b.style === 'terai' ? 3.5 : 2.9, tall, b.style === 'newar' ? 2.2 : 2.4]
-  return { temple: [2, 3.6, 2, 3.6], stupa: [2, 7, 2, 7], tower: [6, 2.1, 6, 2.1], palace: [4, 8.5, 4, 3], monastery: [3, 6, 3, 4.5], chorten: [1.5, 1.6, 1.5, 1.6], flags: null }[b.kind] as [number, number, number, number] | null
+  return { temple: [2, 3.6, 2, 3.6], stupa: [2, 7, 2, 7], tower: [6, 2.1, 6, 2.1], palace: [4, 8.5, 4, 3], monastery: [3, 6, 3, 4.5], chorten: [1.5, 1.6, 1.5, 1.6], flags: null, janaki: [5, 9, 5, 5], mayadevi: [3, 6, 3, 5], elephant: [1.6, 1.1, 1.6, 2], tea: null }[b.kind] as [number, number, number, number] | null
 }
 
 /** A street lamp for town streets. */

@@ -1,7 +1,8 @@
 // The active area: roads, places, stops and routing, for Kagbeni or open Nepal.
 import type { Surface } from '../config/surfaces'
 import { kagbeniRegion } from '../shared/kagbeni'
-import { buildNepal, type National, type Nepal } from '../shared/nepal'
+import { buildNepal, SNOW_Y, type National, type Nepal } from '../shared/nepal'
+import { snowLine } from './snow'
 import type { Route } from '../shared/network'
 import type { Place, Region } from '../shared/region'
 
@@ -25,6 +26,7 @@ export const regionKey = (from: string) => (isOpen(from) ? 'nepal' : 'kagbeni')
 
 export function activateRegion(from: string): Region {
   MAP = isOpen(from) ? (nepal ??= buildNepal(NATIONAL)) : (kagbeni ??= kagbeniRegion(KAGBENI))
+  snowLine.value = MAP.kind === 'open' ? SNOW_Y : 1e9
   return MAP
 }
 
@@ -34,7 +36,7 @@ export const nearestRoad = (x: number, z: number) => MAP.net.snap(x, z)
 
 export function surfaceAt(x: number, z: number): Surface {
   const n = MAP.net.nearest(x, z, 1)
-  if (n && n.dist <= n.half) return n.gravel ? 'gravel' : 'asphalt'
+  if (n && n.dist <= n.half) return MAP.kind === 'open' && n.y > SNOW_Y ? 'snow' : n.gravel ? 'gravel' : 'asphalt'
   for (const river of MAP.rivers) {
     for (let i = 0; i < river.points.length; i += 1) {
       const p = river.points[i]
@@ -45,8 +47,8 @@ export function surfaceAt(x: number, z: number): Surface {
 }
 
 /** The way from a position to a place. */
-export function routeTo(x: number, z: number, placeId: string): Route {
-  const place = placeById(placeId)
+export function routeTo(x: number, z: number, place: string | { x: number; z: number }): Route {
+  if (typeof place === 'string') place = placeById(place)
   const route = MAP.net.route(x, z, MAP.net.nodeAt(place.x, place.z))
   // Towns passed on the way.
   for (const p of MAP.places) {

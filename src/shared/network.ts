@@ -2,7 +2,12 @@
 
 /** x, height, z, surface (0 tarmac, 1 gravel) */
 export type RoadPoint = [number, number, number, number]
-export interface Chain { a: number; b: number; points: RoadPoint[]; half: number; kind: 'highway' | 'street' | 'lane'; length: number }
+export interface Chain { a: number; b: number; points: RoadPoint[]; half: number; kind: 'highway' | 'street' | 'lane'; length: number
+  /** Carried above the ground on pillars */
+  raised?: boolean
+  /** Points between these two indices run through a tunnel */
+  tunnel?: [number, number]
+}
 export interface Node { x: number; y: number; z: number; links: number[] }
 export interface Nearest { chain: number; i: number; dist: number; x: number; y: number; z: number; gravel: boolean; half: number }
 
@@ -20,6 +25,8 @@ const CELL = 32
 const key = (i: number, j: number) => (i + 4096) * 8192 + (j + 4096)
 const STRIDE = 100000
 
+const lengthOf = (points: RoadPoint[]) => points.reduce((sum, p, i) => (i ? sum + Math.hypot(p[0] - points[i - 1][0], p[2] - points[i - 1][2]) : 0), 0)
+
 export class Network {
   nodes: Node[] = []
   chains: Chain[] = []
@@ -31,12 +38,25 @@ export class Network {
   }
 
   addChain(a: number, b: number, points: RoadPoint[], half: number, kind: Chain['kind']): number {
-    let length = 0
-    for (let i = 1; i < points.length; i++) length += Math.hypot(points[i][0] - points[i - 1][0], points[i][2] - points[i - 1][2])
+    const length = lengthOf(points)
     const id = this.chains.push({ a, b, points, half, kind, length }) - 1
     this.nodes[a].links.push(id)
     this.nodes[b].links.push(id)
     return id
+  }
+
+  /** Cut a chain at one of its points, adding a junction there. Returns the node and the new far half. */
+  split(id: number, i: number): { node: number; rest: number } {
+    const chain = this.chains[id]
+    const p = chain.points[i], end = chain.b
+    const node = this.addNode(p[0], p[1], p[2])
+    const far = chain.points.slice(i).map((q) => [...q] as RoadPoint)
+    this.nodes[end].links.splice(this.nodes[end].links.indexOf(id), 1)
+    chain.points = chain.points.slice(0, i + 1)
+    chain.b = node
+    chain.length = lengthOf(chain.points)
+    this.nodes[node].links.push(id)
+    return { node, rest: this.addChain(node, end, far, chain.half, chain.kind) }
   }
 
   /** Call once all chains and their heights are final. */
@@ -54,14 +74,16 @@ export class Network {
   }
 
   /** Closest point on any road within `rings` cells of 32 m; null if there is none that near. */
-  nearest(x: number, z: number, rings = 1): Nearest | null {
+  nearest(x: number, z: number, rings = 1, groundOnly = false): Nearest | null {
     const gx = Math.floor(x / CELL), gz = Math.floor(z / CELL)
     let best = Infinity, at = -1, bt = 0
     for (let r = 0; r <= rings; r++) {
       for (let i = gx - r; i <= gx + r; i++) for (let j = gz - r; j <= gz + r; j++) {
         if (r && Math.max(Math.abs(i - gx), Math.abs(j - gz)) !== r) continue
         for (const ref of this.hash.get(key(i, j)) ?? []) {
-          const points = this.chains[Math.floor(ref / STRIDE)].points, n = ref % STRIDE
+          const chain = this.chains[Math.floor(ref / STRIDE)], n = ref % STRIDE
+          if (groundOnly && chain.raised) continue
+          const points = chain.points
           const a = points[n], b = points[n + 1]
           const dx = b[0] - a[0], dz = b[2] - a[2]
           const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[2]) * dz) / (dx * dx + dz * dz || 1)))

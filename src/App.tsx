@@ -1,3 +1,5 @@
+import { Marks } from './game/Marks'
+import { Snowfall } from './world/Snowfall'
 import { Canvas, useFrame } from '@react-three/fiber'
 import { Physics } from '@react-three/rapier'
 import { Suspense, useEffect, useState } from 'react'
@@ -6,10 +8,14 @@ import { Bike } from './game/Bike'
 import { loadPeople } from './game/people'
 import { Remotes } from './game/Remotes'
 import { focus } from './state/live'
+import { usePerf } from './state/perf'
+import { Adaptive } from './world/Adaptive'
 import { useSettings, useUi } from './state/store'
 import { Hud } from './ui/Hud'
 import { Home, Setup } from './ui/Screens'
 import { Crowd } from './world/Crowd'
+import { loadImported } from './world/imported'
+import { Traffic } from './world/Traffic'
 import { DaySky } from './world/DaySky'
 import { Effects } from './world/Effects'
 import { OpenWorld } from './world/OpenWorld'
@@ -38,11 +44,13 @@ export function App() {
   const menu = useUi((s) => s.menu)
   const ready = useUi((s) => s.worldReady)
   const panel = useUi((s) => s.panel)
-  const quality = QUALITY[useSettings((s) => s.quality)]
+  const chosen = QUALITY[useSettings((s) => s.quality)]
+  const scale = usePerf((s) => s.scale)
+  const quality = chosen
 
   const from = useSettings((s) => s.from)
 
-  useEffect(() => { Promise.all([loadData(), loadPeople()]).then(() => setLoaded(true)) }, [])
+  useEffect(() => { Promise.all([loadData(), loadPeople(), loadImported()]).then(() => setLoaded(true)) }, [])
   if (!loaded) return <div className="banner">Loading the map of Nepal…</div>
   const region = activateRegion(from)
   const key = regionKey(from)
@@ -52,21 +60,23 @@ export function App() {
     <>
       {/* With effects on, edges are smoothed in the effects pass, so the canvas need not do it again. */}
       {/* The menus cover the valley; drawing it slower there keeps the previews smooth. */}
-      <Canvas shadows dpr={Math.min(window.devicePixelRatio, quality.dpr)} camera={{ fov: 62, near: 0.4, far: 40000 }} gl={{ powerPreference: 'high-performance', antialias: !quality.effects }}>
+      <Canvas shadows dpr={Math.max(quality.sharp, Math.min(window.devicePixelRatio, quality.dpr)) * (quality.adaptive ? scale : 1)} camera={{ fov: 62, near: 0.4, far: 40000 }} gl={{ powerPreference: 'high-performance', antialias: !quality.effects }}>
         <Suspense fallback={null}>
           <DaySky quality={quality} />
+          <Adaptive />
           {/* Solo rides pause with the menu; a group ride never does. */}
           <Physics timeStep={1 / 60} paused={riding && (!ready || (solo && (menu || !!panel)))}>
-            {region.kind === 'open' ? <><OpenWorld key={key} /><Crowd key={`crowd-${key}`} /></> : (
+            {region.kind === 'open' ? <><OpenWorld key={key} /><Crowd key={`crowd-${key}`} /><Traffic key={`traffic-${key}`} /><Snowfall flakes={quality.samples > 2 ? 4000 : quality.effects ? 2200 : 900} /></> : (
               <>
                 <KagbeniWorld key={key} />
                 <Stops />
               </>
             )}
             {riding && <Bike key={`bike-${key}`} />}
+            {riding && region.kind === 'open' && <Marks />}
           </Physics>
           {riding ? <Remotes /> : <Flyover />}
-          {riding && quality.effects && <Effects />}
+          {riding && quality.effects && <Effects quality={quality} />}
         </Suspense>
       </Canvas>
       {screen === 'home' && <Home />}

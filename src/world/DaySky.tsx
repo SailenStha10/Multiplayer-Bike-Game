@@ -42,8 +42,10 @@ void main() {
   sky += mix(glow * 6.0, vec3(1.6, 1.7, 1.9), night) * smoothstep(0.9993, 0.9996, towards);
   // Drifting clouds
   vec2 c = d.xz / max(d.y + 0.12, 0.1) * 1.4 + vec2(time * 0.004, 0.0);
-  float cloud = smoothstep(0.5, 0.85, noise(c) * 0.55 + noise(c * 2.7) * 0.3 + noise(c * 7.0) * 0.15) * smoothstep(0.02, 0.2, d.y);
-  sky = mix(sky, mix(horizon * 1.25 + glow * 0.15, vec3(0.05, 0.07, 0.12), night), cloud * 0.8);
+  float puff = noise(c) * 0.5 + noise(c * 2.1) * 0.25 + noise(c * 4.3) * 0.13 + noise(c * 9.0) * 0.08 + noise(c * 19.0) * 0.04;
+  float cloud = smoothstep(0.48, 0.78, puff) * smoothstep(0.02, 0.2, d.y);
+  float thick = smoothstep(0.6, 0.9, puff);
+  sky = mix(sky, mix(mix(vec3(1.0), horizon, 0.3) * 1.12 + glow * pow(towards, 3.0) * 0.5 - thick * 0.22, vec3(0.05, 0.07, 0.12), night), cloud * 0.88);
   float star = step(0.9975, hash(floor(d * 260.0))) * smoothstep(0.05, 0.3, d.y);
   sky += vec3(star) * night * (1.0 - cloud);
   gl_FragColor = vec4(sky, 1.0);
@@ -80,7 +82,12 @@ export function DaySky({ quality }: { quality: Quality }) {
     light.shadow.map?.dispose()
     light.shadow.map = null
     light.shadow.mapSize.setScalar(quality.shadow || 512)
-  }, [quality.shadow])
+    const eye = light.shadow.camera, r = quality.shadowRange
+    eye.left = eye.bottom = -r
+    eye.right = eye.top = r
+    eye.updateProjectionMatrix()
+    fog.density = quality.fog
+  }, [quality.shadow, quality.shadowRange, quality.fog, fog])
 
   useFrame((_, dt) => {
     const minutes = gameMinutes()
@@ -110,19 +117,19 @@ export function DaySky({ quality }: { quality: Quality }) {
     u.time.value += dt
 
     sun.current!.color.copy(u.glow.value)
-    sun.current!.intensity = strength
+    sun.current!.intensity = strength * 1.3
     // Move the shadow map in whole texels, or shadow edges shimmer as the bike rides.
-    const texel = 70 / sun.current!.shadow.mapSize.x
+    const texel = (2 * quality.shadowRange) / sun.current!.shadow.mapSize.x
     across.crossVectors(UP, direction).normalize()
     along.crossVectors(direction, across)
     const u0 = focus.dot(across), v0 = focus.dot(along)
     centre.copy(focus).addScaledVector(across, Math.round(u0 / texel) * texel - u0).addScaledVector(along, Math.round(v0 / texel) * texel - v0)
     sun.current!.position.copy(centre).addScaledVector(direction, 120)
     target.current!.position.copy(centre)
-    ambient.current!.intensity = soft
+    ambient.current!.intensity = soft * 0.72
     ambient.current!.color.copy(u.horizon.value).lerp(a.set('#f4eee4'), 0.6 * (1 - night))
     fog.color.copy(u.horizon.value).multiplyScalar(0.95)
-    scene.environmentIntensity = 0.45 * (1 - night * 0.85)
+    scene.environmentIntensity = 0.38 * (1 - night * 0.85)
     BAKED.pane.emissiveIntensity = night * 1.1
     BAKED.glow.emissiveIntensity = night * 3
     dome.current!.position.copy(camera.position)
@@ -135,7 +142,7 @@ export function DaySky({ quality }: { quality: Quality }) {
       </mesh>
       <hemisphereLight ref={ambient} args={['#f4eee4', '#8a7458', 0.9]} />
       <directionalLight ref={sun} castShadow={quality.shadow > 0} shadow-bias={-0.0004} shadow-normalBias={0.04}
-        shadow-camera-left={-35} shadow-camera-right={35} shadow-camera-top={35} shadow-camera-bottom={-35} shadow-camera-near={1} shadow-camera-far={260} />
+        shadow-camera-near={1} shadow-camera-far={260} />
       <group ref={target} />
     </>
   )

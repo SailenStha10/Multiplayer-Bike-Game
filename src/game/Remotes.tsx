@@ -6,8 +6,11 @@ import { useNet } from '../net/client'
 import { strideLength } from '../physics/walkSim'
 import type { PlayerInfo } from '../shared/protocol'
 import { myPose, remotePoses } from '../state/live'
+import { engine, footstep, type Engine } from '../audio/sound'
 import { characterById } from '../config/characters'
 import { buildAvatar } from './avatar'
+import { suspension } from './suspension'
+import { fall } from './crash'
 import { ridingPose, sittingPose, walkingPose } from './rider'
 
 export const RIDER_COLORS = ['#e4572e', '#17bebb', '#ffc914', '#76b041', '#a23b9a', '#2e86ab', '#f18f01', '#d1495b', '#66a182', '#8d6a9f']
@@ -36,7 +39,9 @@ function Remote({ player, color }: { player: PlayerInfo; color: string }) {
   const tilt = useRef<Group>(null)
   const walker = useRef<Group>(null)
   const avatar = useMemo(() => buildAvatar(bikeById(player.bike), characterById(player.character)), [player.bike, player.character])
+  const spring = useMemo(() => suspension(avatar, bikeById(player.bike)), [avatar, player.bike])
   const gait = useRef({ phase: 0, x: 0, z: 0, at: 0, vx: 0, vz: 0, speed: 0, air: 0, on: false })
+  const pace = useRef(0)
   const tag = useMemo(() => {
     const canvas = document.createElement('canvas')
     canvas.width = 256
@@ -52,13 +57,15 @@ function Remote({ player, color }: { player: PlayerInfo; color: string }) {
   }, [])
   useEffect(() => () => { tag.texture.dispose(); tag.sprite.material.dispose() }, [tag])
   const fresh = useRef(true)
+  const motor = useRef<Engine | null>(null)
+  useEffect(() => () => { motor.current?.stop(); motor.current = null }, [player.bike])
 
   useFrame((_, dt) => {
     const g = group.current!
     const remote = remotePoses.get(player.id)
     g.visible = !!remote
-    if (!remote) { fresh.current = true; return }
-    const [x, y, z, heading, lean, pitch, speed, steer, mode, px, py, pz, ph] = remote.pose
+    if (!remote) { fresh.current = true; motor.current?.set(1200, 0, 0); return }
+    const [x, y, z, heading, lean, pitch, speed, steer, mode, px, py, pz, ph, crash] = remote.pose
     // Carry on along the heading between updates, then ease toward that point.
     const ahead = Math.min(0.25, (performance.now() - remote.at) / 1000) * speed
     const tx = x + Math.sin(heading) * ahead, tz = z - Math.cos(heading) * ahead
@@ -67,15 +74,35 @@ function Remote({ player, color }: { player: PlayerInfo; color: string }) {
     g.position.set(g.position.x + (tx - g.position.x) * k, g.position.y + (y - g.position.y) * k, g.position.z + (tz - g.position.z) * k)
     g.rotation.y += Math.atan2(Math.sin(-heading - g.rotation.y), Math.cos(-heading - g.rotation.y)) * k
     tilt.current!.rotation.set(pitch, 0, -lean, 'YXZ')
+    // Their braking shows from the change in speed between updates.
+    const gained = (speed - pace.current) / Math.max(dt, 1e-3)
+    pace.current += (speed - pace.current) * Math.min(1, dt * 8)
     const { model, rider } = avatar
+    spring(Math.min(dt, 0.05), speed, 'asphalt')
     model.setSteer(steer * (0.07 + 0.45 / (1 + Math.abs(speed) * 0.35)))
     model.wheels.forEach((w) => (w.rotation.x -= (speed * dt) / 0.32))
     rider.setHelmet(mode === 0)
+    // Friends can be heard when they are near.
+    const near = Math.max(0, 1 - Math.hypot(x - myPose[0], z - myPose[2]) / 60)
+    if (near > 0 || motor.current) {
+      motor.current ??= engine(player.bike)
+      motor.current.set(1300 + (Math.abs(speed) % 11) * 520, Math.abs(speed) > 1 ? 0.6 : 0, mode === 0 ? near * near * 0.7 : 0)
+    }
     if (mode === 0) {
       if (rider.group.parent !== avatar.group) avatar.group.add(rider.group)
       rider.group.position.set(0, 0, 0)
       rider.group.rotation.set(0, 0, 0)
-      rider.pose(ridingPose(model, steer, Math.abs(speed) < 0.6 ? 1 : 0))
+      const seated = ridingPose(model, steer, Math.abs(speed) < 0.6 ? 1 : 0, { speed, lean, pitch, brake: Math.min(1, Math.max(0, -gained / 40)) })
+      if (crash) {
+        const f = fall(Math.abs(crash), Math.sign(crash), seated)
+        const cos = Math.cos(heading), sin = Math.sin(heading)
+        if (rider.group.parent !== walker.current) walker.current!.add(rider.group)
+        rider.group.position.set(g.position.x + cos * f.x - sin * f.z, g.position.y, g.position.z + sin * f.x + cos * f.z)
+        rider.group.rotation.set(0, -(heading + f.yaw), 0)
+        rider.group.updateWorldMatrix(true, false)
+        rider.pose(f.pose)
+        tilt.current!.rotation.z = -lean + Math.sign(crash) * 1.3 * f.down
+      } else rider.pose(seated)
       gait.current.on = false
     } else {
       // On foot the figure stands apart from the parked bike.
@@ -97,10 +124,12 @@ function Remote({ player, color }: { player: PlayerInfo; color: string }) {
       at.set(at.x + (goX - at.x) * near, at.y + (py - at.y) * (jumped ? 1 : 1 - Math.exp(-22 * dt)), at.z + (goZ - at.z) * near)
       const turn = Math.atan2(Math.sin(-ph - rider.group.rotation.y), Math.cos(-ph - rider.group.rotation.y))
       rider.group.rotation.set(0, rider.group.rotation.y + turn * near, 0)
-      const pace = m.vx * Math.sin(ph) - m.vz * Math.cos(ph)
-      m.speed += (pace - m.speed) * (1 - Math.exp(-8 * dt))
+      const going = m.vx * Math.sin(ph) - m.vz * Math.cos(ph)
+      m.speed += (going - m.speed) * (1 - Math.exp(-8 * dt))
       m.air += ((mode === 3 ? 1 : 0) - m.air) * (1 - Math.exp(-14 * dt))
+      const before = Math.floor(m.phase / Math.PI)
       if (mode !== 3) m.phase += ((m.speed * dt) / strideLength(m.speed)) * Math.PI * 2
+      if (Math.abs(m.speed) > 0.3 && Math.floor(m.phase / Math.PI) !== before && Math.hypot(px - myPose[9], pz - myPose[11]) < 12) footstep('paved', Math.abs(m.speed) > 2.4)
       rider.pose(mode === 2 ? sittingPose(0) : walkingPose(m.phase, m.speed, { air: m.air }))
     }
 

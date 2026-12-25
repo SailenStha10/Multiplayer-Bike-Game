@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react'
 import { send, useNet } from '../net/client'
 import { MISSIONS } from '../shared/missions'
-import { useMission, useUi } from '../state/store'
+import { useMission, useSettings, useUi } from '../state/store'
+import { JourneyHud, PhoneButton } from './JourneyHud'
+import { Riders } from './Riders'
 import { useArrival } from './Arrival'
 import { Menu } from './Menu'
 import { MiniMap } from './MiniMap'
 import { Speedo } from './Speedo'
+import { Subtitles } from './Subtitles'
 import { Panels, Wallet } from './Trip'
 
 function Mission() {
@@ -47,14 +50,24 @@ export function Hud() {
   const { menu, solo, worldReady } = useUi()
   const online = useNet((s) => s.online)
   useArrival()
+  const open = useSettings((s) => s.from.startsWith('d:'))
   return (
     <>
-      <button className="menubutton" onClick={(e) => { e.currentTarget.blur(); useUi.setState({ menu: true }) }}>☰ Menu (Esc)</button>
-      <Mission />
+      <div className="rail">
+        <div className="railbuttons">
+          <button className="menubutton" onClick={(e) => { e.currentTarget.blur(); useUi.setState({ menu: true }) }}>☰ Menu (Esc)</button>
+          {open && <PhoneButton />}
+        </div>
+        <Mission />
+        <div id="turn" />
+        {open && <JourneyHud />}
+        {!solo && <Riders />}
+      </div>
       <MiniMap />
       <Speedo />
       <Wallet />
       <Panels />
+      <Subtitles />
       {!solo && <Chat />}
       {!online && <div className="banner">Connection lost. Reconnecting…</div>}
       {!worldReady && <div className="banner">Building the road ahead…</div>}

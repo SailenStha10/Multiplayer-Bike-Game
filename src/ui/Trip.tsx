@@ -1,14 +1,19 @@
+import { Phone } from './Phone'
+import { useNet } from '../net/client'
+import { MORNING } from '../shared/protocol'
+import { checkIn, checkOut, ROOM_PRICE } from '../state/night'
 import { useState } from 'react'
+import { filled } from '../audio/dialogue'
 import { bikeById } from '../config/bikes'
-import { MENU, PETROL_PER_LITRE } from '../config/economy'
+import { MENU, PETROL_PER_LITRE, REPAIR_PRICE } from '../config/economy'
 import { clockText, period, useClock } from '../state/clock'
 import { useSettings, useTrip, useUi } from '../state/store'
 import { MAP } from '../world/map'
-import { Arrived, Hotel } from './Arrival'
+import { Arrived, Night } from './Arrival'
 
 /** Money, petrol and energy at a glance. */
 export function Wallet() {
-  const { money, fuel, energy, km } = useTrip()
+  const { money, fuel, energy, km, damage } = useTrip()
   const minutes = useClock((s) => s.minutes)
   const meter = (label: string, value: number, text: string) => (
     <div className="meter">
@@ -26,7 +31,33 @@ export function Wallet() {
       {meter('⛽', fuel, `${(fuel * tank).toFixed(1)} L`)}
       <small>{bike.mileage} km/L · about {Math.round(fuel * tank * bike.mileage)} km left · ridden {km.toFixed(1)} km</small>
       {meter('🍛', energy / 100, energy < 25 ? 'Take a break' : `${Math.round(energy)}%`)}
+      {meter('🔧', 1 - damage, damage > 0.45 ? 'Needs repair' : `${Math.round((1 - damage) * 100)}%`)}
     </div>
+  )
+}
+
+function Hotel() {
+  const { panelStop } = useUi.getState()
+  const solo = useUi((s) => s.solo)
+  const money = useTrip((s) => s.money)
+  const { lobby, myId } = useNet()
+  const waiting = !solo && !!lobby?.sleeping.includes(myId)
+  const here = lobby?.players.filter((p) => p.connected).length ?? 1
+  return (
+    <>
+      <h2>{panelStop}</h2>
+      {waiting ? (
+        <>
+          <p>You have checked in. The night passes when everyone has: <b>{lobby!.sleeping.length} of {here}</b>.</p>
+          <button onClick={checkOut}>Check out and get the money back</button>
+        </>
+      ) : (
+        <>
+          <p>A room for the night is <b>Rs {ROOM_PRICE.toLocaleString('en-US')}</b>. You wake at {clockText(MORNING)}, rested. You have Rs {money.toLocaleString('en-US')}.</p>
+          <button className="primary" onClick={checkIn}>Stay the night</button>
+        </>
+      )}
+    </>
   )
 }
 
@@ -63,6 +94,8 @@ function Fuel() {
   const [litres, setLitres] = useState<number | null>(null)
   const amount = Math.min(max, litres ?? max)
   const cost = Math.round(amount * PETROL_PER_LITRE)
+  const damage = useTrip((s) => s.damage)
+  const repair = Math.round(damage * REPAIR_PRICE)
   return (
     <>
       <h2>{useUi.getState().panelStop}</h2>
@@ -71,8 +104,16 @@ function Fuel() {
       <p className="total">{amount.toFixed(1)} L = <b>Rs {cost.toLocaleString('en-US')}</b></p>
       <button className="primary" disabled={amount <= 0} onClick={() => {
         useTrip.setState((s) => ({ money: s.money - cost, spent: s.spent + cost, fuel: Math.min(1, s.fuel + amount / tank) }))
+        filled()
         useUi.setState({ panel: null })
       }}>{room <= 0 ? 'Tank is full' : affordable <= 0 ? 'Not enough money' : 'Fill up'}</button>
+      <p>🔧 Mechanic: {damage > 0 ? `your bike is ${Math.round(damage * 100)}% damaged.` : 'your bike is in good shape.'}</p>
+      {damage > 0 && (
+        <button disabled={money < Math.min(repair, 100)} onClick={() => {
+          const price = Math.min(money, repair)
+          useTrip.setState((s) => ({ money: s.money - price, spent: s.spent + price, damage: Math.max(0, s.damage - price / REPAIR_PRICE) }))
+        }}>Repair the bike · Rs {Math.min(money, repair).toLocaleString('en-US')}</button>
+      )}
     </>
   )
 }
@@ -80,15 +121,17 @@ function Fuel() {
 export function Panels() {
   const panel = useUi((s) => s.panel)
   const prompt = useUi((s) => s.prompt)
+  const night = useUi((s) => s.night)
   return (
     <>
       {prompt && !panel && <div className="prompt">{prompt}</div>}
+      <div className={night ? 'night on' : 'night'}><p>शुभ रात्री · Good night</p></div>
       {panel === 'arrived' && <Arrived />}
-      {panel === 'hotel' && <Hotel />}
-      {(panel === 'food' || panel === 'fuel') && (
+      {(panel === 'asleep' || panel === 'dawn') && <Night />}
+      {(panel === 'food' || panel === 'fuel' || panel === 'hotel' || panel === 'phone') && (
         <div className="overlay clear">
-          <div className="card shop">
-            {panel === 'food' ? <Food /> : <Fuel />}
+          <div className={`card shop ${panel === 'phone' ? 'phone' : ''}`}>
+            {panel === 'food' ? <Food /> : panel === 'fuel' ? <Fuel /> : panel === 'phone' ? <Phone /> : <Hotel />}
             <button onClick={() => useUi.setState({ panel: null })}>Close (Esc)</button>
           </div>
         </div>

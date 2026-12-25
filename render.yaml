@@ -1,0 +1,9 @@
+# The multiplayer ride server, for https://render.com (New > Blueprint > this repository).
+services:
+  - type: web
+    name: chunari-ride-server
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start

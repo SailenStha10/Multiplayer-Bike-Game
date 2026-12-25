@@ -16,7 +16,22 @@ Browser-based 3D multiplayer motorcycle travel adventure set in Nepal. Relaxed a
 - The game is for friends only, so real bike model names are used.
 - Art direction is realistic (the user's reference: yatra.teachroster.com, for quality only; never copy its assets).
 - Riders default to lifelike Rocketbox people (`src/game/people.ts`); the other outfits use the code-built rider (`src/game/rider.ts`). Both follow the same `Pose`.
-- Each bike family has its own instruments in `src/game/dash.ts`.
+- Each bike has its own instruments in `src/game/dash.ts`; the user likes the Classic 350's, so leave it.
+- A rider keeps the same face and body in every outfit (`src/game/outfits.ts`).
+- Sound effects are synthesised in `src/audio/`; no beeping bird or alert tones. Spoken Nepali is recorded clips in `public/voice/`, made by `scripts/voice-lines.py` (edit the lines there), with subtitles.
+- People speak only when the player presses E next to them, with talk that fits who they are (`src/audio/dialogue.ts`). No wind sound; surroundings stay very quiet; bike, surroundings and voices each have a volume slider.
+- Low, Medium and High must look clearly different (`src/config/quality.ts`). High is never lowered automatically; Low and Medium may drop resolution a little (`src/world/Adaptive.tsx`).
+- Traffic stays light and slower than any bike, and follows from the game clock so friends see the same vehicles.
+- Road surfaces and furniture differ by place (`src/world/roadside.ts`); flyovers and tunnels are set in `src/shared/nepal.ts`.
+- Open-map rides are journeys (`src/shared/journey.ts`): wake at home, plan in the phone group chat (P), gather, ride checkpoint to checkpoint, sleep, then go home or further. The server owns it in a group; the browser runs the same rules solo.
+- Each journey has at least three checkpoints where the road allows: towns or highway service areas, with food and petrol. The group moves on only when every connected rider has arrived on their bike.
+- Falls damage the bike; petrol pumps repair it.
+- Journeys are planned between ten places (`src/shared/destinations.ts`); every other town stays rideable.
+- Snow lies above `SNOW_ALT` (`src/shared/nepal.ts`); the Thorong La road (`src/shared/pass.ts`) is added so riders can reach it.
+- Each of the ten places has a big hotel; a night ends for a group only when every rider has checked in.
+- Hard knocks throw the rider (`src/game/crash.ts`); friends see it from the pose's last number.
+- Walking feet must not slide (`tests/gait.test.ts`).
+- Room codes are six digits. `npm run play` serves the built game and rooms on one port.
 - Controls help is shown before the ride and in the menu, never over the road.
 - Riders: 6 characters, each with a choice of clothes and colour. Each ride has a player-chosen budget in rupees for food and petrol.
 
@@ -36,16 +51,19 @@ Vite, React, TypeScript, React Three Fiber, drei, Rapier, Zustand. Colyseus 0.18
 - The open world must stay deterministic: the server and every player build it from `public/world/nepal.json` alone. No `Math.random` in `src/shared/`.
 - Rivers, lakes and the border in `src/shared/geography.ts` are hand-placed approximations.
 - A full day passes in 24 minutes; the host sets the start time. Fuel use comes from each bike's `mileage`.
-- In a group ride the server decides who has arrived. Only the host sets the next destination; friends can suggest one. A hotel night moves the whole room's clock to 6:30.
+- In a group ride the server decides who has arrived. At the destination a card offers riding on or a night in the hotel: on a journey any rider may choose once all are there and nobody is asleep; in the Kagbeni valley only the host sets the next place and friends suggest one. A night moves the whole room's clock to 6:30.
 - Nepal drives on the left. Temperatures (phase 6) use researched, cited monthly averages.
 
 ## Commands
 
 - `npm run dev`: game on http://localhost:5273 plus ride server on 2567
 - `npm run dev:lan`: same, reachable by friends on the same network
+- `npm run play`: build and serve everything on port 8080, printing the Wi-Fi address for friends
+- `npm start`: ride server alone, for hosting (`render.yaml`); a Vercel build finds it through `VITE_SERVER_URL`
 - `npm test`: handling, road and 10-rider multiplayer tests
 - `npm run build`: type-check and production build
 - `npm run people`: rebuild `public/people/*.glb` (needs Blender)
+- `npm run models`: convert the user's downloaded models in `models-inbox/` into `public/models/`
 - `npm run world`: download source data and rebuild terrain, roads, assets and the national road network
 - `SKETCHFAB_TOKEN=… npm run fetch:bikes`: install the models in `scripts/sketchfab-bikes.json`
 
@@ -55,4 +73,4 @@ Vite, React, TypeScript, React Three Fiber, drei, Rapier, Zustand. Colyseus 0.18
 - `src/physics/`: bike and walking simulation, plain TypeScript
 - `src/shared/`: protocol, missions, road network and open-world generation, used by browser and server
 - `src/world/`: map queries, chunk streaming, regional architecture, water, sky, materials
-- `src/game/`, `src/ui/`, `src/net/`, `src/input/`, `src/state/`
+- `src/audio/`, `src/game/`, `src/ui/`, `src/net/`, `src/input/`, `src/state/`
