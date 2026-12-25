@@ -22,7 +22,10 @@ let room: Room | null = null
 // The dev and preview servers only serve pages; the ride server is beside them. Otherwise the
 // ride server is what served this page.
 const serverHost = () => (import.meta.env.DEV || location.port === '4173' ? `${location.hostname}:${SERVER_PORT}` : location.host)
-const client = () => new Client(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${serverHost()}`)
+// A static host such as Vercel cannot run rooms, so point the build at the ride server with
+// VITE_SERVER_URL, for example wss://my-ride-server.onrender.com
+const serverUrl = () => import.meta.env.VITE_SERVER_URL || `${location.protocol === 'https:' ? 'wss' : 'ws'}://${serverHost()}`
+const client = () => new Client(serverUrl())
 export const canRejoin = () => !!sessionStorage.getItem(TOKEN)
 
 function attach(r: Room) {
@@ -69,7 +72,7 @@ async function connect(join: () => Promise<Room>) {
     attach(await join())
   } catch (e) {
     const message = e instanceof Error ? e.message : ''
-    const error = /full/i.test(message) ? 'Room is full' : /not found|invalid|locked/i.test(message) ? 'Invalid code' : 'Could not reach the ride server.'
+    const error = /full/i.test(message) ? 'Room is full' : /not found|invalid|locked/i.test(message) ? 'Invalid code' : `Could not reach the ride server at ${serverUrl()}. Check that it is still running, then reload the page.`
     useNet.setState({ busy: false, error })
   }
 }

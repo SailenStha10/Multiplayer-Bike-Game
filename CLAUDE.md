@@ -55,6 +55,7 @@ Vite, React, TypeScript, React Three Fiber, drei, Rapier, Zustand. Colyseus 0.18
 - `npm run dev`: game on http://localhost:5273 plus ride server on 2567
 - `npm run dev:lan`: same, reachable by friends on the same network
 - `npm run play`: build and serve everything on port 8080, printing the Wi-Fi address for friends
+- `npm start`: ride server alone, for hosting (`render.yaml`); a Vercel build finds it through `VITE_SERVER_URL`
 - `npm test`: handling, road and 10-rider multiplayer tests
 - `npm run build`: type-check and production build
 - `npm run people`: rebuild `public/people/*.glb` (needs Blender)
