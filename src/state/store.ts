@@ -34,11 +34,13 @@ interface Settings {
   quality: QualityName
   from: string
   to: string
+  /** The town the rider lives in, on the open map */
+  home: string
   mission: MissionId
 }
 
 export const useSettings = create<Settings>()(
-  persist((): Settings => ({ name: '', bikeId: 'himalayan450', characterId: 'aasha', outfit: 'real', outfitColor: '', startTime: 480, budget: 3000, camera: 'classic', sound: true, bikeVolume: 0.6, worldVolume: 0.5, voiceVolume: 0.9, quality: 'medium', from: 'd:kathmandu', to: 'd:kaski', mission: 'none' }), {
+  persist((): Settings => ({ name: '', bikeId: 'himalayan450', characterId: 'aasha', outfit: 'real', outfitColor: '', startTime: 480, budget: 3000, camera: 'classic', sound: true, bikeVolume: 0.6, worldVolume: 0.5, voiceVolume: 0.9, quality: 'medium', from: 'd:kathmandu', to: 'd:kaski', home: 'd:kathmandu', mission: 'none' }), {
     name: 'chunari-settings-v4', version: 2,
     migrate: (old) => {
       const s = { ...(old as Settings), outfit: 'real' as const }
@@ -62,7 +64,7 @@ export const useUi = create(() => ({
   mode: 'riding' as 'riding' | 'walking' | 'eating',
   /** A hint such as "Press E to order" */
   prompt: '',
-  panel: null as null | 'food' | 'fuel' | 'hotel',
+  panel: null as null | 'food' | 'fuel' | 'hotel' | 'phone',
   panelStop: '',
   /** The dark of a night passing */
   night: false,
@@ -71,7 +73,7 @@ export const useUi = create(() => ({
 }))
 
 /** Money, petrol and energy for the current ride. */
-export const useTrip = create(() => ({ money: 3000, fuel: 0.6, energy: 100, meal: '', spent: 0, km: 0 }))
+export const useTrip = create(() => ({ money: 3000, fuel: 0.6, energy: 100, meal: '', spent: 0, km: 0, damage: 0 }))
 
 /** Live values for the dashboard. */
 export const useHud = create(() => ({
@@ -84,8 +86,10 @@ export const cycleCamera = () =>
   useSettings.setState((s) => ({ camera: CAMERAS[(CAMERAS.findIndex((c) => c.id === s.camera) + 1) % CAMERAS.length].id }))
 
 export const startRiding = () => {
-  useTrip.setState({ money: useSettings.getState().budget, fuel: START_FUEL, energy: 100, meal: '', spent: 0, km: 0 })
-  // In a group the server keeps the time.
+  useTrip.setState({ money: useSettings.getState().budget, fuel: START_FUEL, energy: 100, meal: '', spent: 0, km: 0, damage: 0 })
+  // In a group the server keeps the time. The open map begins around your own home.
+  const { from, home } = useSettings.getState()
+  if (from.startsWith('d:')) useSettings.setState({ from: home })
   if (useUi.getState().solo) setClock(useSettings.getState().startTime)
   useUi.setState((s) => ({ screen: 'ride', menu: false, bigMap: false, mode: 'riding', panel: null, prompt: '', spawn: s.spawn + 1 }))
 }

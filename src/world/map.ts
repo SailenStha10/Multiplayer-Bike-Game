@@ -47,8 +47,8 @@ export function surfaceAt(x: number, z: number): Surface {
 }
 
 /** The way from a position to a place. */
-export function routeTo(x: number, z: number, placeId: string): Route {
-  const place = placeById(placeId)
+export function routeTo(x: number, z: number, place: string | { x: number; z: number }): Route {
+  if (typeof place === 'string') place = placeById(place)
   const route = MAP.net.route(x, z, MAP.net.nodeAt(place.x, place.z))
   // Towns passed on the way.
   for (const p of MAP.places) {

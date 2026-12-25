@@ -1,3 +1,4 @@
+import { Marks } from './game/Marks'
 import { Snowfall } from './world/Snowfall'
 import { Canvas, useFrame } from '@react-three/fiber'
 import { Physics } from '@react-three/rapier'
@@ -71,6 +72,7 @@ export function App() {
               </>
             )}
             {riding && <Bike key={`bike-${key}`} />}
+            {riding && region.kind === 'open' && <Marks />}
           </Physics>
           {riding ? <Remotes /> : <Flyover />}
           {riding && quality.effects && <Effects quality={quality} />}

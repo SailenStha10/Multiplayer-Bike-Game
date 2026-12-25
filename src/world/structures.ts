@@ -9,6 +9,8 @@ export const SOLIDS: Record<Stop['kind'], [V3, V3][]> = {
   stall: [[[0, 0.55, 0.6], [1.2, 0.55, 0.6]]],
   petrol: [[[-1.6, 0.8, -0.6], [0.35, 0.8, 0.25]], [[1.6, 0.8, -0.6], [0.35, 0.8, 0.25]], [[0, 1.3, 3.2], [2, 1.3, 1.2]]],
   house: [[[0, 2, 0], [3, 2, 2.4]]],
+  // Four walls with a doorway, and the bed
+  home: [[[0, 1.35, 2.7], [3.1, 1.35, 0.1]], [[-3, 1.35, 0], [0.1, 1.35, 2.7]], [[3, 1.35, 0], [0.1, 1.35, 2.7]], [[-1.95, 1.35, -2.7], [1.15, 1.35, 0.1]], [[1.95, 1.35, -2.7], [1.15, 1.35, 0.1]], [[-2.05, 0.3, 1.45], [0.75, 0.3, 1.05]]],
   hotel: [[[0, 6, 4.6], [8, 6, 3]], [[-7.6, 1, -1.5], [0.5, 1, 0.5]], [[7.6, 1, -1.5], [0.5, 1, 0.5]]],
 }
 /** The hotel's front door, where a guest checks in. */
@@ -158,6 +160,28 @@ export function buildStop(stop: Stop): Group {
     const price = sign('Rs 170 / L', 'Petrol', '#123c6b', 1.8)
     place(price, -5.2, 2, -3.2)
     b.rod([-5.2, 0, -3.18], [-5.2, 1.8, -3.18], 0.07, MAT.alloy)
+  } else if (stop.kind === 'home') {
+    const wall = [WHITE, MUD, std('#e6d3a8', 0, 0.9)][stop.variant]
+    // Ground and floor
+    b.box([0, -1.55, -0.6], [7.4, 3, 8.4], STONE)
+    b.box([0, -0.03, 0], [5.9, 0.05, 5.3], std('#8a6a48', 0, 0.85))
+    b.box([0, -0.03, -3.9], [2, 0.04, 2.2], std('#9c9486', 0, 1))
+    for (const [x, z, w, d] of [[0, 2.7, 6.2, 0.2], [-3, 0, 0.2, 5.6], [3, 0, 0.2, 5.6], [-1.95, -2.7, 2.3, 0.2], [1.95, -2.7, 2.3, 0.2]]) b.box([x, 1.35, z], [w, 2.7, d], wall)
+    b.box([0, 2.5, -2.7], [1.6, 0.4, 0.2], wall)
+    for (const x of [-0.84, 0.84]) b.box([x, 1.15, -2.7], [0.1, 2.3, 0.26], WOOD)
+    b.box([-1.3, 1.1, -2.25], [0.08, 2.2, 0.8], WOOD) // the door, standing open
+    for (const x of [-1.95, 1.95]) windows(b, 1.5, -2.83, [x])
+    // Bed, table and stool, shelf and rug
+    b.box([-2.05, 0.25, 1.45], [1.5, 0.5, 2.1], WOOD)
+    b.box([-2.05, 0.56, 1.35], [1.4, 0.14, 1.85], std(['#6b3a78', '#2f5d7a', '#3f6b4a'][stop.variant], 0, 0.95))
+    b.box([-2.05, 0.68, 2.2], [0.9, 0.14, 0.38], WHITE)
+    b.box([2.1, 0.72, 1.7], [1.1, 0.07, 0.8], WOOD)
+    for (const x of [1.65, 2.55]) for (const z of [1.4, 2]) b.rod([x, 0, z], [x, 0.7, z], 0.035, WOOD)
+    b.cyl([2.1, 0.86, 1.7], 0.07, 0.18, MAT.chrome, [0, 0, 0])
+    b.cyl([2.1, 0.45, 0.95], 0.24, 0.07, WOOD, [0, 0, 0])
+    b.box([0.2, 1.7, 2.55], [1.6, 0.06, 0.25], WOOD)
+    for (let i = 0; i < 6; i++) b.box([-0.45 + i * 0.25, 1.88, 2.55], [0.12, 0.3, 0.16], lacquer(['#c0392b', '#e8b12d', '#2e7d32'][i % 3]))
+    b.box([0.4, 0.005, -0.2], [2.2, 0.01, 1.6], std('#3f6f86', 0, 1))
   } else if (stop.kind === 'hotel') {
     const wall = [WHITE, std('#e3c9a0', 0, 0.9), std('#b5553f', 0, 0.9)][stop.variant]
     const roof = [OCHRE, TIN, SLATE][stop.variant]

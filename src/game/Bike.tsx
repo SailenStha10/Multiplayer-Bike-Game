@@ -4,16 +4,18 @@ import { useEffect, useMemo, useRef } from 'react'
 import { Group, PerspectiveCamera, RepeatWrapping, SpotLight, Vector3, WebGLRenderTarget } from 'three'
 import { bikeById } from '../config/bikes'
 import { appearanceKey, characterById } from '../config/characters'
-import { MENU, METRES_PER_KM, TIRING } from '../config/economy'
+import { FALL_DAMAGE, MENU, METRES_PER_KM, TIRING } from '../config/economy'
 import { pollGamepad, readRideInput, take } from '../input/input'
 import { connected, send, useNet } from '../net/client'
 import { BikeSim, RIDE_HEIGHT } from '../physics/bikeSim'
 import { startMission, stepMission, type MissionProgress } from '../shared/missions'
 import type { Stop } from '../shared/region'
-import { debug, fallen, focus, myPose, nav, nearby } from '../state/live'
+import { debug, fallen, focus, indoors, myPose, nav, nearby } from '../state/live'
 import { clockText, gameMinutes } from '../state/clock'
 import { useHud, useMission, useSettings, useTrip, useUi } from '../state/store'
 import { afterwards, chat, order, talkAt } from '../audio/dialogue'
+import { inFront, stepJourney } from '../shared/journey'
+import { myHome, setJourney, useJourney } from '../state/journey'
 import { ambience, engine, footstep, horn, munch, shift, sip, type Engine, crashSound } from '../audio/sound'
 import { buildMeal, type Meal } from './food'
 import { findRoute, MAP, placeById, roadside, spotOnRoute, surfaceAt } from '../world/map'
@@ -27,11 +29,24 @@ import { gaitAmount, ridingPose, sittingPose, strideRate, walkingPose } from './
 
 /** Where this rider lines up: behind the start place, one bike length per slot. */
 function spawnPoint() {
-  const { from, to } = useSettings.getState()
-  const route = findRoute(from, from === to ? MAP.places.find((p) => p.id !== from)!.id : to)
+  const { from, to, home } = useSettings.getState()
   const { lobby, myId } = useNet.getState()
   const slot = Math.max(0, lobby?.players.findIndex((p) => p.id === myId) ?? 0)
-  return spotOnRoute(route, 4 + (slot % 10) * 3)
+  if (MAP.kind === 'open') {
+    // A journey starts at home: the bike waits outside the door. Rejoining one puts you back on it.
+    const j = useJourney.getState()
+    const last = j.stops[j.next - 1]
+    const house = myHome(slot)
+    if (j.stage === 'plan' && house) {
+      const bike = inFront(house.stop, 2.3, -4.3)
+      return { x: bike.x, y: bike.y + 1, z: bike.z, heading: house.stop.facing + Math.PI / 2, house: house.stop }
+    }
+    if (last) return { ...roadside(last.x, last.z, 0), house: undefined }
+    const route = findRoute(home, home === to ? MAP.places.find((p) => p.id !== home)!.id : to)
+    return { ...spotOnRoute(route, 4 + (slot % 10) * 3), house: undefined }
+  }
+  const route = findRoute(from, from === to ? MAP.places.find((p) => p.id !== from)!.id : to)
+  return { ...spotOnRoute(route, 4 + (slot % 10) * 3), house: undefined }
 }
 
 export interface OnFoot { position: Vector3; heading: number; phase: number; stride: number }
@@ -115,6 +130,15 @@ export function Bike() {
       const s = spawnPoint()
       sim.current.reset(s.x, s.y, s.z, s.heading)
       placed.current = spawn
+      crash.current.t = 0
+      if (s.house) {
+        // Begin indoors, facing the door.
+        const inside = inFront(s.house, 0.3, 0.9)
+        foot.current.position.set(inside.x, inside.y, inside.z)
+        foot.current.heading = s.house.facing
+        scene.add(avatar.rider.group)
+        useUi.setState({ mode: 'walking' })
+      }
     }
     const [x0, z0, x1, z1] = MAP.area
     const reset = take('reset') && useUi.getState().mode === 'riding'
@@ -133,6 +157,8 @@ export function Bike() {
       // Out of petrol: push it, slowly.
       input = { ...input, boost: false, throttle: sim.current.state.speed > 2 ? 0 : input.throttle * 0.25 }
     }
+    // A battered bike pulls less until it has been repaired.
+    input = { ...input, throttle: input.throttle * (1 - useTrip.getState().damage * 0.45) }
     throttle.current = input.throttle
     sim.current.step(world.timestep, input)
     const s = sim.current.state
@@ -142,6 +168,7 @@ export function Bike() {
       const room = (side: number) => world.castRay(new rapier.Ray({ x: p.x, y: p.y, z: p.z }, { x: Math.cos(s.heading) * side, y: 0, z: Math.sin(s.heading) * side }), 4, true, undefined, undefined, undefined, body.current!)?.timeOfImpact ?? 4
       crash.current = { t: 0.001, side: room(1) >= room(-1) ? 1 : -1 }
       useUi.setState({ crashed: true, panel: null })
+      useTrip.setState((t) => ({ damage: Math.min(1, t.damage + FALL_DAMAGE) }))
       crashSound()
     }
   })
@@ -237,7 +264,7 @@ export function Bike() {
       if (c.t) prompt = c.t < 3.4 ? 'Ouch! Getting up…' : ''
       else if (speed < 1.5) {
         const person = nearby.walker
-        if (pump) prompt = 'E  Fill petrol   ·   F  Get off'
+        if (pump) prompt = 'E  Petrol and repairs   ·   F  Get off'
         else if (food) prompt = `F  Get off and eat at ${food.name}`
         else if (inn) prompt = `F  Get off and stay at ${inn.name}`
         else prompt = trip.fuel <= 0 ? 'Out of petrol. Hold W to push to a pump.' : person ? 'E  Talk' : ''
@@ -285,7 +312,7 @@ export function Bike() {
         rider.group.rotation.set(0, -me.heading, 0)
         table.visible = false
         const person = counter || pump || inn ? null : nearby.walker
-        prompt = counter ? `E  Talk and order at ${counter.name}` : pump ? 'E  Talk and fill petrol' : inn ? `E  Stay the night at ${inn.name}` : person ? 'E  Talk' : nearBike ? 'F  Get back on' : 'W S walk · A D turn · F near the bike to ride'
+        prompt = counter ? `E  Talk and order at ${counter.name}` : pump ? 'E  Petrol and repairs' : inn ? `E  Stay the night at ${inn.name}` : person ? 'E  Talk' : nearBike ? 'F  Get back on' : 'W S walk · A D turn · F near the bike to ride'
         if (use && counter) { useUi.setState({ panel: 'food', panelStop: counter.id }); talkAt(counter.kind, female) }
         else if (use && pump) { useUi.setState({ panel: 'fuel', panelStop: pump.name }); talkAt('petrol', female) }
         else if (use && inn) useUi.setState({ panel: 'hotel', panelStop: inn.name })
@@ -300,9 +327,9 @@ export function Bike() {
             me.heading = stop.facing
             clock.current.eating = 0
             table.clear()
-            meal.current = buildMeal(trip.meal)
+            meal.current = buildMeal(trip.meal === 'breakfast' ? 'selroti' : trip.meal)
             table.add(meal.current.group)
-            order(trip.meal, female)
+            order(trip.meal === 'breakfast' ? 'selroti' : trip.meal, female)
             useUi.setState({ mode: 'eating' })
           }
         }
@@ -346,6 +373,7 @@ export function Bike() {
         }
       }
     }
+    if (indoors.id && !riding) prompt = 'Home. Press P for the group chat, then walk out to your bike and press F.'
     if (prompt !== ui.prompt) useUi.setState({ prompt })
 
     const hour = gameMinutes() / 60
@@ -385,6 +413,15 @@ export function Bike() {
       const village = MAP.places.find((p) => p.id === 'village') ?? destination
       const m = stepMission(solo.current, new Map([['me', myPose]]), { destination, viewpoint, village }, dt)
       if (m.id !== 'none') useMission.setState({ id: m.id, progress: m.progress, done: m.done, detail: m.detail })
+    }
+    // Indoors, the camera looks down into the room.
+    const house = riding ? undefined : MAP.stops.find((x) => x.kind === 'home' && Math.abs(x.x - me.position.x) < 4 && Math.abs(x.z - me.position.z) < 4 && Math.hypot(x.x - me.position.x, x.z - me.position.z) < 3.4)
+    indoors.id = house?.id ?? ''
+    if (ui.solo && ui.worldReady && MAP.kind === 'open' && c.frame % 10 === 0) {
+      const home = myHome(0)?.door
+      const j = useJourney.getState()
+      const next = stepJourney(j, new Map([['me', { x: focus.x, z: focus.z, walking: !riding, home }]]))
+      if (next !== j) setJourney(next)
     }
     if (++c.frame % 5 === 0) {
       useHud.setState({ kmh: speed * 3.6, gear: s.gearLabel, rpm: s.rpm, surface: s.surface, boostLeft: s.boostLeft, boostWait: s.boostWait, x: focus.x, z: focus.z, heading: riding ? s.heading : me.heading })

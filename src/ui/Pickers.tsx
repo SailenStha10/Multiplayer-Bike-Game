@@ -9,7 +9,6 @@ import type { MissionId } from '../shared/protocol'
 import { clockText, setClock, START_TIMES } from '../state/clock'
 import { useSettings, useUi } from '../state/store'
 import { isOpen, KAGBENI, NATIONAL } from '../world/map'
-import { NepalMap } from './NepalMap'
 import { Preview } from './Preview'
 import { thumbnail } from './previewRender'
 
@@ -100,7 +99,7 @@ export function BikePicker({ compact = false }: { compact?: boolean }) {
 
 /** Any district to any district, or a short ride around the real-map Kagbeni valley. */
 export function RoutePicker({ locked }: { locked: boolean }) {
-  const { from, to, mission, budget, startTime } = useSettings()
+  const { from, to, mission, budget, startTime, home } = useSettings()
   const solo = useUi((s) => s.solo)
   const open = isOpen(from)
 
@@ -118,12 +117,18 @@ export function RoutePicker({ locked }: { locked: boolean }) {
   return (
     <div className="journey">
       <div className="segmented">
-        <button disabled={locked} className={open ? 'picked' : ''} onClick={() => set('d:kathmandu', 'd:kaski')}>Open Nepal · 10 places</button>
+        <button disabled={locked} className={open ? 'picked' : ''} onClick={() => set(home, home === 'd:kaski' ? 'd:kathmandu' : 'd:kaski')}>Open Nepal · 10 places</button>
         <button disabled={locked} className={open ? '' : 'picked'} onClick={() => set('south', 'village')}>Kagbeni valley · real terrain</button>
       </div>
-      {open && <NepalMap from={from} to={to} disabled={locked} onPick={pick} />}
-      {open && <small className="about">{DESTINATIONS.find((d) => d.id === to)?.about}</small>}
-      <div className="fields">
+      {open && (
+        <div className="group">Where is your home?
+          <div className="row">
+            {DESTINATIONS.map((d) => <button key={d.id} className={home === d.id ? 'picked' : ''} title={d.about} onClick={() => { useSettings.setState({ home: d.id, from: d.id }); send('profile', { home: d.id }) }}>{d.name}</button>)}
+          </div>
+          <small>You start indoors at home. The meeting point and destination are chosen together in the group chat.</small>
+        </div>
+      )}
+      {!open && <div className="fields">
         <label>Travel from
           <select name="from" disabled={locked} value={from} onChange={(e) => pick('from', e.target.value)}>{options}</select>
         </label>
@@ -131,7 +136,7 @@ export function RoutePicker({ locked }: { locked: boolean }) {
         <label>Travel to
           <select name="to" disabled={locked} value={to} onChange={(e) => pick('to', e.target.value)}>{options}</select>
         </label>
-      </div>
+      </div>}
       <div className="fields two">
         <div className="group">Start the ride at
           <div className="row">

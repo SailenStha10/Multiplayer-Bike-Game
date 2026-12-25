@@ -10,9 +10,9 @@ const Y = (lat: number) => (30.55 - lat) * 111
 const WIDTH = X(88.35), HEIGHT = Y(26.25)
 const line = (points: [number, number][]) => points.map(([lat, lon], i) => `${i ? 'L' : 'M'}${X(lon).toFixed(1)} ${Y(lat).toFixed(1)}`).join('')
 
-interface Props { from: string; to: string; disabled: boolean; onPick: (end: 'from' | 'to', id: string) => void }
+interface Props { from: string; to: string; disabled: boolean; onPick: (end: 'from' | 'to', id: string) => void; labels?: [string, string] }
 
-export function NepalMap({ from, to, disabled, onPick }: Props) {
+export function NepalMap({ from, to, disabled, onPick, labels = ['Start', 'Destination'] }: Props) {
   const [picking, setPicking] = useState<'from' | 'to'>('to')
   const [hover, setHover] = useState('')
   const [view, setView] = useState({ x: 0, y: 0, w: WIDTH })
@@ -38,9 +38,9 @@ export function NepalMap({ from, to, disabled, onPick }: Props) {
   return (
     <div className="nepalmap">
       <div className="maphead">
-        <button className={picking === 'from' ? 'picked' : ''} disabled={disabled} onClick={() => setPicking('from')}><i className="start" />Start: <b>{DESTINATIONS.find((d) => d.id === from)?.name}</b></button>
-        <button className={picking === 'to' ? 'picked' : ''} disabled={disabled} onClick={() => setPicking('to')}><i className="end" />Destination: <b>{DESTINATIONS.find((d) => d.id === to)?.name}</b></button>
-        <span>{hover || `Click a place to set the ${picking === 'from' ? 'start' : 'destination'} · scroll to zoom`}</span>
+        <button className={picking === 'from' ? 'picked' : ''} disabled={disabled} onClick={() => setPicking('from')}><i className="start" />{labels[0]}: <b>{DESTINATIONS.find((d) => d.id === from)?.name}</b></button>
+        <button className={picking === 'to' ? 'picked' : ''} disabled={disabled} onClick={() => setPicking('to')}><i className="end" />{labels[1]}: <b>{DESTINATIONS.find((d) => d.id === to)?.name}</b></button>
+        <span>{hover || `Click a place for “${labels[picking === 'from' ? 0 : 1]}” · scroll to zoom`}</span>
         <button onClick={() => zoom(0.6)}>＋</button>
         <button onClick={() => zoom(1.6)}>－</button>
       </div>

@@ -104,6 +104,27 @@ describe('rooms', () => {
     await friend.room.leave()
   })
 
+  it('runs a journey: any rider sets the plan, and it moves on only when all have ridden in', async () => {
+    const host = watch(await client().create(ROOM, { name: 'Asha', limit: 3, home: 'd:kathmandu' }))
+    const friend = watch(await client().joinById(host.room.roomId, { name: 'Bikash', home: 'd:kaski' }))
+    host.room.send('start')
+    await sleep(300)
+    expect(host.lobby!.journey!.stage).toBe('plan')
+    friend.room.send('journey', { type: 'plan', meet: 'd:kathmandu', dest: 'd:kaski' })
+    await sleep(400)
+    const meet = host.lobby!.journey!.stops[0]
+    const pose = (walking: number): Pose => [meet.x, meet.y, meet.z, 0, 0, 0, 0, 0, walking, meet.x, meet.y, meet.z, 0, 0]
+    host.room.send('pose', pose(0))
+    friend.room.send('pose', pose(1)) // on foot: not there yet
+    await sleep(400)
+    expect([host.lobby!.journey!.next, host.lobby!.journey!.arrived.length]).toEqual([0, 1])
+    friend.room.send('pose', pose(0))
+    await sleep(400)
+    expect([friend.lobby!.journey!.stage, friend.lobby!.journey!.next]).toEqual(['ride', 1])
+    await host.room.leave()
+    await friend.room.leave()
+  })
+
   it('holds a dropped rider’s slot and lets them back in', async () => {
     const host = await create(2)
     const friend = await join(host.room.roomId, 'Bikash')

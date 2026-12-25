@@ -126,7 +126,8 @@ export class BikeSim {
     } else state.boostWait = Math.max(0, state.boostWait - dt)
 
     let pitch = state.pitch
-    if (front !== null && rear !== null) pitch = Math.atan2(rear - front, bike.wheelbase)
+    // Eased, so seams and crests in the road do not twitch the bike.
+    if (front !== null && rear !== null) pitch += (Math.atan2(rear - front, bike.wheelbase) - pitch) * ease(18, dt)
     else if (!grounded) pitch *= 1 - ease(1.5, dt)
 
     // Throttle opens gently so powerful bikes stay easy to ride.
@@ -145,8 +146,14 @@ export class BikeSim {
       // Suspension: a damped spring on the average wheel compression.
       const hits = [front, rear].filter((d): d is number => d !== null)
       const dist = hits.reduce((a, b) => a + b, 0) / hits.length
-      const lift = G + (RIDE_HEIGHT - dist) * 160 - vy * 18
+      // Damp movement towards or away from the road, not the climb or descent along it. Damping all
+      // of it made the bike sink into uphill roads, deeper the faster it went.
+      const climb = (vel.x * fx + vel.z * fz) * Math.tan(front !== null && rear !== null ? Math.atan2(rear - front, bike.wheelbase) : pitch)
+      const lift = G + (RIDE_HEIGHT - dist) * 160 - (vy - climb) * 18
       vy += Math.max(0, lift) * dt
+      // Where a slope starts sharply, never let the wheels go under.
+      const low = RIDE_HEIGHT - 0.04 - Math.min(dist, front ?? dist)
+      if (low > 0) vy = Math.max(vy, Math.max(0, climb) + low * 22)
 
       // Engine, hill, air and rolling resistance.
       const drive = Math.min(driveForce(bike, Math.abs(forward)), grip * mass * G * 0.85) * this.throttle

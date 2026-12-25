@@ -17,6 +17,7 @@ function act(code: string) {
   if (code === 'KeyH') requests.horn = true
   if (code === 'KeyC') cycleCamera()
   if (code === 'KeyM') useUi.setState({ bigMap: !ui.bigMap })
+  if (code === 'KeyP') useUi.setState({ panel: ui.panel === 'phone' ? null : 'phone' })
   if (code === 'Enter' && !ui.solo) useUi.setState({ chatting: true })
   const n = /^Digit([1-4])$/.exec(code)
   if (n) useSettings.setState({ camera: CAMERAS[Number(n[1]) - 1].id })
@@ -57,6 +58,7 @@ export function pollGamepad(dt: number) {
   if (pressed(2)) act('KeyC') // X
   if (pressed(9)) act('Escape') // Start
   if (pressed(8)) act('KeyM') // Back
+  if (pressed(13)) act('KeyP') // D-pad down: group chat
   if (pressed(10)) act('KeyH') // left stick click
   if (pressed(5)) act('KeyF') // RB: get off or on
   if (pressed(12)) act('KeyE') // D-pad up: order or refuel

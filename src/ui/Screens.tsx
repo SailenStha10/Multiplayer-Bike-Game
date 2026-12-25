@@ -1,3 +1,5 @@
+import { newJourney } from '../shared/journey'
+import { notify, useJourney } from '../state/journey'
 import { useState } from 'react'
 import { bikeById } from '../config/bikes'
 import { characterById } from '../config/characters'
@@ -149,7 +151,7 @@ export function Setup() {
         <span className="spacer" />
         {!solo && !lobby?.started && <button onClick={() => send('profile', { ready: !me?.ready })}>{me?.ready ? 'Not ready' : "I'm ready"}</button>}
         {!last && <button className={solo ? 'primary' : ''} onClick={() => setStep(step + 1)}>Next: {STEPS[step + 1]}</button>}
-        {solo && last && <button className="primary" onClick={startRiding}>Start the ride</button>}
+        {solo && last && <button className="primary" onClick={() => { useJourney.setState(newJourney(), true); startRiding(); notify('Where shall we ride? Open the group chat to set the plan.') }}>Start the ride</button>}
         {!solo && lobby?.started && <button className="primary" onClick={startRiding}>Join the ride</button>}
         {!solo && !lobby?.started && host && <button className="primary" onClick={() => send('start')}>Start the ride</button>}
         {!solo && !lobby?.started && !host && <span className="waiting">Waiting for the host to start…</span>}

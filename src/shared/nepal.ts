@@ -557,8 +557,8 @@ export function buildNepal(data: National): Nepal {
       const chain = net.chains[chains[(start + Math.floor(k / 12)) % chains.length]]
       const i = Math.max(1, Math.min(chain.points.length - 2, Math.floor(chain.points.length * (0.2 + 0.05 * (k % 12)))))
       const side = (k % 2 ? 1 : -1) as number
-      const wide = kind === 'stall' ? 3.5 : kind === 'hotel' ? 11 : 6
-      const stop = beside(chain.points[i], headingAt(chain.points, i), side, chain.half + (kind === 'stall' ? 5 : kind === 'hotel' ? 10.5 : 5.8), kind, `${kind}-${stops.length}`, name, variant)
+      const wide = kind === 'stall' ? 3.5 : kind === 'hotel' ? 11 : kind === 'home' ? 4.6 : 6
+      const stop = beside(chain.points[i], headingAt(chain.points, i), side, chain.half + (kind === 'stall' ? 5 : kind === 'hotel' ? 10.5 : kind === 'home' ? 7 : 5.8), kind, `${kind}-${stops.length}`, name, variant)
       if (!clear(stop.x, stop.z, wide, 2.6)) continue
       stops.push(stop)
       claim(stop.x, stop.z, wide + 1)
@@ -582,6 +582,8 @@ export function buildNepal(data: National): Nepal {
     plant(chains, 0, 'restaurant', `${t.town.name} ${foods[t.style === 'newar' ? 5 : n % 5]}`, n % 3)
     plant(chains, 1, 'petrol', `${t.town.name} Petrol Pump`, 0)
     plant(chains, 2, 'stall', 'Chiya Pasal', n % 3)
+    // The towns riders can call home have a house for each of them.
+    if (stay) for (let k = 0; k < 10; k++) if (!plant(chains, k, 'home', `home:${t.town.id}`, k % 3)) plant(net.nodes[t.node].links, k, 'home', `home:${t.town.id}`, k % 3)
   })
   let since = 0, along = 0
   net.chains.forEach((chain, c) => {

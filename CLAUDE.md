@@ -23,6 +23,9 @@ Browser-based 3D multiplayer motorcycle travel adventure set in Nepal. Relaxed a
 - Low, Medium and High must look clearly different (`src/config/quality.ts`). High is never lowered automatically; Low and Medium may drop resolution a little (`src/world/Adaptive.tsx`).
 - Traffic stays light and slower than any bike, and follows from the game clock so friends see the same vehicles.
 - Road surfaces and furniture differ by place (`src/world/roadside.ts`); flyovers and tunnels are set in `src/shared/nepal.ts`.
+- Open-map rides are journeys (`src/shared/journey.ts`): wake at home, plan in the phone group chat (P), gather, ride checkpoint to checkpoint, sleep, then go home or further. The server owns it in a group; the browser runs the same rules solo.
+- Checkpoints are towns on the route with food and petrol. The group moves on only when every connected rider has arrived on their bike.
+- Falls damage the bike; petrol pumps repair it.
 - Journeys are planned between ten places (`src/shared/destinations.ts`); every other town stays rideable.
 - Snow lies above `SNOW_ALT` (`src/shared/nepal.ts`); the Thorong La road (`src/shared/pass.ts`) is added so riders can reach it.
 - Each of the ten places has a big hotel; a night ends for a group only when every rider has checked in.

@@ -5,8 +5,11 @@ import { useNet } from '../net/client'
 import type { Turn } from '../shared/network'
 import { nav, remotePoses } from '../state/live'
 import { useHud, useSettings, useUi } from '../state/store'
-import { MAP, placeById, routeTo, type Route } from '../world/map'
+import { useJourney } from '../state/journey'
+import { currentTarget } from '../state/target'
+import { MAP, routeTo, type Route } from '../world/map'
 
+const MARK = { meet: '#ffb03a', checkpoint: '#4fe08a', destination: '#ff5252', home: '#6cc6ff', place: '#ff4d4d' }
 const metres = (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.max(0, Math.round(m / 5) * 5)} m`)
 const SAY: Record<Turn['type'], string> = { left: 'Turn left', right: 'Turn right', straight: 'Go straight on', arrive: 'Arrive', back: 'Turn around' }
 const ARROW: Record<Turn['type'], string> = {
@@ -84,7 +87,7 @@ function draw(canvas: HTMLCanvasElement, route: Route, big: boolean) {
     g.fill()
     g.restore()
   }
-  const COLORS = { restaurant: '#ff8a3d', stall: '#4fe08a', petrol: '#4fc3f7', house: '#a88f72', hotel: '#b36be0' }
+  const COLORS = { restaurant: '#ff8a3d', stall: '#4fe08a', petrol: '#4fc3f7', house: '#a88f72', hotel: '#b36be0', home: '#e8d27a' }
   if (scale > 0.15) for (const s of MAP.stops) {
     if (!near(s.x, s.z)) continue
     const [px, py] = P(s.x, s.z)
@@ -116,9 +119,12 @@ function draw(canvas: HTMLCanvasElement, route: Route, big: boolean) {
     g.fillStyle = '#fff'
     g.fillText(label, 0, -r - 4)
   })
-  const goal = placeById(useSettings.getState().to)
-  dot(goal.x, goal.z, '#ff4d4d', 7, goal.name)
-  for (const p of MAP.places) if (p.id !== goal.id && near(p.x, p.z) && (scale > 0.1 || route.checkpoints.some((c) => c.name === p.name))) dot(p.x, p.z, '#ffffff', 3.500, p.name)
+  const goal = currentTarget()
+  if (goal) dot(goal.x, goal.z, MARK[goal.kind], 8, goal.name)
+  // Later stops of the journey.
+  const j = useJourney.getState()
+  j.stops.forEach((s, i) => i > j.next && dot(s.x, s.z, MARK[s.kind], 6, s.name))
+  for (const p of MAP.places) if (p.name !== goal?.name && near(p.x, p.z) && (scale > 0.1 || route.checkpoints.some((c) => c.name === p.name))) dot(p.x, p.z, '#ffffff', 3.500, p.name)
   const players = useNet.getState().lobby?.players ?? []
   players.forEach((p, i) => {
     const r = remotePoses.get(p.id)
@@ -142,18 +148,22 @@ function draw(canvas: HTMLCanvasElement, route: Route, big: boolean) {
 }
 
 export function MiniMap() {
-  const to = useSettings((s) => s.to)
+  useSettings((s) => s.to)
+  const stage = useJourney((s) => s.stage)
   const big = useUi((s) => s.bigMap)
   const small = useRef<HTMLCanvasElement>(null)
   const full = useRef<HTMLCanvasElement>(null)
   const hud = useHud()
   // Recalculated from wherever you are, so a wrong turn simply gives a new way.
-  const route = routeTo(hud.x, hud.z, to)
+  const target = currentTarget()
+  const route = routeTo(hud.x, hud.z, target ?? { x: hud.x, z: hud.z })
+  // No turns to give while the plan is being made.
+  const idle = MAP.kind === 'open' && (stage === 'plan' || stage === 'decide')
 
   useEffect(() => {
     draw(small.current!, route, false)
     if (full.current) draw(full.current, route, true)
-  }, [hud, to, big])
+  }, [hud, stage, big])
 
   // The next place to turn; "straight on" only matters when a junction is close.
   const turn = route.turns.find((t) => t.type !== 'straight' && t.at > 6) ?? route.turns[route.turns.length - 1]
@@ -169,13 +179,13 @@ export function MiniMap() {
       <div className="minimap">
         <canvas ref={small} width={230} height={230} onClick={() => useUi.setState({ bigMap: true })} />
         <div className="nav">
-          <b>{placeById(to).name}</b>
-          <span>{route.length < 25 ? 'You have arrived' : `${metres(route.length)} to go`}</span>
+          <b>{idle ? 'No plan yet' : target?.name}</b>
+          <span>{idle ? 'Press P for the group chat' : route.length < 25 ? 'You have arrived' : `${metres(route.length)} to go`}</span>
           {town && <span>Through {town.name} · {metres(town.at)}</span>}
           <span>Altitude {Math.round(MAP.altitude(hud.x, hud.z)).toLocaleString('en-US')} m</span>
         </div>
       </div>
-      {!big && (
+      {!big && !idle && (
         <div className={`direction ${type}`}>
           <svg viewBox="0 0 24 24"><path d={ARROW[type]} /></svg>
           <div>

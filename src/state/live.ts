@@ -12,6 +12,9 @@ export const orbit = { yaw: 0, pitch: 0.3, distance: 7 }
 /** Lets a test put the bike somewhere (used in development only). */
 export const debug: { gl?: import('three').WebGLRenderer; scene?: import('three').Scene; teleport?: { x: number; y: number; z: number; heading: number }; vehicle?: { x: number; y: number; z: number; heading: number; kind: string }; crash?: boolean } = {}
 
+/** The house the rider is standing in, if any: its roof comes off and the camera looks in. */
+export const indoors = { id: '' }
+
 /** Where the rider is during a fall, for the camera. */
 export const fallen = { x: 0, z: 0 }
 

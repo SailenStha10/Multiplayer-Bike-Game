@@ -9,7 +9,8 @@ const ROWS: [string, string, string][] = [
   ['Get off / get on the bike', 'F', 'RB'],
   ['Talk to people · order · petrol', 'E', 'D-pad up'],
   ['Back to the road', 'R', 'Y'],
-  ['Map · horn · group chat', 'M · H · Enter', 'Back · L3'],
+  ['Map · horn · quick message', 'M · H · Enter', 'Back · L3'],
+  ['Group chat and journey plan', 'P', 'D-pad down'],
   ['Menu', 'Esc', 'Start'],
 ]
 

@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { send, useNet } from '../net/client'
 import { MISSIONS } from '../shared/missions'
-import { useMission, useUi } from '../state/store'
+import { useMission, useSettings, useUi } from '../state/store'
+import { JourneyHud } from './JourneyHud'
 import { Menu } from './Menu'
 import { MiniMap } from './MiniMap'
 import { Speedo } from './Speedo'
@@ -46,10 +47,12 @@ function Chat() {
 export function Hud() {
   const { menu, solo, worldReady } = useUi()
   const online = useNet((s) => s.online)
+  const open = useSettings((s) => s.from.startsWith('d:'))
   return (
     <>
       <button className="menubutton" onClick={(e) => { e.currentTarget.blur(); useUi.setState({ menu: true }) }}>☰ Menu (Esc)</button>
       <Mission />
+      {open && <JourneyHud />}
       <MiniMap />
       <Speedo />
       <Wallet />

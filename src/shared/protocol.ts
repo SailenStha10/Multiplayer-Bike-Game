@@ -1,4 +1,5 @@
 // Types shared by the browser and the Colyseus server.
+import type { Journey } from './journey'
 export const SERVER_PORT = 2567
 export const ROOM = 'ride'
 export const CODE_LENGTH = 6
@@ -17,6 +18,8 @@ export interface PlayerInfo {
   bike: string
   character: string
   ready: boolean
+  /** The town this rider lives in */
+  home: string
   connected: boolean
 }
 
@@ -35,6 +38,8 @@ export interface Lobby {
   /** An address other devices on the same network can use to reach the server */
   lan: string
   players: PlayerInfo[]
+  /** Open Nepal rides only */
+  journey: Journey | null
 }
 
 /**

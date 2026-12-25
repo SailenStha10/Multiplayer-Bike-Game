@@ -1,8 +1,9 @@
+import { indoors } from '../state/live'
 import { fallen } from '../state/live'
 import { useFrame, useThree } from '@react-three/fiber'
 import { useRapier } from '@react-three/rapier'
 import { useRef, type RefObject } from 'react'
-import { Vector3, type Group, type PerspectiveCamera } from 'three'
+import { Vector3, type Group, type PerspectiveCamera, Quaternion } from 'three'
 import type { BikeSim } from '../physics/bikeSim'
 import { orbit } from '../state/live'
 import { useSettings, useUi } from '../state/store'
@@ -12,6 +13,9 @@ import type { OnFoot } from './Bike'
 interface Props { avatar: Avatar; sim: RefObject<BikeSim | null>; root: RefObject<Group | null>; tilt: RefObject<Group | null>; foot: RefObject<OnFoot> }
 
 /** Classic chase, far sight, the rider's own eyes and a free 360° view; third person on foot. */
+
+const turned = new Quaternion()
+
 export function CameraRig({ avatar, sim, root, tilt, foot }: Props) {
   const camera = useThree((s) => s.camera) as PerspectiveCamera
   const chosen = useSettings((s) => s.camera)
@@ -30,6 +34,9 @@ export function CameraRig({ avatar, sim, root, tilt, foot }: Props) {
     // While someone is down, frame both them and the bike, from a little higher.
     if (crashed) pos.set((pos.x + fallen.x) / 2, pos.y + 0.5, (pos.z + fallen.z) / 2)
     const state = useUi.getState().mode
+    // Follow the bike as it is drawn, between physics steps, or the view judders on fast screens.
+    root.current.getWorldQuaternion(turned)
+    const heading = -2 * Math.atan2(turned.y, turned.w)
     let near = 0.4
     let fov = 62 + Math.min(18, Math.abs(s.speed) * 0.3) + (s.boostLeft > 0 ? 8 : 0)
 
@@ -37,11 +44,12 @@ export function CameraRig({ avatar, sim, root, tilt, foot }: Props) {
       const me = foot.current!
       const eating = state === 'eating'
       const a = me.heading + (eating ? 2.4 : 0) + orbit.yaw * (mode === 'orbit' ? 1 : 0)
-      const back = eating ? 2.6 : 3.4
-      want.set(me.position.x - Math.sin(a) * back, me.position.y + (eating ? 1.7 : 2.1), me.position.z + Math.cos(a) * back)
+      const inside = !!indoors.id
+      const back = inside ? 1 : eating ? 2.6 : 3.4
+      want.set(me.position.x - Math.sin(a) * back, me.position.y + (inside ? 4.8 : eating ? 1.7 : 2.1), me.position.z + Math.cos(a) * back)
       camera.position.lerp(want, 1 - Math.exp(-5 * dt))
-      look.set(me.position.x, me.position.y + (eating ? 0.95 : 1.25), me.position.z)
-      fov = 55
+      look.set(me.position.x, me.position.y + (inside ? 0.7 : eating ? 0.95 : 1.25), me.position.z)
+      fov = inside ? 68 : 55
     } else if (mode === 'pov') {
       camera.position.copy(tilt.current.localToWorld(want.copy(avatar.model.eye)))
       // Look down the road, tipped far enough that the instruments stay in view on crouched bikes.
@@ -49,17 +57,17 @@ export function CameraRig({ avatar, sim, root, tilt, foot }: Props) {
       const down = Math.min(0.75, Math.max(0.39, Math.atan2(eye.y - meter.y, eye.z - meter.z) - 0.42))
       tilt.current.localToWorld(look.set(eye.x, eye.y - Math.tan(down) * 3, eye.z - 3))
       const roll = s.lean * 0.55
-      camera.up.set(Math.cos(s.heading) * Math.sin(roll), Math.cos(roll), Math.sin(s.heading) * Math.sin(roll))
+      camera.up.set(Math.cos(heading) * Math.sin(roll), Math.cos(roll), Math.sin(heading) * Math.sin(roll))
       near = 0.12
       fov += 10
     } else if (mode === 'orbit') {
-      const a = s.heading + orbit.yaw
+      const a = heading + orbit.yaw
       const flat = Math.cos(orbit.pitch) * orbit.distance
       camera.position.set(pos.x - Math.sin(a) * flat, pos.y + 0.4 + Math.sin(orbit.pitch) * orbit.distance, pos.z + Math.cos(a) * flat)
       look.set(pos.x, pos.y + 0.3, pos.z)
     } else {
       const far = mode === 'far'
-      const fx = Math.sin(s.heading), fz = -Math.cos(s.heading)
+      const fx = Math.sin(heading), fz = -Math.cos(heading)
       const back = (far ? 17 : 4.4) + Math.abs(s.speed) * 0.035
       want.set(pos.x - fx * back, pos.y + (far ? 7.5 : 1.4) - Math.sin(s.pitch) * back, pos.z - fz * back)
       camera.position.lerp(want, 1 - Math.exp(-7 * dt))

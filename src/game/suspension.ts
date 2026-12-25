@@ -11,10 +11,12 @@ export function suspension(avatar: Avatar, bike: BikeConfig) {
   // Long-travel trail bikes move more and settle more slowly than sports bikes.
   const soft = bike.style === 'dirt' || bike.style === 'adventure' ? 1.6 : bike.style === 'faired' ? 0.7 : 1
   const stiffness = 170 / soft, damping = 15 / Math.sqrt(soft)
-  let heave = 0, vh = 0, pitch = 0, vp = 0, last = 0, until = 0
+  let heave = 0, vh = 0, pitch = 0, vp = 0, last = 0, until = 0, accel = 0
 
   return (dt: number, speed: number, surface: string) => {
-    const accel = Math.max(-14, Math.min(10, (speed - last) / Math.max(dt, 1 / 240)))
+    // Speed only changes on physics steps, which do not line up with frames, so ease the estimate.
+    const change = Math.max(-14, Math.min(10, (speed - last) / Math.max(dt, 1 / 240)))
+    accel += (change - accel) * (1 - Math.exp(-7 * dt))
     last = speed
     // Stones and cracks come by distance covered, so they quicken with speed.
     until -= Math.abs(speed) * dt

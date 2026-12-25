@@ -331,8 +331,9 @@ export function OpenWorld() {
     for (const stop of c?.stops ?? []) {
       const at = (local: [number, number, number]) => v.set(...local).applyAxisAngle(UP, -stop.facing).add(new Vector3(stop.x, stop.y, stop.z))
       for (const [centre, half] of SOLIDS[stop.kind]) { const p = at(centre); box(p.x, p.y, p.z, half[0], half[1], half[2], stop.facing) }
+      const home = stop.kind === 'home'
       const p = at([0, -0.52, -0.6])
-      box(p.x, p.y, p.z, stop.kind === 'stall' ? 2.5 : 6, 0.5, stop.kind === 'stall' ? 3 : 4.8, stop.facing)
+      box(p.x, p.y, p.z, stop.kind === 'stall' ? 2.5 : home ? 3.7 : 6, 0.5, stop.kind === 'stall' ? 3 : home ? 4.2 : 4.8, stop.facing)
     }
     for (const kind of ['tree', 'poplar', 'pine', 'rhododendron'] as const) for (const [x, y, z, k] of chunk.scatter?.[kind] ?? []) {
       list.push(world.createCollider(rapier.ColliderDesc.cylinder(k, 0.18 * k).setTranslation(x, y + k, z)))

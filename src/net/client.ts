@@ -1,3 +1,5 @@
+import { newJourney } from '../shared/journey'
+import { notify, setJourney, useJourney } from '../state/journey'
 import { Client, type Room } from '@colyseus/sdk'
 import { create } from 'zustand'
 import { appearanceKey } from '../config/characters'
@@ -39,6 +41,7 @@ function attach(r: Room) {
     useNet.setState({ lobby })
     useSettings.setState({ from: lobby.from, to: lobby.to, mission: lobby.mission })
     setClock(lobby.clock)
+    if (lobby.journey && useUi.getState().screen === 'ride') setJourney(lobby.journey)
     for (const id of remotePoses.keys()) {
       if (!lobby.players.some((p) => p.id === id && p.connected)) remotePoses.delete(id)
     }
@@ -49,7 +52,11 @@ function attach(r: Room) {
   })
   r.onMessage('mission', (m: MissionState) => useMission.setState(m))
   r.onMessage('chat', (c: { name: string; text: string }) => useNet.setState((s) => ({ chat: [...s.chat.slice(-5), { ...c, at: Date.now() }] })))
-  r.onMessage('start', () => startRiding())
+  r.onMessage('start', () => {
+    useJourney.setState(useNet.getState().lobby?.journey ?? newJourney(), true)
+    startRiding()
+    if (useNet.getState().lobby?.journey?.stage === 'plan') notify('Where shall we ride? Open the group chat to set the plan.')
+  })
   r.onMessage('morning', () => wake())
   r.onMessage('horn', () => horn('bike', 0.6))
   r.onMessage('kicked', () => end('The host removed you from the ride.'))
@@ -77,7 +84,7 @@ async function connect(join: () => Promise<Room>) {
   }
 }
 
-const profile = () => ({ name: useSettings.getState().name, bike: useSettings.getState().bikeId, character: appearanceKey(useSettings.getState()) })
+const profile = () => ({ name: useSettings.getState().name, bike: useSettings.getState().bikeId, character: appearanceKey(useSettings.getState()), home: useSettings.getState().home })
 export const createRoom = (limit: number) => connect(async () => {
   const r = await client().create(ROOM, { ...profile(), limit })
   const { from, to, mission } = useSettings.getState()
