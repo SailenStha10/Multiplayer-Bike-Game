@@ -2,30 +2,40 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { useRapier } from '@react-three/rapier'
 import { useRef, type RefObject } from 'react'
 import { Vector3, type Group, type PerspectiveCamera } from 'three'
-import type { BikeSim } from '../physics/bikeSim'
 import { orbit } from '../state/live'
 import { useSettings, useUi } from '../state/store'
 import type { Avatar } from './avatar'
 import type { OnFoot } from './Bike'
 
-interface Props { avatar: Avatar; sim: RefObject<BikeSim | null>; root: RefObject<Group | null>; tilt: RefObject<Group | null>; foot: RefObject<OnFoot> }
+/** The bike as drawn this frame. */
+export interface View { heading: number; lean: number; pitch: number; slope: number; speed: number; boosting: boolean }
+interface Props { avatar: Avatar; view: RefObject<View>; root: RefObject<Group | null>; tilt: RefObject<Group | null>; foot: RefObject<OnFoot> }
 
 /** Classic chase, far sight, the rider's own eyes and a free 360° view; third person on foot. */
-export function CameraRig({ avatar, sim, root, tilt, foot }: Props) {
+export function useCameraRig({ avatar, view, root, tilt, foot }: Props) {
   const camera = useThree((s) => s.camera) as PerspectiveCamera
   const mode = useSettings((s) => s.camera)
   const { world, rapier } = useRapier()
-  const v = useRef({ pos: new Vector3(), want: new Vector3(), look: new Vector3() })
+  const v = useRef({ pos: new Vector3(), want: new Vector3(), look: new Vector3(), offset: new Vector3(), heading: 0, roll: 0, chasing: false })
 
-  useFrame((_, dt) => {
-    const s = sim.current?.state
-    if (!s || !root.current || !tilt.current) return
-    const { pos, want, look } = v.current
+  useFrame((_, rawDt) => {
+    const dt = Math.min(rawDt, 0.1)
+    const s = view.current
+    if (!root.current || !tilt.current) return
+    const { pos, want, look, offset } = v.current
+    // The camera's own heading and roll follow the bike's a moment later, like a rider's head.
+    const turn = Math.atan2(Math.sin(s.heading - v.current.heading), Math.cos(s.heading - v.current.heading))
+    v.current.heading += turn * (1 - Math.exp(-10 * dt))
+    v.current.roll += (s.lean * 0.38 - v.current.roll) * (1 - Math.exp(-9 * dt))
     root.current.getWorldPosition(pos)
     camera.up.set(0, 1, 0)
     const state = useUi.getState().mode
     let near = 0.4
-    let fov = 62 + Math.min(18, Math.abs(s.speed) * 0.3) + (s.boostLeft > 0 ? 8 : 0)
+    let fov = 62 + Math.min(18, Math.abs(s.speed) * 0.3) + (s.boosting ? 8 : 0)
+
+    const chasing = state === 'riding' && mode !== 'pov' && mode !== 'orbit'
+    if (chasing && !v.current.chasing) offset.copy(camera.position).sub(pos).clampLength(0, 25)
+    v.current.chasing = chasing
 
     if (state !== 'riding') {
       const me = foot.current!
@@ -42,7 +52,9 @@ export function CameraRig({ avatar, sim, root, tilt, foot }: Props) {
       const { eye, meter } = avatar.model
       const down = Math.min(0.75, Math.max(0.39, Math.atan2(eye.y - meter.y, eye.z - meter.z) - 0.42))
       tilt.current.localToWorld(look.set(eye.x, eye.y - Math.tan(down) * 3, eye.z - 3))
-      const roll = s.lean * 0.55
+      // Eyes stay mostly on the road while the bike dives and squats beneath them.
+      look.y -= Math.tan(s.pitch - s.slope) * 3 * 0.6
+      const { roll } = v.current
       camera.up.set(Math.cos(s.heading) * Math.sin(roll), Math.cos(roll), Math.sin(s.heading) * Math.sin(roll))
       near = 0.12
       fov += 10
@@ -54,13 +66,14 @@ export function CameraRig({ avatar, sim, root, tilt, foot }: Props) {
     } else {
       const far = mode === 'far'
       const fx = Math.sin(s.heading), fz = -Math.cos(s.heading)
-      const back = (far ? 17 : 4.4) + Math.abs(s.speed) * 0.035
-      want.set(pos.x - fx * back, pos.y + (far ? 7.5 : 1.4) - Math.sin(s.pitch) * back, pos.z - fz * back)
-      camera.position.lerp(want, 1 - Math.exp(-7 * dt))
-      // Never lag far behind, even at Hayabusa speeds.
-      const slack = far ? 6 : 2.5
-      if (camera.position.distanceTo(want) > slack) camera.position.sub(want).setLength(slack).add(want)
-      look.set(pos.x + fx * (far ? 12 : 4), pos.y + (far ? 0 : 0.45), pos.z + fz * (far ? 12 : 4))
+      // Drops back with speed. Easing the offset, not the position, keeps the bike steady on
+      // screen however uneven the frame rate is.
+      const back = (far ? 17 : 4.4) + Math.abs(s.speed) * 0.035 + Math.min(far ? 6 : 2.5, Math.abs(s.speed) / 7)
+      want.set(-fx * back, (far ? 7.5 : 1.4) - Math.sin(s.slope) * back, -fz * back)
+      offset.lerp(want, 1 - Math.exp(-7 * dt))
+      camera.position.copy(pos).add(offset)
+      const ahead = far ? 12 : 4
+      look.set(pos.x + Math.sin(v.current.heading) * ahead, pos.y + (far ? 0 : 0.45), pos.z - Math.cos(v.current.heading) * ahead)
     }
     // Pull the camera in rather than let a wall come between it and the rider.
     if (mode !== 'pov' && state === 'riding') {
@@ -80,5 +93,4 @@ export function CameraRig({ avatar, sim, root, tilt, foot }: Props) {
       camera.updateProjectionMatrix()
     }
   })
-  return null
 }

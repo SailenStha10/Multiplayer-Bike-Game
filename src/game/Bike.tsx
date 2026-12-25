@@ -1,7 +1,7 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { CuboidCollider, RigidBody, useBeforePhysicsStep, useRapier, type RapierRigidBody } from '@react-three/rapier'
 import { useEffect, useMemo, useRef } from 'react'
-import { CylinderGeometry, Group, Mesh, MeshStandardMaterial, PerspectiveCamera, RepeatWrapping, SpotLight, Vector3, WebGLRenderTarget } from 'three'
+import { CylinderGeometry, Group, Mesh, MeshStandardMaterial, PerspectiveCamera, Quaternion, RepeatWrapping, SpotLight, Vector3, WebGLRenderTarget } from 'three'
 import { bikeById } from '../config/bikes'
 import { appearanceKey, characterById } from '../config/characters'
 import { MENU, METRES_PER_KM, TIRING } from '../config/economy'
@@ -10,7 +10,7 @@ import { connected, send, useNet } from '../net/client'
 import { BikeSim, RIDE_HEIGHT } from '../physics/bikeSim'
 import { startMission, stepMission, type MissionProgress } from '../shared/missions'
 import type { Stop } from '../shared/region'
-import { focus, myPose, nav } from '../state/live'
+import { distant, focus, myPose, nav } from '../state/live'
 import { clockText, gameMinutes } from '../state/clock'
 import { useHud, useMission, useSettings, useTrip, useUi } from '../state/store'
 import { horn } from '../ui/sound'
@@ -18,7 +18,7 @@ import { findRoute, MAP, placeById, roadside, spotOnRoute, surfaceAt } from '../
 import { stopPoint } from '../world/Stops'
 import { COUNTER, PUMP, SEAT } from '../world/structures'
 import { buildAvatar } from './avatar'
-import { CameraRig } from './CameraRig'
+import { useCameraRig, type View } from './CameraRig'
 import { ridingPose, sittingPose, walkingPose } from './rider'
 
 /** Where this rider lines up: behind the start place, one bike length per slot. */
@@ -34,7 +34,8 @@ export interface OnFoot { position: Vector3; heading: number; phase: number; str
 
 function nearestStop(at: Vector3, kind: Stop['kind'][], local: [number, number, number], reach: number) {
   const point = new Vector3()
-  return MAP.stops.find((s) => kind.includes(s.kind) && stopPoint(s, local, point).distanceTo(at) < reach)
+  // Rule out the far ones cheaply first: there are hundreds, and this runs every frame.
+  return MAP.stops.find((s) => Math.abs(s.x - at.x) < 25 && Math.abs(s.z - at.z) < 25 && kind.includes(s.kind) && stopPoint(s, local, point).distanceTo(at) < reach)
 }
 
 function plate() {
@@ -73,6 +74,10 @@ export function Bike() {
     return light
   }, [])
   const stopped = useRef(1)
+  // What is drawn: the simulation's 60 steps a second, smoothed to however fast the screen refreshes.
+  const view = useRef<View>({ heading: 0, lean: 0, pitch: 0, slope: 0, speed: 0, boosting: false })
+  const turned = useRef(new Quaternion())
+  const used = useRef({ km: 0, fuel: 0, energy: 0 })
   const midway = useRef({ key: '', x: 0, z: 0 })
   const solo = useRef<MissionProgress>(startMission('none'))
   const clock = useRef({ frame: 0, send: 0, eating: 0 })
@@ -146,7 +151,17 @@ export function Bike() {
     focus.copy(riding ? pos : me.position)
     const speed = Math.abs(s.speed)
 
-    tilt.current.rotation.set(s.pitch, 0, -s.lean, 'YXZ')
+    const drawn = view.current
+    const k = 1 - Math.exp(-28 * dt)
+    root.current!.getWorldQuaternion(turned.current)
+    drawn.heading = -2 * Math.atan2(turned.current.y, turned.current.w)
+    drawn.lean += (s.lean - drawn.lean) * k
+    drawn.pitch += (s.pitch - drawn.pitch) * k
+    drawn.slope += (s.slope - drawn.slope) * k
+    drawn.speed = s.speed
+    drawn.boosting = s.boostLeft > 0
+    tilt.current.rotation.set(drawn.pitch, 0, -drawn.lean, 'YXZ')
+    model.setSuspension(s.fork, s.shock)
     // The bars turn a lot at walking pace and only slightly at speed.
     model.setSteer(s.steer * (0.07 + 0.45 / (1 + speed * 0.35)))
     model.wheels.forEach((w) => (w.rotation.x -= (s.speed * dt) / 0.32))
@@ -157,7 +172,15 @@ export function Bike() {
       // Mileage in km per litre, worse when boosting or revving hard.
       const km = (speed * dt) / METRES_PER_KM
       const thirst = (s.boostLeft > 0 ? 1.8 : 1) * (s.rpm > 7500 ? 1.25 : 1)
-      useTrip.setState({ km: trip.km + km, fuel: Math.max(0, trip.fuel - (km * thirst) / bike.mileage / bike.fuel), energy: Math.max(0, trip.energy - (speed > 1 ? TIRING * dt : 0)) })
+      const u = used.current
+      u.km += km
+      u.fuel += (km * thirst) / bike.mileage / bike.fuel
+      u.energy += speed > 1 ? TIRING * dt : 0
+      // Handed over a few times a second: every change redraws the trip panel.
+      if (clock.current.frame % 10 === 0) {
+        useTrip.setState({ km: trip.km + u.km, fuel: Math.max(0, trip.fuel - u.fuel), energy: Math.max(0, trip.energy - u.energy) })
+        used.current = { km: 0, fuel: 0, energy: 0 }
+      }
     }
 
     // ---- getting off, walking, eating, refuelling ----
@@ -259,19 +282,25 @@ export function Bike() {
     const c = clock.current
     const mirrors = riding && camera === 'pov' && useSettings.getState().quality !== 'low'
     model.setMirror(mirrors ? rear.target.texture : null)
-    if (mirrors && c.frame % 2 === 0) {
+    if (mirrors && c.frame % 3 === 0) {
       const fx = Math.sin(s.heading), fz = -Math.cos(s.heading)
       rear.eye.position.set(pos.x - fx * 1.25, pos.y + 0.55, pos.z - fz * 1.25)
       rear.eye.lookAt(rear.look.set(pos.x - fx * 12, pos.y + 0.1, pos.z - fz * 12))
       const shadows = gl.shadowMap.autoUpdate
       gl.shadowMap.autoUpdate = false
+      // Positions are already worked out, and far-off detail is too small to see in a mirror.
+      scene.matrixWorldAutoUpdate = false
+      const hidden = [...distant].filter((o) => o.visible)
+      hidden.forEach((o) => (o.visible = false))
       gl.setRenderTarget(rear.target)
       gl.render(scene, rear.eye)
       gl.setRenderTarget(null)
       gl.shadowMap.autoUpdate = shadows
+      scene.matrixWorldAutoUpdate = true
+      hidden.forEach((o) => (o.visible = true))
     }
 
-    myPose.splice(0, 13, pos.x, pos.y - RIDE_HEIGHT, pos.z, s.heading, s.lean, s.pitch, s.speed, s.steer,
+    myPose.splice(0, 13, pos.x, pos.y - RIDE_HEIGHT, pos.z, s.heading, s.lean, s.slope, s.speed, s.steer,
       riding ? 0 : ui.mode === 'walking' ? 1 : 2, me.position.x, me.position.y, me.position.z, me.heading)
     if (connected() && (c.send += dt) >= 1 / 15) {
       c.send = 0
@@ -295,6 +324,9 @@ export function Bike() {
     }
   })
 
+  // After the bike has moved, so the camera never trails it by a frame.
+  useCameraRig({ avatar, view, root, tilt, foot })
+
   return (
     <>
       <RigidBody ref={body} colliders={false} position={start} canSleep={false}>
@@ -309,7 +341,6 @@ export function Bike() {
           </group>
         </group>
       </RigidBody>
-      <CameraRig avatar={avatar} sim={sim} root={root} tilt={tilt} foot={foot} />
     </>
   )
 }

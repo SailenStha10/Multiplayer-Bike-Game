@@ -26,17 +26,30 @@ export function Crowd() {
     return () => { holder.clear() }
   }, [walkers])
 
+  const search = useRef({ wait: 0, frame: 0 })
+  const lanes = useMemo(() => {
+    const world = MAP as Nepal
+    return world.kind === 'open' ? world.net.chains.flatMap((c, i) => (c.kind !== 'highway' ? [i] : [])) : []
+  }, [])
+
   useFrame((_, dt) => {
     const world = MAP as Nepal
     if (world.kind !== 'open') return
     let streets: number[] | null = null
-    for (const w of walkers) {
+    // Looking for a new street is slow work, so only a few times a second.
+    const looking = (search.current.wait -= dt) <= 0
+    if (looking) search.current.wait = 0.3
+    const frame = ++search.current.frame
+    for (const [n, w] of walkers.entries()) {
       const g = w.rider.group
       if (!g.visible || Math.hypot(g.position.x - focus.x, g.position.z - focus.z) > 90) {
         // Start again somewhere along a street near the rider, but not right on top of them.
         g.visible = false
-        if (!world.paved(focus.x, focus.z)) continue
-        streets ??= world.net.chains.flatMap((c, i) => (c.kind !== 'highway' && c.points.some((p) => Math.hypot(p[0] - focus.x, p[2] - focus.z) < 45) ? [i] : []))
+        if (!looking || !world.paved(focus.x, focus.z)) continue
+        streets ??= lanes.filter((i) => {
+          const c = world.net.chains[i], end = c.points[0]
+          return Math.hypot(end[0] - focus.x, end[2] - focus.z) < 45 + c.length && c.points.some((p) => Math.hypot(p[0] - focus.x, p[2] - focus.z) < 45)
+        })
         if (!streets.length) continue
         w.chain = streets[Math.floor(Math.random() * streets.length)]
         const points = world.net.chains[w.chain].points
@@ -73,8 +86,9 @@ export function Crowd() {
       if (a[1] - ground > 1.1) { g.visible = false; continue }
       g.position.set(x, ground + 0.02, z)
       g.rotation.y = -Math.atan2((b[0] - a[0]) * w.way, -(b[2] - a[2]) * w.way)
-      // Distant walkers need not move their limbs.
-      if (Math.hypot(x - focus.x, z - focus.z) < 45) w.rider.pose(walkingPose(w.phase, waiting ? 0 : 1))
+      // Distant walkers need not move their limbs, and most need not every frame.
+      const away = Math.hypot(x - focus.x, z - focus.z)
+      if (away < 12 || (away < 45 && (frame + n) % 3 === 0)) w.rider.pose(walkingPose(w.phase, waiting ? 0 : 1))
     }
   })
 

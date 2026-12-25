@@ -2,7 +2,7 @@
 import { useFrame } from '@react-three/fiber'
 import { useRapier } from '@react-three/rapier'
 import { useEffect, useRef } from 'react'
-import { BufferAttribute, BufferGeometry, Group, Mesh, MeshStandardMaterial, Object3D, Quaternion, Vector3, type Material } from 'three'
+import { BufferAttribute, BufferGeometry, DoubleSide, Group, InstancedMesh, Mesh, MeshStandardMaterial, Object3D, Quaternion, Vector3, type Material } from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { CHARACTERS } from '../config/characters'
 import { QUALITY } from '../config/quality'
@@ -11,7 +11,7 @@ import { PASSERS } from '../game/people'
 import { buildRider, walkingPose } from '../game/rider'
 import { noise, type Building, type Nepal } from '../shared/nepal'
 import type { Stop } from '../shared/region'
-import { focus } from '../state/live'
+import { distant, focus } from '../state/live'
 import { useSettings, useUi } from '../state/store'
 import { BAKED, bake, buildBuilding, footprint, lamp, type Baked } from './architecture'
 import { loadParts } from './geometry'
@@ -31,14 +31,19 @@ interface Contents { segments: [number, number][]; buildings: Building[]; stops:
 interface Chunk {
   cx: number; cz: number
   group: Group
-  /** 0 = fine, 1 = coarse */
+  /** 0 = fine, 1 = coarse, -1 = not built yet */
   level: number
+  gone?: boolean
   scatter?: Record<'rock' | 'shrub' | 'tree' | 'poplar' | 'pine', Scatter[]>
   plants?: Group
   keepers?: Group
   solids?: BufferGeometry[]
   colliders?: unknown[]
+  /** Every collider is in place */
+  solid?: boolean
 }
+/** Work done in small steps, so no single frame has to wait for it. */
+type Job = Generator<void, void>
 
 /** Sort everything in the world into the chunk it falls in. */
 function sortIntoChunks(world: Nepal) {
@@ -79,12 +84,50 @@ function quad(out: number[], points: ArrayLike<number>[], i: number, left: numbe
 
 const TINT: [number, number, number][] = [[0.72, 1.04, 0.52], [0.66, 0.98, 0.5], [0.66, 0.88, 0.54], [0.92, 0.94, 0.8], [1.2, 1.0, 0.8]]
 
-function ground(world: Nepal, cx: number, cz: number, cell: number) {
+/** Nothing in a chunk moves, so work out its place once rather than every frame. */
+function freeze(o: Object3D) {
+  o.updateMatrixWorld(true)
+  o.traverse((c) => { c.matrixAutoUpdate = false })
+}
+
+/**
+ * An invisible speck of every material the world can use. Drawn while the ride loads, so that
+ * the graphics card prepares them all then, not when the first river or pine comes into view.
+ */
+function specks(normalMaps: boolean) {
+  const m = materials(normalMaps)
+  const g = new BufferGeometry()
+  for (const name of ['position', 'normal', 'color', 'tint']) g.setAttribute(name, new BufferAttribute(new Float32Array(9), 3))
+  g.setAttribute('uv', new BufferAttribute(new Float32Array(6), 2))
+  const group = new Group()
+  const add = (mesh: Mesh, shadow: boolean) => {
+    mesh.frustumCulled = false
+    mesh.receiveShadow = true
+    mesh.castShadow = shadow
+    group.add(mesh)
+  }
+  for (const material of [m.hills, m.asphalt, m.gravel, m.shoulder, m.paint, water(), BAKED.pane, BAKED.glow]) add(new Mesh(g, material), false)
+  add(new Mesh(g, BAKED.solid), true)
+  // Shop signs, then the lettering on bikes: each has its own picture but they share these shaders.
+  for (const look of [{ side: DoubleSide }, { transparent: true, depthWrite: false }]) {
+    const sign = new Mesh(g, new MeshStandardMaterial({ map: m.asphalt.map, ...look }))
+    add(sign, true)
+    sign.receiveShadow = false
+  }
+  for (const material of [m.leaf, m.needle, m.apple, m.poplar, m.bark, m.shrub]) add(new InstancedMesh(g, material, 1), material !== m.shrub)
+  return group
+}
+
+function* ground(world: Nepal, cx: number, cz: number, cell: number): Generator<void, BufferGeometry> {
   const n = SIZE / cell + 1, w = n + 2
   const h = new Float32Array(w * w)
-  for (let j = 0; j < w; j++) for (let i = 0; i < w; i++) h[j * w + i] = world.height(cx * SIZE + (i - 1) * cell, cz * SIZE + (j - 1) * cell)
+  for (let j = 0; j < w; j++) {
+    for (let i = 0; i < w; i++) h[j * w + i] = world.height(cx * SIZE + (i - 1) * cell, cz * SIZE + (j - 1) * cell)
+    yield
+  }
   const position: number[] = [], normal: number[] = [], color: number[] = [], tint: number[] = []
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    if (!i) yield
     const x = cx * SIZE + i * cell, z = cz * SIZE + j * cell
     const k = (j + 1) * w + i + 1
     const dx = h[k + 1] - h[k - 1], dz = h[k + w] - h[k - w]
@@ -125,9 +168,10 @@ function ground(world: Nepal, cx: number, cz: number, cell: number) {
   return g
 }
 
-function scatterFor(world: Nepal, c: Contents, cx: number, cz: number) {
+function* scatterFor(world: Nepal, c: Contents, cx: number, cz: number): Generator<void, NonNullable<Chunk['scatter']>> {
   const out: NonNullable<Chunk['scatter']> = { rock: [], shrub: [], tree: [], poplar: [], pine: [] }
   for (let j = 0; j < SIZE; j += 8) for (let i = 0; i < SIZE; i += 8) {
+    if (!i) yield
     const x = cx * SIZE + i + rand(cx * SIZE + i, cz * SIZE + j) * 7, z = cz * SIZE + j + rand(cz * SIZE + j, cx * SIZE + i) * 7
     const near = world.net.nearest(x, z, 1)
     if (near && near.dist < near.half + 4) continue
@@ -194,8 +238,9 @@ export function OpenWorld() {
   const quality = QUALITY[qualityName]
   const { world, rapier } = useRapier()
   const root = useRef<Group>(null)
-  const state = useRef<{ contents: Map<string, Contents>; chunks: Map<string, Chunk>; far: Mesh; rock: { geometry: BufferGeometry; material: Material } | null } | null>(null)
+  const state = useRef<{ contents: Map<string, Contents>; chunks: Map<string, Chunk>; far: Mesh; rock: { geometry: BufferGeometry; material: Material } | null; job: Job | null; queue: (() => Job)[]; urgent: boolean } | null>(null)
   const timer = useRef(1)
+  const warm = useRef<{ specks: Group; time: number } | null>(null)
 
   const trimesh = (g: BufferGeometry) => {
     const position = g.getAttribute('position')
@@ -205,10 +250,21 @@ export function OpenWorld() {
   const drop = (chunk: Chunk) => {
     chunk.colliders?.forEach((c) => world.removeCollider(c as ReturnType<typeof trimesh>, false))
     chunk.colliders = undefined
+    chunk.solid = false
+  }
+  const clear = (group: Object3D) => {
+    group.traverse((o) => {
+      if (o instanceof Mesh && o.userData.owned) o.geometry.dispose()
+      if (o instanceof InstancedMesh) o.dispose()
+    })
+    group.clear()
   }
   const dispose = (chunk: Chunk) => {
     drop(chunk)
-    chunk.group.traverse((o) => { if (o instanceof Mesh && o.userData.owned) o.geometry.dispose() })
+    chunk.gone = true
+    distant.delete(chunk.group)
+    if (chunk.plants) distant.delete(chunk.plants)
+    clear(chunk.group)
     chunk.group.removeFromParent()
   }
 
@@ -217,7 +273,9 @@ export function OpenWorld() {
     const holder = root.current!
     const far = backdrop()
     holder.add(far)
-    state.current = { contents: sortIntoChunks(open), chunks: new Map(), far, rock: null }
+    warm.current = { specks: specks(quality.normalMaps), time: 0 }
+    holder.add(warm.current.specks)
+    state.current = { contents: sortIntoChunks(open), chunks: new Map(), far, rock: null, job: null, queue: [], urgent: true }
     for (const lake of open.lakes) {
       const ring: number[] = [], uv: number[] = []
       for (let i = 0; i < 48; i++) {
@@ -241,7 +299,13 @@ export function OpenWorld() {
       const size = g.boundingBox!.getSize(new Vector3())
       const s = 1.3 / Math.max(size.x, size.y, size.z)
       g.translate(0, -g.boundingBox!.min.y, 0).scale(s, s, s)
-      if (state.current) state.current.rock = { geometry: g, material: parts[0].source.material as Material }
+      if (!state.current) return
+      const material = parts[0].source.material as Material
+      state.current.rock = { geometry: g, material }
+      const speck = new InstancedMesh((warm.current!.specks.children[0] as Mesh).geometry, material, 1)
+      speck.frustumCulled = false
+      speck.castShadow = speck.receiveShadow = true
+      warm.current!.specks.add(speck)
     })
     return () => {
       state.current?.chunks.forEach(dispose)
@@ -250,33 +314,33 @@ export function OpenWorld() {
     }
   }, [qualityName, world])
 
-  function build(chunk: Chunk, level: number) {
+  /** Build aside, then swap in, so the old version stays on screen until the new one is whole. */
+  function* build(chunk: Chunk, level: number): Job {
+    if (chunk.gone || chunk.level === level) return
     const s = state.current!
+    const made = new Group()
     const open = MAP as Nepal
     const mats = materials(quality.normalMaps)
     const c = s.contents.get(`${chunk.cx},${chunk.cz}`) ?? { segments: [], buildings: [], stops: [], rivers: [] }
-    drop(chunk)
-    chunk.group.traverse((o) => { if (o instanceof Mesh && o.userData.owned) o.geometry.dispose() })
-    chunk.group.clear()
-    chunk.plants = chunk.keepers = undefined
-    chunk.level = level
     const solids: BufferGeometry[] = []
     const add = (g: BufferGeometry, material: Material, shadow = false) => {
       const mesh = new Mesh(g, material)
       mesh.receiveShadow = true
       mesh.castShadow = shadow
       mesh.userData.owned = true
-      chunk.group.add(mesh)
+      made.add(mesh)
       return mesh
     }
 
-    const land = ground(open, chunk.cx, chunk.cz, level ? 16 : 4)
+    const land = yield* ground(open, chunk.cx, chunk.cz, level ? 16 : 4)
     add(land, mats.hills)
     solids.push(land)
 
     // Roads
     const lists = { asphalt: [] as number[], gravel: [] as number[], shoulder: [] as number[], paint: [] as number[] }
+    let step = 0
     for (const [n, i] of c.segments) {
+      if (++step % 6 === 0) yield
       const chain = open.net.chains[n], p = chain.points
       // Slightly different heights stop crossing roads flickering.
       const lift = { highway: 0.04, street: 0.028, lane: 0.018 }[chain.kind] + (n % 7) * 0.0009
@@ -298,6 +362,7 @@ export function OpenWorld() {
       planarUv(g, name === 'asphalt' ? 3 : 4)
       add(g, mats[name])
       if (name !== 'paint') solids.push(g)
+      yield
     }
 
     // Water
@@ -314,7 +379,10 @@ export function OpenWorld() {
     const place = (model: Baked, matrix = siteMatrix(0, 0, 0, 0)) => {
       for (const k of ['solid', 'pane', 'glow'] as const) if (model[k]) parts[k].push(model[k]!.clone().applyMatrix4(matrix))
     }
-    for (const b of c.buildings) place(modelFor(b), siteMatrix(b.x, b.y, b.z, b.facing))
+    for (const b of c.buildings) {
+      place(modelFor(b), siteMatrix(b.x, b.y, b.z, b.facing))
+      yield
+    }
     for (const stop of c.stops) {
       const k = `${stop.kind}|${stop.variant}|${stop.name}`
       let model = stopModels.get(k)
@@ -324,8 +392,9 @@ export function OpenWorld() {
       for (const sign of model.keep) {
         const mesh = sign.clone()
         mesh.applyMatrix4(matrix)
-        chunk.group.add(mesh)
+        made.add(mesh)
       }
+      yield
     }
     if (!level) {
       lampModel ??= bake(lamp()).baked
@@ -337,21 +406,41 @@ export function OpenWorld() {
         place(lampModel, siteMatrix(x, y, z, Math.atan2(p[i + 1][0] - p[i][0], -(p[i + 1][2] - p[i][2])) - Math.PI / 2))
       }
     }
+    yield
     const span = bridge(open, c)
     if (span) place(span)
+    yield
     for (const k of ['solid', 'pane', 'glow'] as const) {
       if (!parts[k].length) continue
-      add(mergeGeometries(parts[k]), BAKED[k], !level && k === 'solid')
+      const merged = mergeGeometries(parts[k])
       parts[k].forEach((g) => g.dispose())
+      yield
+      merged.computeBoundingSphere() // otherwise done in the middle of drawing
+      add(merged, BAKED[k], !level && k === 'solid')
+      yield
     }
-    chunk.scatter = level ? undefined : scatterFor(open, c, chunk.cx, chunk.cz)
+    const scatter = level ? undefined : yield* scatterFor(open, c, chunk.cx, chunk.cz)
+    if (chunk.gone) return clear(made)
+    freeze(made)
+    drop(chunk)
+    if (chunk.plants) distant.delete(chunk.plants)
+    clear(chunk.group)
+    chunk.group.add(made)
+    chunk.plants = chunk.keepers = undefined
+    chunk.level = level
+    chunk.scatter = scatter
     chunk.solids = solids
   }
 
-  function solidify(chunk: Chunk) {
+  function* solidify(chunk: Chunk): Job {
+    if (chunk.gone || chunk.colliders || chunk.level !== 0) return
     const s = state.current!
     const c = s.contents.get(`${chunk.cx},${chunk.cz}`)
-    const list: unknown[] = (chunk.colliders = chunk.solids!.map(trimesh))
+    const list: unknown[] = (chunk.colliders = [])
+    for (const g of chunk.solids!) {
+      list.push(trimesh(g))
+      yield
+    }
     const box = (x: number, y: number, z: number, hx: number, hy: number, hz: number, facing: number) => {
       const turn = new Quaternion().setFromAxisAngle(UP, -facing)
       list.push(world.createCollider(rapier.ColliderDesc.cuboid(hx, hy, hz).setTranslation(x, y, z).setRotation(turn)))
@@ -370,6 +459,65 @@ export function OpenWorld() {
     for (const kind of ['tree', 'poplar', 'pine'] as const) for (const [x, y, z, k] of chunk.scatter?.[kind] ?? []) {
       list.push(world.createCollider(rapier.ColliderDesc.cylinder(k, 0.18 * k).setTranslation(x, y + k, z)))
     }
+    chunk.solid = true
+  }
+
+  function* plant(chunk: Chunk): Job {
+    const s = state.current!
+    if (chunk.gone || chunk.plants || !chunk.scatter || !s.rock) return
+    const g = new Group()
+    const { scatter } = chunk
+    const mats = materials(quality.normalMaps)
+    const count = (list: unknown[]) => Math.ceil(list.length * quality.density)
+    if (scatter.rock.length) g.add(instances(s.rock.geometry, s.rock.material, scatter.rock, count(scatter.rock), 0.15, true))
+    const lush = (MAP as Nepal).zone((chunk.cx + 0.5) * SIZE, (chunk.cz + 0.5) * SIZE) < 3
+    for (const kind of ['tree', 'poplar', 'pine', 'shrub'] as const) {
+      if (!scatter[kind].length) continue
+      yield
+      const model = PLANTS[kind]
+      const leaf = kind === 'shrub' ? mats.shrub : kind === 'pine' ? mats.needle : lush ? mats.leaf : kind === 'tree' ? mats.apple : mats.poplar
+      g.add(instances(model.leaves, leaf, scatter[kind], count(scatter[kind]), 0, kind !== 'shrub'))
+      if (model.wood) g.add(instances(model.wood, mats.bark, scatter[kind], count(scatter[kind]), 0.05, true))
+    }
+    if (chunk.gone) return clear(g)
+    freeze(g)
+    chunk.plants = g
+    chunk.group.add(g)
+  }
+
+  /** People behind the counters. */
+  function* staff(chunk: Chunk): Job {
+    if (chunk.gone || chunk.keepers) return
+    const keepers = new Group()
+    for (const stop of state.current!.contents.get(`${chunk.cx},${chunk.cz}`)?.stops ?? []) {
+      if (stop.kind !== 'restaurant' && stop.kind !== 'stall') continue
+      const n = Math.abs(Math.round(stop.x))
+      const who = CHARACTERS[n % CHARACTERS.length]
+      const keeper = buildRider({ ...who, id: PASSERS[n % PASSERS.length], outfit: 'real', backpack: false, gloves: who.skin, boots: '#3a2b20', jacket: ['#7a3b69', '#2f6b5a', '#8c5a2b'][n % 3] })
+      keeper.setHelmet(false)
+      keeper.pose(walkingPose(0, 0))
+      const holder = new Group()
+      holder.position.set(stop.x, stop.y, stop.z)
+      holder.rotation.y = -stop.facing
+      keeper.group.position.set(0.6, 0, stop.kind === 'stall' ? 1.45 : 1)
+      holder.add(keeper.group)
+      keepers.add(holder)
+      yield
+    }
+    if (chunk.gone) return
+    freeze(keepers)
+    chunk.keepers = keepers
+    chunk.group.add(keepers)
+  }
+
+  /** Get on with the queue for a few milliseconds; longer when the rider would otherwise wait. */
+  function work(s: NonNullable<typeof state.current>) {
+    const until = performance.now() + (!useUi.getState().worldReady ? 14 : s.urgent ? 6 : 3)
+    do {
+      if (!s.job) s.job = s.queue.shift()?.() ?? null
+      if (!s.job) return
+      if (s.job.next().done) s.job = null
+    } while (performance.now() < until)
   }
 
   useFrame((_, dt) => {
@@ -377,6 +525,9 @@ export function OpenWorld() {
     const s = state.current
     if (!s) return
     s.far.position.set(focus.x, focus.y, focus.z)
+    const w = warm.current
+    if (w?.specks.visible && useUi.getState().screen === 'ride' && useUi.getState().worldReady && (w.time += dt) > 3) w.specks.visible = false
+    work(s)
     if ((timer.current += dt) < 0.12) return
     timer.current = 0
     const view = Math.min(quality.lod1 + 40, 640)
@@ -389,65 +540,42 @@ export function OpenWorld() {
       if (d < view) wanted.push({ cx, cz, d })
     }
     wanted.sort((a, b) => a.d - b.d)
-    // Nearest first, a little each pass, so riding never stalls.
-    const started = performance.now()
+    // Nearest first. The list is remade each pass; work() carries it out between frames.
+    s.queue = []
+    s.urgent = false
     let waiting = 0
+    const near = Math.max(110, quality.lod0 * 0.8)
+    // Lay solid ground well ahead of the bike, but only hold the ride for what is underfoot.
+    const solidAt = Math.min(130, near), hold = useUi.getState().worldReady ? 35 : 70
     for (const { cx, cz, d } of wanted) {
       const k = `${cx},${cz}`
+      const level = d < near ? 0 : 1
       let chunk = s.chunks.get(k)
-      const level = d < Math.max(110, quality.lod0 * 0.8) ? 0 : 1
-      if (!chunk || (chunk.level !== level && (level === 0 || d > quality.lod0 + 60))) {
-        if (performance.now() - started > 14) { if (d < 70) waiting++; continue }
-        if (!chunk) {
-          chunk = { cx, cz, level, group: new Group() }
-          s.chunks.set(k, chunk)
-          root.current!.add(chunk.group)
-        }
-        build(chunk, level)
+      if (!chunk) {
+        chunk = { cx, cz, level: -1, group: new Group() }
+        s.chunks.set(k, chunk)
+        root.current!.add(chunk.group)
       }
-      if (d < 70 && chunk.level === 0 && !chunk.colliders) solidify(chunk)
-      else if (d > 200 && chunk.colliders) drop(chunk)
+      const c = chunk
+      if (c.level !== level && (c.level < 0 || level === 0 || d > quality.lod0 + 60)) s.queue.push(() => build(c, level))
+      if (d < solidAt && !c.solid) {
+        s.urgent = true
+        s.queue.push(() => solidify(c))
+        if (d < hold) waiting++
+      } else if (d > 200 && c.colliders) drop(c)
 
-      const green = d < quality.scatter && chunk.scatter
-      if (green && !chunk.plants && s.rock) {
-        const g = (chunk.plants = new Group())
-        const scatter = chunk.scatter!
-        const mats = materials(quality.normalMaps)
-        const count = (list: unknown[]) => Math.ceil(list.length * quality.density)
-        if (scatter.rock.length) g.add(instances(s.rock.geometry, s.rock.material, scatter.rock, count(scatter.rock), 0.15, true))
-        const lush = (MAP as Nepal).zone((cx + 0.5) * SIZE, (cz + 0.5) * SIZE) < 3
-        for (const kind of ['tree', 'poplar', 'pine', 'shrub'] as const) {
-          if (!scatter[kind].length) continue
-          const plant = PLANTS[kind]
-          const leaf = kind === 'shrub' ? mats.shrub : kind === 'pine' ? mats.needle : lush ? mats.leaf : kind === 'tree' ? mats.apple : mats.poplar
-          g.add(instances(plant.leaves, leaf, scatter[kind], count(scatter[kind]), 0, kind !== 'shrub'))
-          if (plant.wood) g.add(instances(plant.wood, mats.bark, scatter[kind], count(scatter[kind]), 0.05, true))
-        }
-        chunk.group.add(g)
+      const green = d < quality.scatter && !!c.scatter
+      if (green && !c.plants && s.rock) s.queue.push(() => plant(c))
+      if (c.plants) {
+        c.plants.visible = green
+        if (d > 90) distant.add(c.plants)
+        else distant.delete(c.plants)
       }
-      if (chunk.plants) chunk.plants.visible = !!green
-
-      // People behind the counters, only when close enough to see them.
-      if (d < 90 && !chunk.keepers) {
-        chunk.keepers = new Group()
-        chunk.group.add(chunk.keepers)
-        for (const stop of s.contents.get(k)?.stops ?? []) {
-          if (stop.kind !== 'restaurant' && stop.kind !== 'stall') continue
-          const n = Math.abs(Math.round(stop.x))
-          const who = CHARACTERS[n % CHARACTERS.length]
-          const keeper = buildRider({ ...who, id: PASSERS[n % PASSERS.length], outfit: 'real', backpack: false, gloves: who.skin, boots: '#3a2b20', jacket: ['#7a3b69', '#2f6b5a', '#8c5a2b'][n % 3] })
-          keeper.setHelmet(false)
-          keeper.pose(walkingPose(0, 0))
-          const holder = new Group()
-          holder.position.set(stop.x, stop.y, stop.z)
-          holder.rotation.y = -stop.facing
-          keeper.group.position.set(0.6, 0, stop.kind === 'stall' ? 1.45 : 1)
-          holder.add(keeper.group)
-          chunk.keepers.add(holder)
-        }
-      }
-      if (chunk.keepers) chunk.keepers.visible = d < 90
-      chunk.group.visible = true
+      if (d < 90 && c.level >= 0 && !c.keepers) s.queue.push(() => staff(c))
+      if (c.keepers) c.keepers.visible = d < 90
+      if (d > 260) distant.add(c.group)
+      else distant.delete(c.group)
+      c.group.visible = true
     }
     for (const [k, chunk] of s.chunks) {
       const d = distance(chunk.cx, chunk.cz)

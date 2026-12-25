@@ -72,10 +72,8 @@ export function buildPerson(who: Character): Rider {
   const scale = (0.95 / get('Pelvis').getWorldPosition(new Vector3()).y) * who.height
   body.scale.setScalar(scale)
 
-  const helmet = head(who).helmet
-  helmet.scale.setScalar(1.12)
-  helmet.visible = false
-  group.add(helmet)
+  // Made when first worn: it is slow to build, and passers-by never need one.
+  let helmet: Object3D | null = null
 
   const world = new Quaternion()
   const target = new Vector3(), root = new Vector3(), joint = new Vector3(), hint = new Vector3(), dir = new Vector3()
@@ -161,7 +159,7 @@ export function buildPerson(who: Character): Rider {
         keepLevel(`${s}_Foot`)
       }
 
-      if (helmet.visible) {
+      if (helmet?.visible) {
         get('Head').getWorldPosition(target)
         helmet.position.copy(group.worldToLocal(target))
         helmet.rotation.set(0, p.turn ?? 0, 0)
@@ -169,12 +167,19 @@ export function buildPerson(who: Character): Rider {
         helmet.position.z -= 0.004
       }
     },
-    setHelmet(on) { helmet.visible = on },
+    setHelmet(on) {
+      if (on && !helmet) {
+        helmet = head(who).helmet
+        helmet.scale.setScalar(firstPerson ? 0 : 1.12)
+        group.add(helmet)
+      }
+      if (helmet) helmet.visible = on
+    },
     setFirstPerson(on) {
       if (on === firstPerson) return
       firstPerson = on
       for (const m of headMeshes) m.visible = !on
-      helmet.scale.setScalar(on ? 0 : 1.12)
+      helmet?.scale.setScalar(on ? 0 : 1.12)
     },
   }
 }
