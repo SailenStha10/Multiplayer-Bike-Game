@@ -246,6 +246,10 @@ export interface Pose {
   toes?: [number, number]
   /** Hands hang free, whatever is in front of them */
   loose?: boolean
+  /** How firmly each hand holds a handlebar, 0..1; otherwise judged from where the hands are */
+  grip?: [number, number]
+  /** Which way each knee points, when the legs do different things; replaces `knees` */
+  legs?: [Vector3, Vector3]
   /** Shoulders turned about the spine, radians */
   twist?: number
   /** Head tipped back with the body when lying down, radians */
@@ -433,7 +437,8 @@ export function buildRider(c: Character): Rider {
         hipAt.copy(hip).x += s * 0.092 * k
         const foot = p.feet[i].clone().multiplyScalar(scale)
         end.copy(foot).y += 0.085
-        hint.set(s * p.knees.x, p.knees.y, p.knees.z)
+        if (p.legs) hint.copy(p.legs[i])
+        else hint.set(s * p.knees.x, p.knees.y, p.knees.z)
         bend(hipAt, end, 0.43, 0.43, hint, joint)
         part.leg.set(hipAt, joint, end)
         part.foot.position.copy(foot)
@@ -474,6 +479,20 @@ export interface Motion {
 }
 
 /** `steer` -1..1 turns the head into the corner; `stopped` 0..1 puts the left foot down. */
+/** On a tall saddle a foot may not reach the ground flat: up on the toes, instead of a stretched leg. */
+export function tiptoe(p: Pose): Pose {
+  const toes = p.toes ?? [0, 0]
+  p.feet.forEach((f, i) => {
+    const aside = Math.hypot(f.x - p.hip.x - (i ? 0.092 : -0.092), f.z - p.hip.z)
+    const lift = p.hip.y - 0.085 - Math.sqrt(Math.max(0, 0.855 ** 2 - aside ** 2)) - f.y
+    if (lift <= 0) return
+    f.y += lift
+    toes[i] += Math.asin(Math.min(0.9, lift / 0.19))
+  })
+  p.toes = toes
+  return p
+}
+
 export function ridingPose(model: Seat, steer = 0, stopped = 0, motion: Partial<Motion> = {}): Pose {
   const { speed = 0, lean: roll = 0, brake = 0, drive = 0, rough = 0, pitch = 0 } = motion
   const moving = 1 - stopped
@@ -487,18 +506,18 @@ export function ridingPose(model: Seat, steer = 0, stopped = 0, motion: Partial<
   const hip = model.hip.clone().add(v(into * 0.075, stand * 0.1 + jolt, -brake * 0.05 + tuck * 0.03))
   const chest = v(into * 0.13, hip.y + Math.cos(lean) * 0.5 + Math.sin(now * 1.6) * 0.003, hip.z - Math.sin(lean) * 0.5)
   const foot = model.pegs[0].clone().lerp(v(-0.38, 0.05, model.pegs[0].z + 0.02), stopped)
-  return {
+  return tiptoe({
     hip,
     chest,
     head: v(chest.x * 0.9, chest.y + 0.21 - tuck * 0.02, chest.z - 0.04 - lean * 0.05),
     hands: [model.grips[0].clone().add(v(0, 0.022, 0.012)), model.grips[1].clone().add(v(0, 0.022, 0.012))],
-    feet: [foot, model.pegs[1]],
+    feet: [foot, model.pegs[1].clone()],
     // Elbows bend out further when braced under braking or tucked in.
     elbows: v(0.8 + brake * 0.3 - tuck * 0.3, -0.6, 0.2),
     // The inside knee opens out through a corner; knees hug the tank otherwise.
     knees: v(0.25 + stopped * 0.2 + Math.abs(into) * 0.35 - tuck * 0.1, 0.3, -1),
     turn: -steer * 0.45,
-  }
+  })
 }
 
 const mix = (from: number, to: number, t: number) => from + (to - from) * t
@@ -588,17 +607,32 @@ export function walkingPose(phase: number, speed: number, { air = 0, crouch = 0,
   }
 }
 
-/** On a stool 0.48 m high with a table in front. `bite` 0..1 lifts the right hand to the mouth. */
-export function sittingPose(bite: number): Pose {
-  const right = v(0.17, 0.8, -0.38).lerp(v(0.04, 1.14, -0.2), bite)
+/**
+ * On a stool half a metre high, at a table or with the hands in the lap. `bite` 0..1 lifts the right
+ * hand to the mouth; `drink` tips the head back for a sip instead of bending to a mouthful.
+ */
+export function sittingPose(bite: number, table = true, drink = false): Pose {
+  const now = performance.now() / 1000
+  // Nobody sits like a statue: the weight shifts slowly, and between bites the eyes wander.
+  const shift = Math.sin(now * 0.41) * 0.012 + Math.sin(now * 0.23 + 1) * 0.01
+  const idle = 1 - bite
+  const wander = Math.max(-1, Math.min(1, Math.sin(now * 0.37) * 1.8)) * smooth(Math.sin(now * 0.19 + 0.6) * 2)
+  // Leaning on the table, or with a rounder back over the lap.
+  const lean = (table ? 0.2 : 0.14) + bite * (drink ? -0.05 : 0.1) + Math.sin(now * 0.29) * 0.015
+  const hip = v(shift * 0.4, 0.6, 0.03)
+  const chest = v(shift, hip.y + Math.cos(lean) * 0.475 + Math.sin(now * 1.6) * 0.003, hip.z - Math.sin(lean) * 0.475)
+  const head = v(shift * 0.8, chest.y + 0.228, chest.z - 0.03 - lean * 0.1)
+  const rest = table ? v(0.17, 0.81, -0.36) : v(0.13, 0.76, -0.3)
+  const mouth = v(0.05, head.y - 0.1, head.z - 0.13)
+  const right = rest.lerp(mouth, bite).add(v(0.05, 0, -0.03).multiplyScalar(Math.sin(Math.PI * bite)))
   return {
-    hip: v(0, 0.56, 0.02),
-    chest: v(0, 1.05, -0.08 - bite * 0.03),
-    head: v(0, 1.28, -0.12 - bite * 0.035),
-    hands: [v(-0.19, 0.79, -0.36), right],
-    feet: [v(-0.14, 0.06, -0.44), v(0.14, 0.06, -0.44)],
-    elbows: v(0.8, -0.4, 0.4),
-    knees: v(0.15, 0.6, -1),
-    turn: (1 - bite) * Math.sin(performance.now() / 2100) * 0.25,
+    hip, chest, head,
+    hands: [table ? v(-0.2, 0.8, -0.32) : v(-0.13, 0.74, -0.28), right],
+    feet: table ? [v(-0.12, 0.06, -0.4), v(0.13, 0.06, -0.46)] : [v(-0.1, 0.06, -0.42), v(0.1, 0.06, -0.42)],
+    loose: true,
+    elbows: v(0.7, -0.6, 0.35),
+    knees: v(0.12, 0.6, -1),
+    turn: idle * wander * 0.5,
+    recline: drink ? bite * 0.28 - idle * 0.06 : -0.12 - (1 - Math.abs(wander)) * idle * 0.16,
   }
 }

@@ -117,6 +117,16 @@ export function buildPerson(who: Character): Rider {
     aim(get(lower), get(end), dir.subVectors(goal, root))
   }
 
+  /** Aim a hand or finger joint, part of the way while the hand is still closing. */
+  const open = new Quaternion()
+  function close(bone: Bone, child: Object3D, direction: Vector3, amount: number) {
+    open.copy(bone.quaternion)
+    aim(bone, child, direction)
+    if (amount >= 1) return
+    bone.quaternion.slerpQuaternions(open, bone.quaternion.clone(), amount)
+    bone.updateWorldMatrix(false, true)
+  }
+
   function keepLevel(name: string, turn = 0, tip = 0) {
     const bone = get(name)
     worldQ.copy(world)
@@ -139,7 +149,7 @@ export function buildPerson(who: Character): Rider {
       group.updateWorldMatrix(true, true)
       group.getWorldQuaternion(world)
       const now = performance.now() / 1000 + phase
-      const gripping = !p.loose && p.hands[0].z < -0.2 // hands held out to bars or a table
+      const auto = !p.loose && p.hands[0].z < -0.2 ? 1 : 0 // hands held out to the bars
 
       const pelvis = get('Pelvis')
       toWorld(target.copy(p.hip).setY(p.hip.y - 0.02), target)
@@ -177,19 +187,20 @@ export function buildPerson(who: Character): Rider {
         const elbow = dir.clone()
         // The hand target is the grip; the wrist sits just behind and above it.
         toWorld(target.copy(p.hands[i]), target)
-        if (gripping) target.add(along(a.set(0, 0.012, 0.05), b))
+        const grip = p.grip?.[i] ?? auto
+        target.addScaledVector(along(a.set(0, 0.012, 0.05), b), grip)
         limb(`${s}_UpperArm`, `${s}_Forearm`, `${s}_Hand`, target.clone(), size.upperArm * scale, size.forearm * scale, elbow)
         const hand = get(`${s}_Hand`), middle = bones.get(`${s}_Finger2`)
-        if (gripping && middle) {
-          aim(hand, middle, along(a.set(0, -0.35, -1), hint).clone())
+        if (grip && middle) {
+          close(hand, middle, along(a.set(0, -0.35, -1), hint).clone(), grip)
           for (let f = 1; f <= 4; f++) {
             const joints = [`${s}_Finger${f}`, `${s}_Finger${f}1`, `${s}_Finger${f}2`, `${s}_Finger${f}Nub`].map((n) => bones.get(n))
             const curl = [[0, -0.55, -0.85], [0, -1, 0], [0, -0.45, 0.9]]
-            for (let j = 0; j < 3; j++) if (joints[j] && joints[j + 1]) aim(joints[j]!, joints[j + 1]!, along(a.set(...(curl[j] as [number, number, number])), hint).clone())
+            for (let j = 0; j < 3; j++) if (joints[j] && joints[j + 1]) close(joints[j]!, joints[j + 1]!, along(a.set(...(curl[j] as [number, number, number])), hint).clone(), grip)
           }
         }
 
-        along(hint.set(side * p.knees.x, p.knees.y, p.knees.z), dir)
+        along(p.legs ? hint.copy(p.legs[i]) : hint.set(side * p.knees.x, p.knees.y, p.knees.z), dir)
         const knee = dir.clone()
         toWorld(target.copy(p.feet[i]).setY(p.feet[i].y + 0.045), target)
         limb(`${s}_Thigh`, `${s}_Calf`, `${s}_Foot`, target.clone(), size.thigh * scale, size.calf * scale, knee)

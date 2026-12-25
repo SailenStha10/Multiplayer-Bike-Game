@@ -4,6 +4,7 @@ import {
   CanvasTexture, CircleGeometry, Group, LatheGeometry, Mesh, MeshBasicMaterial, PlaneGeometry, Quaternion, SRGBColorSpace, Texture, TorusGeometry, Vector2, Vector3,
 } from 'three'
 import type { BikeConfig, BikeStyle } from '../config/bikes'
+import { PARKED } from './moves'
 import { detailFrame, detailFront, DETAIL } from './bikeDetail'
 import { buildDash, type DashState } from './dash'
 import { Builder, lacquer, MAT, std, type V3 } from './builder'
@@ -93,10 +94,14 @@ export interface BikeModel {
   setSteer(angle: number): void
   /** Slide the fork and swing the rear arm; metres of compression at each wheel */
   setSuspension(fork: number, shock: number): void
+  /** Side stand on the left: 0 folded back, 1 down, touching the ground when the bike leans on it */
+  setStand(down: number): void
   /** Hand grips in bike space for the current steering angle: left, right */
   grips: [Vector3, Vector3]
   pegs: [Vector3, Vector3]
   hip: Vector3
+  /** Carries a top box behind the seat, which the leg has to pass in front of */
+  box?: boolean
   crouch: number
   /** Where the rider's eyes are */
   eye: Vector3
@@ -381,6 +386,19 @@ export function buildBike(bike: BikeConfig): BikeModel {
     arm.rotation.x = -Math.asin(shock / (half - pivot[2]))
   }
 
+  const hinge = new Vector3(-0.12, 0.29, -0.02), foot = new Vector3(-0.3, 0.3 * Math.tan(PARKED), 0.0)
+  const reach = foot.distanceTo(hinge), leg = new Builder()
+  leg.rod([0, 0, 0], [0, -reach + 0.012, 0], 0.013, MAT.black, 0.01)
+  leg.box([-0.012, -reach + 0.012, 0], [0.065, 0.012, 0.05], MAT.black)
+  const stand = leg.build()
+  stand.position.copy(hinge)
+  group.add(stand)
+  const below = new Vector3(0, -1, 0)
+  const lowered = new Quaternion().setFromUnitVectors(below, foot.sub(hinge).normalize())
+  const folded = new Quaternion().setFromUnitVectors(below, new Vector3(-0.08, -0.05, 1).normalize())
+  const setStand = (down: number) => { stand.quaternion.slerpQuaternions(folded, lowered, down) }
+  setStand(0)
+
   let mirrorMaterial: MeshBasicMaterial | null = null
   const setMirror = (texture: Texture | null) => {
     if (texture && !mirrorMaterial) mirrorMaterial = new MeshBasicMaterial({ map: texture, toneMapped: false })
@@ -389,7 +407,7 @@ export function buildBike(bike: BikeConfig): BikeModel {
 
   const hip = new Vector3(0, seat + 0.09, style === 'cruiser' ? 0.24 : 0.2)
   return {
-    group, steer, wheels: [frontWheel, rearWheel], setSteer, setSuspension, grips, hip, crouch: look.crouch, drawDash: dash.draw, setMirror,
+    group, steer, wheels: [frontWheel, rearWheel], setSteer, setSuspension, setStand, grips, hip, crouch: look.crouch, drawDash: dash.draw, setMirror,
     pegs: [new Vector3(-0.19, 0.4, 0.06), new Vector3(0.19, 0.4, 0.06)],
     meter: new Vector3(0, dashAt[1], dashAt[2]),
     eye: new Vector3(0, hip.y + 0.72, hip.z - Math.sin(look.crouch) * 0.52 - 0.02),

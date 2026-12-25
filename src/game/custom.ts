@@ -73,6 +73,7 @@ export function fitParts(model: BikeModel, bike: BikeConfig, custom: Custom) {
     b.blob([s * 0.22, 0.68, -half + 0.1], [0.09, 0.09, 0.08], MAT.black)
     b.blob([s * 0.22, 0.68, -half + 0.065], [0.065, 0.065, 0.02], std('#fff6d8', 0, 0.3, { emissive: '#bfae70' }))
   }
+  model.box = custom.box
   if (custom.box) {
     const paint = lacquer(custom.paint || bike.color)
     b.box([0, seat + 0.17, half + 0.18], [0.42, 0.3, 0.36], MAT.plastic)

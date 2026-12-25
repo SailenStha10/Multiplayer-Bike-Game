@@ -27,6 +27,7 @@ import { buildAvatar } from './avatar'
 import { useCameraRig, type View } from './CameraRig'
 import { suspension } from './suspension'
 import { CRASH_IMPACT, CRASH_SECONDS, fall } from './crash'
+import { BEFORE_SEAT, beside, BESIDE, GET_OFF, GET_ON, getOff, getOn, PARKED, sitDown, sitTime, Stroll, wayToBike, wayToSeat } from './moves'
 import { signals } from './signals'
 import { pillionPose } from './pillion'
 import { seatOptions } from './seatOptions'
@@ -131,6 +132,14 @@ export function Bike() {
   const used = useRef({ km: 0, fuel: 0, energy: 0 })
   const motion = useRef({ speed: 0, brake: 0, drive: 0, rough: 0, lean: 0, pitch: 0 })
   const crash = useRef({ t: 0, side: 1 })
+  /** Seconds into getting on or off */
+  const moving = useRef(0)
+  /** How the bike stands without its rider: leaning on its side stand */
+  const standing = useRef({ lean: 0, stand: 0 })
+  /** Walking somewhere by themselves: to the bike, or to a stool. `free` once the keys were let go */
+  const auto = useRef<{ stroll: Stroll; to: 'bike' | 'seat'; free: boolean } | null>(null)
+  /** The stool in use; `up` counts seconds into getting up, -1 while staying */
+  const stool = useRef({ x: 0, y: 0, z: 0, heading: 0, swivel: 0, lift: 0, leaving: false, up: -1 })
   const midway = useRef({ key: '', x: 0, z: 0 })
   const solo = useRef<MissionProgress>(startMission('none'))
   const clock = useRef({ frame: 0, send: 0, eating: 0 })
@@ -174,7 +183,9 @@ export function Bike() {
       const s = spawnPoint()
       sim.current.reset(s.x, s.y, s.z, s.heading)
       placed.current = spawn
-      crash.current.t = 0
+      crash.current.t = moving.current = 0
+      auto.current = null
+      stool.current.swivel = 0
       if (s.house) {
         // Begin indoors, facing the door.
         const inside = inFront(s.house, 0.3, 0.9)
@@ -256,7 +267,10 @@ export function Bike() {
     drawn.slope += (s.slope - drawn.slope) * k
     drawn.speed = s.speed
     drawn.boosting = s.boostLeft > 0
-    tilt.current.rotation.set(drawn.pitch + s.stunt, 0, -drawn.lean, 'YXZ')
+    if (riding) standing.current = { lean: 0, stand: 0 }
+    else if (ui.mode === 'walking' || ui.mode === 'eating') standing.current = { lean: -PARKED, stand: 1 }
+    model.setStand(standing.current.stand)
+    tilt.current.rotation.set(drawn.pitch + s.stunt, 0, -drawn.lean - standing.current.lean, 'YXZ')
     // A wheelie turns about the back wheel, a stoppie about the front one.
     const pivot = (s.stunt > 0 ? 1 : -1) * (bike.wheelbase / 2)
     tilt.current.position.set(0, Math.sin(s.stunt) * pivot, (1 - Math.cos(s.stunt)) * pivot)
@@ -319,7 +333,9 @@ export function Bike() {
     let prompt = ''
     const seat = seatOptions(riding, speed, me.position)
     const swap = take('seat')
-    if (swap && seat.action) send('seat', seat.action)
+    // Not half-way through climbing on or sitting down.
+    const settled = riding || ui.mode === 'pillion' || (ui.mode === 'walking' && !auto.current)
+    if (swap && seat.action && settled) send('seat', seat.action)
     // Just borrowed: climb on where the owner left it. Handed back: return to your own.
     const loan = borrowed?.id ?? ''
     if (loan !== heard.current.loan) {
@@ -333,6 +349,7 @@ export function Bike() {
         parked.current = null
       } else parked.current = null
       heard.current.loan = loan
+      auto.current = null
     }
     const myRow = useNet.getState().lobby?.players.find((p) => p.id === useNet.getState().myId)
     const driver = myRow?.pillion ? remotePoses.get(myRow.pillion) : undefined
@@ -342,7 +359,24 @@ export function Bike() {
       me.place(me.position.x - Math.cos(me.heading) * 0.9, me.position.y, me.position.z - Math.sin(me.heading) * 0.9, me.heading)
       useUi.setState({ mode: 'walking' })
     }
+    /** From the bike's directions to the world's */
+    const byBike = (x: number, z: number) => ({ x: bikeGround.x + Math.cos(s.heading) * x - Math.sin(s.heading) * z, z: bikeGround.z + Math.sin(s.heading) * x + Math.cos(s.heading) * z })
+    /** The rider shifts with what the bike is doing. */
+    const saddle = () => {
+      stopped.current += ((speed < 0.6 ? 1 : 0) - stopped.current) * Math.min(1, dt * 6)
+      const m = motion.current
+      const gain = (speed - m.speed) / Math.max(dt, 1e-3)
+      const ease = Math.min(1, dt * 5)
+      m.brake += (Math.min(1, Math.max(0, -gain / 7)) - m.brake) * ease
+      m.drive += (Math.min(1, Math.max(0, gain / 5)) - m.drive) * ease
+      m.rough += ((s.surface === 'asphalt' || s.surface === 'snow' ? 0 : 1) - m.rough) * ease
+      m.speed = speed
+      m.lean = s.lean
+      m.pitch = s.slope
+      return ridingPose(model, s.steer, stopped.current, m)
+    }
     if (ui.mode === 'pillion') {
+      auto.current = null
       table.visible = false
       rider.setFirstPerson(false)
       if (driver) {
@@ -359,22 +393,12 @@ export function Bike() {
       }
       prompt = seat.prompt || 'Riding pillion. Ask your rider to stop to get off.'
     } else if (riding) {
+      auto.current = null
       if (rider.group.parent !== avatar.group) avatar.group.add(rider.group)
       rider.group.position.set(0, 0, 0)
       rider.group.rotation.set(0, 0, 0)
       rider.setHelmet(true)
-      stopped.current += ((speed < 0.6 ? 1 : 0) - stopped.current) * Math.min(1, dt * 6)
-      // The rider shifts with what the bike is doing.
-      const m = motion.current
-      const gain = (speed - m.speed) / Math.max(dt, 1e-3)
-      const ease = Math.min(1, dt * 5)
-      m.brake += (Math.min(1, Math.max(0, -gain / 7)) - m.brake) * ease
-      m.drive += (Math.min(1, Math.max(0, gain / 5)) - m.drive) * ease
-      m.rough += ((s.surface === 'asphalt' || s.surface === 'snow' ? 0 : 1) - m.rough) * ease
-      m.speed = speed
-      m.lean = s.lean
-      m.pitch = s.slope
-      const seated = withGesture(ridingPose(model, s.steer, stopped.current, m), gesturing())
+      const seated = withGesture(saddle(), gesturing())
       const c = crash.current
       if (c.t) c.t += Math.min(dt, 0.05)
       if (c.t >= CRASH_SECONDS) { c.t = 0; useUi.setState({ crashed: false }) }
@@ -409,12 +433,42 @@ export function Bike() {
         else if (use && arrived) useUi.setState({ panel: 'arrived' })
         else if (use && person) { person.engage(); chat(person.female, female) }
         if (dismount) {
-          me.place(pos.x - Math.cos(s.heading) * 0.9, bikeGround.y, pos.z - Math.sin(s.heading) * 0.9, s.heading)
-          scene.add(rider.group)
-          useUi.setState({ mode: 'walking' })
+          me.place(bikeGround.x, bikeGround.y, bikeGround.z, s.heading)
+          moving.current = 0
+          useUi.setState({ mode: 'dismounting', panel: null })
         }
       } else if (food && speed < 9) prompt = `${food.name}: stop and press F to eat`
+    } else if (ui.mode === 'mounting' || ui.mode === 'dismounting') {
+      const on = ui.mode === 'mounting'
+      if (rider.group.parent !== scene) scene.add(rider.group)
+      rider.setFirstPerson(false)
+      table.visible = false
+      // Someone already on the throttle is in a hurry. Nobody steps off before the bike stands still.
+      const eager = !ui.panel && !ui.menu && !ui.chatting && Math.abs(readRideInput().throttle) > 0.3
+      if (on || speed < 0.15) moving.current += dt * (eager ? 1.6 : 1)
+      const t = moving.current
+      const move = (on ? getOn : getOff)(t, model, saddle(), drawn.pitch)
+      standing.current = { lean: move.lean, stand: move.stand }
+      tilt.current.rotation.z = -drawn.lean - move.lean
+      model.setStand(move.stand)
+      rider.setHelmet(move.helmet)
+      const side = byBike(BESIDE.x, BESIDE.z)
+      const floor = footing.below(side.x, bikeGround.y, side.z) ?? bikeGround.y
+      const y = Math.abs(floor - bikeGround.y) < 0.5 ? bikeGround.y + (floor - bikeGround.y) * beside(on ? t : GET_ON * (1 - t / GET_OFF)) : bikeGround.y
+      rider.group.position.set(bikeGround.x, y, bikeGround.z)
+      rider.group.rotation.set(0, -s.heading, 0)
+      rider.group.updateWorldMatrix(false, false)
+      rider.pose(move.pose)
+      const at = byBike(move.pose.hip.x, move.pose.hip.z)
+      me.position.set(at.x, y, at.z)
+      me.heading = s.heading
+      if (on && t >= GET_ON) useUi.setState({ mode: 'riding' })
+      else if (!on && t >= GET_OFF) {
+        me.place(side.x, y, side.z, s.heading)
+        useUi.setState({ mode: 'walking' })
+      }
     } else {
+      if (rider.group.parent !== scene) scene.add(rider.group)
       rider.setFirstPerson(false)
       rider.setHelmet(false)
       const counter = nearestStop(me.position, ['restaurant', 'stall'], COUNTER, 3.2)
@@ -423,7 +477,16 @@ export function Bike() {
       const inn = indoors.kind === 'hotel' ? MAP.stops.find((x) => x.id === indoors.id) : nearestStop(me.position, ['hotel'], DOOR, 4.5)
       if (ui.mode === 'walking') {
         const input = ui.panel || ui.menu || ui.chatting ? null : readRideInput()
-        me.step(dt, { move: input ? input.throttle - input.brake : 0, turn: input?.steer ?? 0, run: !!input?.boost, jump: !!input && jump }, footing)
+        const going = auto.current
+        if (going?.to === 'bike') {
+          // Any fresh key press takes back control.
+          const pressed = !!input && (Math.abs(input.throttle - input.brake) > 0.3 || Math.abs(input.steer) > 0.3)
+          if (!pressed) going.free = true
+          else if (going.free) auto.current = null
+        }
+        let there = false
+        if (auto.current) there = auto.current.stroll.step(dt, me, footing.below)
+        else me.step(dt, { move: input ? input.throttle - input.brake : 0, turn: input?.steer ?? 0, run: !!input?.boost, jump: !!input && jump }, footing)
         // A foot comes down at every half turn of the gait.
         const step = Math.floor(me.phase / Math.PI)
         if (step !== h.step && me.grounded) {
@@ -435,73 +498,114 @@ export function Bike() {
         rider.group.position.copy(me.position)
         rider.group.position.y += me.lift
         rider.group.rotation.set(0, -me.heading, -me.bank, 'YXZ')
-        table.visible = false
+        // An empty plate stays on its table; one from the lap is handed back.
+        if (!stool.current.swivel) table.visible = false
         const person = counter || pump || inn ? null : nearby.walker
         prompt = counter ? `E  Talk and order at ${counter.name}` : pump ? 'E  Petrol and repairs' : inn ? `E  Stay the night at ${inn.name}` : person ? 'E  Talk' : nearBike ? 'F  Get back on   ·   Space  Jump' : arrived ? 'E  Next destination or hotel   ·   Shift  Run   ·   Space  Jump' : 'W S walk · A D turn · Shift run · Space jump · F near the bike to ride'
-        if (use && counter) { useUi.setState({ panel: 'food', panelStop: counter.id }); talkAt(counter.kind, female) }
+        if (auto.current) prompt = ''
+        else if (use && counter) { useUi.setState({ panel: 'food', panelStop: counter.id }); talkAt(counter.kind, female) }
         else if (use && pump) { useUi.setState({ panel: 'fuel', panelStop: pump.name }); talkAt('petrol', female) }
         else if (use && inn) useUi.setState({ panel: 'hotel', panelStop: inn.name })
         else if (use && !person && arrived) useUi.setState({ panel: 'arrived' })
         else if (use && person) { person.engage(); chat(person.female, female) }
-        if (dismount && nearBike) useUi.setState({ mode: 'riding', panel: null })
-        if (ui.panel === null && trip.meal) {
+        if (dismount && nearBike && me.grounded && !auto.current) {
+          const dx = me.position.x - bikeGround.x, dz = me.position.z - bikeGround.z
+          const cos = Math.cos(s.heading), sin = Math.sin(s.heading)
+          auto.current = { stroll: new Stroll(wayToBike(cos * dx + sin * dz, cos * dz - sin * dx).map((p) => byBike(p.x, p.z)), s.heading), to: 'bike', free: false }
+          useUi.setState({ panel: null })
+        }
+        if (there && auto.current?.to === 'bike') {
+          auto.current = null
+          moving.current = 0
+          useUi.setState({ mode: 'mounting', panel: null })
+        }
+        if (there && auto.current?.to === 'seat') {
+          auto.current = null
+          const q = stool.current
+          me.place(q.x, q.y, q.z, q.heading)
+          clock.current.eating = 0
+          table.clear()
+          meal.current = buildMeal(trip.meal === 'breakfast' ? 'selroti' : trip.meal)
+          table.add(meal.current.group)
+          useUi.setState({ mode: 'eating' })
+        } else if (ui.panel === null && trip.meal && auto.current?.to !== 'seat') {
           // An order was placed: go and sit down.
           const stop = MAP.stops.find((x) => x.id === ui.panelStop)
           if (stop) {
             // Everyone in the group has their own stool.
             const { lobby, myId } = useNet.getState()
             const slot = Math.max(0, lobby?.players.findIndex((p) => p.id === myId) ?? 0)
-            const [sx, sz, turned] = SEATS[stop.kind === 'stall' ? 'stall' : 'restaurant'][slot % 10]
+            const kind = stop.kind === 'stall' ? 'stall' : 'restaurant'
+            const place = SEATS[kind][slot % 10]
+            const [sx, sz, turned] = place
             const seat = stopPoint(stop, [sx, 0, sz])
-            me.place(seat.x, seat.y, seat.z, stop.facing + turned * Math.PI)
-            clock.current.eating = 0
-            table.clear()
-            meal.current = buildMeal(trip.meal === 'breakfast' ? 'selroti' : trip.meal)
-            table.add(meal.current.group)
+            const dx = me.position.x - stop.x, dz = me.position.z - stop.z
+            const cos = Math.cos(stop.facing), sin = Math.sin(stop.facing)
+            const { way, swivel } = wayToSeat(kind, place, cos * dx + sin * dz, cos * dz - sin * dx)
+            const heading = stop.facing + turned * Math.PI
+            stool.current = { x: seat.x, y: seat.y, z: seat.z, heading, swivel, lift: 0, leaving: false, up: -1 }
+            table.visible = false
+            auto.current = { stroll: new Stroll(way.map((p) => stopPoint(stop, [p.x, 0, p.z])), heading + swivel), to: 'seat', free: false }
             order(trip.meal === 'breakfast' ? 'selroti' : trip.meal, female)
-            useUi.setState({ mode: 'eating' })
           }
         }
       } else {
-        const t = (clock.current.eating += dt)
+        const q = stool.current
         const served = meal.current!
+        const down = sitTime(q.swivel), atTable = q.swivel !== 0
+        // Counted from when they are settled.
+        const t = (clock.current.eating += dt) - down
         // A moment for the order to arrive, then sips of a drink or mouthfuls of food.
-        const busy = t > 2.5 && t < 11
-        const lift = busy ? Math.max(0, Math.sin((t - 2.5) * (served.drink ? 1.5 : 2.6))) ** (served.drink ? 0.8 : 2) : 0
+        const busy = t > 2.5 && t < 11 && !q.leaving
+        const reach = busy ? Math.max(0, Math.sin((t - 2.5) * (served.drink ? 1.5 : 2.6))) ** (served.drink ? 0.8 : 2) : 0
+        q.lift += (reach - q.lift) * (1 - Math.exp(-20 * dt))
+        const { lift } = q
+        // The glass goes down before they stand.
+        if (q.leaving && lift < 0.02) q.up = q.up < 0 ? 0 : q.up + dt
         const gulp = lift > 0.93
         if (gulp && !h.gulp) (served.drink ? sip : munch)()
         h.gulp = gulp
-        rider.pose(sittingPose(lift))
+        const sat = q.up >= 0 ? sitDown(Math.max(0, down - q.up), q.swivel, served.drink) : t < 0 ? sitDown(t + down, q.swivel, served.drink) : { pose: sittingPose(lift, atTable, served.drink), yaw: 0 }
         rider.group.position.copy(me.position)
-        rider.group.rotation.set(0, -me.heading, 0)
-        table.visible = t > 1.8
+        rider.group.rotation.set(0, -(me.heading + sat.yaw), 0)
+        rider.group.updateWorldMatrix(false, false)
+        rider.pose(sat.pose)
+        table.visible = t > 1.8 && (atTable || q.up < 0)
         const fx = Math.sin(me.heading), fz = -Math.cos(me.heading)
-        if (served.drink && lift > 0.03) {
+        // On the table, or on the lap where there is none.
+        const [ahead, up, aside] = atTable ? [0.42, 0.76, served.drink ? 0.17 : 0] : [0.33, 0.7, 0]
+        const rest = new Vector3(me.position.x + fx * ahead - fz * aside, me.position.y + up, me.position.z + fz * ahead + fx * aside)
+        // With no table to put it on, a glass stays in the hand.
+        const held = !served.drink ? 0 : atTable ? Math.min(1, lift / 0.12) : 1
+        if (held > 0) {
           // In the right hand, on its way to the mouth and tipping as it arrives.
           rider.group.updateWorldMatrix(true, true)
-          if (!rider.rightHand?.(served.group.position)) served.group.position.copy(sittingPose(lift).hands[1]).applyAxisAngle(new Vector3(0, 1, 0), -me.heading).add(me.position)
+          if (!rider.rightHand?.(served.group.position)) served.group.position.copy(sat.pose.hands[1]).applyAxisAngle(new Vector3(0, 1, 0), -me.heading).add(me.position)
           // Held in the fingers, just in front of them.
           served.group.position.x += fx * 0.035
           served.group.position.z += fz * 0.035
           served.group.position.y -= 0.045
+          served.group.position.lerp(rest, 1 - held)
           served.group.rotation.set(0, -me.heading, 0)
           served.group.rotateX(Math.max(0, lift - 0.6) * 1.7)
         } else {
-          served.group.position.set(me.position.x + fx * 0.42 + (served.drink ? -fz * 0.17 : 0), me.position.y + 0.76, me.position.z + fz * 0.42 + (served.drink ? fx * 0.17 : 0))
+          served.group.position.copy(rest)
           served.group.rotation.set(0, -me.heading, 0)
         }
         served.left(1 - Math.max(0, t - 2.5) / 9.5)
         const dish = MENU.find((d) => d.id === trip.meal)
-        prompt = t < 11 ? `${served.drink ? 'Sipping' : 'Enjoying'} ${dish?.name ?? 'your order'}…` : 'F  Get up'
-        if (t >= 11 && dish && clock.current.eating - dt < 11) { useTrip.setState({ energy: Math.min(100, trip.energy + dish.energy) }); afterwards(female) }
-        if (dismount && t > 1.5) {
+        prompt = q.leaving || t < 0 ? '' : t < 11 ? `${served.drink ? 'Sipping' : 'Enjoying'} ${dish?.name ?? 'your order'}…` : 'F  Get up'
+        if (t >= 11 && dish && t - dt < 11 && !q.leaving) { useTrip.setState({ energy: Math.min(100, trip.energy + dish.energy) }); afterwards(female) }
+        if (dismount && t > 1.5) q.leaving = true
+        if (q.up >= down) {
+          const a = q.heading + q.swivel
           useTrip.setState({ meal: '' })
-          me.place(me.position.x - Math.sin(me.heading) * 0.55, me.position.y, me.position.z + Math.cos(me.heading) * 0.55, me.heading)
+          me.place(q.x + Math.sin(a) * BEFORE_SEAT, q.y, q.z - Math.cos(a) * BEFORE_SEAT, a)
           useUi.setState({ mode: 'walking' })
         }
       }
     }
-    if (seat.prompt && ui.mode !== 'eating' && ui.mode !== 'pillion') prompt = prompt ? `${prompt}   ·   ${seat.prompt}` : seat.prompt
+    if (seat.prompt && settled && ui.mode !== 'pillion') prompt = prompt ? `${prompt}   ·   ${seat.prompt}` : seat.prompt
     if (indoors.kind === 'home' && !riding) prompt = 'Home. Press P for the group chat, then walk out to your bike and press F.'
     if (prompt !== ui.prompt) useUi.setState({ prompt })
 
@@ -535,9 +639,14 @@ export function Bike() {
       hidden.forEach((o) => (o.visible = true))
     }
 
-    myPose.splice(0, 16, pos.x, pos.y - RIDE_HEIGHT, pos.z, s.heading, s.lean, s.slope + s.stunt, s.speed, s.steer,
-      riding ? 0 : ui.mode === 'pillion' ? 4 : ui.mode === 'eating' ? 2 : me.grounded ? 1 : 3, me.position.x, me.position.y, me.position.z, me.heading, crash.current.t * crash.current.side, packFlags(braking.current && riding), gesturing())
-    if (connected() && (c.send += dt) >= 1 / 15) {
+    // As drawn above, even if the mode has just moved on.
+    const q = stool.current, sitting = ui.mode === 'eating', settling = clock.current.eating < sitTime(q.swivel)
+    const doing = riding ? 0 : ui.mode === 'pillion' ? 4 : ui.mode === 'mounting' ? 5 : ui.mode === 'dismounting' ? 6 : sitting ? (q.up >= 0 ? 8 : settling ? 7 : 2) : me.grounded ? 1 : 3
+    const since = [crash.current.t * crash.current.side, 0, 0, 0, 0, moving.current, moving.current, clock.current.eating, q.up][doing]
+    myPose.splice(0, 16, pos.x, pos.y - RIDE_HEIGHT, pos.z, s.heading, s.lean, s.slope + s.stunt, s.speed, sitting ? q.swivel : s.steer,
+      doing, me.position.x, me.position.y, me.position.z, me.heading, since, packFlags(braking.current && riding), gesturing())
+    // Not on the very frame a move ends, when place and pose belong to different moments.
+    if (connected() && (c.send += dt) >= 1 / 15 && useUi.getState().mode === ui.mode) {
       c.send = 0
       send('pose', myPose.map((v) => Math.round(v * 100) / 100))
     }
