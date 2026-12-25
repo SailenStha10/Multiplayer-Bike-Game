@@ -70,7 +70,7 @@ export function buildPerson(who: Character): Rider {
   // Remember the pose they were made in; every frame starts from it.
   group.updateWorldMatrix(true, true)
   const rest = [...bones.values()].map((bone) => ({ bone, position: bone.position.clone(), quaternion: bone.quaternion.clone() }))
-  const restWorld = new Map(['Head', 'L_Foot', 'R_Foot'].map((n) => [n, get(n).getWorldQuaternion(new Quaternion())]))
+  const restWorld = new Map(['Head', 'L_Foot', 'R_Foot', 'Pelvis'].map((n) => [n, get(n).getWorldQuaternion(new Quaternion())]))
   const length = (from: string, to: string) => get(from).getWorldPosition(new Vector3()).distanceTo(get(to).getWorldPosition(new Vector3()))
   const size = {
     upperArm: length('L_UpperArm', 'L_Forearm'), forearm: length('L_Forearm', 'L_Hand'),
@@ -127,9 +127,10 @@ export function buildPerson(who: Character): Rider {
     bone.updateWorldMatrix(false, true)
   }
 
-  function keepLevel(name: string, turn = 0, tip = 0) {
+  function keepLevel(name: string, turn = 0, tip = 0, base?: Quaternion) {
     const bone = get(name)
     worldQ.copy(world)
+    if (base) worldQ.multiply(base)
     if (turn) worldQ.multiply(q.setFromAxisAngle(UP_Y, turn))
     if (tip) worldQ.multiply(q.setFromAxisAngle(RIGHT_X, -tip))
     // rest orientation was measured with the group unrotated
@@ -156,6 +157,7 @@ export function buildPerson(who: Character): Rider {
       pelvis.position.copy(pelvis.parent!.worldToLocal(target))
       pelvis.updateWorldMatrix(false, true)
 
+      if (p.trunk) keepLevel('Pelvis', 0, 0, p.trunk)
       // Spine from hips to chest, then the neck up toward the head, with a little breathing.
       along(dir.subVectors(p.chest, p.hip), hint)
       aim(get('Spine'), get('Neck'), hint)
@@ -169,9 +171,9 @@ export function buildPerson(who: Character): Rider {
       }
       get('Spine2').scale.setScalar(1 + Math.sin(now * 1.7) * 0.006)
       along(dir.subVectors(p.head, p.chest), hint)
-      hint.normalize().lerp(a.set(0, 1, 0), 0.35)
+      hint.normalize().lerp(p.trunk ? a.set(0, 1, 0).applyQuaternion(p.trunk).applyQuaternion(world) : a.set(0, 1, 0), 0.35)
       aim(get('Neck'), get('Head'), hint)
-      keepLevel('Head', p.turn ?? 0, -(p.recline ?? 0))
+      keepLevel('Head', p.turn ?? 0, -(p.recline ?? 0), p.trunk)
 
       // Eyes blink every few seconds.
       if (now % 4.3 < 0.13) for (const s of ['L', 'R']) {
@@ -183,7 +185,7 @@ export function buildPerson(who: Character): Rider {
 
       for (const [s, i] of [['L', 0], ['R', 1]] as const) {
         const side = i ? 1 : -1
-        along(hint.set(side * p.elbows.x, p.elbows.y, p.elbows.z), dir)
+        along(p.arms ? hint.copy(p.arms[i]) : hint.set(side * p.elbows.x, p.elbows.y, p.elbows.z), dir)
         const elbow = dir.clone()
         // The hand target is the grip; the wrist sits just behind and above it.
         toWorld(target.copy(p.hands[i]), target)
@@ -204,7 +206,8 @@ export function buildPerson(who: Character): Rider {
         const knee = dir.clone()
         toWorld(target.copy(p.feet[i]).setY(p.feet[i].y + 0.045), target)
         limb(`${s}_Thigh`, `${s}_Calf`, `${s}_Foot`, target.clone(), size.thigh * scale, size.calf * scale, knee)
-        keepLevel(`${s}_Foot`, 0, p.toes?.[i] ?? 0)
+        if (p.ankles) keepLevel(`${s}_Foot`, 0, 0, p.ankles[i])
+        else keepLevel(`${s}_Foot`, 0, p.toes?.[i] ?? 0)
       }
 
       for (const e of extras) {

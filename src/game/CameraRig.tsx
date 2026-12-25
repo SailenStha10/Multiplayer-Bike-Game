@@ -2,7 +2,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { useRapier } from '@react-three/rapier'
 import { useRef, type RefObject } from 'react'
 import { Vector3, type Group, type PerspectiveCamera } from 'three'
-import { fallen, indoors, orbit } from '../state/live'
+import { climbing, fallen, indoors, orbit } from '../state/live'
 import { useSettings, useUi } from '../state/store'
 import type { Avatar } from './avatar'
 import { RUN, type WalkSim } from '../physics/walkSim'
@@ -19,7 +19,7 @@ export function useCameraRig({ avatar, view, root, tilt, foot }: Props) {
   const crashed = useUi((s) => s.crashed)
   const mode = crashed ? 'classic' : chosen
   const { world, rapier } = useRapier()
-  const v = useRef({ pos: new Vector3(), want: new Vector3(), look: new Vector3(), offset: new Vector3(), shift: new Vector3(), heading: 0, roll: 0, chasing: false, level: 0, state: '', last: new Vector3(), slip: new Vector3() })
+  const v = useRef({ pos: new Vector3(), want: new Vector3(), look: new Vector3(), offset: new Vector3(), shift: new Vector3(), heading: 0, roll: 0, down: 0, chasing: false, level: 0, state: '', last: new Vector3(), slip: new Vector3() })
 
   useFrame((_, rawDt) => {
     const dt = Math.min(rawDt, 0.1)
@@ -36,6 +36,8 @@ export function useCameraRig({ avatar, view, root, tilt, foot }: Props) {
     if (crashed) want.set((fallen.x - pos.x) / 2, 0.5, (fallen.z - pos.z) / 2)
     else want.set(0, 0, 0)
     pos.add(v.current.shift.lerp(want, 1 - Math.exp(-5 * dt)))
+    v.current.down += ((crashed ? 1 : 0) - v.current.down) * (1 - Math.exp(-3 * dt))
+    const { down } = v.current
     const state = useUi.getState().mode
     let near = 0.4
     let fov = 62 + Math.min(18, Math.abs(s.speed) * 0.3) + (s.boosting ? 8 : 0)
@@ -48,7 +50,7 @@ export function useCameraRig({ avatar, view, root, tilt, foot }: Props) {
       const me = foot.current!
       const eating = state === 'eating'
       // Getting on and off is watched from behind the rider's left shoulder, where the leg shows.
-      const moving = state === 'mounting' || state === 'dismounting'
+      const moving = state === 'mounting' || state === 'dismounting' || (state === 'pillion' && climbing.on)
       const a = me.heading + (eating ? 2.4 : moving ? 0.6 : 0) + orbit.yaw * (mode === 'orbit' ? 1 : 0)
       const inside = indoors.kind === 'home', lobby = indoors.kind === 'hotel'
       const back = inside ? 1 : eating ? 2.6 : 3.4
@@ -96,12 +98,12 @@ export function useCameraRig({ avatar, view, root, tilt, foot }: Props) {
       const fx = Math.sin(s.heading), fz = -Math.cos(s.heading)
       // Drops back with speed. Easing the offset, not the position, keeps the bike steady on
       // screen however uneven the frame rate is.
-      const back = (far ? 17 : 4.4) + Math.abs(s.speed) * 0.035 + Math.min(far ? 6 : 2.5, Math.abs(s.speed) / 7)
-      want.set(-fx * back, (far ? 7.5 : 1.4) - Math.sin(s.slope) * back, -fz * back)
+      const back = (far ? 17 : 4.4) + Math.abs(s.speed) * 0.035 + Math.min(far ? 6 : 2.5, Math.abs(s.speed) / 7) + down * 1.3
+      want.set(-fx * back, (far ? 7.5 : 1.4 + down * 0.9) - Math.sin(s.slope) * back, -fz * back)
       offset.lerp(want, 1 - Math.exp(-7 * dt))
       camera.position.copy(pos).add(offset)
-      const ahead = far ? 12 : 4
-      look.set(pos.x + Math.sin(v.current.heading) * ahead, pos.y + (far ? 0 : 0.45), pos.z - Math.cos(v.current.heading) * ahead)
+      const ahead = far ? 12 : 4 - down * 3.6
+      look.set(pos.x + Math.sin(v.current.heading) * ahead, pos.y + (far ? 0 : 0.45 - down * 0.5), pos.z - Math.cos(v.current.heading) * ahead)
     }
     // Pull the camera in rather than let a wall come between it and the rider.
     if (mode !== 'pov' && state === 'riding') {

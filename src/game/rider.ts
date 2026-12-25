@@ -1,6 +1,6 @@
 // A rider with a sculpted face that blinks, seamless limbs posed by two-bone inverse kinematics,
 // and a choice of clothes. The same figure rides, stands, walks and eats.
-import { BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, Group, Mesh, MeshStandardMaterial, SphereGeometry, TorusGeometry, Vector3, type Material, type Object3D } from 'three'
+import { BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, Group, Mesh, MeshStandardMaterial, Quaternion, SphereGeometry, TorusGeometry, Vector3, type Material, type Object3D } from 'three'
 import type { Character } from '../config/characters'
 import { strideLength } from '../physics/walkSim'
 import { buildPerson, hasPerson } from './people'
@@ -252,6 +252,12 @@ export interface Pose {
   legs?: [Vector3, Vector3]
   /** Shoulders turned about the spine, radians */
   twist?: number
+  /** Which way each elbow points, when the arms do different things; replaces `elbows` */
+  arms?: [Vector3, Vector3]
+  /** How hips and head are turned from upright and facing forward, for bending, lying and rolling */
+  trunk?: Quaternion
+  /** How each foot is turned from flat and facing forward; replaces `toes` */
+  ankles?: [Quaternion, Quaternion]
   /** Head tipped back with the body when lying down, radians */
   recline?: number
 }
@@ -414,6 +420,7 @@ export function buildRider(c: Character): Rider {
       collar.rotation.set(Math.PI / 2 + Math.atan2(spine.z, spine.y), 0, 0)
       face.group.position.copy(headAt)
       face.group.rotation.set(0, p.turn ?? 0, 0)
+      if (p.trunk) face.group.quaternion.premultiply(p.trunk)
       face.lids.visible = now % 4.3 < 0.13
       if (skirt) {
         // Falls from the waist toward the knees.
@@ -429,7 +436,8 @@ export function buildRider(c: Character): Rider {
         shoulderAt.copy(chest).addScaledVector(spine, -0.085).x += s * 0.176 * k
         part.shoulder.position.copy(shoulderAt)
         const hand = p.hands[i].clone().multiplyScalar(scale)
-        hint.set(s * p.elbows.x, p.elbows.y, p.elbows.z)
+        if (p.arms) hint.copy(p.arms[i])
+        else hint.set(s * p.elbows.x, p.elbows.y, p.elbows.z)
         bend(shoulderAt, hand, 0.3, 0.29, hint, joint)
         part.arm.set(shoulderAt, joint, hand)
         part.hand.position.copy(hand)
@@ -442,7 +450,8 @@ export function buildRider(c: Character): Rider {
         bend(hipAt, end, 0.43, 0.43, hint, joint)
         part.leg.set(hipAt, joint, end)
         part.foot.position.copy(foot)
-        part.foot.rotation.x = -(p.toes?.[i] ?? 0)
+        if (p.ankles) part.foot.quaternion.copy(p.ankles[i])
+        else part.foot.rotation.set(-(p.toes?.[i] ?? 0), 0, 0)
       })
     },
     setHelmet(on) {
@@ -478,7 +487,6 @@ export interface Motion {
   pitch: number
 }
 
-/** `steer` -1..1 turns the head into the corner; `stopped` 0..1 puts the left foot down. */
 /** On a tall saddle a foot may not reach the ground flat: up on the toes, instead of a stretched leg. */
 export function tiptoe(p: Pose): Pose {
   const toes = p.toes ?? [0, 0]
@@ -493,6 +501,7 @@ export function tiptoe(p: Pose): Pose {
   return p
 }
 
+/** `steer` -1..1 turns the head into the corner; `stopped` 0..1 puts the left foot down. */
 export function ridingPose(model: Seat, steer = 0, stopped = 0, motion: Partial<Motion> = {}): Pose {
   const { speed = 0, lean: roll = 0, brake = 0, drive = 0, rough = 0, pitch = 0 } = motion
   const moving = 1 - stopped
@@ -619,6 +628,8 @@ export function sittingPose(bite: number, table = true, drink = false): Pose {
   const wander = Math.max(-1, Math.min(1, Math.sin(now * 0.37) * 1.8)) * smooth(Math.sin(now * 0.19 + 0.6) * 2)
   // Leaning on the table, or with a rounder back over the lap.
   const lean = (table ? 0.2 : 0.14) + bite * (drink ? -0.05 : 0.1) + Math.sin(now * 0.29) * 0.015
+  // Chews after each mouthful.
+  const chew = drink ? 0 : idle * smooth(Math.sin(now * 0.8) * 3) * Math.sin(now * 8) * 0.02
   const hip = v(shift * 0.4, 0.6, 0.03)
   const chest = v(shift, hip.y + Math.cos(lean) * 0.475 + Math.sin(now * 1.6) * 0.003, hip.z - Math.sin(lean) * 0.475)
   const head = v(shift * 0.8, chest.y + 0.228, chest.z - 0.03 - lean * 0.1)
@@ -633,6 +644,8 @@ export function sittingPose(bite: number, table = true, drink = false): Pose {
     elbows: v(0.7, -0.6, 0.35),
     knees: v(0.12, 0.6, -1),
     turn: idle * wander * 0.5,
-    recline: drink ? bite * 0.28 - idle * 0.06 : -0.12 - (1 - Math.abs(wander)) * idle * 0.16,
+    // Sits on the hips, tipped a little back, rather than folding at the waist.
+    trunk: new Quaternion().setFromAxisAngle(v(1, 0, 0), -lean * 0.4 * bite),
+    recline: chew + (drink ? bite * 0.28 - idle * 0.06 : -0.12 - (1 - Math.abs(wander)) * idle * 0.16),
   }
 }

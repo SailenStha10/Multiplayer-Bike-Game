@@ -12,7 +12,9 @@ export function suspension(avatar: Avatar, bike: BikeConfig) {
   const stiffness = 170 / soft, damping = 15 / Math.sqrt(soft)
   let heave = 0, vh = 0, pitch = 0, vp = 0, last = 0, until = 0, accel = 0
 
-  return (dt: number, speed: number, surface: string, physics?: { fork: number; shock: number }) => {
+  return (dt: number, speed: number, surface: string, physics?: { fork: number; shock: number }, load = 1) => {
+    // Springs stand taller with nobody on them, and dip as someone sits down.
+    const rise = (1 - load) * 0.022 * soft
     // Speed only changes on physics steps, which do not line up with frames, so ease the estimate.
     const change = Math.max(-14, Math.min(10, (speed - last) / Math.max(dt, 1 / 240)))
     accel += (change - accel) * (1 - Math.exp(-7 * dt))
@@ -27,7 +29,7 @@ export function suspension(avatar: Avatar, bike: BikeConfig) {
     }
     const aimPitch = physics ? 0 : Math.max(-0.06, Math.min(0.04, accel * 0.0055 * soft))
     vp += ((aimPitch - pitch) * stiffness - vp * damping) * dt
-    vh += (((physics ? 0 : -Math.abs(accel) * 0.0016 * soft) - heave) * stiffness - vh * damping) * dt
+    vh += (((physics ? 0 : -Math.abs(accel) * 0.0016 * soft) + rise - heave) * stiffness - vh * damping) * dt
     pitch += vp * dt
     heave = Math.max(-0.09, Math.min(0.06, heave + vh * dt))
 

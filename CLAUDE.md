@@ -29,7 +29,8 @@ Browser-based 3D multiplayer motorcycle travel adventure set in Nepal. Relaxed a
 - Journeys are planned between ten places (`src/shared/destinations.ts`); every other town stays rideable.
 - Snow lies above `SNOW_ALT` (`src/shared/nepal.ts`); the Thorong La road (`src/shared/pass.ts`) is added so riders can reach it.
 - Each of the ten places has a big hotel; a night ends for a group only when every rider has checked in.
-- Hard knocks throw the rider (`src/game/crash.ts`); friends see it from the pose's last number.
+- Hard knocks throw the rider and whoever sits behind (`src/game/crash.ts`): both lie, get up through hands and knees and walk back; the rider lifts the bike. Friends see it from the pose's last number (`tests/crash.test.ts`).
+- Climbing on and off behind someone is in `src/game/pillion.ts` (modes 9 and 10); the bike is held still meanwhile.
 - Walking feet must not slide (`tests/gait.test.ts`).
 - Getting on, getting off and sitting are worked out from a clock in `src/game/moves.ts`, so friends see the same; planted feet stay put and legs never stretch (`tests/moves.test.ts`).
 - Room codes are six digits. `npm run play` serves the built game and rooms on one port.

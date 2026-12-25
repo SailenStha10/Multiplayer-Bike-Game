@@ -23,6 +23,9 @@ export const bump = { keep: 1, jolt: 0 }
 /** Set when the bike must jump somewhere: a borrowed bike, or the handlebar passed over. */
 export const rideFrom: { at: null | { x: number; y: number; z: number; heading: number } } = { at: null }
 
+/** Climbing on or off behind someone: watched from the side, like getting on one's own bike. */
+export const climbing = { on: false }
+
 /** Where the rider is during a fall, for the camera. */
 export const fallen = { x: 0, z: 0 }
 
