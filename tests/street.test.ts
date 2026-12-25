@@ -9,7 +9,7 @@ describe('road furniture', () => {
   it('is the same for everyone and includes every kind', () => {
     const items = buildStreet(buildNepal(data))
     expect(buildStreet(buildNepal(data))).toEqual(items)
-    for (const kind of ['light', 'police', 'direction', 'limit', 'breaker', 'pothole', 'works', 'warning', 'cow', 'dog'] as const) {
+    for (const kind of ['light', 'police', 'direction', 'breaker', 'pothole', 'works', 'warning', 'cow', 'dog'] as const) {
       expect(items.filter((i) => i.kind === kind).length, kind).toBeGreaterThan(3)
     }
   }, 30_000)

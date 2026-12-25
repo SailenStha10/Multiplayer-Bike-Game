@@ -120,11 +120,9 @@ function Fuel() {
 
 export function Panels() {
   const panel = useUi((s) => s.panel)
-  const prompt = useUi((s) => s.prompt)
   const night = useUi((s) => s.night)
   return (
     <>
-      {prompt && !panel && <div className="prompt">{prompt}</div>}
       <div className={night ? 'night on' : 'night'}><p>शुभ रात्री · Good night</p></div>
       {panel === 'arrived' && <Arrived />}
       {(panel === 'asleep' || panel === 'dawn') && <Night />}

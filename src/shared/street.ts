@@ -2,7 +2,7 @@
 // and strays. All of it follows from the map alone, so every rider finds the same things.
 import { noise, type Nepal } from './nepal'
 
-export type ItemKind = 'light' | 'police' | 'direction' | 'limit' | 'breaker' | 'pothole' | 'works' | 'warning' | 'cow' | 'dog'
+export type ItemKind = 'light' | 'police' | 'direction' | 'breaker' | 'pothole' | 'works' | 'warning' | 'cow' | 'dog'
 export interface Item {
   id: number
   kind: ItemKind
@@ -11,7 +11,7 @@ export interface Item {
   heading: number
   /** Half width of the road */
   half: number
-  /** Speed limit on a sign */
+  /** Metres ahead on a direction board */
   value: number
   /** Town named on a direction board */
   text: string
@@ -19,10 +19,6 @@ export interface Item {
   junction: number
   axis: 0 | 1
 }
-
-export const TOWN_LIMIT = 50
-export const OPEN_LIMIT = 80
-export const limitAt = (world: Nepal, x: number, z: number) => (world.paved(x, z) ? TOWN_LIMIT : OPEN_LIMIT)
 
 export const LIGHT_CYCLE = 24
 export type Colour = 'green' | 'yellow' | 'red'
@@ -70,13 +66,8 @@ export function buildStreet(world: Nepal): Item[] {
     for (let i = 2; i < p.length - 2; i++) {
       const town = world.paved(p[i][0], p[i][2])
       if (chain.kind === 'highway') {
-        // Signs and a speed breaker where the open road meets a town, for each direction.
+        // A board and a speed breaker where the open road meets a town, for each direction.
         if (town !== world.paved(p[i - 1][0], p[i - 1][2])) {
-          for (const way of [1, -1]) {
-            const entering = way === 1 ? town : !town
-            const s = at(way === 1 ? p : [...p].reverse(), way === 1 ? i : p.length - 1 - i, -chain.half - 1.3)
-            add('limit', s.x, s.y, s.z, s.heading, chain.half, { value: entering ? TOWN_LIMIT : OPEN_LIMIT })
-          }
           const out = i + (town ? -5 : 5)
           // A green board before the town, saying which it is and how far.
           const ahead = town ? i - 25 : i + 25

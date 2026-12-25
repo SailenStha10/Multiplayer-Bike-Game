@@ -6,7 +6,8 @@ import { Invite, RidersPanel } from './RidersPanel'
 import { useControls } from '../state/controls'
 import { useActivity } from '../state/progress'
 import { Jobs } from './Jobs'
-import { Dashboard } from './Dashboard'
+import { ControlBar } from './ControlBar'
+import { Icon } from './Icon'
 import { JourneyHud, PhoneButton } from './JourneyHud'
 import { Riders } from './Riders'
 import { useArrival } from './Arrival'
@@ -62,10 +63,10 @@ export function Hud() {
     <>
       <div className="rail">
         <div className="railbuttons">
-          <button className="menubutton" onClick={(e) => { e.currentTarget.blur(); useUi.setState({ menu: true }) }}>☰ Menu (Esc)</button>
+          <button className="menubutton" onClick={(e) => { e.currentTarget.blur(); useUi.setState({ menu: true }) }} title="Menu (Esc)"><Icon name="menu" />Menu</button>
           {open && <PhoneButton />}
-          {open && <button className="menubutton" onClick={(e) => { e.currentTarget.blur(); useUi.setState({ panel: panel === 'jobs' ? null : 'jobs' }) }}>★ Jobs (J)</button>}
-          {!solo && <button className="menubutton" onClick={(e) => { e.currentTarget.blur(); useUi.setState({ panel: panel === 'riders' ? null : 'riders' }) }}>👥 Riders (O)</button>}
+          {open && <button className="menubutton" onClick={(e) => { e.currentTarget.blur(); useUi.setState({ panel: panel === 'jobs' ? null : 'jobs' }) }} title="Jobs (J)"><Icon name="star" />Jobs</button>}
+          {!solo && <button className="menubutton" onClick={(e) => { e.currentTarget.blur(); useUi.setState({ panel: panel === 'riders' ? null : 'riders' }) }} title="Riders (O)"><Icon name="riders" />Riders</button>}
         </div>
         <Mission />
         <div id="turn" />
@@ -74,7 +75,7 @@ export function Hud() {
       </div>
       <MiniMap />
       <Speedo />
-      <Dashboard />
+      <ControlBar />
       <Wallet />
       <Panels />
       {(panel === 'jobs' || (panel === 'riders' && !solo)) && <div className="overlay clear"><div className="card">{panel === 'jobs' ? <Jobs /> : <RidersPanel />}</div></div>}

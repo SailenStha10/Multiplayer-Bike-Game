@@ -397,10 +397,10 @@ export function Bike() {
       const food = nearestStop(bikeGround, ['restaurant', 'stall'], COUNTER, 8)
       const inn = nearestStop(bikeGround, ['hotel'], DOOR, 12)
       if (c.t) prompt = c.t < 3.4 ? 'Ouch! Getting up…' : ''
-      else if (!useControls.getState().engine && speed < 1.5 && !pump && !food && !inn) prompt = 'Engine off. Press I to start it.'
       else if (speed < 1.5) {
         const person = nearby.walker
-        if (pump) prompt = 'E  Petrol and repairs   ·   F  Get off'
+        if (!useControls.getState().engine && !pump && !food && !inn && !arrived) prompt = 'I  Start the engine   ·   F  Get off'
+        else if (pump) prompt = 'E  Petrol and repairs   ·   F  Get off'
         else if (food) prompt = `F  Get off and eat at ${food.name}`
         else if (arrived) prompt = 'E  Next destination or hotel   ·   F  Get off'
         else if (inn) prompt = `F  Get off and stay at ${inn.name}`

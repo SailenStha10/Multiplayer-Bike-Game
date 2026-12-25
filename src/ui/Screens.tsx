@@ -8,6 +8,7 @@ import { CODE_LENGTH, DEFAULT_LIMIT, MAX_LIMIT, MIN_LIMIT } from '../shared/prot
 import { startRiding, useSettings, useUi } from '../state/store'
 import { Controls } from './Controls'
 import { Garage } from './Garage'
+import { Icon } from './Icon'
 import { BikePicker, RiderPicker, RoutePicker } from './Pickers'
 import { thumbnail } from './previewRender'
 
@@ -27,23 +28,31 @@ export function Home() {
         <span className="kicker">नेपाल · Motorcycle travel adventure</span>
         <h1>Chunari Chunari<em>Group Ride</em></h1>
         <p>Pick a rider, pick a bike and take the long road with your friends. Stop for chiya, share a Thakali set, fill up and ride on.</p>
-        <div className="chips"><span>10 places</span><span>18 bikes</span><span>6 riders</span><span>Up to 10 friends</span></div>
+        <div className="chips">
+          <span><Icon name="map" size={16} />10 places</span><span><Icon name="bike" size={16} />18 bikes</span>
+          <span><Icon name="riders" size={16} />6 riders</span><span><Icon name="chat" size={16} />Up to 10 friends</span>
+        </div>
       </div>
       <div className="card start">
         <label>Your name
           <input value={name} maxLength={16} placeholder="What should friends call you?" autoFocus onChange={(e) => useSettings.setState({ name: e.target.value })} />
         </label>
+        {!name.trim() && <p className="hint">Type your name to begin.</p>}
         {!invite && (
-          <>
-            <button className="primary big" disabled={!ready} onClick={() => useUi.setState({ solo: true, screen: 'setup' })}>Ride solo</button>
-            <button className="big" disabled={!ready} title="Ride across Nepal and meet whoever else is there" onClick={() => joinPublic()}>Join the public world</button>
-          </>
+          <div className="modes">
+            <button className="mode solo" disabled={!ready} onClick={() => useUi.setState({ solo: true, screen: 'setup' })}>
+              <Icon name="bike" size={30} /><b>Ride solo</b><small>Your own trip, your own pace</small>
+            </button>
+            <button className="mode world" disabled={!ready} title="Ride across Nepal and meet whoever else is there" onClick={() => joinPublic()}>
+              <Icon name="globe" size={30} /><b>Public world</b><small>Meet other riders</small>
+            </button>
+          </div>
         )}
         {!invite && (
           <div className="group">
             <h3>Start a group ride</h3>
             <div className="row">
-              <button className="grow" disabled={!ready} onClick={() => createRoom(limit)}>Create a room</button>
+              <button className="grow accent" disabled={!ready} onClick={() => createRoom(limit)}><Icon name="riders" />Create a room</button>
               <select value={limit} onChange={(e) => setLimit(Number(e.target.value))}>{limits.map((n) => <option key={n} value={n}>{n} riders</option>)}</select>
             </div>
           </div>
@@ -56,14 +65,14 @@ export function Home() {
             <button className={invite ? 'primary' : ''} disabled={!ready || code.length !== CODE_LENGTH} onClick={() => joinRoom(code)}>Join</button>
           </div>
         </div>
-        {canRejoin() && <button disabled={busy} onClick={rejoin}>Rejoin your last ride</button>}
+        {canRejoin() && <button disabled={busy} onClick={rejoin}><Icon name="reset" />Rejoin your last ride</button>}
         {error && <p className="error">{error}</p>}
-        <button className="link" onClick={() => setHelp(true)}>How to play · controls</button>
+        <button className="link" onClick={() => setHelp(true)}><Icon name="keys" size={16} />How to play</button>
       </div>
       <p className="credit">Terrain © DLR/Airbus, Copernicus DEM · Map data © OpenStreetMap contributors · Elevation by Open-Meteo · Textures and sky by Poly Haven (CC0)</p>
       {help && (
         <div className="overlay" onClick={() => setHelp(false)}>
-          <div className="card help"><h2>Controls</h2><Controls /><p>Get off at a restaurant to eat, stop at a pump to fill petrol, and watch your money.</p></div>
+          <div className="card help"><h2>Controls</h2><p>While riding, every control is also a button on the screen.</p><Controls /><p>Get off at a restaurant to eat, stop at a pump to fill petrol, and watch your money.</p></div>
         </div>
       )}
     </div>

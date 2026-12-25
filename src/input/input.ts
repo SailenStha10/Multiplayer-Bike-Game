@@ -36,6 +36,13 @@ function act(code: string) {
   if (n) useSettings.setState({ camera: CAMERAS[Number(n[1]) - 1].id })
 }
 
+/** An on-screen button standing in for a key. */
+export function press(code: string, down: boolean) {
+  if (!down) return void held.delete(code)
+  held.add(code)
+  act(code)
+}
+
 const typing = (e: Event) => e.target instanceof HTMLElement && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)
 
 window.addEventListener('keydown', (e) => {

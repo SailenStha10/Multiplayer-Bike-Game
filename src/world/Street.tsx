@@ -9,10 +9,10 @@ import { Builder, MAT, std } from '../game/builder'
 import { PASSERS } from '../game/people'
 import { buildRider, walkingPose, type Rider } from '../game/rider'
 import type { Nepal } from '../shared/nepal'
-import { buildStreet, lightColour, limitAt, type Colour, type Item } from '../shared/street'
+import { buildStreet, lightColour, type Colour, type Item } from '../shared/street'
 import { gameMinutes } from '../state/clock'
 import { bump, focus } from '../state/live'
-import { fine, useRoad, warn } from '../state/road'
+import { warn } from '../state/road'
 import { useHud, useTrip, useUi } from '../state/store'
 import { MAP } from './map'
 import { buildVehicle, SIZE, type Vehicle } from './vehicles'
@@ -77,9 +77,6 @@ function make(item: Item): Shown {
     b.rod([-h - 0.7, 0, 0], [-h - 0.7, 4, 0], 0.08, post)
     b.box([-h - 0.7, 3.25, 0], [0.34, 0.96, 0.24], MAT.black)
     b.box([-h / 2, 0.05, 0.3], [h, 0.02, 0.3], white) // stop line
-  } else if (item.kind === 'limit') {
-    b.rod([0, 0, 0], [0, 2.1, 0], 0.05, post)
-    board(extra, String(item.value), '#d0261c', 0, 2.3)
   } else if (item.kind === 'direction') {
     for (const x of [-0.9, 0.9]) b.rod([x, 0, 0], [x, 2, 0], 0.05, post)
     const face = new Mesh(new PlaneGeometry(2.4, 0.9), plate(item.text, `${item.value} m ahead ↑`))
@@ -222,7 +219,6 @@ export function Street() {
         root.current!.add(entry.group)
         shown.current.set(id, entry)
       }
-      useRoad.setState({ limit: limitAt(open, focus.x, focus.z) })
 
       // ---- rush hour ----
       const near = open.paved(focus.x, focus.z) && ['city', 'lake'].includes(open.styleAt(focus.x, focus.z) ?? '') && rush()
@@ -256,7 +252,6 @@ export function Street() {
     const ui = useUi.getState()
     const riding = ui.screen === 'ride' && ui.mode === 'riding' && !ui.crashed
     const speed = useHud.getState().kmh
-    const heading = useHud.getState().heading
     const seconds = gameMinutes()
     let walking = 0
     for (const entry of shown.current.values()) {
@@ -285,14 +280,6 @@ export function Street() {
       if (Math.abs(dx) > 40 || Math.abs(dz) > 40) continue
       const before = s.ahead.get(it.id)
       s.ahead.set(it.id, ahead)
-      const sameWay = Math.cos(heading - it.heading) > 0.5
-      const crossed = before !== undefined && before < 0 && ahead >= 0 && Math.abs(before) < 15
-      if (it.kind === 'light' && crossed && sameWay && right < 0.5 && right > -it.half - 1 && speed > 5 && lightColour(it.junction, it.axis, seconds) === 'red') fine(500, 'Jumped a red light')
-      if (it.kind === 'police' && before !== undefined && (before < 0) !== (ahead < 0) && Math.abs(right) < it.half + 1) {
-        const limit = limitAt(open, it.x, it.z)
-        if (speed > limit + 8) fine(1000, `Speeding at ${Math.round(speed)} in a ${limit} zone`)
-        else warn('Police check: carry on, ride safe.')
-      }
       if (it.kind === 'breaker' && before !== undefined && (before < 0) !== (ahead < 0) && Math.abs(right) < it.half) {
         bump.jolt = Math.min(0.14, 0.02 + speed / 600)
         if (speed > 35) { bump.keep = 0.55; useTrip.setState((t) => ({ damage: Math.min(1, t.damage + 0.03) })); warn('Speed breaker! Slow down for those.') }

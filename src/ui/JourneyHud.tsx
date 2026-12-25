@@ -4,6 +4,7 @@ import { useNet } from '../net/client'
 import { useJourney, useNotices } from '../state/journey'
 import { useHud, useUi } from '../state/store'
 import { currentTarget } from '../state/target'
+import { Icon } from './Icon'
 
 export function PhoneButton() {
   const notices = useNotices((s) => s.list)
@@ -13,8 +14,8 @@ export function PhoneButton() {
   const latest = Math.max(notices[notices.length - 1]?.at ?? 0, chat[chat.length - 1]?.at ?? 0)
   useEffect(() => { if (panel === 'phone') setSeen(latest) }, [panel, latest])
   return (
-    <button className="phonebutton" onClick={(e) => { e.currentTarget.blur(); useUi.setState({ panel: panel === 'phone' ? null : 'phone' }) }}>
-      📱 Group chat (P){latest > seen && <i />}
+    <button className="phonebutton" title="Group chat (P)" onClick={(e) => { e.currentTarget.blur(); useUi.setState({ panel: panel === 'phone' ? null : 'phone' }) }}>
+      <Icon name="chat" />Chat{latest > seen && <i />}
     </button>
   )
 }
