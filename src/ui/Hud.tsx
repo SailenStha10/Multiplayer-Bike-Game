@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { send, useNet } from '../net/client'
 import { MISSIONS } from '../shared/missions'
 import { useMission, useSettings, useUi } from '../state/store'
-import { JourneyHud } from './JourneyHud'
+import { JourneyHud, PhoneButton } from './JourneyHud'
+import { Riders } from './Riders'
 import { Menu } from './Menu'
 import { MiniMap } from './MiniMap'
 import { Speedo } from './Speedo'
@@ -50,9 +51,16 @@ export function Hud() {
   const open = useSettings((s) => s.from.startsWith('d:'))
   return (
     <>
-      <button className="menubutton" onClick={(e) => { e.currentTarget.blur(); useUi.setState({ menu: true }) }}>☰ Menu (Esc)</button>
-      <Mission />
-      {open && <JourneyHud />}
+      <div className="rail">
+        <div className="railbuttons">
+          <button className="menubutton" onClick={(e) => { e.currentTarget.blur(); useUi.setState({ menu: true }) }}>☰ Menu (Esc)</button>
+          {open && <PhoneButton />}
+        </div>
+        <Mission />
+        <div id="turn" />
+        {open && <JourneyHud />}
+        {!solo && <Riders />}
+      </div>
       <MiniMap />
       <Speedo />
       <Wallet />

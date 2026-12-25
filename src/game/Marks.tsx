@@ -2,7 +2,7 @@
 // roofs of the riders' houses, which lift away while you are inside yours.
 import { useFrame } from '@react-three/fiber'
 import { useMemo, useRef } from 'react'
-import { AdditiveBlending, CanvasTexture, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, SRGBColorSpace, Sprite, SpriteMaterial, TorusGeometry } from 'three'
+import { AdditiveBlending, CanvasTexture, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, PointLight, SRGBColorSpace, Sprite, SpriteMaterial, TorusGeometry } from 'three'
 import { useJourney } from '../state/journey'
 import { focus, indoors } from '../state/live'
 import { currentTarget, type Target } from '../state/target'
@@ -37,6 +37,8 @@ function buildMark() {
     group.visible = !!target
     if (!target) return
     group.position.set(target.x, target.y, target.z)
+    // Close up, the label would sit across the middle of the screen.
+    sprite.visible = Math.hypot(target.x - focus.x, target.z - focus.z) > 70
     const [color, label] = LOOK[target.kind]
     glow.color.set(color)
     solid.color.set(color)
@@ -74,6 +76,7 @@ function buildRoof() {
 
 export function Marks() {
   const roofs = useRef<Group>(null)
+  const lamp = useRef<PointLight>(null)
   const [next, final] = useMemo(() => [buildMark(), buildMark()], [])
   const built = useRef('')
 
@@ -103,6 +106,10 @@ export function Marks() {
       }
     }
     for (const roof of roofs.current!.children) roof.visible = roof.name !== indoors.id
+    // A lamp for the hotel lobby, which the sky cannot reach. Always in the scene, so nothing recompiles.
+    const l = lamp.current!
+    l.intensity = indoors.kind === 'hotel' ? 14 : 0
+    if (indoors.kind === 'hotel') l.position.set(indoors.x - Math.sin(indoors.facing) * 4.4, indoors.y + 2.9, indoors.z + Math.cos(indoors.facing) * 4.4)
   })
 
   return (
@@ -110,6 +117,7 @@ export function Marks() {
       <primitive object={next.group} />
       <primitive object={final.group} />
       <group ref={roofs} />
+      <pointLight ref={lamp} color="#ffe2b0" intensity={0} distance={16} decay={1.2} />
     </>
   )
 }

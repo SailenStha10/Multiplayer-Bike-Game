@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom'
 // The minimap with turn-by-turn directions, and the full map.
 import { useEffect, useRef } from 'react'
 import { RIDER_COLORS } from '../game/Remotes'
@@ -172,6 +173,7 @@ export function MiniMap() {
   const behind = route.points.length > 3 && route.length > 30 && Math.cos(Math.atan2(route.points[3][0] - route.points[0][0], -(route.points[3][2] - route.points[0][2])) - hud.heading) < -0.5
   const type: Turn['type'] = behind ? 'back' : route.length < 25 ? 'arrive' : shown.type
   nav.turn = type === 'arrive' ? undefined : { type, metres: shown.at }
+  const rail = document.getElementById('turn')
   const town = route.checkpoints.find((c) => c.at > 30 && c.at < route.length - 30)
 
   return (
@@ -185,14 +187,14 @@ export function MiniMap() {
           <span>Altitude {Math.round(MAP.altitude(hud.x, hud.z)).toLocaleString('en-US')} m</span>
         </div>
       </div>
-      {!big && !idle && (
+      {!big && !idle && rail && createPortal(
         <div className={`direction ${type}`}>
           <svg viewBox="0 0 24 24"><path d={ARROW[type]} /></svg>
           <div>
             <b>{type === 'back' ? 'Turn around' : type !== 'arrive' ? SAY[type] : route.length < 25 ? 'You are here' : route.length < 250 ? 'Arriving' : 'Follow the road'}</b>
             <span>{type === 'back' ? 'The way is behind you' : type === 'arrive' ? (route.length < 250 ? `${metres(route.length)} straight ahead` : `${metres(route.length)} to go`) : `in ${metres(shown.at)}`}</span>
           </div>
-        </div>
+        </div>, rail
       )}
       {big && (
         <div className="overlay" onClick={() => useUi.setState({ bigMap: false })}>

@@ -91,6 +91,17 @@ describe('boost and brakes', () => {
     expect(run(11, { throttle: 1, boost: true }).boostLeft).toBeGreaterThan(0)
   })
 
+  it('pulls up hard from high speed', () => {
+    const { run, body } = rig('duke390')
+    const speed = run(9, { throttle: 1 }).speed
+    const from = body.translation().z
+    let t = 0
+    while (run(0.1, { throttle: 1, brake: 1 }).speed > 0.5 && t < 8) t += 0.1
+    expect(speed).toBeGreaterThan(30)
+    expect(t).toBeLessThan(2.6)
+    expect(Math.abs(body.translation().z - from)).toBeLessThan((speed * speed) / 24)
+  })
+
   it('space stops the bike without reversing, and the dash shows the gear', () => {
     const { run } = rig('duke390')
     expect(run(6, { throttle: 1 }).gear).toBeGreaterThan(2)

@@ -14,7 +14,7 @@ describe('journeys', () => {
     for (const d of DESTINATIONS.slice(1)) {
       const j = applyAction(world, newJourney(), { type: 'plan', meet: 'd:kathmandu', dest: d.id })
       expect(j.stops[0].kind).toBe('meet')
-      expect(j.stops.length, d.name).toBeGreaterThanOrEqual(3)
+      expect(j.stops.length, `${d.name}: ${j.stops.map((s) => s.name).join(' | ')}`).toBeGreaterThanOrEqual(5) // meet, three checkpoints, destination
       for (const s of j.stops) expect(world.net.nearest(s.x, s.z, 4)!.dist, `${d.name} ${s.name}`).toBeLessThan(45)
     }
   })

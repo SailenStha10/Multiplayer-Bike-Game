@@ -20,7 +20,7 @@ import { ambience, engine, footstep, horn, munch, shift, sip, type Engine, crash
 import { buildMeal, type Meal } from './food'
 import { findRoute, MAP, placeById, roadside, spotOnRoute, surfaceAt } from '../world/map'
 import { stopPoint } from '../world/Stops'
-import { COUNTER, DOOR, PUMP, SEAT } from '../world/structures'
+import { COUNTER, DOOR, PUMP, SEATS } from '../world/structures'
 import { buildAvatar } from './avatar'
 import { CameraRig } from './CameraRig'
 import { suspension } from './suspension'
@@ -283,7 +283,7 @@ export function Bike() {
       const counter = nearestStop(me.position, ['restaurant', 'stall'], COUNTER, 3.2)
       const pump = nearestStop(me.position, ['petrol'], PUMP, 3.5)
       const nearBike = me.position.distanceTo(bikeGround) < 2.2
-      const inn = nearestStop(me.position, ['hotel'], DOOR, 4.5)
+      const inn = indoors.kind === 'hotel' ? MAP.stops.find((x) => x.id === indoors.id) : nearestStop(me.position, ['hotel'], DOOR, 4.5)
       if (ui.mode === 'walking') {
         const input = ui.panel || ui.menu || ui.chatting ? null : readRideInput()
         const move = input ? input.throttle - input.brake : 0
@@ -306,7 +306,11 @@ export function Bike() {
         me.stride += (gaitAmount(Math.abs(pace)) - me.stride) * Math.min(1, dt * 12)
         me.phase += pace * dt * strideRate(me.stride)
         const step = Math.floor(me.phase / Math.PI)
-        if (pace && step !== h.step) { h.step = step; footstep(town) }
+        if (pace && step !== h.step) {
+          h.step = step
+          const under = surfaceAt(me.position.x, me.position.z)
+          footstep(indoors.id ? 'wood' : under === 'snow' ? 'snow' : town || under === 'asphalt' ? 'paved' : 'dirt', Math.abs(pace) > 2.2)
+        }
         rider.pose(walkingPose(me.phase, me.stride))
         rider.group.position.copy(me.position)
         rider.group.rotation.set(0, -me.heading, 0)
@@ -322,9 +326,13 @@ export function Bike() {
           // An order was placed: go and sit down.
           const stop = MAP.stops.find((x) => x.id === ui.panelStop)
           if (stop) {
-            const seat = stopPoint(stop, stop.kind === 'stall' ? [-1.6, 0, -0.2] : SEAT)
+            // Everyone in the group has their own stool.
+            const { lobby, myId } = useNet.getState()
+            const slot = Math.max(0, lobby?.players.findIndex((p) => p.id === myId) ?? 0)
+            const [sx, sz, turned] = SEATS[stop.kind === 'stall' ? 'stall' : 'restaurant'][slot % 10]
+            const seat = stopPoint(stop, [sx, 0, sz])
             me.position.copy(seat)
-            me.heading = stop.facing
+            me.heading = stop.facing + turned * Math.PI
             clock.current.eating = 0
             table.clear()
             meal.current = buildMeal(trip.meal === 'breakfast' ? 'selroti' : trip.meal)
@@ -373,7 +381,7 @@ export function Bike() {
         }
       }
     }
-    if (indoors.id && !riding) prompt = 'Home. Press P for the group chat, then walk out to your bike and press F.'
+    if (indoors.kind === 'home' && !riding) prompt = 'Home. Press P for the group chat, then walk out to your bike and press F.'
     if (prompt !== ui.prompt) useUi.setState({ prompt })
 
     const hour = gameMinutes() / 60
@@ -414,9 +422,14 @@ export function Bike() {
       const m = stepMission(solo.current, new Map([['me', myPose]]), { destination, viewpoint, village }, dt)
       if (m.id !== 'none') useMission.setState({ id: m.id, progress: m.progress, done: m.done, detail: m.detail })
     }
-    // Indoors, the camera looks down into the room.
-    const house = riding ? undefined : MAP.stops.find((x) => x.kind === 'home' && Math.abs(x.x - me.position.x) < 4 && Math.abs(x.z - me.position.z) < 4 && Math.hypot(x.x - me.position.x, x.z - me.position.z) < 3.4)
-    indoors.id = house?.id ?? ''
+    // Which house or hotel the rider is standing in, if any.
+    const house = riding ? undefined : MAP.stops.find((x) => {
+      if ((x.kind !== 'home' && x.kind !== 'hotel') || Math.abs(x.x - me.position.x) > 12 || Math.abs(x.z - me.position.z) > 12) return false
+      const c = Math.cos(x.facing), sn = Math.sin(x.facing), dx = me.position.x - x.x, dz = me.position.z - x.z
+      const lx = c * dx + sn * dz, lz = -sn * dx + c * dz
+      return x.kind === 'home' ? Math.abs(lx) < 2.9 && Math.abs(lz) < 2.7 : Math.abs(lx) < 7.8 && lz > 1.7 && lz < 7.4
+    })
+    Object.assign(indoors, house ? { id: house.id, kind: house.kind, x: house.x, y: house.y, z: house.z, facing: house.facing } : { id: '', kind: '' })
     if (ui.solo && ui.worldReady && MAP.kind === 'open' && c.frame % 10 === 0) {
       const home = myHome(0)?.door
       const j = useJourney.getState()

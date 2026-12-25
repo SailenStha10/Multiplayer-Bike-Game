@@ -585,14 +585,17 @@ export function buildNepal(data: National): Nepal {
     // The towns riders can call home have a house for each of them.
     if (stay) for (let k = 0; k < 10; k++) if (!plant(chains, k, 'home', `home:${t.town.id}`, k % 3)) plant(net.nodes[t.node].links, k, 'home', `home:${t.town.id}`, k % 3)
   })
+  // Service areas along the highways: somewhere to eat, fill up and have chiya, side by side.
   let since = 0, along = 0
   net.chains.forEach((chain, c) => {
     if (chain.kind !== 'highway') return
     since += chain.length
-    if (since < 520 || chain.length < 80) return
-    const kind = (['restaurant', 'petrol', 'stall'] as const)[along % 3]
-    const name = kind === 'petrol' ? 'Highway Petrol Pump' : kind === 'stall' ? 'Chiya Pasal' : `Highway ${foods[along % 5]}`
-    if (plant([c], 0, kind, name, along % 3)) { since = 0; along++ }
+    if (since < 600 || chain.length < 80) return
+    if (!plant([c], 0, 'restaurant', `Highway ${foods[along % 5]}`, along % 3)) return
+    plant([c], 6, 'petrol', 'Highway Petrol Pump', 0)
+    plant([c], 3, 'stall', 'Chiya Pasal', along % 3)
+    since = 0
+    along++
   })
 
   const build = (x: number, z: number, y: number, facing: number, style: Style, kind: BuildingKind, r: number, gap: number) => {

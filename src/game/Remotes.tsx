@@ -115,7 +115,7 @@ function Remote({ player, color }: { player: PlayerInfo; color: string }) {
       w.amount += (gaitAmount(Math.min(6, walked / Math.max(dt, 1e-3))) - w.amount) * Math.min(1, dt * 8)
       const before = Math.floor(w.phase / Math.PI)
       w.phase += walked * strideRate(w.amount)
-      if (w.amount > 0.3 && Math.floor(w.phase / Math.PI) !== before && Math.hypot(px - myPose[9], pz - myPose[11]) < 12) footstep(true)
+      if (w.amount > 0.3 && Math.floor(w.phase / Math.PI) !== before && Math.hypot(px - myPose[9], pz - myPose[11]) < 12) footstep('paved', w.amount > 1.4)
       rider.pose(mode === 2 ? sittingPose(0) : walkingPose(w.phase, w.amount < 0.08 ? 0 : w.amount))
       rider.group.position.set(w.x, w.y, w.z)
       rider.group.rotation.set(0, -ph, 0)

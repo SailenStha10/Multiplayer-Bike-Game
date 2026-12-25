@@ -145,9 +145,26 @@ function note(frequencies: number[], length: number, volume: number, bus: 'bike'
   }
 }
 
-export function footstep(paved: boolean) {
-  knock(paved ? 900 : 420, 0.09, paved ? 0.22 : 0.3)
-  knock(paved ? 2600 : 1400, 0.04, 0.08, 'highpass', 0.015)
+/** One step: the heel landing, then the sole rolling onto whatever is underfoot. */
+export function footstep(ground: 'paved' | 'dirt' | 'snow' | 'wood', running = false) {
+  const vary = () => 0.8 + Math.random() * 0.4
+  const push = running ? 1.5 : 1
+  // The body's weight: a short low thud
+  knock((ground === 'wood' ? 210 : ground === 'snow' ? 90 : 130) * vary(), running ? 0.11 : 0.09, 0.32 * push * vary(), 'lowpass')
+  const roll = running ? 0.025 : 0.06
+  if (ground === 'paved') {
+    knock(1700 * vary(), 0.035, 0.07 * push, 'bandpass')
+    knock(3200 * vary(), 0.05, 0.035 * push, 'highpass', roll)
+  } else if (ground === 'wood') {
+    knock(520 * vary(), 0.07, 0.14 * push, 'bandpass')
+    knock(900 * vary(), 0.04, 0.05, 'bandpass', roll)
+  } else if (ground === 'snow') {
+    for (let i = 0; i < 6; i++) knock(1300 * vary(), 0.05, 0.05 * push * vary(), 'bandpass', i * 0.018)
+  } else {
+    // Grit: a scatter of tiny stones
+    for (let i = 0; i < 5; i++) knock(2400 * vary(), 0.018, 0.06 * push * vary(), 'highpass', Math.random() * (roll + 0.05))
+    knock(650 * vary(), 0.08, 0.07 * push, 'bandpass', roll / 2)
+  }
 }
 export function shift() {
   knock(1600, 0.05, 0.18)

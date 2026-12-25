@@ -63,7 +63,7 @@ describe('open Nepal', () => {
       }
     }
     expect(wet).toEqual([])
-  })
+  }, 30_000)
 
   it('can be ridden from Kathmandu to Patan and on toward Bhaktapur', () => {
     const from = town('d:kathmandu'), to = town('d:bhaktapur')

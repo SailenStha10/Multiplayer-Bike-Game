@@ -5,19 +5,27 @@ import type { Stop } from '../shared/region'
 
 /** Solid boxes for physics: [centre, half extents] in the stop's local space. */
 export const SOLIDS: Record<Stop['kind'], [V3, V3][]> = {
-  restaurant: [[[0, 1.6, 2.85], [3.6, 1.6, 1.65]], [[0.6, 0.55, 0.55], [1.5, 0.55, 0.25]], [[-2.6, 0.36, -1.05], [0.55, 0.36, 0.35]], [[3.4, 0.36, -1.05], [0.55, 0.36, 0.35]]],
+  restaurant: [[[0, 1.6, 2.85], [3.6, 1.6, 1.65]], [[0.6, 0.55, 0.55], [1.5, 0.55, 0.25]], ...[-4.6, -3.1, -1.6, 3, 4.5].map((x): [V3, V3] => [[x, 0.36, -1.05], [0.55, 0.36, 0.35]])],
   stall: [[[0, 0.55, 0.6], [1.2, 0.55, 0.6]]],
   petrol: [[[-1.6, 0.8, -0.6], [0.35, 0.8, 0.25]], [[1.6, 0.8, -0.6], [0.35, 0.8, 0.25]], [[0, 1.3, 3.2], [2, 1.3, 1.2]]],
   house: [[[0, 2, 0], [3, 2, 2.4]]],
   // Four walls with a doorway, and the bed
   home: [[[0, 1.35, 2.7], [3.1, 1.35, 0.1]], [[-3, 1.35, 0], [0.1, 1.35, 2.7]], [[3, 1.35, 0], [0.1, 1.35, 2.7]], [[-1.95, 1.35, -2.7], [1.15, 1.35, 0.1]], [[1.95, 1.35, -2.7], [1.15, 1.35, 0.1]], [[-2.05, 0.3, 1.45], [0.75, 0.3, 1.05]]],
-  hotel: [[[0, 6, 4.6], [8, 6, 3]], [[-7.6, 1, -1.5], [0.5, 1, 0.5]], [[7.6, 1, -1.5], [0.5, 1, 0.5]]],
+  // Upper floors, then the walls, doorway, desk and beds of the ground floor
+  hotel: [[[0, 7.6, 4.6], [8, 4.4, 3]], [[0, 1.6, 7.5], [8, 1.6, 0.1]], [[-7.9, 1.6, 4.6], [0.1, 1.6, 3]], [[7.9, 1.6, 4.6], [0.1, 1.6, 3]], [[-4.7, 1.6, 1.7], [3.3, 1.6, 0.1]], [[4.7, 1.6, 1.7], [3.3, 1.6, 0.1]], [[0, 0.55, 6.3], [1.6, 0.55, 0.35]], ...[-6.4, -4.2, 4.2, 6.4].map((x): [V3, V3] => [[x, 0.3, 6.2], [0.7, 0.3, 1.05]]), [[-7.6, 1, -1.5], [0.5, 1, 0.5]], [[7.6, 1, -1.5], [0.5, 1, 0.5]]],
 }
 /** The hotel's front door, where a guest checks in. */
 export const DOOR: V3 = [0, 0, 0.6]
 /** Where a customer stands to order or fill up, and where they sit, in local space. */
 export const COUNTER: V3 = [0.6, 0, -0.1]
-export const SEAT: V3 = [-2.6, 0, -0.6]
+/** Restaurant tables; each has a stool on both sides. */
+const TABLES = [-4.6, -3.1, -1.6, 3, 4.5]
+const TABLE_Z = -0.6
+/** A seat for every rider: x, z and whether they sit with their back to the building. */
+export const SEATS: Record<'restaurant' | 'stall', [number, number, 0 | 1][]> = {
+  restaurant: [...TABLES.map((x): [number, number, 0 | 1] => [x, TABLE_Z, 0]), ...TABLES.map((x): [number, number, 0 | 1] => [x, TABLE_Z - 0.9, 1])],
+  stall: [[-1.6, -0.2, 0], [1.6, -0.2, 0], [-0.8, -0.9, 0], [0.8, -0.9, 0], [-2.2, -1, 0], [2.2, -1, 0], [-1.5, -1.8, 0], [0, -1.8, 0], [1.5, -1.8, 0], [0, -0.9, 0]],
+}
 export const PUMP: V3 = [0, 0, -0.9]
 
 function sign(title: string, sub: string, background: string, width: number): Mesh {
@@ -87,6 +95,8 @@ function table(b: Builder, x: number, z: number) {
   for (const sx of [-0.48, 0.48]) for (const sz of [-0.28, 0.28]) b.rod([x + sx, 0, z - 0.45 + sz], [x + sx, 0.72, z - 0.45 + sz], 0.03, WOOD)
   b.cyl([x, 0.47, z + 0.05], 0.2, 0.06, std('#b3202c', 0, 0.6), [0, 0, 0])
   b.rod([x, 0, z + 0.05], [x, 0.45, z + 0.05], 0.035, MAT.black)
+  b.cyl([x, 0.47, z - 0.95], 0.2, 0.06, std('#b3202c', 0, 0.6), [0, 0, 0])
+  b.rod([x, 0, z - 0.95], [x, 0.45, z - 0.95], 0.035, MAT.black)
   b.cyl([x + 0.35, 0.82, z - 0.55], 0.04, 0.12, std('#d8d8d8', 0.9, 0.3), [0, 0, 0])
 }
 
@@ -117,9 +127,8 @@ export function buildStop(stop: Stop): Group {
       b.blob([x, 1.45, 0.55], [0.4, 0.1, 0.4], MAT.chrome)
     }
     for (let i = 0; i < 5; i++) b.cyl([1.55 + (i % 3) * 0.13, 1.25 + Math.floor(i / 3) * 0.16, 0.55], 0.05, 0.15, lacquer(['#c0392b', '#e8b12d', '#2e7d32'][i % 3]), [0, 0, 0])
-    table(b, -2.6, -0.6)
-    table(b, 3.4, -0.6)
-    for (const x of [-4.8, 4.9]) {
+    for (const x of TABLES) table(b, x, TABLE_Z)
+    for (const x of [-5.6, 5.6]) {
       b.cyl([x, 0.25, -0.2], 0.28, 0.5, std('#a2502f', 0, 0.9), [0, 0, 0])
       b.blob([x, 0.8, -0.2], [0.8, 0.75, 0.8], std('#3f6b32', 0, 0.9))
     }
@@ -137,7 +146,10 @@ export function buildStop(stop: Stop): Group {
       b.cyl([x, 1.34, 0.65], 0.12, 0.34, std('#cfe3ea', 0.2, 0.1, { transparent: true, opacity: 0.45 }), [0, 0, 0])
       b.blob([x, 1.26, 0.65], [0.2, 0.18, 0.2], std('#d69a48', 0, 0.8))
     }
-    for (const x of [-1.6, 1.6]) b.box([x, 0.45, -0.2], [0.4, 0.06, 0.4], WOOD)
+    for (const [x, z] of SEATS.stall) {
+      b.box([x, 0.45, z], [0.4, 0.06, 0.4], WOOD)
+      b.rod([x, 0, z], [x, 0.43, z], 0.05, WOOD)
+    }
     place(sign(stop.name, 'चिया · Tea & snacks', '#1f5f50', 2.6), 0, 2.75, -0.25)
   } else if (stop.kind === 'petrol') {
     pad(b, 12, -5.4, 4.8)
@@ -186,7 +198,30 @@ export function buildStop(stop: Stop): Group {
     const wall = [WHITE, std('#e3c9a0', 0, 0.9), std('#b5553f', 0, 0.9)][stop.variant]
     const roof = [OCHRE, TIN, SLATE][stop.variant]
     pad(b, 20, -8, 8)
-    b.box([0, 6, 4.6], [16, 12, 6], wall)
+    b.box([0, 7.6, 4.6], [16, 8.8, 6], wall)
+    // The ground floor: lobby, reception and beds
+    for (const [x, z, w, d] of [[0, 7.5, 16, 0.2], [-7.9, 4.6, 0.2, 6], [7.9, 4.6, 0.2, 6], [-4.7, 1.7, 6.6, 0.2], [4.7, 1.7, 6.6, 0.2]]) b.box([x, 1.6, z], [w, 3.2, d], wall)
+    b.box([0, 2.85, 1.7], [2.8, 0.7, 0.2], wall)
+    b.box([0, -0.02, 4.6], [15.8, 0.04, 5.8], std('#7d5a3c', 0, 0.7))
+    b.box([0, 3.17, 4.6], [15.8, 0.04, 5.8], std('#efe6d2', 0, 0.95))
+    b.box([0, 0.01, 3.8], [2.6, 0.02, 4], std('#2f4f73', 0, 0.95))
+    b.box([0, 0.55, 6.3], [3.2, 1.1, 0.7], WOOD)
+    b.box([0, 1.13, 6.3], [3.4, 0.07, 0.85], GOLDISH)
+    b.box([0, 2.2, 7.36], [2.2, 0.9, 0.06], std('#1d2f5e', 0, 0.6))
+    for (const x of [-6.4, -4.2, 4.2, 6.4]) {
+      b.box([x, 0.25, 6.2], [1.4, 0.5, 2.1], WOOD)
+      b.box([x, 0.55, 6.05], [1.3, 0.14, 1.8], std('#2f5d7a', 0, 0.95))
+      b.box([x, 0.68, 6.95], [0.85, 0.14, 0.36], WHITE)
+      b.box([x + 0.95, 0.3, 7.1], [0.35, 0.6, 0.35], WOOD)
+      b.blob([x + 0.95, 0.75, 7.1], [0.24, 0.24, 0.24], std('#ffe9b0', 0, 0.6, { emissive: '#8a6a20' }))
+    }
+    for (const x of [-5.6, 5.6]) {
+      // Sofas and a low table by the door
+      b.box([x, 0.3, 2.6], [2.2, 0.35, 0.75], std('#6b3a78', 0, 0.95))
+      b.box([x, 0.72, 2.28], [2.2, 0.6, 0.2], std('#6b3a78', 0, 0.95))
+      b.box([x, 0.4, 3.7], [1.1, 0.07, 0.6], WOOD)
+      b.rod([x, 0, 3.7], [x, 0.37, 3.7], 0.07, WOOD)
+    }
     for (let floor = 0; floor < 4; floor++) {
       const y = 1.6 + floor * 2.8
       for (const x of [-6.2, -3.7, 3.7, 6.2]) windows(b, y + 0.2, 1.57, [x])
@@ -202,8 +237,7 @@ export function buildStop(stop: Stop): Group {
     // Entrance: porch, glass doors, steps and potted palms
     b.box([0, 2.95, 0], [6, 0.3, 3.4], roof)
     for (const x of [-2.8, 2.8]) b.box([x, 1.4, -1.5], [0.34, 2.8, 0.34], WHITE)
-    b.box([0, 1.25, 1.55], [2.6, 2.5, 0.1], GLASS)
-    b.box([0, 1.25, 1.49], [0.07, 2.5, 0.04], GOLDISH)
+    for (const x of [-1.45, 1.45]) b.box([x, 1.25, 1.55], [0.12, 2.5, 0.3], GOLDISH) // the doors stand open
     b.box([0, 0.04, -0.2], [5.6, 0.08, 3], std('#8c2f2a', 0, 0.95))
     for (const x of [-7.6, 7.6]) {
       b.cyl([x, 0.45, -1.5], 0.45, 0.9, std('#a2502f', 0, 0.9), [0, 0, 0])

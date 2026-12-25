@@ -57,6 +57,8 @@ function nearestStop(world: Region, placeId: string, kind: Stop['kind']): Stop |
   return best
 }
 
+const townNear = (world: Region, x: number, z: number) => [...world.places].sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0].name
+
 function waypoint(world: Region, placeId: string, kind: Waypoint['kind']): Waypoint {
   const place = world.places.find((p) => p.id === placeId)!
   const stop = nearestStop(world, placeId, kind === 'destination' ? 'hotel' : 'restaurant')
@@ -65,38 +67,44 @@ function waypoint(world: Region, placeId: string, kind: Waypoint['kind']): Waypo
   return { place: placeId, name, kind, ...at }
 }
 
-/** Towns spread along the way, where the group pulls in before going on. */
+/** Places to pull in along the way, evenly spread: towns, or a highway service area with a pump. */
 function checkpoints(world: Region, from: string, to: string): Waypoint[] {
   const a = world.places.find((p) => p.id === from)!, b = world.places.find((p) => p.id === to)!
   const route = world.net.route(a.x, a.z, world.net.nodeAt(b.x, b.z))
-  const passed: { id: string; at: number }[] = []
-  for (const p of world.places) {
-    if (p.id === from || p.id === to || !nearestStop(world, p.id, 'restaurant')) continue
-    let best = 60, at = -1
+  /** Distance along the route to the closest point, if it passes within `reach`. */
+  const passes = (x: number, z: number, reach: number) => {
+    let best = reach, at = -1
     route.points.forEach((q, i) => {
-      const d = Math.hypot(q[0] - p.x, q[2] - p.z)
+      if (Math.abs(q[0] - x) > reach || Math.abs(q[2] - z) > reach) return
+      const d = Math.hypot(q[0] - x, q[2] - z)
       if (d < best) { best = d; at = route.at[i] }
     })
-    if (at > route.length * 0.12 && at < route.length * 0.88) passed.push({ id: p.id, at })
+    return at
   }
-  const count = Math.max(1, Math.min(3, Math.round(route.length / 3500)))
-  const chosen = new Map<string, number>()
-  for (let k = 1; k <= count; k++) {
-    const aim = (route.length * k) / (count + 1)
-    const best = passed.filter((p) => !chosen.has(p.id)).sort((x, y) => Math.abs(x.at - aim) - Math.abs(y.at - aim))[0]
-    if (best) chosen.set(best.id, best.at)
+  const options: { at: number; town: boolean; make: () => Waypoint }[] = []
+  for (const p of world.places) {
+    if (p.id === from || p.id === to || !nearestStop(world, p.id, 'restaurant')) continue
+    const at = passes(p.x, p.z, 60)
+    if (at >= 0) options.push({ at, town: true, make: () => waypoint(world, p.id, 'checkpoint') })
   }
-  if (chosen.size) return [...chosen].sort((x, y) => x[1] - y[1]).map(([id]) => waypoint(world, id, 'checkpoint'))
-  // No town on the way: pull in at the roadside restaurant nearest the middle.
-  let best: Stop | undefined, off = Infinity
+  const pumps = world.stops.filter((s) => s.kind === 'petrol')
   for (const s of world.stops) {
     if (s.kind !== 'restaurant') continue
-    route.points.forEach((q, i) => {
-      const along = route.at[i] / route.length
-      if (along > 0.15 && along < 0.85 && Math.hypot(q[0] - s.x, q[2] - s.z) < 40 && Math.abs(along - 0.5) < off) { best = s; off = Math.abs(along - 0.5) }
-    })
+    const at = passes(s.x, s.z, 40)
+    if (at >= 0 && pumps.some((p) => Math.hypot(p.x - s.x, p.z - s.z) < 160)) options.push({ at, town: false, make: () => ({ place: s.id, name: `${s.name} near ${townNear(world, s.x, s.z)}`, kind: 'checkpoint', ...inFront(s, 0, -3.5) }) })
   }
-  return best ? [{ place: best.id, name: best.name, kind: 'checkpoint', ...inFront(best, 0, -3.5) }] : []
+  const count = Math.max(3, Math.min(6, Math.round(route.length / 2200)))
+  const gap = route.length / (count + 1)
+  const chosen: typeof options = []
+  for (let k = 1; k <= count; k++) {
+    // A town is preferred unless a service area is much better placed.
+    const score = (o: (typeof options)[number]) => Math.abs(o.at - gap * k) + (o.town ? 0 : gap * 0.3)
+    const best = options
+      .filter((o) => o.at > route.length * 0.08 && o.at < route.length * 0.92 && chosen.every((c) => Math.abs(c.at - o.at) > gap * 0.45))
+      .sort((x, y) => score(x) - score(y))[0]
+    if (best) chosen.push(best)
+  }
+  return chosen.sort((x, y) => x.at - y.at).map((o) => o.make())
 }
 
 const leg = (world: Region, from: string, to: string) => [...checkpoints(world, from, to), waypoint(world, to, 'destination')]

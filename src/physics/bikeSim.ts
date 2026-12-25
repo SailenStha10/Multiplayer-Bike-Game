@@ -49,7 +49,11 @@ export const RIDER_KG = 75
 const NOSE = 1.05
 export const RIDE_HEIGHT = 0.7
 const SPRING_REACH = RIDE_HEIGHT + 0.25
-const MAX_ACCEL = 7.5
+const MAX_ACCEL = 8.5
+/** Watts per horsepower as the game counts them: how hard a bike still pulls once it is moving. */
+const PUNCH = 1300
+/** Full braking, in g on dry tarmac: far stronger than life, so a fast bike can still pull up. */
+const BRAKING = 1.6
 const MIN_TURN_RADIUS = 3.2
 export const BOOST_SECONDS = 4
 export const BOOST_RECHARGE = 15
@@ -62,12 +66,12 @@ const ease = (rate: number, dt: number) => 1 - Math.exp(-rate * dt)
 export function dragFactor(bike: BikeConfig): number {
   const top = bike.speed / 3.6
   const rolling = SURFACES.asphalt.drag * (bike.weight + RIDER_KG) * G
-  return Math.max(0.05, ((bike.power * 900) / top - rolling) / (top * top))
+  return Math.max(0.05, ((bike.power * PUNCH) / top - rolling) / (top * top))
 }
 
 export function driveForce(bike: BikeConfig, speed: number): number {
   const fromTorque = bike.torque * 34
-  const fromPower = (bike.power * 900) / Math.max(speed, 1)
+  const fromPower = (bike.power * PUNCH) / Math.max(speed, 1)
   return Math.min(fromTorque, fromPower, MAX_ACCEL * (bike.weight + RIDER_KG))
 }
 
@@ -132,7 +136,8 @@ export class BikeSim {
 
     // Throttle opens gently so powerful bikes stay easy to ride.
     this.throttle += (input.throttle - this.throttle) * ease(input.throttle > this.throttle ? 5 : 14, dt)
-    this.steer += (clamp(input.steer, -1, 1) - this.steer) * ease(bike.agility, dt)
+    // The bars answer sooner at speed, where there is less time to get round.
+    this.steer += (clamp(input.steer, -1, 1) - this.steer) * ease(bike.agility * (1 + Math.min(1, Math.abs(state.speed) / 28)), dt)
 
     let forward = vel.x * fx + vel.z * fz
     let side = vel.x * -fz + vel.z * fx // positive = sliding right
@@ -156,13 +161,14 @@ export class BikeSim {
       if (low > 0) vy = Math.max(vy, Math.max(0, climb) + low * 22)
 
       // Engine, hill, air and rolling resistance.
-      const drive = Math.min(driveForce(bike, Math.abs(forward)), grip * mass * G * 0.85) * this.throttle
+      // Braking shuts the throttle, so the two never fight.
+      const drive = Math.min(driveForce(bike, Math.abs(forward)), grip * mass * G * 0.95) * this.throttle * (input.brake > 0.05 && forward > 0.3 ? 0 : 1)
       const rollDrag = props.drag * (surface === 'asphalt' ? 1 : lerp(1, 0.45, bike.offroadGrip))
       const kick = boosting && forward > -0.1 && forward < (bike.speed / 3.6) * 1.15 ? grip * (3 + (drive / mass) * 0.4) : 0
       forward += (drive / mass + kick - G * Math.sin(pitch)) * dt
 
       const pedal = Math.max(forward > 0.3 ? input.brake : 0, input.stop ? 1 : 0)
-      const brakeForce = (pedal > 0.05 ? pedal * 0.9 * grip * G : 0) + (input.rearBrake ? 0.45 * grip * G : 0)
+      const brakeForce = (pedal > 0.05 ? pedal * BRAKING * grip * G : 0) + (input.rearBrake ? 0.45 * grip * G : 0)
       const resist = brakeForce + rollDrag * G + (dragFactor(bike) * forward * forward) / mass
       forward -= Math.sign(forward) * Math.min(Math.abs(forward), resist * dt)
 
@@ -172,12 +178,13 @@ export class BikeSim {
       if (input.throttle < 0.05 && input.brake < 0.05 && Math.abs(forward) < 0.6) forward *= 1 - ease(12, dt)
 
       // Tyres resist sliding sideways, up to what the surface allows.
-      const sideGrip = grip * G * 1.25 * (input.rearBrake ? 0.45 : 1)
+      const sideGrip = grip * G * 1.8 * (input.rearBrake ? 0.45 : 1)
       side -= Math.sign(side) * Math.min(Math.abs(side), sideGrip * dt)
 
       // Turning: tight at walking pace, limited by lean angle and grip at speed.
       const v = Math.abs(forward)
-      const maxLat = G * Math.min(Math.tan((bike.maxLean * Math.PI) / 180), grip * 0.95)
+      // Extra bite as the speed rises, or fast bends become impossible to make.
+      const maxLat = G * Math.min(Math.tan((bike.maxLean * Math.PI) / 180), grip * 0.95) * (1 + 0.6 * clamp((v - 8) / 18, 0, 1))
       const limit = Math.min(v / (MIN_TURN_RADIUS * (bike.wheelbase / 1.4)), maxLat / Math.max(v, 0.1))
       yawRate = this.steer * limit * Math.sign(forward)
 
@@ -194,7 +201,8 @@ export class BikeSim {
       this.throttle *= 0.98
     }
 
-    const lean = grounded ? Math.atan((forward * yawRate) / G) : 0
+    const most = (bike.maxLean * Math.PI) / 180
+    const lean = grounded ? clamp(Math.atan((forward * yawRate) / G), -most, most) : 0
     state.lean += (lean - state.lean) * ease(9, dt)
 
     body.setLinvel({ x: fx * forward - fz * side, y: vy, z: fz * forward + fx * side }, true)

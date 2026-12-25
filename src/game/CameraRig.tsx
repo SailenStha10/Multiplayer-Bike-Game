@@ -44,12 +44,19 @@ export function CameraRig({ avatar, sim, root, tilt, foot }: Props) {
       const me = foot.current!
       const eating = state === 'eating'
       const a = me.heading + (eating ? 2.4 : 0) + orbit.yaw * (mode === 'orbit' ? 1 : 0)
-      const inside = !!indoors.id
+      const inside = indoors.kind === 'home'
       const back = inside ? 1 : eating ? 2.6 : 3.4
       want.set(me.position.x - Math.sin(a) * back, me.position.y + (inside ? 4.8 : eating ? 1.7 : 2.1), me.position.z + Math.cos(a) * back)
-      camera.position.lerp(want, 1 - Math.exp(-5 * dt))
+      if (indoors.kind === 'hotel') {
+        // From the back of the lobby, facing the doors, drifting a little with the rider.
+        const c = Math.cos(indoors.facing), sn = Math.sin(indoors.facing)
+        const lx = (c * (me.position.x - indoors.x) + sn * (me.position.z - indoors.z)) * 0.5 - 3.2, lz = 7.15
+        want.set(indoors.x + c * lx - sn * lz, indoors.y + 2.85, indoors.z + sn * lx + c * lz)
+        if (camera.position.distanceTo(want) > 6) camera.position.copy(want)
+        else camera.position.lerp(want, 1 - Math.exp(-4 * dt))
+      } else camera.position.lerp(want, 1 - Math.exp(-5 * dt))
       look.set(me.position.x, me.position.y + (inside ? 0.7 : eating ? 0.95 : 1.25), me.position.z)
-      fov = inside ? 68 : 55
+      fov = inside || indoors.kind === 'hotel' ? 68 : 55
     } else if (mode === 'pov') {
       camera.position.copy(tilt.current.localToWorld(want.copy(avatar.model.eye)))
       // Look down the road, tipped far enough that the instruments stay in view on crouched bikes.
