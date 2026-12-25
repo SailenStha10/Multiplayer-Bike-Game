@@ -24,3 +24,7 @@ Each phase ends with run and test instructions, then waits for approval.
 - **Physics code is plain TypeScript** (no React), so handling can be tested headlessly.
 - **Networking (phase 2):** each client simulates its own bike and the server checks and relays it. The server owns the room, route and missions; time, weather, damage and fuel join it in later phases.
 - **World (phase 3 onward):** a build script turns OSM and elevation data into compact JSON road segments. Distances are compressed. The game never calls map services while running.
+
+## Added 2026-12-25: online play, riding controls, road life, customising, progression
+
+Built at the user's request in one pass. Public world, groups, pillion, bike sharing, voice chat; handlebar controls and stunts; lights, police, signs, potholes, breakers, works, strays, jams; bike parts; story, deliveries, trials, challenges, badges, leaderboards.

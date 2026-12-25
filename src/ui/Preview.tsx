@@ -4,7 +4,10 @@ import { PMREMGenerator, type Group } from 'three'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { bikeById } from '../config/bikes'
 import { characterById } from '../config/characters'
+import { decodeCustom } from '../config/custom'
 import { buildBike } from '../game/bikeMesh'
+import { fitParts } from '../game/custom'
+import { useSettings } from '../state/store'
 import { buildRider, walkingPose } from '../game/rider'
 
 function Studio({ radius }: { radius: number }) {
@@ -28,15 +31,20 @@ function Studio({ radius }: { radius: number }) {
   )
 }
 
-function Turntable({ kind, id }: { kind: 'bike' | 'rider'; id: string }) {
+function Turntable({ kind, id, style }: { kind: 'bike' | 'rider'; id: string; style: string }) {
   const group = useRef<Group>(null)
   const object = useMemo(() => {
-    if (kind === 'bike') return buildBike(bikeById(id)).group
+    if (kind === 'bike') {
+      const bike = bikeById(id), custom = decodeCustom(style)
+      const model = buildBike(custom.paint ? { ...bike, color: custom.paint } : bike)
+      fitParts(model, bike, custom)
+      return model.group
+    }
     const rider = buildRider(characterById(id))
     rider.setHelmet(false)
     rider.pose(walkingPose(0, 0))
     return rider.group
-  }, [kind, id])
+  }, [kind, id, style])
   useFrame(({ camera }, dt) => {
     group.current!.rotation.y += dt * 0.45
     camera.lookAt(0, kind === 'bike' ? 0.55 : 0.88, 0)
@@ -46,11 +54,12 @@ function Turntable({ kind, id }: { kind: 'bike' | 'rider'; id: string }) {
 
 /** A slowly turning 3D view of the chosen bike or rider. */
 export function Preview({ kind, id }: { kind: 'bike' | 'rider'; id: string }) {
+  const style = useSettings((s) => s.style)
   return (
     <div className="preview">
       <Canvas key={kind} shadows dpr={[1, 1.5]} camera={{ fov: 30, position: kind === 'bike' ? [0, 1.35, 4.4] : [0, 1.25, -4.4] }}>
         <Studio radius={kind === 'bike' ? 1.35 : 0.65} />
-        <Turntable kind={kind} id={id} />
+        <Turntable kind={kind} id={id} style={style} />
       </Canvas>
     </div>
   )

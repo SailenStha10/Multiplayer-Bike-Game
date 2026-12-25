@@ -2,11 +2,13 @@
 // clock once everyone has checked in.
 import { MORNING } from '../shared/protocol'
 import { setClock } from './clock'
+import { record } from './progress'
 import { useTrip, useUi } from './store'
 
 export const ROOM_PRICE = 1200
 
 export function wake() {
+  record('nights', 1)
   useUi.setState({ panel: null, night: true })
   if (useUi.getState().solo) setTimeout(() => setClock(MORNING), 900)
   useTrip.setState({ energy: 100 })

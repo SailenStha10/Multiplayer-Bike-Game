@@ -1,9 +1,10 @@
 import type { RideInput } from '../physics/bikeSim'
 import { orbit } from '../state/live'
+import { cycleLamp, gesture, indicate, toggleEngine } from '../state/controls'
 import { CAMERAS, cycleCamera, useSettings, useUi } from '../state/store'
 
 const held = new Set<string>()
-const requests = { reset: false, horn: false, dismount: false, use: false }
+const requests = { reset: false, horn: false, dismount: false, use: false, up: false, down: false, seat: false }
 let padButtons: boolean[] = []
 
 function act(code: string) {
@@ -17,6 +18,17 @@ function act(code: string) {
   if (code === 'KeyH') requests.horn = true
   if (code === 'KeyC') cycleCamera()
   if (code === 'KeyM') useUi.setState({ bigMap: !ui.bigMap })
+  if (code === 'KeyI') toggleEngine()
+  if (code === 'KeyL') cycleLamp()
+  if (code === 'Comma') indicate(-1)
+  if (code === 'Period') indicate(1)
+  if (code === 'KeyT') useSettings.setState((s) => ({ manual: !s.manual }))
+  if (code === 'KeyQ') requests.up = true
+  if (code === 'KeyZ') requests.down = true
+  if (code === 'KeyG') requests.seat = true
+  if (code === 'KeyO' && !ui.solo) useUi.setState({ panel: ui.panel === 'riders' ? null : 'riders' })
+  if (code === 'KeyJ') useUi.setState({ panel: ui.panel === 'jobs' ? null : 'jobs' })
+  if (/^Digit[5-8]$/.test(code)) gesture(Number(code.slice(5)) - 4)
   if (code === 'KeyP') useUi.setState({ panel: ui.panel === 'phone' ? null : 'phone' })
   if (code === 'Enter' && !ui.solo) useUi.setState({ chatting: true })
   const n = /^Digit([1-4])$/.exec(code)
@@ -60,6 +72,9 @@ export function pollGamepad(dt: number) {
   if (pressed(8)) act('KeyM') // Back
   if (pressed(13)) act('KeyP') // D-pad down: group chat
   if (pressed(10)) act('KeyH') // left stick click
+  if (pressed(14)) act('Comma') // D-pad left and right: indicators
+  if (pressed(15)) act('Period')
+  if (pressed(11)) act('KeyL') // right stick click: headlight
   if (pressed(5)) act('KeyF') // RB: get off or on
   if (pressed(12)) act('KeyE') // D-pad up: order or refuel
   padButtons = now
@@ -82,6 +97,8 @@ export function readRideInput(): RideInput {
     stop: held.has('Space') || (pad?.buttons[0]?.pressed ?? false),
     boost: held.has('ShiftLeft') || held.has('ShiftRight') || (pad?.buttons[1]?.pressed ?? false),
     rearBrake: held.has('KeyX') || (pad?.buttons[4]?.pressed ?? false),
+    wheelie: held.has('KeyB'),
+    stoppie: held.has('KeyV'),
   }
 }
 

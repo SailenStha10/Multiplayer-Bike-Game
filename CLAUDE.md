@@ -34,6 +34,11 @@ Browser-based 3D multiplayer motorcycle travel adventure set in Nepal. Relaxed a
 - Room codes are six digits. `npm run play` serves the built game and rooms on one port.
 - Controls help is shown before the ride and in the menu, never over the road.
 - Riders: 6 characters, each with a choice of clothes and colour. Each ride has a player-chosen budget in rupees for food and petrol.
+- The handlebar has ignition, auto or manual gears, indicators, headlight, wheelie, stoppie and gestures (`src/state/controls.ts`).
+- Road rules and furniture follow from the map (`src/shared/street.ts`); fines apply only at a red light or a police check.
+- Besides invite-only rooms there is one kind of public room (`open: true`, up to 30), with groups, invites and no host. The user asked for it, so strangers can meet there although rider and bike names were chosen for friends.
+- Pillion, bike sharing and seat swaps are decided by the server (`src/shared/seats.ts`). Voice chat is WebRTC between browsers, off until switched on, with STUN only.
+- XP, coins, unlocks, badges, challenges, story and trial times stay in the browser (`src/state/progress.ts`). Leaderboards live in server memory and reset when it restarts.
 
 ## Stack
 

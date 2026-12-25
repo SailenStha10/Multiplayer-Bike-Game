@@ -11,6 +11,16 @@ const ROWS: [string, string, string][] = [
   ['Back to the road', 'R', 'Y'],
   ['Map · horn · quick message', 'M · H · Enter', 'Back · L3'],
   ['Group chat and journey plan', 'P', 'D-pad down'],
+  ['Engine on / off', 'I', ''],
+  ['Rev while standing', 'hold Space + W', 'A + RT'],
+  ['Gearbox: auto or manual · shift up / down', 'T · Q / Z', ''],
+  ['Indicators left / right', ', / .', 'D-pad ◀ ▶'],
+  ['Headlight: low, high', 'L', 'R3'],
+  ['Wheelie (with throttle) · stoppie (with brake)', 'B · V', ''],
+  ['Wave · namaste · thumbs up · follow me', '5 · 6 · 7 · 8', ''],
+  ['Swap seats / ride pillion', 'G', ''],
+  ['Jobs: story, deliveries, trials, badges', 'J', ''],
+  ['Riders: invite, group destination, voice, mute', 'O', ''],
   ['Menu', 'Esc', 'Start'],
 ]
 

@@ -2,13 +2,16 @@ import { Room, ServerError, type Client } from '@colyseus/core'
 import { readFileSync } from 'node:fs'
 import { networkInterfaces } from 'node:os'
 import { BIKES } from '../src/config/bikes'
+import { decodeCustom, encodeCustom } from '../src/config/custom'
 import { isDestination } from '../src/shared/destinations'
 import { appearanceKey, characterById } from '../src/config/characters'
 import { applyAction, homeOf, inFront, morningAfter, newJourney, stepJourney, type Journey, type JourneyAction, type RiderSpot } from '../src/shared/journey'
 import { buildNepal, type National } from '../src/shared/nepal'
+import { applySeat, release, type SeatAction, type Spot } from '../src/shared/seats'
+import { score, topScores } from './boards'
 import { MISSIONS, startMission, stepMission, type MissionContext, type MissionProgress } from '../src/shared/missions'
 import {
-  cleanName, CODE_ALPHABET, CODE_LENGTH, DEFAULT_LIMIT, HOLD_SECONDS, MAX_LIMIT, MIN_LIMIT, MORNING, POSE_LENGTH,
+  cleanName, INVITE_REACH, PUBLIC_LIMIT, CODE_ALPHABET, CODE_LENGTH, DEFAULT_LIMIT, HOLD_SECONDS, MAX_LIMIT, MIN_LIMIT, MORNING, POSE_LENGTH,
   type Lobby, type MissionId, type PlayerInfo, type Pose,
 } from '../src/shared/protocol'
 
@@ -67,12 +70,22 @@ export class RideRoom extends Room {
   private started = false
   private sleeping = new Set<string>()
   private journey: Journey | null = null
+  private open = false
+  private dests = new Map<string, string>()
+  /** Invitations waiting for an answer: who was asked, by whom */
+  private invites = new Map<string, Set<string>>()
 
-  onCreate(options: { limit?: number }) {
+  onCreate(options: { limit?: number; open?: boolean }) {
     this.roomId = newCode()
-    this.limit = this.clampLimit(options?.limit)
+    this.open = !!options?.open
+    this.limit = this.open ? PUBLIC_LIMIT : this.clampLimit(options?.limit)
+    if (this.open) {
+      // Always under way, with no host and no shared journey.
+      this.started = true
+      this.mission = startMission('none')
+    } else this.setPrivate()
 
-    this.onMessage('profile', (client, m: { name?: string; bike?: string; character?: string; ready?: boolean; home?: string }) => {
+    this.onMessage('profile', (client, m: { name?: string; bike?: string; character?: string; ready?: boolean; home?: string; style?: string }) => {
       const p = this.players.get(client.sessionId)
       if (!p) return
       if (m.name !== undefined) p.name = cleanName(m.name)
@@ -80,6 +93,7 @@ export class RideRoom extends Room {
       if (m.character !== undefined) p.character = characterId(m.character)
       if (m.ready !== undefined) p.ready = !!m.ready
       if (m.home !== undefined) p.home = homeTown(m.home)
+      if (m.style !== undefined) p.style = encodeCustom(decodeCustom(m.style))
       this.sendLobby()
     })
     this.onHost('limit', (m: { limit: number }) => {
@@ -143,20 +157,91 @@ export class RideRoom extends Room {
     })
     // The night passes once every rider still here has checked in to a hotel.
     this.onMessage('sleep', (client, on: unknown) => {
+      // Strangers in the public world do not wait for one another.
+      if (this.open) {
+        if (on) client.send('morning')
+        return
+      }
       if (on) this.sleeping.add(client.sessionId)
       else this.sleeping.delete(client.sessionId)
       this.settleNight()
     })
     this.onMessage('horn', (client) => this.broadcast('horn', client.sessionId, { except: client }))
+    this.onMessage('hello', (client) => {
+      this.sendLobby()
+      if (this.open) client.send('start')
+    })
+
+    // ---- riding groups ----
+    this.onMessage('invite', (client, m: { to?: string }) => {
+      const from = this.players.get(client.sessionId), to = this.players.get(String(m?.to))
+      const a = this.spot(client.sessionId), b = to && this.spot(to.id)
+      if (!from || !to || from === to || !a || !b || Math.hypot(a.x - b.x, a.z - b.z) > INVITE_REACH) return
+      const asked = this.invites.get(to.id) ?? new Set<string>()
+      this.invites.set(to.id, asked.add(from.id))
+      this.clients.find((c) => c.sessionId === to.id)?.send('invited', { from: from.id, name: from.name })
+    })
+    this.onMessage('accept', (client, m: { from?: string }) => {
+      const me = this.players.get(client.sessionId), from = this.players.get(String(m?.from))
+      if (!me || !from || !this.invites.get(me.id)?.delete(from.id)) return
+      from.group ||= from.id
+      me.group = from.group
+      this.tidyGroups()
+      this.sendLobby()
+    })
+    this.onMessage('leave-group', (client) => {
+      const me = this.players.get(client.sessionId)
+      if (!me) return
+      me.group = ''
+      this.tidyGroups()
+      this.sendLobby()
+    })
+    // Anyone in a group may set where it is heading; '' clears it.
+    this.onMessage('dest', (client, m: { place?: string }) => {
+      const me = this.players.get(client.sessionId)
+      if (!me?.group) return
+      if (isDistrict(m?.place)) this.dests.set(me.group, m.place!)
+      else this.dests.delete(me.group)
+      this.sendLobby()
+    })
+
+    // ---- seats ----
+    this.onMessage('seat', (client, action: SeatAction) => {
+      if (!action) return
+      const result = applySeat(this.players, (id) => this.spot(id), client.sessionId, action)
+      if (!result.changed) return
+      this.sendLobby()
+      const bike = this.poses.get(client.sessionId)
+      if (result.drive && bike) this.clients.find((c) => c.sessionId === result.drive)?.send('drive', { x: bike[0], y: bike[1], z: bike[2], heading: bike[3] })
+    })
+
+    // ---- voice: the browsers talk directly; this only introduces them ----
+    this.onMessage('voice', (client, on: unknown) => {
+      const p = this.players.get(client.sessionId)
+      if (p) p.voice = !!on
+      this.sendLobby()
+    })
+    this.onMessage('rtc', (client, m: { to?: string; data?: unknown }) => {
+      const data = m?.data
+      if (!data || JSON.stringify(data).length > 12_000) return
+      this.clients.find((c) => c.sessionId === m.to)?.send('rtc', { from: client.sessionId, data })
+    })
+
+    // ---- leaderboards ----
+    this.onMessage('score', (client, m: { board?: unknown; value?: unknown }) => {
+      const p = this.players.get(client.sessionId)
+      if (p) score(m?.board, p.name, m?.value)
+    })
+    this.onMessage('boards', (client) => client.send('boards', topScores()))
 
     // Positions go out 15 times a second; missions are judged at the same rate.
     this.clock.setInterval(() => this.tick(1 / 15), 1000 / 15)
   }
 
-  onJoin(client: Client, options: { name?: string; bike?: string; character?: string; home?: string }) {
+  onJoin(client: Client, options: { name?: string; bike?: string; character?: string; home?: string; style?: string }) {
     if (this.players.size >= this.limit) throw new ServerError(4001, 'Room is full')
-    this.players.set(client.sessionId, { id: client.sessionId, name: this.uniqueName(cleanName(options?.name)), bike: bikeId(options?.bike), character: characterId(options?.character), ready: false, home: homeTown(options?.home), connected: true })
-    if (!this.players.has(this.hostId)) this.hostId = client.sessionId
+    this.players.set(client.sessionId, { id: client.sessionId, name: this.uniqueName(cleanName(options?.name)), bike: bikeId(options?.bike), character: characterId(options?.character), ready: false, home: homeTown(options?.home), style: encodeCustom(decodeCustom(options?.style)), connected: true, group: '', pillion: '', borrowed: '', voice: false })
+    if (!this.open && !this.players.has(this.hostId)) this.hostId = client.sessionId
     this.sendLobby()
     this.clock.setTimeout(() => this.sendMission(), 300)
   }
@@ -165,6 +250,9 @@ export class RideRoom extends Room {
     const p = this.players.get(client.sessionId)
     if (!p) return
     p.connected = false
+    p.voice = false
+    p.pillion = p.borrowed = ''
+    release(this.players, client.sessionId)
     this.poses.delete(client.sessionId)
     this.sleeping.delete(client.sessionId)
     this.passHost(client.sessionId)
@@ -214,6 +302,9 @@ export class RideRoom extends Room {
     this.passHost(id)
     this.players.delete(id)
     this.poses.delete(id)
+    release(this.players, id)
+    this.invites.delete(id)
+    this.tidyGroups()
     this.sleeping.delete(id)
     this.settleNight()
   }
@@ -229,10 +320,26 @@ export class RideRoom extends Room {
     this.sendLobby()
   }
 
+  /** Where a rider and their own bike are, from the last position they sent. */
+  private spot(id: string): Spot | undefined {
+    const p = this.poses.get(id)
+    if (!p) return
+    const walking = p[8] !== 0
+    return { x: p[walking ? 9 : 0], z: p[walking ? 11 : 2], speed: p[6], walking, walkX: p[9], walkZ: p[11], bikeX: p[0], bikeZ: p[2] }
+  }
+
+  /** A group of one is no group. */
+  private tidyGroups() {
+    const size = new Map<string, number>()
+    for (const p of this.players.values()) if (p.group) size.set(p.group, (size.get(p.group) ?? 0) + 1)
+    for (const p of this.players.values()) if (p.group && size.get(p.group)! < 2) p.group = ''
+    for (const id of this.dests.keys()) if ((size.get(id) ?? 0) < 2) this.dests.delete(id)
+  }
+
   private sendLobby() {
     const lobby: Lobby = {
       code: this.roomId, hostId: this.hostId, limit: this.limit, from: this.from, to: this.to,
-      mission: this.mission.id, clock: (this.clockSet.minutes + (Date.now() - this.clockSet.at) / 1000) % 1440, started: this.started, sleeping: [...this.sleeping], lan: LAN, players: [...this.players.values()], journey: this.journey,
+      mission: this.mission.id, clock: (this.clockSet.minutes + (Date.now() - this.clockSet.at) / 1000) % 1440, started: this.started, sleeping: [...this.sleeping], lan: LAN, players: [...this.players.values()], journey: this.journey, open: this.open, dests: Object.fromEntries(this.dests),
     }
     this.broadcast('lobby', lobby)
   }
@@ -265,7 +372,8 @@ export class RideRoom extends Room {
   private riderSpots() {
     const spots = new Map<string, RiderSpot>()
     ;[...this.players.values()].forEach((p, slot) => {
-      const pose = this.poses.get(p.id)
+      // A passenger arrives when their driver does.
+      const pose = this.poses.get(p.pillion || p.id)
       if (!p.connected) return
       const home = homeOf(NEPAL, p.home, slot)
       // Someone whose position is not in yet has not arrived anywhere.

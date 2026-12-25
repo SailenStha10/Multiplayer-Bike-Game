@@ -2,6 +2,11 @@ import { useEffect, useState } from 'react'
 import { send, useNet } from '../net/client'
 import { MISSIONS } from '../shared/missions'
 import { useMission, useSettings, useUi } from '../state/store'
+import { Invite, RidersPanel } from './RidersPanel'
+import { useControls } from '../state/controls'
+import { useActivity } from '../state/progress'
+import { Jobs } from './Jobs'
+import { Dashboard } from './Dashboard'
 import { JourneyHud, PhoneButton } from './JourneyHud'
 import { Riders } from './Riders'
 import { Menu } from './Menu'
@@ -46,15 +51,19 @@ function Chat() {
 }
 
 export function Hud() {
-  const { menu, solo, worldReady } = useUi()
+  const { menu, solo, worldReady, panel } = useUi()
   const online = useNet((s) => s.online)
   const open = useSettings((s) => s.from.startsWith('d:'))
+  // Jobs and switches belong to one ride.
+  useEffect(() => () => { useActivity.setState({ now: null }); useControls.setState({ engine: true, lamp: 0, indicator: 0 }) }, [])
   return (
     <>
       <div className="rail">
         <div className="railbuttons">
           <button className="menubutton" onClick={(e) => { e.currentTarget.blur(); useUi.setState({ menu: true }) }}>☰ Menu (Esc)</button>
           {open && <PhoneButton />}
+          {open && <button className="menubutton" onClick={(e) => { e.currentTarget.blur(); useUi.setState({ panel: panel === 'jobs' ? null : 'jobs' }) }}>★ Jobs (J)</button>}
+          {!solo && <button className="menubutton" onClick={(e) => { e.currentTarget.blur(); useUi.setState({ panel: panel === 'riders' ? null : 'riders' }) }}>👥 Riders (O)</button>}
         </div>
         <Mission />
         <div id="turn" />
@@ -63,8 +72,11 @@ export function Hud() {
       </div>
       <MiniMap />
       <Speedo />
+      <Dashboard />
       <Wallet />
       <Panels />
+      {(panel === 'jobs' || (panel === 'riders' && !solo)) && <div className="overlay clear"><div className="card">{panel === 'jobs' ? <Jobs /> : <RidersPanel />}</div></div>}
+      {!solo && <Invite />}
       <Subtitles />
       {!solo && <Chat />}
       {!online && <div className="banner">Connection lost. Reconnecting…</div>}

@@ -101,8 +101,13 @@ function loop(buffer: AudioBuffer, filter: BiquadFilterType, frequency: number, 
 }
 
 /** A running engine: one per rider or vehicle that can be heard. */
-export function engine(bikeId: string, bus: 'bike' | 'world' = 'bike') {
-  const voice = ENGINES[bikeId] ?? ENGINES.himalayan450
+/** What each exhaust does to the note: brightness, rasp and loudness. */
+const PIPES: Record<string, [number, number, number]> = { sport: [1.5, 0.14, 1.3], twin: [0.85, 0.04, 1.15], short: [1.25, 0.22, 1.25] }
+
+export function engine(bikeId: string, bus: 'bike' | 'world' = 'bike', exhaust = 'stock') {
+  const base = ENGINES[bikeId] ?? ENGINES.himalayan450
+  const [bright, rasp, level] = PIPES[exhaust] ?? [1, 0, 1]
+  const voice = { ...base, bright: base.bright * bright, rasp: base.rasp + rasp, level: base.level * level }
   const sound = loop(beat(audio(), voice), 'lowpass', voice.bright, bus)
   return {
     /** `volume` 0..1 covers distance; load 0..1 is how hard it is working. */

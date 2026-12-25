@@ -4,6 +4,8 @@
 import type { Region, Stop } from './region'
 
 export type Stage =
+  /** The public world, where there is no shared journey */
+  | 'free'
   /** At home, choosing where to meet and where to go */
   | 'plan'
   /** Riding to the meeting point, then on from checkpoint to checkpoint */

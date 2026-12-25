@@ -7,6 +7,7 @@ import type { Turn } from '../shared/network'
 import { nav, remotePoses } from '../state/live'
 import { useHud, useSettings, useUi } from '../state/store'
 import { useJourney } from '../state/journey'
+import { useActivity } from '../state/progress'
 import { currentTarget } from '../state/target'
 import { MAP, routeTo, type Route } from '../world/map'
 
@@ -159,7 +160,8 @@ export function MiniMap() {
   const target = currentTarget()
   const route = routeTo(hud.x, hud.z, target ?? { x: hud.x, z: hud.z })
   // No turns to give while the plan is being made.
-  const idle = MAP.kind === 'open' && (stage === 'plan' || stage === 'decide')
+  const job = useActivity((s) => s.now)
+  const idle = MAP.kind === 'open' && !job && (!target || stage === 'plan' || stage === 'decide')
 
   useEffect(() => {
     draw(small.current!, route, false)

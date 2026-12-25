@@ -11,6 +11,10 @@ export const MIN_LIMIT = 2
 export const MAX_LIMIT = 10
 export const DEFAULT_LIMIT = 4
 export const HOLD_SECONDS = 120
+/** Riders in one public world */
+export const PUBLIC_LIMIT = 30
+/** How close you must be to invite someone to your group, metres */
+export const INVITE_REACH = 80
 
 export interface PlayerInfo {
   id: string
@@ -18,6 +22,15 @@ export interface PlayerInfo {
   bike: string
   character: string
   ready: boolean
+  /** Riding group in the public world, or '' */
+  group: string
+  /** Whose pillion seat they are on, and whose bike they have borrowed; see shared/seats */
+  pillion: string
+  borrowed: string
+  /** Has voice chat switched on */
+  voice: boolean
+  /** How the bike is done up, see config/custom */
+  style: string
   /** The town this rider lives in */
   home: string
   connected: boolean
@@ -38,16 +51,21 @@ export interface Lobby {
   /** An address other devices on the same network can use to reach the server */
   lan: string
   players: PlayerInfo[]
+  /** The public world: anyone may join, and nobody is in charge */
+  open: boolean
+  /** Where each riding group is heading, by group */
+  dests: Record<string, string>
   /** Open Nepal rides only */
   journey: Journey | null
 }
 
 /**
  * Bike: x, y, z, heading, lean, pitch, speed, steer. Rider: mode (0 riding, 1 walking, 2 seated),
- * then where they are on foot: x, y, z, heading, then seconds into a fall (negative if thrown left).
+ * then where they are on foot: x, y, z, heading, then seconds into a fall (negative if thrown left),
+ * then handlebar switches (see state/controls) and the gesture being made.
  */
-export type Pose = [number, number, number, number, number, number, number, number, number, number, number, number, number, number]
-export const POSE_LENGTH = 14
+export type Pose = [number, number, number, number, number, number, number, number, number, number, number, number, number, number, number, number]
+export const POSE_LENGTH = 16
 
 export type MissionId = 'none' | 'arrive' | 'convoy' | 'photo' | 'chai'
 

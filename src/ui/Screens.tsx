@@ -3,10 +3,11 @@ import { notify, useJourney } from '../state/journey'
 import { useState } from 'react'
 import { bikeById } from '../config/bikes'
 import { characterById } from '../config/characters'
-import { canRejoin, createRoom, joinRoom, leaveRoom, rejoin, send, useNet } from '../net/client'
+import { canRejoin, createRoom, joinPublic, joinRoom, leaveRoom, rejoin, send, useNet } from '../net/client'
 import { CODE_LENGTH, DEFAULT_LIMIT, MAX_LIMIT, MIN_LIMIT } from '../shared/protocol'
 import { startRiding, useSettings, useUi } from '../state/store'
 import { Controls } from './Controls'
+import { Garage } from './Garage'
 import { BikePicker, RiderPicker, RoutePicker } from './Pickers'
 import { thumbnail } from './previewRender'
 
@@ -33,7 +34,10 @@ export function Home() {
           <input value={name} maxLength={16} placeholder="What should friends call you?" autoFocus onChange={(e) => useSettings.setState({ name: e.target.value })} />
         </label>
         {!invite && (
-          <button className="primary big" disabled={!ready} onClick={() => useUi.setState({ solo: true, screen: 'setup' })}>Ride solo</button>
+          <>
+            <button className="primary big" disabled={!ready} onClick={() => useUi.setState({ solo: true, screen: 'setup' })}>Ride solo</button>
+            <button className="big" disabled={!ready} title="Ride across Nepal and meet whoever else is there" onClick={() => joinPublic()}>Join the public world</button>
+          </>
         )}
         {!invite && (
           <div className="group">
@@ -141,7 +145,7 @@ export function Setup() {
       <main>
         <section className="stage">
           {step === 0 && <RiderPicker />}
-          {step === 1 && <BikePicker />}
+          {step === 1 && <><BikePicker /><Garage /></>}
           {step === 2 && <RoutePicker locked={!solo && !host} />}
         </section>
         {!solo && <Slots />}

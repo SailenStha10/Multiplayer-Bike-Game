@@ -2,10 +2,10 @@
 import { Group } from 'three'
 import { Builder, lacquer, MAT, std, type Ring, type V3 } from '../game/builder'
 
-export type VehicleKind = 'car' | 'bus' | 'truck'
+export type VehicleKind = 'car' | 'bus' | 'truck' | 'motorbike'
 export interface Vehicle { group: Group; wheels: Group[]; radius: number }
 /** [half width, half height, half length] */
-export const SIZE: Record<VehicleKind, V3> = { car: [0.82, 0.75, 1.95], bus: [1.18, 1.45, 4.1], truck: [1.16, 1.4, 3.5] }
+export const SIZE: Record<VehicleKind, V3> = { car: [0.82, 0.75, 1.95], bus: [1.18, 1.45, 4.1], truck: [1.16, 1.4, 3.5], motorbike: [0.36, 0.8, 1] }
 
 const glass = std('#1c2b38', 0.7, 0.08)
 const paint = ['#c42b2b', '#e7e9ec', '#1f4f9c', '#3b3f45', '#d98c1f', '#2f7d5b']
@@ -95,17 +95,34 @@ function truck(b: Builder, v: number) {
   for (const x of [-0.7, 0.7]) b.box([x, 0.65, 0.2], [0.18, 0.3, 6.4], MAT.black)
 }
 
+/** Somebody else's motorbike and its rider, simple enough to have many of. */
+function motorbike(b: Builder, v: number) {
+  const body = lacquer(paint[v % paint.length]), shirt = std(paint[(v + 2) % paint.length], 0, 0.85)
+  b.blob([0, 0.75, -0.2], [0.34, 0.3, 0.6], body)
+  b.box([0, 0.72, 0.35], [0.26, 0.12, 0.7], MAT.plastic)
+  b.rod([0, 0.34, -0.66], [0, 0.95, -0.5], 0.05, MAT.alloy)
+  b.rod([-0.3, 1, -0.45], [0.3, 1, -0.45], 0.022, MAT.black)
+  b.blob([0, 0.92, -0.6], [0.2, 0.18, 0.14], MAT.lamp)
+  b.rod([0, 0.85, 0.22], [0, 1.38, 0.02], 0.17, shirt)
+  b.blob([0, 1.6, -0.02], [0.3, 0.3, 0.32], lacquer(paint[(v + 4) % paint.length]))
+  for (const s of [-1, 1]) {
+    b.rod([s * 0.19, 1.34, 0.02], [s * 0.27, 1.02, -0.42], 0.05, shirt)
+    b.rod([s * 0.1, 0.82, 0.25], [s * 0.2, 0.62, -0.2], 0.08, MAT.plastic)
+    b.rod([s * 0.2, 0.62, -0.2], [s * 0.19, 0.3, -0.12], 0.06, MAT.plastic)
+  }
+}
+
 export function buildVehicle(kind: VehicleKind, variant: number): Vehicle {
   const b = new Builder()
-  ;({ car, bus, truck })[kind](b, variant)
+  ;({ car, bus, truck, motorbike })[kind](b, variant)
   const group = b.build()
-  const radius = kind === 'car' ? 0.34 : 0.52
+  const radius = kind === 'car' ? 0.34 : kind === 'motorbike' ? 0.31 : 0.52
   const [hw, , hl] = SIZE[kind]
-  const axles = kind === 'car' ? [-1.3, 1.25] : kind === 'bus' ? [-2.8, 2.5] : [-2.5, 1.4, 2.6]
+  const axles = kind === 'motorbike' ? [-0.7, 0.7] : kind === 'car' ? [-1.3, 1.25] : kind === 'bus' ? [-2.8, 2.5] : [-2.5, 1.4, 2.6]
   const wheels: Group[] = []
-  for (const z of axles) for (const side of [-1, 1]) {
-    const w = wheel(radius, kind === 'car' ? 0.22 : 0.34)
-    w.position.set(side * (hw - 0.08), radius, z * (hl / Math.max(hl, Math.abs(z) + 0.5)))
+  for (const z of axles) for (const side of kind === 'motorbike' ? [0] : [-1, 1]) {
+    const w = wheel(radius, kind === 'car' ? 0.22 : kind === 'motorbike' ? 0.11 : 0.34)
+    w.position.set(side * (hw - 0.08), radius, kind === 'motorbike' ? z : z * (hl / Math.max(hl, Math.abs(z) + 0.5)))
     group.add(w)
     wheels.push(w)
   }

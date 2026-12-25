@@ -1,4 +1,4 @@
-import { RIDE_HEIGHT } from '../physics/bikeSim'
+import { pillionPose } from './pillion'
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import { CanvasTexture, Sprite, SpriteMaterial, SRGBColorSpace, type Group } from 'three'
@@ -11,6 +11,10 @@ import { characterById } from '../config/characters'
 import { buildAvatar } from './avatar'
 import { suspension } from './suspension'
 import { fall } from './crash'
+import { signals } from './signals'
+import { decodeCustom } from '../config/custom'
+import { withGesture } from './gestures'
+import { unpackFlags } from '../state/controls'
 import { gaitAmount, ridingPose, sittingPose, strideRate, walkingPose } from './rider'
 
 export const RIDER_COLORS = ['#e4572e', '#17bebb', '#ffc914', '#76b041', '#a23b9a', '#2e86ab', '#f18f01', '#d1495b', '#66a182', '#8d6a9f']
@@ -34,12 +38,15 @@ function drawTag(canvas: HTMLCanvasElement, name: string, detail: string, color:
 }
 
 /** Another rider: smoothed bike plus a name tag that stays readable at any distance. */
-function Remote({ player, color }: { player: PlayerInfo; color: string }) {
+function Remote({ player, color, owner, lent }: { player: PlayerInfo; color: string; owner?: PlayerInfo; lent: boolean }) {
+  // A borrowed bike looks like its owner's.
+  const bikeId = owner?.bike ?? player.bike, style = owner?.style ?? player.style
   const group = useRef<Group>(null)
   const tilt = useRef<Group>(null)
   const walker = useRef<Group>(null)
-  const avatar = useMemo(() => buildAvatar(bikeById(player.bike), characterById(player.character)), [player.bike, player.character])
-  const spring = useMemo(() => suspension(avatar, bikeById(player.bike)), [avatar, player.bike])
+  const avatar = useMemo(() => buildAvatar(bikeById(bikeId), characterById(player.character), style), [bikeId, player.character, style])
+  const spring = useMemo(() => suspension(avatar, bikeById(bikeId)), [avatar, bikeId])
+  const flash = useMemo(() => signals(bikeById(bikeId)), [bikeId])
   const gait = useRef({ phase: 0, x: 0, y: 0, z: 0, amount: 0, speed: 0 })
   const tag = useMemo(() => {
     const canvas = document.createElement('canvas')
@@ -57,14 +64,15 @@ function Remote({ player, color }: { player: PlayerInfo; color: string }) {
   useEffect(() => () => { tag.texture.dispose(); tag.sprite.material.dispose() }, [tag])
   const fresh = useRef(true)
   const motor = useRef<Engine | null>(null)
-  useEffect(() => () => { motor.current?.stop(); motor.current = null }, [player.bike])
+  useEffect(() => () => { motor.current?.stop(); motor.current = null }, [bikeId, style])
 
   useFrame((_, dt) => {
     const g = group.current!
     const remote = remotePoses.get(player.id)
     g.visible = !!remote
     if (!remote) { fresh.current = true; motor.current?.set(1200, 0, 0); return }
-    const [x, y, z, heading, lean, pitch, speed, steer, mode, px, py, pz, ph, crash] = remote.pose
+    const [x, y, z, heading, lean, pitch, speed, steer, mode, px, py, pz, ph, crash, flags, gesture] = remote.pose
+    const switches = unpackFlags(flags)
     // Carry on along the heading between updates, then ease toward that point.
     const ahead = Math.min(0.25, (performance.now() - remote.at) / 1000) * speed
     const tx = x + Math.sin(heading) * ahead, tz = z - Math.cos(heading) * ahead
@@ -77,31 +85,44 @@ function Remote({ player, color }: { player: PlayerInfo; color: string }) {
     const gained = (speed - gait.current.speed) / Math.max(dt, 1e-3)
     gait.current.speed += (speed - gait.current.speed) * Math.min(1, dt * 8)
     const { model, rider } = avatar
+    if (flash.group.parent !== avatar.group) avatar.group.add(flash.group)
+    flash.set(switches)
     spring(Math.min(dt, 0.05), speed, 'asphalt')
     model.setSteer(steer * (0.07 + 0.45 / (1 + Math.abs(speed) * 0.35)))
     model.wheels.forEach((w) => (w.rotation.x -= (speed * dt) / 0.32))
-    rider.setHelmet(mode === 0)
+    rider.setHelmet(mode === 0 || mode === 3)
+    // Their own bike is out with whoever borrowed it.
+    model.group.visible = !(lent && mode !== 0)
     // Friends can be heard when they are near.
     const near = Math.max(0, 1 - Math.hypot(x - myPose[0], z - myPose[2]) / 60)
     if (near > 0 || motor.current) {
-      motor.current ??= engine(player.bike)
-      motor.current.set(1300 + (Math.abs(speed) % 11) * 520, Math.abs(speed) > 1 ? 0.6 : 0, mode === 0 ? near * near * 0.7 : 0)
+      motor.current ??= engine(bikeId, 'bike', decodeCustom(style).exhaust)
+      motor.current.set(1300 + (Math.abs(speed) % 11) * 520, Math.abs(speed) > 1 ? 0.6 : 0, mode === 0 && switches.engine ? near * near * 0.7 : 0)
     }
     if (mode === 0) {
       if (rider.group.parent !== avatar.group) avatar.group.add(rider.group)
       rider.group.position.set(0, 0, 0)
       rider.group.rotation.set(0, 0, 0)
-      const seated = ridingPose(model, steer, Math.abs(speed) < 0.6 ? 1 : 0, { speed, lean, pitch, brake: Math.min(1, Math.max(0, -gained / 40)) })
+      const seated = withGesture(ridingPose(model, steer, Math.abs(speed) < 0.6 ? 1 : 0, { speed, lean, pitch, brake: Math.min(1, Math.max(0, -gained / 40)) }), gesture)
       if (crash) {
         const f = fall(Math.abs(crash), Math.sign(crash), seated)
         const cos = Math.cos(heading), sin = Math.sin(heading)
         if (rider.group.parent !== walker.current) walker.current!.add(rider.group)
-        rider.group.position.set(g.position.x + cos * f.x - sin * f.z, g.position.y - RIDE_HEIGHT, g.position.z + sin * f.x + cos * f.z)
+        rider.group.position.set(g.position.x + cos * f.x - sin * f.z, g.position.y, g.position.z + sin * f.x + cos * f.z)
         rider.group.rotation.set(0, -(heading + f.yaw), 0)
         rider.group.updateWorldMatrix(true, false)
         rider.pose(f.pose)
         tilt.current!.rotation.z = -lean + Math.sign(crash) * 1.3 * f.down
       } else rider.pose(seated)
+    } else if (mode === 3) {
+      // Behind their rider, wherever that rider is.
+      if (rider.group.parent !== walker.current) walker.current!.add(rider.group)
+      const d = player.pillion === useNet.getState().myId ? myPose : remotePoses.get(player.pillion)?.pose
+      if (d) {
+        rider.group.position.set(d[0], d[1], d[2])
+        rider.group.rotation.set(d[5], -d[3], -d[4], 'YXZ')
+        rider.pose(withGesture(pillionPose(model), gesture))
+      }
     } else {
       // On foot the figure stands apart from the parked bike.
       if (rider.group.parent !== walker.current) walker.current!.add(rider.group)
@@ -116,7 +137,7 @@ function Remote({ player, color }: { player: PlayerInfo; color: string }) {
       const before = Math.floor(w.phase / Math.PI)
       w.phase += walked * strideRate(w.amount)
       if (w.amount > 0.3 && Math.floor(w.phase / Math.PI) !== before && Math.hypot(px - myPose[9], pz - myPose[11]) < 12) footstep('paved', w.amount > 1.4)
-      rider.pose(mode === 2 ? sittingPose(0) : walkingPose(w.phase, w.amount < 0.08 ? 0 : w.amount))
+      rider.pose(mode === 2 ? sittingPose(0) : withGesture(walkingPose(w.phase, w.amount < 0.08 ? 0 : w.amount), gesture))
       rider.group.position.set(w.x, w.y, w.z)
       rider.group.rotation.set(0, -ph, 0)
     }
@@ -155,7 +176,7 @@ export function Remotes() {
   const myId = useNet((s) => s.myId)
   return (
     <>
-      {players?.map((p, i) => p.id !== myId && p.connected && <Remote key={p.id} player={p} color={RIDER_COLORS[i % 10]} />)}
+      {players?.map((p, i) => p.id !== myId && p.connected && <Remote key={p.id} player={p} color={RIDER_COLORS[i % 10]} owner={players.find((o) => o.id === p.borrowed)} lent={players.some((o) => o.borrowed === p.id)} />)}
     </>
   )
 }

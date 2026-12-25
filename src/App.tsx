@@ -15,6 +15,7 @@ import { Hud } from './ui/Hud'
 import { Home, Setup } from './ui/Screens'
 import { Crowd } from './world/Crowd'
 import { loadImported } from './world/imported'
+import { Street } from './world/Street'
 import { Traffic } from './world/Traffic'
 import { DaySky } from './world/DaySky'
 import { Effects } from './world/Effects'
@@ -65,7 +66,7 @@ export function App() {
           <Adaptive />
           {/* Solo rides pause with the menu; a group ride never does. */}
           <Physics timeStep={1 / 60} paused={riding && (!ready || (solo && (menu || !!panel)))}>
-            {region.kind === 'open' ? <><OpenWorld key={key} /><Crowd key={`crowd-${key}`} /><Traffic key={`traffic-${key}`} /><Snowfall flakes={quality.samples > 2 ? 4000 : quality.effects ? 2200 : 900} /></> : (
+            {region.kind === 'open' ? <><OpenWorld key={key} /><Crowd key={`crowd-${key}`} /><Traffic key={`traffic-${key}`} /><Street key={`street-${key}`} /><Snowfall flakes={quality.samples > 2 ? 4000 : quality.effects ? 2200 : 900} /></> : (
               <>
                 <KagbeniWorld key={key} />
                 <Stops />

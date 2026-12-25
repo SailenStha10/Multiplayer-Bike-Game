@@ -16,6 +16,16 @@ export interface RideInput {
   stop?: boolean
   /** Asks for a boost burst; only granted when it has recharged */
   boost?: boolean
+  /** False when the ignition is off; left out means running */
+  engine?: boolean
+  /** The rider picks the gears */
+  manual?: boolean
+  /** Manual gearbox: one step up (1) or down (-1), given once */
+  shift?: number
+  /** Trying to lift the front wheel */
+  wheelie?: boolean
+  /** Trying to lift the back wheel under braking */
+  stoppie?: boolean
 }
 
 export interface BikeState {
@@ -41,6 +51,10 @@ export interface BikeState {
   steer: number
   /** Speed just lost against something solid, m/s */
   impact: number
+  /** Wheelie (positive) or stoppie (negative) angle, radians */
+  stunt: number
+  /** Went past the balance point and fell */
+  tipped: boolean
 }
 
 export const G = 9.81
@@ -83,7 +97,9 @@ export function driveForce(bike: BikeConfig, speed: number): number {
  * Call step() once before every physics step.
  */
 export class BikeSim {
-  readonly state: BikeState = { speed: 0, lean: 0, pitch: 0, heading: 0, gear: 1, gearLabel: 'N', rpm: 1200, boostLeft: 0, boostWait: 0, grounded: false, surface: 'asphalt', steer: 0, impact: 0 }
+  readonly state: BikeState = { speed: 0, lean: 0, pitch: 0, heading: 0, gear: 1, gearLabel: 'N', rpm: 1200, boostLeft: 0, boostWait: 0, grounded: false, surface: 'asphalt', steer: 0, impact: 0, stunt: 0, tipped: false }
+  private selected = 1
+  private lift = 0
   private steer = 0
   private throttle = 0
 
@@ -104,7 +120,9 @@ export class BikeSim {
     this.body.setRotation({ x: 0, y: Math.sin(-heading / 2), z: 0, w: Math.cos(-heading / 2) }, true)
     this.steer = 0
     this.throttle = 0
-    Object.assign(this.state, { speed: 0, lean: 0, pitch: 0, heading, gear: 1, boostLeft: 0, impact: 0 })
+    Object.assign(this.state, { speed: 0, lean: 0, pitch: 0, heading, gear: 1, boostLeft: 0, impact: 0, stunt: 0, tipped: false })
+    this.selected = 1
+    this.lift = 0
   }
 
   step(dt: number, input: RideInput) {
@@ -121,6 +139,9 @@ export class BikeSim {
     const front = this.wheelRay(pos.x + fx * half, pos.y, pos.z + fz * half, reach)
     const rear = this.wheelRay(pos.x - fx * half, pos.y, pos.z - fz * half, reach)
     const grounded = front !== null || rear !== null
+    const running = input.engine !== false
+    if (input.manual && input.shift) this.selected = clamp(this.selected + Math.sign(input.shift), 0, bike.gears)
+    else if (!input.manual) this.selected = this.gearFor(Math.abs(state.speed))
     const surface = this.surfaceAt(pos.x, pos.z)
     const props = SURFACES[surface]
     const grip = lerp(props.grip, props.offroadGrip, bike.offroadGrip)
@@ -138,7 +159,7 @@ export class BikeSim {
     else if (!grounded) pitch *= 1 - ease(1.5, dt)
 
     // Throttle opens gently so powerful bikes stay easy to ride.
-    this.throttle += (input.throttle - this.throttle) * ease(input.throttle > this.throttle ? 5 : 14, dt)
+    this.throttle += ((running ? input.throttle : 0) - this.throttle) * ease(input.throttle > this.throttle ? 5 : 14, dt)
     // The bars answer sooner at speed, where there is less time to get round.
     this.steer += (clamp(input.steer, -1, 1) - this.steer) * ease(bike.agility * (1 + Math.min(1, Math.abs(state.speed) / 28)), dt)
 
@@ -164,7 +185,16 @@ export class BikeSim {
 
       // Engine, hill, air and rolling resistance.
       // Braking shuts the throttle, so the two never fight.
-      const drive = Math.min(driveForce(bike, Math.abs(forward)), grip * mass * G * 0.95) * this.throttle * (input.brake > 0.05 && forward > 0.3 ? 0 : 1)
+      // Feet down and brakes on, the throttle only revs the engine.
+      const declutched = !!input.stop || (input.manual && this.selected === 0)
+      let drive = Math.min(driveForce(bike, Math.abs(forward)), grip * mass * G * 0.95) * this.throttle * (declutched || (input.brake > 0.05 && forward > 0.3) ? 0 : 1)
+      if (input.manual && this.selected > 0) {
+        // Each gear runs out at its own speed, and a tall one is sluggish from low down.
+        const top = this.shiftSpeed(this.selected) * 1.08, from = this.selected > 1 ? this.shiftSpeed(this.selected - 1) : 0
+        drive *= Math.abs(forward) >= top ? 0 : from ? clamp(0.3 + (0.7 * Math.abs(forward)) / (from * 0.85), 0.3, 1) : 1.1
+        // Changing down too early drags the bike back.
+        if (Math.abs(forward) > top) forward -= Math.sign(forward) * 4 * dt
+      }
       const rollDrag = props.drag * (surface === 'asphalt' ? 1 : lerp(1, 0.45, bike.offroadGrip))
       const kick = boosting && forward > -0.1 && forward < (bike.speed / 3.6) * 1.15 ? grip * (3 + (drive / mass) * 0.4) : 0
       forward += (drive / mass + kick - G * Math.sin(pitch)) * dt
@@ -210,17 +240,36 @@ export class BikeSim {
     body.setLinvel({ x: fx * forward - fz * side, y: vy, z: fz * forward + fx * side }, true)
     body.setAngvel({ x: 0, y: -yawRate, z: 0 }, true)
 
+    // Stunts. The throttle lifts the front and gravity brings it back; hold it at the balance
+    // point, or go past it and fall. The back brake drops a wheelie at once.
+    const pace = Math.abs(forward)
+    const up = grounded && !!input.wheelie && running && pace > 3 && pace < 32 && this.throttle > 0.5
+    const tip = grounded && !!input.stoppie && input.brake > 0.5 && pace > 5
+    if (up || state.stunt > 0) {
+      const push = up ? this.throttle * (5.2 - state.stunt * 1.6) : 0
+      this.lift += (push - (state.stunt < 1.05 ? 3.6 * Math.cos(state.stunt * 1.35) : -2) - (input.rearBrake ? 9 : 0) - this.lift * 2.2) * dt
+    } else if (tip || state.stunt < 0) {
+      const push = tip ? input.brake * (4.4 + state.stunt * 1.6) : 0
+      this.lift += (-push + (state.stunt > -0.8 ? 3.2 * Math.cos(state.stunt * 1.7) : -2) - this.lift * 2.4) * dt
+    } else this.lift = 0
+    const before = state.stunt
+    let stunt = before + this.lift * dt
+    if ((before > 0 && stunt <= 0) || (before < 0 && stunt >= 0)) { stunt = 0; this.lift = 0 }
+    state.tipped = stunt > 1.15 || stunt < -0.95
+    state.stunt = clamp(stunt, -0.95, 1.15)
+
     state.speed = forward
     state.steer = this.steer
     state.pitch = pitch
     state.heading = heading
     state.grounded = grounded
     state.surface = surface
-    state.gear = this.gearFor(Math.abs(forward))
-    state.gearLabel = forward < -0.2 ? 'R' : Math.abs(forward) < 0.4 && input.throttle < 0.05 ? 'N' : String(state.gear)
+    state.gear = input.manual ? Math.max(1, this.selected) : this.gearFor(Math.abs(forward))
+    state.gearLabel = forward < -0.2 ? 'R' : input.manual ? (this.selected ? String(this.selected) : 'N') : Math.abs(forward) < 0.4 && input.throttle < 0.05 ? 'N' : String(state.gear)
     const low = state.gear === 1 ? 0 : this.shiftSpeed(state.gear - 1)
     const through = clamp((Math.abs(forward) - low) / (this.shiftSpeed(state.gear) - low), 0, 1)
-    const revs = state.gearLabel === 'N' ? 1200 : 2500 + through * 6500 + (state.gear === 1 ? 0 : 500)
+    const free = state.gearLabel === 'N' || !!input.stop && Math.abs(forward) < 1
+    const revs = !running ? 0 : free ? 1200 + this.throttle * 7800 : 2500 + through * 6500 + (state.gear === 1 ? 0 : 500)
     state.rpm += (revs - state.rpm) * ease(12, dt)
   }
 

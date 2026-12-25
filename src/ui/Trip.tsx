@@ -132,7 +132,7 @@ export function Panels() {
     <>
       {prompt && !panel && <div className="prompt">{prompt}</div>}
       <div className={night ? 'night on' : 'night'}><p>शुभ रात्री · Good night</p></div>
-      {panel && (
+      {panel && panel !== 'jobs' && panel !== 'riders' && (
         <div className="overlay clear">
           <div className={`card shop ${panel === 'phone' ? 'phone' : ''}`}>
             {panel === 'food' ? <Food /> : panel === 'fuel' ? <Fuel /> : panel === 'phone' ? <Phone /> : <Hotel />}

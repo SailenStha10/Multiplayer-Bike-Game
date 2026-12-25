@@ -1,7 +1,9 @@
 // Where the rider should be heading right now: what the directions, marks and minimap point at.
 import { useNet } from '../net/client'
+import { placePoint } from '../shared/progress'
 import { MAP, placeById } from '../world/map'
 import { myHome, useJourney } from './journey'
+import { activityPoint } from './progress'
 import { useSettings } from './store'
 
 export interface Target { x: number; y: number; z: number; name: string; title: string; kind: 'meet' | 'checkpoint' | 'destination' | 'home' | 'place' }
@@ -11,7 +13,14 @@ export function currentTarget(): Target | null {
     const p = placeById(useSettings.getState().to)
     return { x: p.x, y: MAP.net.snap(p.x, p.z).y, z: p.z, name: p.name, title: p.name, kind: 'place' }
   }
+  const job = activityPoint()
+  if (job) return { ...job, name: job.name, kind: 'place' }
+  const { lobby: room, myId: me } = useNet.getState()
+  const group = room?.players.find((p) => p.id === me)?.group
+  const place = group && room!.dests[group] ? placePoint(MAP, room!.dests[group]) : null
+  if (place) return { ...place, title: `Group destination, ${place.name}`, kind: 'destination' }
   const j = useJourney.getState()
+  if (j.stage === 'free') return null
   if (j.stage === 'meet' || j.stage === 'ride' || j.stage === 'stay') {
     const stop = j.stops[Math.min(j.next, j.stops.length - 1)]
     const between = j.stops.filter((s) => s.kind === 'checkpoint')

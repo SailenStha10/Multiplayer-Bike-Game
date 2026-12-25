@@ -112,6 +112,38 @@ describe('boost and brakes', () => {
   })
 })
 
+describe('gears, ignition and stunts', () => {
+  it('will not move with the engine off, and only revs while held on the brakes', () => {
+    expect(Math.abs(rig('duke390').run(3, { throttle: 1, engine: false }).speed)).toBeLessThan(0.3)
+    const held = rig('duke390').run(3, { throttle: 1, stop: true })
+    expect(Math.abs(held.speed)).toBeLessThan(0.3)
+    expect(held.rpm).toBeGreaterThan(7000)
+  })
+
+  it('runs out of speed in a low gear until the rider changes up', () => {
+    const { run } = rig('duke390')
+    const first = run(8, { throttle: 1, manual: true }).speed
+    for (let i = 0; i < 3; i++) run(DT, { throttle: 1, manual: true, shift: 1 })
+    const fourth = run(8, { throttle: 1, manual: true })
+    expect(fourth.gearLabel).toBe('4')
+    expect(fourth.speed).toBeGreaterThan(first * 1.8)
+  })
+
+  it('lifts a wheel for a wheelie, and the back brake puts it down', () => {
+    const { run } = rig('duke390')
+    run(1.5, { throttle: 1 })
+    const up = run(0.7, { throttle: 1, wheelie: true })
+    expect(up.stunt).toBeGreaterThan(0.2)
+    expect(run(1.5, { throttle: 0.2, rearBrake: true }).stunt).toBe(0)
+  })
+
+  it('lifts the back wheel under hard braking', () => {
+    const { run } = rig('duke390')
+    run(6, { throttle: 1 })
+    expect(run(0.7, { brake: 1, stoppie: true }).stunt).toBeLessThan(-0.15)
+  })
+})
+
 describe('test road', () => {
   it('can be ridden all the way round by a simple auto-pilot', () => {
     const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 })

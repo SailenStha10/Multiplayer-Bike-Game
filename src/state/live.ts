@@ -6,7 +6,7 @@ import type { Pose } from '../shared/protocol'
 export const focus = new Vector3()
 /** Latest pose of every other rider. */
 export const remotePoses = new Map<string, { pose: Pose; at: number }>()
-export const myPose: Pose = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+export const myPose: Pose = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
 export const orbit = { yaw: 0, pitch: 0.3, distance: 7 }
 
 /** Lets a test put the bike somewhere (used in development only). */
@@ -14,6 +14,12 @@ export const debug: { gl?: import('three').WebGLRenderer; scene?: import('three'
 
 /** The house the rider is standing in, if any: its roof comes off and the camera looks in. */
 export const indoors = { id: '', kind: '' as '' | 'home' | 'hotel', x: 0, y: 0, z: 0, facing: 0 }
+
+/** What the road is doing to the bike: speed to keep after a knock (1 = untouched) and the jolt felt. */
+export const bump = { keep: 1, jolt: 0 }
+
+/** Set when the bike must jump somewhere: a borrowed bike, or the handlebar passed over. */
+export const rideFrom: { at: null | { x: number; y: number; z: number; heading: number } } = { at: null }
 
 /** Where the rider is during a fall, for the camera. */
 export const fallen = { x: 0, z: 0 }

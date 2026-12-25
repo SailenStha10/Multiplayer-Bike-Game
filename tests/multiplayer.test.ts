@@ -8,7 +8,7 @@ import { CODE_ALPHABET, ROOM, type Lobby, type MissionState, type Pose } from '.
 const PORT = 2599
 const server = new Server({ transport: new WebSocketTransport(), greet: false })
 beforeAll(async () => {
-  server.define(ROOM, RideRoom)
+  server.define(ROOM, RideRoom).filterBy(['open'])
   await server.listen(PORT)
 })
 afterAll(() => server.gracefullyShutdown(false))
@@ -60,7 +60,7 @@ describe('rooms', () => {
     expect(host.lobby!.limit).toBe(10) // cannot drop below those joined
     expect(riders[9].lobby!.started).toBe(true)
 
-    riders.forEach((r, i) => r.room.send('pose', [i, 0, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0]))
+    riders.forEach((r, i) => r.room.send('pose', [i, 0, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0]))
     await sleep(300)
     expect(riders[0].poses.size).toBe(10)
 
@@ -76,7 +76,7 @@ describe('rooms', () => {
 
     const { places } = (await import('../public/world/kagbeni/manifest.json')).default
     const village = places.find((p) => p.id === 'village')!
-    riders.slice(0, 9).forEach((r) => r.room.send('pose', [village.x, 0, village.z, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]))
+    riders.slice(0, 9).forEach((r) => r.room.send('pose', [village.x, 0, village.z, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]))
     await sleep(700)
     expect(host.mission).toMatchObject({ id: 'arrive', done: true })
 
@@ -113,7 +113,7 @@ describe('rooms', () => {
     friend.room.send('journey', { type: 'plan', meet: 'd:kathmandu', dest: 'd:kaski' })
     await sleep(400)
     const meet = host.lobby!.journey!.stops[0]
-    const pose = (walking: number): Pose => [meet.x, meet.y, meet.z, 0, 0, 0, 0, 0, walking, meet.x, meet.y, meet.z, 0, 0]
+    const pose = (walking: number): Pose => [meet.x, meet.y, meet.z, 0, 0, 0, 0, 0, walking, meet.x, meet.y, meet.z, 0, 0, 0, 0]
     host.room.send('pose', pose(0))
     friend.room.send('pose', pose(1)) // on foot: not there yet
     await sleep(400)
@@ -139,5 +139,38 @@ describe('rooms', () => {
     expect(host.lobby!.players[1].connected).toBe(true)
     await back.room.leave()
     await host.room.leave()
+  })
+
+  it('puts strangers in one public world, where nearby riders can team up', async () => {
+    const open = async (name: string) => watch(await client().joinOrCreate(ROOM, { name, open: true }))
+    const a = await open('Asha'), b = await open('Bikash')
+    const own = await create(4, 'Private')
+    const invited: { from: string }[] = []
+    b.room.onMessage('invited', (m: { from: string }) => invited.push(m))
+    a.room.onMessage('invited', () => {})
+    for (const s of [a, b]) { s.room.onMessage('boards', () => {}); s.room.send('hello') }
+    await sleep(300)
+    expect(a.room.roomId).toBe(b.room.roomId)
+    expect(own.room.roomId).not.toBe(a.room.roomId)
+    expect([a.lobby!.open, a.lobby!.hostId, a.lobby!.started, a.lobby!.players.length]).toEqual([true, '', true, 2])
+    const at = (x: number): Pose => [x, 0, 0, 0, 0, 0, 0, 0, 0, x, 0, 0, 0, 0, 0, 0]
+    a.room.send('pose', at(0)); b.room.send('pose', at(500))
+    await sleep(200)
+    a.room.send('invite', { to: b.room.sessionId })
+    await sleep(200)
+    expect(invited).toHaveLength(0) // too far away
+    b.room.send('pose', at(20))
+    await sleep(200)
+    a.room.send('invite', { to: b.room.sessionId })
+    await sleep(200)
+    b.room.send('accept', { from: invited[0].from })
+    await sleep(200)
+    b.room.send('dest', { place: 'd:kaski' })
+    await sleep(200)
+    const group = a.lobby!.players.map((p) => p.group)
+    expect(group[0]).toBeTruthy()
+    expect(group[1]).toBe(group[0])
+    expect(a.lobby!.dests[group[0]]).toBe('d:kaski')
+    await Promise.all([a, b, own].map((s) => s.room.leave()))
   })
 })

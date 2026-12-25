@@ -5,6 +5,7 @@ import { useMemo, useRef } from 'react'
 import { AdditiveBlending, CanvasTexture, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, PointLight, SRGBColorSpace, Sprite, SpriteMaterial, TorusGeometry } from 'three'
 import { useJourney } from '../state/journey'
 import { focus, indoors } from '../state/live'
+import { useActivity } from '../state/progress'
 import { currentTarget, type Target } from '../state/target'
 import { MAP } from '../world/map'
 import { Builder, std } from './builder'
@@ -84,11 +85,12 @@ export function Marks() {
     const j = useJourney.getState()
     const target = currentTarget()
     // Nothing to point at while the plan is being made, or once you are standing at home.
-    const shown = j.stage === 'plan' || j.stage === 'decide' ? null : target
+    const job = !!useActivity.getState().now
+    const shown = !job && (j.stage === 'plan' || j.stage === 'decide') && target?.kind !== 'destination' ? null : target
     next.update(shown, clock.elapsedTime)
     // The destination shows too, while there are still checkpoints before it.
     const end = j.stage === 'ride' || j.stage === 'meet' ? j.stops[j.stops.length - 1] : undefined
-    final.update(end && end !== j.stops[j.next] ? { ...end, title: end.name } : null, clock.elapsedTime)
+    final.update(!job && end && end !== j.stops[j.next] ? { ...end, title: end.name } : null, clock.elapsedTime)
 
     // Roofs for the houses near enough to see.
     const near = MAP.stops.filter((s) => s.kind === 'home' && Math.abs(s.x - focus.x) < 200 && Math.abs(s.z - focus.z) < 200)

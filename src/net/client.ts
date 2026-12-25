@@ -8,6 +8,8 @@ import { ROOM, SERVER_PORT, type Lobby, type MissionState, type Pose } from '../
 import { remotePoses } from '../state/live'
 import { startRiding, useMission, useSettings, useUi } from '../state/store'
 import { horn } from '../audio/sound'
+import { rideFrom } from '../state/live'
+import { signal, stopVoice } from './voice'
 import { wake } from '../state/night'
 
 export const useNet = create(() => ({
@@ -17,6 +19,10 @@ export const useNet = create(() => ({
   error: '',
   online: true,
   chat: [] as { name: string; text: string; at: number }[],
+  boards: {} as Record<string, { name: string; value: number }[]>,
+  invite: null as { from: string; name: string } | null,
+  /** Riders whose chat and voice you have switched off */
+  muted: [] as string[],
 }))
 
 const TOKEN = 'chunari-rejoin'
@@ -34,7 +40,7 @@ function attach(r: Room) {
   room = r
   const saveToken = () => sessionStorage.setItem(TOKEN, r.reconnectionToken)
   saveToken()
-  useNet.setState({ myId: r.sessionId, busy: false, error: '', online: true, chat: [] })
+  useNet.setState({ myId: r.sessionId, busy: false, error: '', online: true, chat: [], invite: null, muted: [] })
   useUi.setState({ solo: false, screen: 'setup', menu: false })
 
   r.onMessage('lobby', (lobby: Lobby) => {
@@ -51,13 +57,22 @@ function attach(r: Room) {
     for (const [id, pose] of list) if (id !== r.sessionId) remotePoses.set(id, { pose, at })
   })
   r.onMessage('mission', (m: MissionState) => useMission.setState(m))
-  r.onMessage('chat', (c: { name: string; text: string }) => useNet.setState((s) => ({ chat: [...s.chat.slice(-5), { ...c, at: Date.now() }] })))
+  r.onMessage('chat', (c: { name: string; text: string }) => useNet.setState((s) => {
+    const sender = s.lobby?.players.find((p) => p.name === c.name)
+    return sender && s.muted.includes(sender.id) ? {} : { chat: [...s.chat.slice(-5), { ...c, at: Date.now() }] }
+  }))
+  r.onMessage('invited', (invite: { from: string; name: string }) => useNet.setState({ invite }))
+  // Handed the handlebar: carry on from where the bike is.
+  r.onMessage('drive', (at: { x: number; y: number; z: number; heading: number }) => (rideFrom.at = { ...at, y: at.y + 0.9 }))
+  r.onMessage('rtc', (m: { from: string; data: unknown }) => signal(m.from, m.data))
   r.onMessage('start', () => {
-    useJourney.setState(useNet.getState().lobby?.journey ?? newJourney(), true)
+    const lobby = useNet.getState().lobby
+    useJourney.setState(lobby?.journey ?? { ...newJourney(), stage: lobby?.open ? 'free' : 'plan' }, true)
     startRiding()
     if (useNet.getState().lobby?.journey?.stage === 'plan') notify('Where shall we ride? Open the group chat to set the plan.')
   })
   r.onMessage('morning', () => wake())
+  r.onMessage('boards', (boards: Record<string, { name: string; value: number }[]>) => useNet.setState({ boards }))
   r.onMessage('horn', () => horn('bike', 0.6))
   r.onMessage('kicked', () => end('The host removed you from the ride.'))
   r.onDrop(() => useNet.setState({ online: false }))
@@ -67,6 +82,7 @@ function attach(r: Room) {
 
 function end(error = '') {
   room = null
+  stopVoice()
   sessionStorage.removeItem(TOKEN)
   remotePoses.clear()
   useNet.setState({ lobby: null, myId: '', busy: false, error, online: true })
@@ -84,13 +100,19 @@ async function connect(join: () => Promise<Room>) {
   }
 }
 
-const profile = () => ({ name: useSettings.getState().name, bike: useSettings.getState().bikeId, character: appearanceKey(useSettings.getState()), home: useSettings.getState().home })
+const profile = () => ({ name: useSettings.getState().name, bike: useSettings.getState().bikeId, character: appearanceKey(useSettings.getState()), home: useSettings.getState().home, style: useSettings.getState().style })
 export const createRoom = (limit: number) => connect(async () => {
   const r = await client().create(ROOM, { ...profile(), limit })
   const { from, to, mission } = useSettings.getState()
   r.send('route', { from, to })
   r.send('clock', { minutes: useSettings.getState().startTime })
   r.send('mission', { id: mission })
+  return r
+})
+export const joinPublic = () => connect(async () => {
+  const r = await client().joinOrCreate(ROOM, { ...profile(), open: true })
+  useSettings.setState({ from: useSettings.getState().home, to: 'd:kaski', mission: 'none' })
+  setTimeout(() => r.send('hello'), 300)
   return r
 })
 export const joinRoom = (code: string) => connect(() => client().joinById(code.trim().toUpperCase(), profile()))

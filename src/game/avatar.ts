@@ -3,15 +3,19 @@ import { Box3, Group, Mesh, Vector3 } from 'three'
 import type { BikeConfig } from '../config/bikes'
 import type { Character } from '../config/characters'
 import { gltfLoader } from '../world/geometry'
+import { decodeCustom } from '../config/custom'
 import { buildBike } from './bikeMesh'
+import { fitParts } from './custom'
 import { buildRider, ridingPose } from './rider'
 
 interface Installed { file: string; turn: number }
 let installed: Promise<Record<string, Installed>> | null = null
 const list = () => (installed ??= fetch('/assets/bikes/index.json').then((r) => r.json()).catch(() => ({})))
 
-export function buildAvatar(bike: BikeConfig, character: Character) {
-  const model = buildBike(bike)
+export function buildAvatar(bike: BikeConfig, character: Character, style = '') {
+  const custom = decodeCustom(style)
+  const model = buildBike(custom.paint ? { ...bike, color: custom.paint } : bike)
+  fitParts(model, bike, custom)
   const rider = buildRider(character)
   rider.pose(ridingPose(model))
   const group = new Group()

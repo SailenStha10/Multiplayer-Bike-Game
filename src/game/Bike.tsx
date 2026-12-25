@@ -10,7 +10,7 @@ import { connected, send, useNet } from '../net/client'
 import { BikeSim, RIDE_HEIGHT } from '../physics/bikeSim'
 import { startMission, stepMission, type MissionProgress } from '../shared/missions'
 import type { Stop } from '../shared/region'
-import { debug, fallen, focus, indoors, myPose, nav, nearby } from '../state/live'
+import { remotePoses, rideFrom, bump, debug, fallen, focus, indoors, myPose, nav, nearby } from '../state/live'
 import { clockText, gameMinutes } from '../state/clock'
 import { useHud, useMission, useSettings, useTrip, useUi } from '../state/store'
 import { afterwards, chat, order, talkAt } from '../audio/dialogue'
@@ -25,6 +25,14 @@ import { buildAvatar } from './avatar'
 import { CameraRig } from './CameraRig'
 import { suspension } from './suspension'
 import { CRASH_IMPACT, CRASH_SECONDS, fall } from './crash'
+import { signals } from './signals'
+import { pillionPose } from './pillion'
+import { seatOptions } from './seatOptions'
+import { stepActivity } from '../state/activities'
+import { record, useProgress, visit } from '../state/progress'
+import { decodeCustom } from '../config/custom'
+import { withGesture } from './gestures'
+import { gesturing, packFlags, useControls } from '../state/controls'
 import { gaitAmount, ridingPose, sittingPose, strideRate, walkingPose } from './rider'
 
 /** Where this rider lines up: behind the start place, one bike length per slot. */
@@ -57,19 +65,28 @@ function nearestStop(at: Vector3, kind: Stop['kind'][], local: [number, number, 
 }
 
 export function Bike() {
-  const bikeId = useSettings((s) => s.bikeId)
+  const mine = useSettings((s) => s.bikeId)
+  // On a friend's bike, it is their machine you are riding.
+  const borrowed = useNet((s) => { const me = s.lobby?.players.find((p) => p.id === s.myId); return me?.borrowed ? s.lobby!.players.find((p) => p.id === me.borrowed) : undefined })
+  const bikeId = borrowed?.bike ?? mine
+  const parked = useRef<{ x: number; y: number; z: number; heading: number } | null>(null)
   const look = useSettings(appearanceKey)
   const camera = useSettings((s) => s.camera)
   const spawn = useUi((s) => s.spawn)
   const missionId = useSettings((s) => s.mission)
   const bike = bikeById(bikeId)
-  const avatar = useMemo(() => buildAvatar(bike, characterById(look)), [bike, look])
+  const ownStyle = useSettings((s) => s.style)
+  const style = borrowed?.style ?? ownStyle
+  const avatar = useMemo(() => buildAvatar(bike, characterById(look), style), [bike, look, style])
   const table = useMemo(() => new Group(), [])
   const spring = useMemo(() => suspension(avatar, bike), [avatar, bike])
+  const flash = useMemo(() => signals(bike), [bike])
+  const braking = useRef(false)
+  const turned = useRef(0)
   const meal = useRef<Meal | null>(null)
   const motor = useRef<Engine | null>(null)
   const throttle = useRef(0)
-  const heard = useRef({ gear: 'N', step: 0, gulp: false, nearWater: 0, waterIn: 0, turn: 0, pace: 0 })
+  const heard = useRef({ loan: '', gear: 'N', step: 0, gulp: false, nearWater: 0, waterIn: 0, turn: 0, pace: 0 })
   const { world, rapier } = useRapier()
   const { gl, scene } = useThree()
   const body = useRef<RapierRigidBody>(null)
@@ -113,7 +130,7 @@ export function Bike() {
       scene.remove(avatar.rider.group)
     }
   }, [scene, table, avatar])
-  useEffect(() => () => { motor.current?.stop(); motor.current = null }, [bike])
+  useEffect(() => () => { motor.current?.stop(); motor.current = null }, [bike, style])
 
   useEffect(() => {
     if (!useUi.getState().solo) return
@@ -146,12 +163,20 @@ export function Bike() {
       const s = roadside(p.x, p.z, sim.current.state.heading)
       sim.current.reset(s.x, s.y, s.z, s.heading)
     }
+    if (rideFrom.at) {
+      sim.current.reset(rideFrom.at.x, rideFrom.at.y, rideFrom.at.z, rideFrom.at.heading)
+      rideFrom.at = null
+      useUi.setState({ mode: 'riding', panel: null })
+    }
     if (import.meta.env.DEV && debug.teleport) {
       const t = debug.teleport
       sim.current.reset(t.x, t.y, t.z, t.heading)
       debug.teleport = undefined
     }
     let input = readRideInput()
+    const up = take('up'), down = take('down')
+    input = { ...input, engine: useControls.getState().engine, manual: useSettings.getState().manual, shift: up ? 1 : down ? -1 : 0 }
+    braking.current = input.brake > 0.05 || !!input.stop || input.rearBrake
     if (useUi.getState().mode !== 'riding' || crash.current.t > 0) input = { throttle: 0, brake: 0, steer: 0, rearBrake: false, stop: true }
     else if (useTrip.getState().fuel <= 0) {
       // Out of petrol: push it, slowly.
@@ -160,9 +185,14 @@ export function Bike() {
     // A battered bike pulls less until it has been repaired.
     input = { ...input, throttle: input.throttle * (1 - useTrip.getState().damage * 0.45) }
     throttle.current = input.throttle
+    if (bump.keep < 1) {
+      const v = body.current.linvel()
+      body.current.setLinvel({ x: v.x * bump.keep, y: v.y, z: v.z * bump.keep }, true)
+      bump.keep = 1
+    }
     sim.current.step(world.timestep, input)
     const s = sim.current.state
-    if (!crash.current.t && (s.impact > CRASH_IMPACT || (import.meta.env.DEV && debug.crash)) && useUi.getState().mode === 'riding') {
+    if (!crash.current.t && (s.impact > CRASH_IMPACT || s.tipped || (import.meta.env.DEV && debug.crash)) && useUi.getState().mode === 'riding') {
       debug.crash = false
       // Thrown to whichever side has more room.
       const room = (side: number) => world.castRay(new rapier.Ray({ x: p.x, y: p.y, z: p.z }, { x: Math.cos(s.heading) * side, y: 0, z: Math.sin(s.heading) * side }), 4, true, undefined, undefined, undefined, body.current!)?.timeOfImpact ?? 4
@@ -177,7 +207,7 @@ export function Bike() {
     const dt = Math.min(rawDt, 0.05)
     if (import.meta.env.DEV) { debug.gl = gl; debug.scene = scene }
     pollGamepad(dt)
-    if (take('horn')) { horn('bike'); send('horn') }
+    if (take('horn')) { horn('bike'); send('horn'); record('horns', 1) }
     const s = sim.current?.state
     const pos = position.current
     root.current?.getWorldPosition(pos)
@@ -188,16 +218,35 @@ export function Bike() {
     const riding = ui.mode === 'riding'
     focus.copy(riding ? pos : me.position)
     const speed = Math.abs(s.speed)
+    const riding0 = () => useUi.getState().mode === 'riding'
 
-    tilt.current.rotation.set(s.pitch, 0, -s.lean, 'YXZ')
+    tilt.current.rotation.set(s.pitch + s.stunt, 0, -s.lean, 'YXZ')
+    // A wheelie turns about the back wheel, a stoppie about the front one.
+    const pivot = (s.stunt > 0 ? 1 : -1) * (bike.wheelbase / 2)
+    tilt.current.position.set(0, Math.sin(s.stunt) * pivot, (1 - Math.cos(s.stunt)) * pivot)
+    const switches = useControls.getState()
+    if (flash.group.parent !== avatar.group) avatar.group.add(flash.group)
+    flash.set({ lamp: switches.lamp, left: switches.indicator < 0, right: switches.indicator > 0, brake: braking.current && riding0() })
+    // The indicator cancels itself once the turn is made.
+    if (switches.indicator) {
+      turned.current += s.steer * switches.indicator * Math.min(speed, 12) * dt
+      if (turned.current > 3 && Math.abs(s.steer) < 0.15) { useControls.setState({ indicator: 0 }); turned.current = 0 }
+    } else turned.current = 0
     // The bars turn a lot at walking pace and only slightly at speed.
     model.setSteer(s.steer * (0.07 + 0.45 / (1 + speed * 0.35)))
     model.wheels.forEach((w) => (w.rotation.x -= (s.speed * dt) / 0.32))
     spring(dt, s.speed, s.surface)
+    bump.jolt *= Math.exp(-7 * dt)
+    tilt.current.position.y += Math.abs(Math.sin(performance.now() / 45)) * bump.jolt
     const trip = useTrip.getState()
     model.drawDash({ kmh: speed * 3.6, gear: s.gearLabel, rpm: s.rpm, fuel: trip.fuel, km: trip.km, range: trip.fuel * bike.fuel * bike.mileage, clock: clockText(gameMinutes()), turn: nav.turn })
 
     if (riding && ui.worldReady && !ui.menu) {
+      record('km', (speed * dt) / METRES_PER_KM)
+      record('topKmh', speed * 3.6 > useProgress.getState().stats.topKmh + 1 ? speed * 3.6 : 0)
+      if (s.stunt > 0.15) record('wheelie', dt)
+      if (s.stunt < -0.15) record('stoppie', dt)
+      if (s.surface === 'snow') record('snow', (speed * dt) / METRES_PER_KM)
       // Mileage in km per litre, worse when boosting or revving hard.
       const km = (speed * dt) / METRES_PER_KM
       const thirst = (s.boostLeft > 0 ? 1.8 : 1) * (s.rpm > 7500 ? 1.25 : 1)
@@ -206,8 +255,8 @@ export function Bike() {
 
     // ---- sound ----
     const h = heard.current
-    motor.current ??= engine(bike.id)
-    motor.current.set(s.rpm, throttle.current, riding && !ui.menu && trip.fuel > 0 ? 1 : 0)
+    motor.current ??= engine(bike.id, 'bike', decodeCustom(style).exhaust)
+    motor.current.set(s.rpm || 900, throttle.current, riding && !ui.menu && trip.fuel > 0 && useControls.getState().engine ? 1 : 0)
     if (s.gearLabel !== h.gear) { if (riding) shift(); h.gear = s.gearLabel }
     if ((h.waterIn -= dt) < 0) {
       h.waterIn = 0.5
@@ -223,7 +272,49 @@ export function Bike() {
     const bikeGround = new Vector3(pos.x, pos.y - RIDE_HEIGHT, pos.z)
     const use = take('use'), dismount = take('dismount')
     let prompt = ''
-    if (riding) {
+    const seat = seatOptions(riding, speed, me.position)
+    const swap = take('seat')
+    if (swap && seat.action) send('seat', seat.action)
+    // Just borrowed: climb on where the owner left it. Handed back: return to your own.
+    const loan = borrowed?.id ?? ''
+    if (loan !== heard.current.loan) {
+      const theirs = loan ? remotePoses.get(loan)?.pose : null
+      const at = sim.current!.state, b = body.current!.translation()
+      if (theirs) {
+        parked.current ??= { x: b.x, y: b.y, z: b.z, heading: at.heading }
+        rideFrom.at = { x: theirs[0], y: theirs[1] + 0.9, z: theirs[2], heading: theirs[3] }
+      } else if (parked.current && !riding) {
+        sim.current!.reset(parked.current.x, parked.current.y, parked.current.z, parked.current.heading)
+        parked.current = null
+      } else parked.current = null
+      heard.current.loan = loan
+    }
+    const myRow = useNet.getState().lobby?.players.find((p) => p.id === useNet.getState().myId)
+    const driver = myRow?.pillion ? remotePoses.get(myRow.pillion) : undefined
+    if (driver && ui.mode !== 'pillion') { scene.add(rider.group); useUi.setState({ mode: 'pillion', panel: null }) }
+    if (!myRow?.pillion && ui.mode === 'pillion') {
+      // Off on the left side.
+      me.position.x -= Math.cos(me.heading) * 0.9
+      me.position.z -= Math.sin(me.heading) * 0.9
+      useUi.setState({ mode: 'walking' })
+    }
+    if (ui.mode === 'pillion') {
+      table.visible = false
+      rider.setFirstPerson(false)
+      if (driver) {
+        const [x, y, z, heading, lean, pitch, pace] = driver.pose
+        const ahead = Math.min(0.25, (performance.now() - driver.at) / 1000) * pace
+        const tx = x + Math.sin(heading) * ahead, tz = z - Math.cos(heading) * ahead
+        const k = Math.hypot(tx - me.position.x, tz - me.position.z) > 8 ? 1 : 1 - Math.exp(-14 * dt)
+        me.position.set(me.position.x + (tx - me.position.x) * k, me.position.y + (y - me.position.y) * k, me.position.z + (tz - me.position.z) * k)
+        me.heading = heading
+        rider.setHelmet(true)
+        rider.group.position.copy(me.position)
+        rider.group.rotation.set(pitch, -heading, -lean, 'YXZ')
+        rider.pose(withGesture(pillionPose(model), gesturing()))
+      }
+      prompt = seat.prompt || 'Riding pillion. Ask your rider to stop to get off.'
+    } else if (riding) {
       if (rider.group.parent !== avatar.group) avatar.group.add(rider.group)
       rider.group.position.set(0, 0, 0)
       rider.group.rotation.set(0, 0, 0)
@@ -239,7 +330,7 @@ export function Bike() {
       m.speed = speed
       m.lean = s.lean
       m.pitch = s.pitch
-      const seated = ridingPose(model, s.steer, stopped.current, m)
+      const seated = withGesture(ridingPose(model, s.steer, stopped.current, m), gesturing())
       const c = crash.current
       if (c.t) c.t += Math.min(dt, 0.05)
       if (c.t >= CRASH_SECONDS) { c.t = 0; useUi.setState({ crashed: false }) }
@@ -262,6 +353,7 @@ export function Bike() {
       const food = nearestStop(bikeGround, ['restaurant', 'stall'], COUNTER, 8)
       const inn = nearestStop(bikeGround, ['hotel'], DOOR, 12)
       if (c.t) prompt = c.t < 3.4 ? 'Ouch! Getting up…' : ''
+      else if (!useControls.getState().engine && speed < 1.5 && !pump && !food && !inn) prompt = 'Engine off. Press I to start it.'
       else if (speed < 1.5) {
         const person = nearby.walker
         if (pump) prompt = 'E  Petrol and repairs   ·   F  Get off'
@@ -311,7 +403,7 @@ export function Bike() {
           const under = surfaceAt(me.position.x, me.position.z)
           footstep(indoors.id ? 'wood' : under === 'snow' ? 'snow' : town || under === 'asphalt' ? 'paved' : 'dirt', Math.abs(pace) > 2.2)
         }
-        rider.pose(walkingPose(me.phase, me.stride))
+        rider.pose(withGesture(walkingPose(me.phase, me.stride), gesturing()))
         rider.group.position.copy(me.position)
         rider.group.rotation.set(0, -me.heading, 0)
         table.visible = false
@@ -381,11 +473,17 @@ export function Bike() {
         }
       }
     }
+    if (seat.prompt && ui.mode !== 'eating' && ui.mode !== 'pillion') prompt = prompt ? `${prompt}   ·   ${seat.prompt}` : seat.prompt
     if (indoors.kind === 'home' && !riding) prompt = 'Home. Press P for the group chat, then walk out to your bike and press F.'
     if (prompt !== ui.prompt) useUi.setState({ prompt })
 
+    // The headlamp follows its switch, and comes on by itself after dark.
     const hour = gameMinutes() / 60
-    lamp.intensity = hour < 6.2 || hour > 17.9 ? 60 : 0
+    const night = hour < 6.2 || hour > 17.9
+    const beam = switches.lamp || (night ? 1 : 0)
+    lamp.intensity = beam === 2 ? 140 : beam ? 60 : 0
+    lamp.distance = beam === 2 ? 90 : 45
+    lamp.target.position.y = beam === 2 ? 0.7 : 0.1
 
     // ---- mirrors ----
     const c = clock.current
@@ -403,8 +501,8 @@ export function Bike() {
       gl.shadowMap.autoUpdate = shadows
     }
 
-    myPose.splice(0, 14, pos.x, pos.y - RIDE_HEIGHT, pos.z, s.heading, s.lean, s.pitch, s.speed, s.steer,
-      riding ? 0 : ui.mode === 'walking' ? 1 : 2, me.position.x, me.position.y, me.position.z, me.heading, crash.current.t * crash.current.side)
+    myPose.splice(0, 16, pos.x, pos.y - RIDE_HEIGHT, pos.z, s.heading, s.lean, s.pitch + s.stunt, s.speed, s.steer,
+      riding ? 0 : ui.mode === 'walking' ? 1 : ui.mode === 'pillion' ? 3 : 2, me.position.x, me.position.y, me.position.z, me.heading, crash.current.t * crash.current.side, packFlags(braking.current && riding), gesturing())
     if (connected() && (c.send += dt) >= 1 / 15) {
       c.send = 0
       send('pose', myPose.map((v) => Math.round(v * 100) / 100))
@@ -437,6 +535,11 @@ export function Bike() {
       if (next !== j) setJourney(next)
     }
     if (++c.frame % 5 === 0) {
+      if (MAP.kind === 'open' && riding) {
+        stepActivity(focus.x, focus.z)
+        const town = MAP.places.find((t) => Math.abs(t.x - focus.x) < 45 && Math.abs(t.z - focus.z) < 45)
+        if (town) visit(town.id)
+      }
       useHud.setState({ kmh: speed * 3.6, gear: s.gearLabel, rpm: s.rpm, surface: s.surface, boostLeft: s.boostLeft, boostWait: s.boostWait, x: focus.x, z: focus.z, heading: riding ? s.heading : me.heading })
     }
   })

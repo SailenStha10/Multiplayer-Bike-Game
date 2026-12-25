@@ -37,10 +37,14 @@ interface Settings {
   /** The town the rider lives in, on the open map */
   home: string
   mission: MissionId
+  /** Change gear yourself */
+  manual: boolean
+  /** The done-up parts of your bike, see config/custom */
+  style: string
 }
 
 export const useSettings = create<Settings>()(
-  persist((): Settings => ({ name: '', bikeId: 'himalayan450', characterId: 'aasha', outfit: 'real', outfitColor: '', startTime: 480, budget: 3000, camera: 'classic', sound: true, bikeVolume: 0.6, worldVolume: 0.5, voiceVolume: 0.9, quality: 'medium', from: 'd:kathmandu', to: 'd:kaski', home: 'd:kathmandu', mission: 'none' }), {
+  persist((): Settings => ({ name: '', bikeId: 'himalayan450', characterId: 'aasha', outfit: 'real', outfitColor: '', startTime: 480, budget: 3000, camera: 'classic', sound: true, bikeVolume: 0.6, worldVolume: 0.5, voiceVolume: 0.9, quality: 'medium', from: 'd:kathmandu', to: 'd:kaski', home: 'd:kathmandu', mission: 'none', manual: false, style: '' }), {
     name: 'chunari-settings-v4', version: 2,
     migrate: (old) => {
       const s = { ...(old as Settings), outfit: 'real' as const }
@@ -61,10 +65,10 @@ export const useUi = create(() => ({
   worldReady: false,
   /** Bumped to move the rider back to the start of the route. */
   spawn: 0,
-  mode: 'riding' as 'riding' | 'walking' | 'eating',
+  mode: 'riding' as 'riding' | 'walking' | 'eating' | 'pillion',
   /** A hint such as "Press E to order" */
   prompt: '',
-  panel: null as null | 'food' | 'fuel' | 'hotel' | 'phone',
+  panel: null as null | 'food' | 'fuel' | 'hotel' | 'phone' | 'jobs' | 'riders',
   panelStop: '',
   /** The dark of a night passing */
   night: false,

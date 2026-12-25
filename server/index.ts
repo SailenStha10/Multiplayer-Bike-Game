@@ -11,7 +11,7 @@ import { RideRoom } from './room'
 const dist = fileURLToPath(new URL('../dist', import.meta.url))
 const serve = process.argv.includes('--serve') && existsSync(dist)
 const server = new Server({ transport: new WebSocketTransport(), ...(serve ? { express: (app) => void app.use(express.static(dist)) } : {}) })
-server.define(ROOM, RideRoom)
+server.define(ROOM, RideRoom).filterBy(['open'])
 const port = Number(process.env.PORT) || (serve ? 8080 : SERVER_PORT)
 await server.listen(port)
 console.log(`ride server listening on ${port}`)

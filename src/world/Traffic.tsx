@@ -14,7 +14,7 @@ import { buildVehicle, SIZE, type Vehicle, type VehicleKind } from './vehicles'
 
 /** One vehicle for roughly this many metres of highway. */
 const SPACING = 420
-const SPEED: Record<VehicleKind, number> = { car: 9.5, bus: 7.5, truck: 6.5 } // about 25-35 km/h
+const SPEED: Record<VehicleKind, number> = { car: 9.5, bus: 7.5, truck: 6.5, motorbike: 10.5 } // about 25-35 km/h
 const VIEW = 210
 
 /** A highway run: chains joined end to end, so vehicles drive through junctions. */
@@ -55,7 +55,7 @@ export function Traffic() {
       if (r.length < 150) return
       for (let k = 0; k < Math.max(1, Math.round(r.length / SPACING)); k++) {
         const i = plans.length
-        plans.push({ road: n, kind: (['car', 'car', 'bus', 'truck', 'car', 'truck', 'bus'] as const)[i % 7], variant: i, offset: ((i * 0.618) % 1) * r.length * 2, lag: 0, honked: 0 })
+        plans.push({ road: n, kind: (['car', 'motorbike', 'bus', 'truck', 'motorbike', 'car', 'truck', 'bus', 'motorbike'] as const)[i % 9], variant: i, offset: ((i * 0.618) % 1) * r.length * 2, lag: 0, honked: 0 })
       }
     })
     return { roads, plans }
@@ -125,7 +125,7 @@ export function Traffic() {
       }
       if (blocked) {
         plan.lag += dt
-        if (seconds - plan.honked > 7 || seconds < plan.honked) { plan.honked = seconds; horn(plan.kind, 0.8) }
+        if (seconds - plan.honked > 7 || seconds < plan.honked) { plan.honked = seconds; horn(plan.kind === 'motorbike' ? 'bike' : plan.kind, 0.8) }
       }
 
       const yaw = Math.atan2(-dx, -dz)
@@ -152,7 +152,7 @@ export function Traffic() {
     const entry = live.current.get(loud)
     if (entry) {
       const kind = plans[loud].kind
-      entry.motor ??= engine(kind === 'truck' ? 'classic350' : kind === 'bus' ? 'meteor350' : 'speed400', 'world')
+      entry.motor ??= engine(kind === 'truck' ? 'classic350' : kind === 'bus' ? 'meteor350' : kind === 'motorbike' ? 'pulsar220f' : 'speed400', 'world')
       entry.motor.set(kind === 'car' ? 2400 : 1500, 0.5, Math.max(0, 1 - nearest / 70) ** 2 * 1.4)
     }
   })
