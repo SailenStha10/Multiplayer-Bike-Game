@@ -4,7 +4,7 @@ import { placePoint } from '../shared/progress'
 import { MAP, placeById } from '../world/map'
 import { myHome, useJourney } from './journey'
 import { activityPoint } from './progress'
-import { useSettings } from './store'
+import { useSettings, useUi } from './store'
 
 export interface Target { x: number; y: number; z: number; name: string; title: string; kind: 'meet' | 'checkpoint' | 'destination' | 'home' | 'place' }
 
@@ -13,6 +13,9 @@ export function currentTarget(): Target | null {
     const p = placeById(useSettings.getState().to)
     return { x: p.x, y: MAP.net.snap(p.x, p.z).y, z: p.z, name: p.name, title: p.name, kind: 'place' }
   }
+  // A place picked on the map comes before the plan, until it is reached or cleared.
+  const pin = useUi.getState().pin
+  if (pin) return { x: pin.x, y: MAP.net.snap(pin.x, pin.z).y, z: pin.z, name: pin.name, title: pin.name, kind: 'place' }
   const job = activityPoint()
   if (job) return { ...job, name: job.name, kind: 'place' }
   const { lobby: room, myId: me } = useNet.getState()

@@ -1,0 +1,344 @@
+// Kathmandu, Lalitpur and Bhaktapur on screen, streamed a square at a time: plain blocks far off,
+// the full street close by with its colliders, and people and parked bikes about the rider.
+import { useFrame } from '@react-three/fiber'
+import { useRapier } from '@react-three/rapier'
+import { useEffect, useRef } from 'react'
+import {
+  BufferGeometry, Color, Euler, Float32BufferAttribute, Group, HemisphereLight, InstancedMesh, LineBasicMaterial, LineSegments, Matrix4, Mesh, Object3D, Quaternion, Vector3,
+} from 'three'
+import { CHARACTERS } from '../../config/characters'
+import { QUALITY } from '../../config/quality'
+import { buildRider, strideRate, walkingPose, type Rider } from '../../game/rider'
+import { VALLEY_SUNK, type Nepal } from '../../shared/nepal'
+import { inValley, type Valley } from '../../shared/valley'
+import { gameMinutes } from '../../state/clock'
+import { distant, focus } from '../../state/live'
+import { useSettings } from '../../state/store'
+import { MAP } from '../map'
+import { buildVehicle } from '../vehicles'
+import { buildBlock, TILE, type House } from './build'
+import { farHouses, farRoads, makeFar, riverMesh, type Far } from './far'
+import { makeKit, PARTS, type Kit, type Part, type Surface } from './kit'
+
+/** How far full streets and plain blocks are drawn, and how many people are about */
+const RANGE = { low: { full: 20, far: 340, people: 4 }, medium: { full: 55, far: 560, people: 8 }, high: { full: 85, far: 750, people: 14 } }
+/** The old brick squares and the streets round them */
+const OLD: [number, number, number][] = [[27.6727, 85.3251, 330], [27.6722, 85.4281, 420], [27.6716, 85.4374, 260], [27.7042, 85.3074, 220]]
+const STOP_ROOM = { hotel: 13, restaurant: 8, petrol: 10, home: 7, stall: 4.5 } as Record<string, number>
+
+interface Square { i: number; j: number; area: [number, number, number, number]; houses: House[]; chains: number[] }
+interface Plain { group: Group; blocks: Object3D }
+interface Full { group: Group; colliders: { handle: number }[]; dispose(): void }
+
+/** Sorted once: which roads cross which square. */
+function roadsBySquare(world: Nepal, valley: Valley) {
+  const x0 = valley.x - valley.halfX, z0 = valley.z - valley.halfZ
+  const out = new Map<string, Set<number>>()
+  world.net.chains.forEach((chain, c) => {
+    if (!chain.valley) return
+    for (let i = 1; i < chain.points.length; i++) {
+      const a = chain.points[i - 1], b = chain.points[i]
+      const key = `${Math.floor(((a[0] + b[0]) / 2 - x0) / TILE)},${Math.floor(((a[2] + b[2]) / 2 - z0) / TILE)}`
+      ;(out.get(key) ?? out.set(key, new Set()).get(key)!).add(c)
+    }
+  })
+  return out
+}
+
+/** Buildings arrive a file at a time; a house under a stop or a road from outside is left out. */
+function loader(world: Nepal, valley: Valley) {
+  const x0 = valley.x - valley.halfX, z0 = valley.z - valley.halfZ
+  const have = new Set(valley.files)
+  const asked = new Set<string>()
+  const squares = new Map<string, House[]>()
+  const through = world.net.chains.filter((c) => !c.valley).flatMap((c) => c.points.filter((p) => inValley(valley, p[0], p[2])).map((p) => [p[0], p[2], c.half + 2.5]))
+  const clear = (p: [number, number][]) => {
+    let cx = 0, cz = 0, r = 0
+    for (const [x, z] of p) { cx += x / p.length; cz += z / p.length }
+    for (const [x, z] of p) r = Math.max(r, Math.hypot(x - cx, z - cz))
+    return !world.stops.some((s) => Math.hypot(s.x - cx, s.z - cz) < STOP_ROOM[s.kind] + Math.min(r, 8)) && !through.some(([x, z, gap]) => Math.hypot(x - cx, z - cz) < gap + Math.min(r, 10))
+  }
+  const fetchFile = async (i: number, j: number) => {
+    const name = `${i}_${j}`
+    if (!have.has(name) || asked.has(name)) return
+    asked.add(name)
+    const response = await fetch(`/world/valley/t/${name}.json`)
+    if (!response.ok) return void asked.delete(name)
+    const rows: number[][] = await response.json()
+    const lists = new Map<string, House[]>()
+    for (const [levels, kind, ...xz] of rows) {
+      const p: [number, number][] = []
+      for (let k = 0; k < xz.length; k += 2) p.push([x0 + i * valley.file + xz[k] / 10, z0 + j * valley.file + xz[k + 1] / 10])
+      if (!clear(p)) continue
+      const key = `${Math.floor((p[0][0] - x0) / TILE)},${Math.floor((p[0][1] - z0) / TILE)}`
+      ;(lists.get(key) ?? lists.set(key, []).get(key)!).push({ p, levels, kind })
+    }
+    // Every square of the file is now known, empty or not.
+    const each = valley.file / TILE
+    for (let a = 0; a < each; a++) for (let b = 0; b < each; b++) {
+      const key = `${i * each + a},${j * each + b}`
+      squares.set(key, lists.get(key) ?? [])
+    }
+  }
+  return {
+    /** The buildings of a square, or undefined while they are on the way. */
+    get(a: number, b: number) {
+      const i = Math.floor((a * TILE) / valley.file), j = Math.floor((b * TILE) / valley.file)
+      if (!have.has(`${i}_${j}`)) return []
+      const found = squares.get(`${a},${b}`)
+      if (!found) void fetchFile(i, j)
+      return found
+    },
+  }
+}
+
+export function ValleyWorld() {
+  const name = useSettings((s) => s.quality)
+  const root = useRef<Group>(null)
+  const bounce = useRef<HemisphereLight>(null)
+  const state = useRef<{ far: Far; kit: Kit; plain: Map<string, Plain>; full: Map<string, Full> } | null>(null)
+  const crowd = useRef<{ walkers: { rider: Rider; chain: number; along: number; way: 1 | -1; side: number; phase: number }[] }>({ walkers: [] })
+  const shared = useRef<{ roads: Map<string, Set<number>>; files: ReturnType<typeof loader>; newar: (x: number, z: number) => boolean } | null>(null)
+  const timer = useRef(1)
+  const { world, rapier } = useRapier()
+  const rivers = useRef<Group>(null)
+
+  useEffect(() => {
+    const valley = (MAP as Nepal).valley
+    if (!valley) return
+    let water: ReturnType<typeof riverMesh> | null = null
+    let gone = false
+    void fetch('/world/valley/rivers.json').then((r) => r.json()).then((lines: number[][]) => {
+      if (gone) return
+      water = riverMesh(lines, valley.x, valley.z, valley.ground)
+      rivers.current?.add(water)
+    })
+    return () => {
+      gone = true
+      water?.removeFromParent()
+      water?.geometry.dispose()
+      water?.material.dispose()
+    }
+  }, [])
+
+  useEffect(() => {
+    const nepal = MAP as Nepal
+    const valley = nepal.valley
+    if (!valley) return
+    const centres = OLD.map(([lat, lon, r]) => {
+      const vd = nepal.valleyOrigin!
+      return [valley.x + (lon - vd.lon) * 111320 * Math.cos((vd.lat * Math.PI) / 180), valley.z - (lat - vd.lat) * 110540, r]
+    })
+    shared.current = { roads: roadsBySquare(nepal, valley), files: loader(nepal, valley), newar: (x, z) => centres.some(([cx, cz, r]) => Math.hypot(x - cx, z - cz) < r) }
+  }, [])
+
+  useEffect(() => {
+    const quality = QUALITY[name]
+    const holder = root.current!
+    const s = { far: makeFar(quality.normalMaps), kit: makeKit(quality.normalMaps), plain: new Map<string, Plain>(), full: new Map<string, Full>() }
+    state.current = s
+    const walkers = Array.from({ length: (MAP as Nepal).valley ? RANGE[name].people : 0 }, (_, i) => {
+      const c = CHARACTERS[i % CHARACTERS.length]
+      const rider = buildRider({ ...c, outfit: 'real', backpack: false, gloves: c.skin, boots: '#3a2b20', jacket: ['#7a3b69', '#2f6b5a', '#8c5a2b', '#31507a'][i % 4], helmet: 'open' })
+      rider.setHelmet(false)
+      rider.group.visible = false
+      holder.add(rider.group)
+      return { rider, chain: -1, along: 0, way: (i % 3 ? 1 : -1) as 1 | -1, side: i % 2 ? 1 : -1, phase: i * 1.7 }
+    })
+    crowd.current = { walkers }
+    return () => {
+      for (const t of s.plain.values()) drop(t.group)
+      for (const t of s.full.values()) t.dispose()
+      s.far.dispose()
+      s.kit.dispose()
+      holder.clear()
+      state.current = null
+    }
+  }, [name])
+
+  function drop(group: Group) {
+    group.traverse((o) => { if (o instanceof InstancedMesh) o.dispose(); else if (o instanceof Mesh && o.userData.shared !== true) o.geometry.dispose() })
+    group.removeFromParent()
+  }
+
+  /** The full street of one square. */
+  function buildFull(square: Square, valley: Valley, kit: Kit): Full {
+    const built = buildBlock(MAP.net, square.houses, square.chains, square.area, valley.ground, shared.current!.newar)
+    const group = new Group()
+    const matrix = new Matrix4(), turn = new Quaternion(), euler = new Euler(0, 0, 0, 'YXZ'), at = new Vector3(), size = new Vector3(), color = new Color()
+    for (const [surface, data] of Object.entries(built.tile.surfaces)) {
+      const g = new BufferGeometry()
+      g.setAttribute('position', new Float32BufferAttribute(data.pos, 3))
+      g.setAttribute('uv', new Float32BufferAttribute(data.uv, 2))
+      // Shading carries its strength in the fourth number; solid surfaces do without it.
+      g.setAttribute('color', new Float32BufferAttribute(surface === 'shade' ? data.col : data.col.filter((_, i) => i % 4 !== 3), surface === 'shade' ? 4 : 3))
+      g.computeVertexNormals()
+      const mesh = new Mesh(g, kit.surfaces[surface as Surface])
+      mesh.receiveShadow = surface !== 'shade'
+      mesh.castShadow = surface !== 'shade' && surface !== 'paving' && surface !== 'dark'
+      group.add(mesh)
+    }
+    const small: Object3D[] = []
+    for (const [part, list] of Object.entries(built.tile.parts)) {
+      const [geometry, material] = kit.parts[part as Part]
+      const mesh = new InstancedMesh(geometry, material, list.length)
+      list.forEach((p, i) => {
+        turn.setFromEuler(euler.set(p.tilt, p.turn, 0))
+        mesh.setMatrixAt(i, matrix.compose(at.set(p.x, p.y, p.z), turn, size.set(p.sx, p.sy, p.sz)))
+        mesh.setColorAt(i, color.set(p.color))
+      })
+      mesh.castShadow = !!PARTS[part as Part].shadow
+      mesh.receiveShadow = true
+      mesh.computeBoundingSphere()
+      if (PARTS[part as Part].tier === 'near') small.push(mesh)
+      group.add(mesh)
+    }
+    if (built.wires.length) {
+      const lines = new BufferGeometry()
+      lines.setAttribute('position', new Float32BufferAttribute(built.wires, 3))
+      group.add(new LineSegments(lines, new LineBasicMaterial({ color: '#151515' })))
+    }
+    // A scooter or two left against the shop fronts.
+    built.shops.filter((_, i) => i % 9 === 4).slice(0, 4).forEach((spot, i) => {
+      const bike = buildVehicle('motorbike', i + square.i)
+      bike.group.position.set(spot.x + Math.sin(spot.turn) * 0.12, valley.ground(spot.x, spot.z), spot.z + Math.cos(spot.turn) * 0.12)
+      bike.group.rotation.y = spot.turn + Math.PI / 2
+      // Its shapes are shared between all of them.
+      bike.group.traverse((o) => { o.userData.shared = true })
+      group.add(bike.group)
+      small.push(bike.group)
+    })
+    // Too small to make out in a mirror.
+    small.forEach((o) => distant.add(o))
+    const [x0, z0, x1, z1] = square.area
+    // The ground itself, four metres a step, reaching a step past the square so there are no seams.
+    const STEP = 4, nx = Math.ceil((x1 - x0) / STEP) + 1, nz = Math.ceil((z1 - z0) / STEP) + 1
+    const floor = new Float32Array((nx + 1) * (nz + 1) * 3), faces = new Uint32Array(nx * nz * 6)
+    for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
+      const x = x0 + i * STEP, z = z0 + j * STEP
+      // As the terrain is drawn, level plots under the stops included.
+      floor.set([x, (MAP as Nepal).height(x, z) + VALLEY_SUNK, z], (j * (nx + 1) + i) * 3)
+    }
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+      const a = j * (nx + 1) + i, b = a + nx + 1
+      faces.set([a, b, a + 1, a + 1, b, b + 1], (j * nx + i) * 6)
+    }
+    const colliders = [
+      world.createCollider(rapier.ColliderDesc.trimesh(floor, faces)),
+      ...built.poles.map(([x, z]) => world.createCollider(rapier.ColliderDesc.cylinder(2, 0.13).setTranslation(x, valley.ground(x, z) + 2, z))),
+    ]
+    if (built.solid.length) {
+      const solid = new Float32Array(built.solid)
+      colliders.push(world.createCollider(rapier.ColliderDesc.trimesh(solid, Uint32Array.from({ length: solid.length / 3 }, (_, i) => i))))
+    }
+    return {
+      group, colliders,
+      dispose() {
+        small.forEach((o) => distant.delete(o))
+        colliders.forEach((c) => world.removeCollider(c as Parameters<typeof world.removeCollider>[0], false))
+        group.traverse((o) => { if (o instanceof LineSegments) (o.material as LineBasicMaterial).dispose() })
+        group.traverse((o) => { if (o instanceof InstancedMesh) o.dispose(); else if ((o instanceof Mesh || o instanceof LineSegments) && !o.userData.shared) o.geometry.dispose() })
+        group.removeFromParent()
+      },
+    }
+  }
+
+  useFrame((_, dt) => {
+    const nepal = MAP as Nepal
+    const valley = nepal.valley, s = state.current, sh = shared.current, holder = root.current
+    if (!valley || !s || !sh || !holder) return
+    const range = RANGE[name]
+
+    // ---- people on the streets near the rider ----
+    for (const w of crowd.current.walkers) {
+      const g = w.rider.group
+      if (g.visible && Math.hypot(g.position.x - focus.x, g.position.z - focus.z) > 70) g.visible = false
+      if (!g.visible) {
+        const key = `${Math.floor((focus.x - (valley.x - valley.halfX)) / TILE)},${Math.floor((focus.z - (valley.z - valley.halfZ)) / TILE)}`
+        const local = sh.roads.get(key)
+        if (!local || Math.random() > 0.03) continue
+        const chains = [...local]
+        w.chain = chains[Math.floor(Math.random() * chains.length)]
+        w.along = Math.random() * nepal.net.chains[w.chain].length
+      }
+      const chain = nepal.net.chains[w.chain]
+      w.along += w.way * 1.1 * dt
+      if (w.along < 0 || w.along > chain.length) { w.way = w.way > 0 ? -1 : 1; w.along = Math.max(0, Math.min(chain.length, w.along)) }
+      let left = w.along, i = 1
+      for (; i < chain.points.length - 1; i++) {
+        const d = Math.hypot(chain.points[i][0] - chain.points[i - 1][0], chain.points[i][2] - chain.points[i - 1][2])
+        if (left <= d) break
+        left -= d
+      }
+      const a = chain.points[i - 1], b = chain.points[i], d = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1, f = Math.min(1, left / d)
+      const off = w.side * Math.max(0.5, chain.half - 0.6)
+      const px = a[0] + (b[0] - a[0]) * f - ((b[2] - a[2]) / d) * off, pz = a[2] + (b[2] - a[2]) * f + ((b[0] - a[0]) / d) * off
+      g.position.set(px, valley.ground(px, pz), pz)
+      // Never appear right on top of the rider.
+      if (!g.visible && Math.hypot(g.position.x - focus.x, g.position.z - focus.z) < 12) continue
+      g.visible = true
+      g.rotation.y = -Math.atan2((b[0] - a[0]) * w.way, -(b[2] - a[2]) * w.way)
+      w.phase += dt * 1.1 * strideRate(1.1)
+      w.rider.pose(walkingPose(w.phase, 1.1))
+    }
+
+    // ---- the squares ----
+    const x0 = valley.x - valley.halfX, z0 = valley.z - valley.halfZ
+    const gx = Math.floor((focus.x - x0) / TILE), gz = Math.floor((focus.z - z0) / TILE)
+    const away = (a: number, b: number) => Math.hypot(Math.max(0, x0 + a * TILE - focus.x, focus.x - x0 - (a + 1) * TILE), Math.max(0, z0 + b * TILE - focus.z, focus.z - z0 - (b + 1) * TILE))
+    const square = (a: number, b: number): Square | null => {
+      const houses = sh.files.get(a, b)
+      return !houses ? null : { i: a, j: b, houses, chains: [...(sh.roads.get(`${a},${b}`) ?? [])], area: [x0 + a * TILE, z0 + b * TILE, x0 + (a + 1) * TILE, z0 + (b + 1) * TILE] }
+    }
+    // One square a frame, the nearest first: full streets before plain blocks.
+    const reach = Math.ceil(range.far / TILE)
+    let full: [number, number, number] | null = null, plain: [number, number, number] | null = null
+    for (let a = gx - reach; a <= gx + reach; a++) for (let b = gz - reach; b <= gz + reach; b++) {
+      if (a < 0 || b < 0 || a * TILE >= valley.halfX * 2 || b * TILE >= valley.halfZ * 2) continue
+      const d = away(a, b), key = `${a},${b}`
+      if (d < range.full && !s.full.has(key) && (!full || d < full[2])) full = [a, b, d]
+      if (d < range.far && !s.plain.has(key) && (!plain || d < plain[2])) plain = [a, b, d]
+    }
+    const next = full && square(full[0], full[1])
+    if (next) {
+      const made = buildFull(next, valley, s.kit)
+      holder.add(made.group)
+      s.full.set(`${next.i},${next.j}`, made)
+    } else if (plain) {
+      const sq = square(plain[0], plain[1])
+      if (sq) {
+        const group = new Group()
+        const blocks = farHouses(s.far, sq.houses, valley.ground, sh.newar)
+        group.add(blocks, farRoads(s.far, nepal.net, sq.chains, sq.area, valley.ground))
+        holder.add(group)
+        s.plain.set(`${sq.i},${sq.j}`, { group, blocks })
+      }
+    }
+
+    if ((timer.current += dt) < 0.3) return
+    timer.current = 0
+    for (const [key, t] of s.full) {
+      const [a, b] = key.split(',').map(Number)
+      if (away(a, b) > range.full + 60) { t.dispose(); s.full.delete(key) }
+    }
+    for (const [key, t] of s.plain) {
+      const [a, b] = key.split(',').map(Number)
+      if (away(a, b) > range.far + 150) { drop(t.group); s.plain.delete(key) } else t.blocks.visible = !s.full.has(key)
+    }
+    const hour = gameMinutes() / 60
+    const night = Math.max(0, Math.min(1, hour < 12 ? (6.2 - hour) / 1.4 : (hour - 17.8) / 1.2))
+    s.kit.glow.lit.emissiveIntensity = night * 1.2
+    s.kit.glow.signs.emissiveIntensity = night * 0.55
+    s.far.houses.emissiveIntensity = night * 0.8
+    // Light thrown back and forth between close walls, which the sky alone does not give.
+    if (bounce.current) bounce.current.intensity = inValley(valley, focus.x, focus.z) ? 0.75 * (1 - night * 0.8) : 0
+  })
+
+  return (
+    <>
+      <hemisphereLight ref={bounce} args={['#dfe8f5', '#c9a887', 0]} />
+      <group ref={root} />
+      <group ref={rivers} />
+    </>
+  )
+}

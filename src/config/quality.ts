@@ -35,6 +35,6 @@ export interface Quality {
 
 export const QUALITY: Record<QualityName, Quality> = {
   low: { sharp: 0.7, dpr: 0.75, shadow: 0, shadowRange: 30, lod0: 110, lod1: 240, scatter: 110, density: 0.3, near: 22, grass: 7, normalMaps: false, effects: false, occlusion: false, samples: 0, fog: 0.0026, adaptive: true },
-  medium: { sharp: 1, dpr: 1.15, shadow: 1024, shadowRange: 35, lod0: 200, lod1: 480, scatter: 220, density: 0.65, near: 45, grass: 3.2, normalMaps: true, effects: true, occlusion: false, samples: 2, fog: 0.0016, adaptive: true },
-  high: { sharp: 1.5, dpr: 2, shadow: 4096, shadowRange: 60, lod0: 320, lod1: 760, scatter: 440, density: 1, near: 110, grass: 2.2, normalMaps: true, effects: true, occlusion: true, samples: 4, fog: 0.001, adaptive: false },
+  medium: { sharp: 1, dpr: 1.15, shadow: 1024, shadowRange: 35, lod0: 200, lod1: 480, scatter: 220, density: 0.65, near: 45, grass: 3.2, normalMaps: true, effects: true, occlusion: false, samples: 0, fog: 0.0016, adaptive: true },
+  high: { sharp: 1.5, dpr: 2, shadow: 4096, shadowRange: 60, lod0: 320, lod1: 760, scatter: 440, density: 1, near: 110, grass: 2.2, normalMaps: true, effects: true, occlusion: true, samples: 0, fog: 0.001, adaptive: false },
 }

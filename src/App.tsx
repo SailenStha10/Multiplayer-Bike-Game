@@ -2,6 +2,7 @@ import { Splash } from './world/Splash'
 import { Marks } from './game/Marks'
 import { Snowfall } from './world/Snowfall'
 import { Canvas, useFrame } from '@react-three/fiber'
+import { PCFShadowMap } from 'three'
 import { Physics } from '@react-three/rapier'
 import { Suspense, useEffect, useState } from 'react'
 import { QUALITY } from './config/quality'
@@ -24,7 +25,8 @@ import { OpenWorld } from './world/OpenWorld'
 import { activateRegion, loadData, nearestRoad, placeById, regionKey } from './world/map'
 import { Stops } from './world/Stops'
 import { KagbeniWorld } from './world/World'
-import { Quarters } from './world/quarters/Quarters'
+import { Ponds } from './world/Ponds'
+import { ValleyWorld } from './world/valley/Valley'
 
 /** A slow drift over the chosen start while the menus are open. */
 function Flyover() {
@@ -63,13 +65,13 @@ export function App() {
     <>
       {/* With effects on, edges are smoothed in the effects pass, so the canvas need not do it again. */}
       {/* The menus cover the valley; drawing it slower there keeps the previews smooth. */}
-      <Canvas shadows dpr={Math.max(quality.sharp, Math.min(window.devicePixelRatio, quality.dpr)) * (quality.adaptive ? scale : 1)} camera={{ fov: 62, near: 0.4, far: 40000 }} gl={{ powerPreference: 'high-performance', antialias: !quality.effects }}>
+      <Canvas shadows={{ type: PCFShadowMap }} dpr={Math.max(quality.sharp, Math.min(window.devicePixelRatio, quality.dpr)) * (quality.adaptive ? scale : 1)} camera={{ fov: 62, near: 0.4, far: 40000 }} gl={{ powerPreference: 'high-performance', antialias: !quality.effects }}>
         <Suspense fallback={null}>
           <DaySky quality={quality} />
           <Adaptive />
           {/* Solo rides pause with the menu; a group ride never does. */}
           <Physics timeStep={1 / 60} paused={riding && (!ready || (solo && (menu || !!panel)))}>
-            {region.kind === 'open' ? <><OpenWorld key={key} /><Crowd key={`crowd-${key}`} /><Traffic key={`traffic-${key}`} /><Street key={`street-${key}`} /><Quarters key={`quarters-${key}`} /><Snowfall flakes={quality.samples > 2 ? 4000 : quality.effects ? 2200 : 900} /></> : (
+            {region.kind === 'open' ? <><OpenWorld key={key} /><Crowd key={`crowd-${key}`} /><Traffic key={`traffic-${key}`} /><Street key={`street-${key}`} /><ValleyWorld key={`valley-${key}`} /><Ponds key={`ponds-${key}`} /><Snowfall flakes={quality.occlusion ? 4000 : quality.effects ? 2200 : 900} /></> : (
               <>
                 <KagbeniWorld key={key} />
                 <Stops />

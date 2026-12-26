@@ -6,7 +6,7 @@ Browser-based 3D multiplayer motorcycle travel adventure set in Nepal. Relaxed a
 
 - Build one phase at a time. After each, explain how to run and test it, then wait for approval.
 - Two maps: one open world of all Nepal (`src/shared/nepal.ts`; ride anywhere, no locked places, directions only guide) and the real-terrain 2 km Kagbeni stretch. Ask before building more real terrain or streets.
-- On the open map, Thamel, Patan Durbar Square and Bhaktapur Durbar Square are real OpenStreetMap streets at life size beside their towns, on flat ground (`src/shared/quarters.ts`, drawn by `src/world/quarters/`). The user asked for all three.
+- On the open map Kathmandu, Lalitpur and Bhaktapur are the whole real valley from OpenStreetMap at life size, on its real hills (`src/shared/valley.ts`, drawn by `src/world/valley/`); the rest of Nepal stays shrunk and is pushed outward round it. The user asked for this in place of the made-up towns.
 - Review and adapt existing code; do not rewrite from scratch.
 - No database until logins or saved trips are needed. Solo settings go in `localStorage`.
 
@@ -21,13 +21,13 @@ Browser-based 3D multiplayer motorcycle travel adventure set in Nepal. Relaxed a
 - A rider keeps the same face and body in every outfit (`src/game/outfits.ts`).
 - Sound effects are synthesised in `src/audio/`; no beeping bird or alert tones. Spoken Nepali is recorded clips in `public/voice/`, made by `scripts/voice-lines.py` (edit the lines there), with subtitles.
 - People speak only when the player presses E next to them, with talk that fits who they are (`src/audio/dialogue.ts`). No wind sound; surroundings stay very quiet; bike, surroundings and voices each have a volume slider.
-- Low, Medium and High must look clearly different (`src/config/quality.ts`). High is never lowered automatically; Low and Medium may drop resolution a little (`src/world/Adaptive.tsx`).
+- Low, Medium and High must look clearly different (`src/config/quality.ts`). High is never lowered automatically; Low and Medium may drop resolution a little (`src/world/Adaptive.tsx`). Effects that need depth (ambient occlusion, haze, sun shafts, motion blur) are one pass in `src/world/Effects.tsx`; keep Medium at 60 fps and avoid multisampling, which halved High.
 - Traffic stays light and slower than any bike, and follows from the game clock so friends see the same vehicles.
 - Road surfaces and furniture differ by place (`src/world/roadside.ts`); flyovers and tunnels are set in `src/shared/nepal.ts`.
 - Open-map rides are journeys (`src/shared/journey.ts`): wake at home, plan in the phone group chat (P), gather, ride checkpoint to checkpoint, sleep, then go home or further. The server owns it in a group; the browser runs the same rules solo.
 - Each journey has at least three checkpoints where the road allows: towns or highway service areas, with food and petrol. The group moves on only when every connected rider has arrived on their bike.
 - Falls damage the bike; petrol pumps repair it.
-- Journeys are planned between ten places (`src/shared/destinations.ts`); every other town stays rideable.
+- Journeys are planned between ten places (`src/shared/destinations.ts`); every other town stays rideable. A rider can also pick any named place on the full map (M) to be shown the way (`src/ui/FullMap.tsx`).
 - Snow lies above `SNOW_ALT` (`src/shared/nepal.ts`); the Thorong La road (`src/shared/pass.ts`) is added so riders can reach it.
 - Each of the ten places has a big hotel; a night ends for a group only when every rider has checked in.
 - Hard knocks throw the rider and whoever sits behind (`src/game/crash.ts`): both lie, get up through hands and knees and walk back; the rider lifts the bike. Friends see it from the pose's last number (`tests/crash.test.ts`).
@@ -46,6 +46,86 @@ Browser-based 3D multiplayer motorcycle travel adventure set in Nepal. Relaxed a
 - Pillion, bike sharing and seat swaps are decided by the server (`src/shared/seats.ts`). Voice chat is WebRTC between browsers, off until switched on, with STUN only.
 - XP, coins, unlocks, badges, challenges, story and trial times stay in the browser (`src/state/progress.ts`). Leaderboards live in server memory and reset when it restarts.
 
+## Kathmandu Valley blueprint (from 2026-12-26)
+
+The user's goal: the valley follows the real layout like a blueprint and looks as close to real life as possible. Keep what works: room codes, bikes, walking, breaks, repair, day and night. Review and adapt, do not rewrite. Where this section disagrees with an older line below, this section wins.
+
+### How each step ends
+
+Test in the game; show screenshots beside the reference photos from the same angles; report frame rate and file size; list the remaining differences; **wait for approval**.
+
+### Plan
+
+| Step | What | Status |
+|---|---|---|
+| 1 | This plan and checklist | Approved |
+| 2 | Rough valley terrain, major roads, minimap | Waiting for approval |
+| 3 | New Road Gate, Basantapur, Dharahara | |
+| 4 | Kalanki underpass | |
+| 5 | Landmarks one at a time: Swayambhu, Pashupatinath, Boudhanath, Tundikhel, Patan Durbar Square, Bhaktapur Durbar Square | |
+| 6 | Road corridors and surroundings one at a time: New Road lanes, Tripureshwor to Lalitpur, Ring Road, highways, then the rest | |
+
+- **Step 2.** Valley ground from Copernicus GLO-30 heights instead of flat (hills, Swayambhu hill, river beds), stored in `public/world/` so server and players agree. `scripts/build-valley.mjs` keeps what it drops today: road class, one-way, lanes, width, surface, bridge, tunnel and layer. Major roads drawn at those widths. Minimap and full map show only major roads, rivers, major towns and the ten landmarks; a small name appears on screen on entering a locality.
+- **Steps 3 to 5.** One Blender script per landmark (`scripts/blender/`), built from OSM footprints, open heights and the photos in `references/`, exported as meshopt `.glb` with levels of detail into `public/models/valley/`. The generic buildings are cleared from its footprint. Temple compounds get walls and gates: the bike stops outside and the rider walks in. Blender runs headless, as `npm run people` does.
+- **Step 4 risk.** An underpass needs a hole in the ground: the valley ground, its colliders and the terrain must be cut, and both levels tested for falling through (a physics test that rides every path).
+- **Step 6.** Per corridor: width, lanes, dividers, flyovers, bridges, one-ways, slope, surface, then building heights and colours, shopfronts, signs, poles, wires, walls, trees, traffic and dust.
+
+### Checklist
+
+`[x]` exists, `[~]` partly, `[ ]` not started. Update as steps are approved.
+
+Keep working
+- [x] Six-digit room codes and group rides
+- [x] Bikes
+- [x] Walking
+- [x] Breaks (food, chiya, hotels)
+- [x] Repair at petrol pumps
+- [x] Day and night
+
+Landmarks (all mandatory; for each: footprint, height, tiers, colours, materials, courtyards, steps, paths, surrounding buildings)
+- [ ] Basantapur
+- [ ] New Road Gate
+- [ ] Dharahara (rebuilt tower)
+- [ ] Swayambhu Stupa, on its hill with its stairway
+- [ ] Pashupatinath, with the Bagmati, bridges and ghats
+- [ ] Boudhanath
+- [ ] Tundikhel
+- [~] Patan Durbar Square (map outlines, generic temples)
+- [~] Bhaktapur Durbar Square (map outlines, generic temples)
+- [ ] Kalanki underpass: both levels, ramps, retaining walls, junction, service roads, signs, lights, all rideable with no clipping or falling through
+- [ ] Bikes stop outside temple compounds and players walk in
+
+Roads and environment
+- [x] OpenStreetMap and open elevation data
+- [ ] Tunnel and bridge heights checked
+- [~] Major roads: route, width, lane lines, one-ways, slopes, brick or dirt surface (yes, where the map says); proper junctions, dividers, flyovers, bridges (no)
+- [ ] New Road's narrow lanes, the highways and the Tripureshwor to Lalitpur road each feel distinct
+- [~] Building heights and colours (mostly invented), shopfronts, Nepali signs, poles, wires
+- [ ] Walls, trees, traffic and dust in the city
+- [~] Rivers (flat water lying on the land, no banks or river beds) and hills (yes, but bare: no forest)
+
+Minimap and names
+- [x] Shows only major roads, rivers, major towns and landmarks (plus your route, friends, home and journey stops)
+- [x] No small localities on the minimap or full map
+- [x] The locality's name shows briefly in small text on entering it
+
+Accuracy
+- [ ] Landmarks built in Blender from map data and the photos in `references/`
+- [ ] No Google models or other games' assets (standing rule)
+- [~] Sources and licences in `CREDITS.md`
+- [ ] Unverified details listed for the user with a photo request, never guessed silently (`references/README.md`)
+
+Performance
+- [x] Tile streaming
+- [~] Levels of detail (buildings yes, landmarks to come)
+- [x] Instancing
+- [ ] Compressed `.glb` for valley models
+- [x] Low, Medium and High
+- [~] 60 fps at Medium on a mid-range laptop (60 on the development Mac, standing still; not yet measured riding or on a mid-range laptop)
+
+- Valley ground: `scripts/build-valley.mjs` cleans the survey of roofs and trees, caps the slope where roads run (8% main, 12% lanes) and stores a 30 m grid in `nepal.json`. `valley.ground(x, z)` is the one height everything uses; roads and rivers are draped on it, each house stands level at its lowest corner.
+- Reference photos come from Wikimedia Commons (`scripts/fetch-references.mjs`, sources in `references/SOURCES.md`); they are looked at, never shipped.
+
 ## Stack
 
 Vite, React, TypeScript, React Three Fiber, drei, Rapier, Zustand. Colyseus 0.18 server in `server/`.
@@ -59,7 +139,7 @@ Vite, React, TypeScript, React Three Fiber, drei, Rapier, Zustand. Colyseus 0.18
 - Journey generation must stay deterministic: the server and every player build the same road from two ids.
 - Never edit `public/world` or `public/assets/tex` by hand: change `scripts/` and run `npm run world`.
 - Bike names and stats live only in `src/config/bikes.ts`.
-- The open world must stay deterministic: the server and every player build it from `public/world/nepal.json` and `src/shared/quarters.json` alone. No `Math.random` in `src/shared/`.
+- The open world must stay deterministic: the server and every player build it from `public/world/nepal.json` alone (its `valley` key comes from `scripts/build-valley.mjs`). No `Math.random` in `src/shared/`.
 - Rivers, lakes and the border in `src/shared/geography.ts` are hand-placed approximations.
 - A full day passes in 24 minutes; the host sets the start time. Fuel use comes from each bike's `mileage`.
 - In a group ride the server decides who has arrived. At the destination a card offers riding on or a night in the hotel: on a journey any rider may choose once all are there and nobody is asleep; in the Kagbeni valley only the host sets the next place and friends suggest one. A night moves the whole room's clock to 6:30.
@@ -74,7 +154,7 @@ Vite, React, TypeScript, React Three Fiber, drei, Rapier, Zustand. Colyseus 0.18
 - `npm test`: handling, road and 10-rider multiplayer tests
 - `npm run build`: type-check and production build
 - `npm run people`: rebuild `public/people/*.glb` (needs Blender)
-- `npm run fetch:quarters`: download the Thamel, Patan and Bhaktapur streets and their textures
+- `npm run valley`: download the Kathmandu valley from OpenStreetMap and rebuild `public/world/valley/` and the valley roads
 - `npm run models`: convert the user's downloaded models in `models-inbox/` into `public/models/`
 - `npm run world`: download source data and rebuild terrain, roads, assets and the national road network
 - `SKETCHFAB_TOKEN=… npm run fetch:bikes`: install the models in `scripts/sketchfab-bikes.json`

@@ -33,7 +33,7 @@ export function Crowd() {
   const search = useRef({ wait: 0, frame: 0 })
   const lanes = useMemo(() => {
     const world = MAP as Nepal
-    return world.kind === 'open' ? world.net.chains.flatMap((c, i) => (c.kind !== 'highway' ? [i] : [])) : []
+    return world.kind === 'open' ? world.net.chains.flatMap((c, i) => (c.kind !== 'highway' && !c.valley ? [i] : [])) : []
   }, [])
 
   const scene = useThree((s) => s.scene)

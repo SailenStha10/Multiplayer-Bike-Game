@@ -146,5 +146,7 @@ for (const [a, b] of LINKS) {
   }
   edges.push({ a, b, ...cache[key] })
 }
-writeFileSync('public/world/nepal.json', JSON.stringify({ towns: TOWNS, edges }))
+// Keep the Kathmandu valley, which scripts/build-valley.mjs puts in the same file.
+const old = (() => { try { return JSON.parse(readFileSync('public/world/nepal.json', 'utf8')) } catch { return {} } })()
+writeFileSync('public/world/nepal.json', JSON.stringify({ towns: TOWNS, edges, valley: old.valley }))
 console.log(TOWNS.length, 'districts,', edges.length, 'roads,', edges.filter((e) => !e.real).length, 'without mapped road')

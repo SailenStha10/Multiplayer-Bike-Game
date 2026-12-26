@@ -5,7 +5,8 @@ export const START_TIMES = [
   { minutes: 5 * 60 + 40, name: 'Sunrise' },
   { minutes: 8 * 60, name: 'Morning' },
   { minutes: 12 * 60, name: 'Noon' },
-  { minutes: 17 * 60 + 20, name: 'Evening' },
+  { minutes: 16 * 60 + 40, name: 'Golden hour' },
+  { minutes: 17 * 60 + 40, name: 'Evening' },
   { minutes: 21 * 60, name: 'Night' },
 ]
 

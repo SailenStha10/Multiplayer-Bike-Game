@@ -12,6 +12,7 @@ import { JourneyHud, PhoneButton } from './JourneyHud'
 import { Riders } from './Riders'
 import { useArrival } from './Arrival'
 import { Menu } from './Menu'
+import { Locality } from './Locality'
 import { MiniMap } from './MiniMap'
 import { Speedo } from './Speedo'
 import { Subtitles } from './Subtitles'
@@ -74,6 +75,7 @@ export function Hud() {
         {!solo && <Riders />}
       </div>
       <MiniMap />
+      <Locality />
       <Speedo />
       <ControlBar />
       <Wallet />

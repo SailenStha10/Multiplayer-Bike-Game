@@ -7,6 +7,7 @@ import type { Quality } from '../config/quality'
 import { gameMinutes, useClock } from '../state/clock'
 import { focus } from '../state/live'
 import { BAKED } from './architecture'
+import { SUN } from './shading'
 
 /** hour, zenith, horizon, sun colour, sun strength, ambient strength */
 const KEYS: [number, string, string, string, number, number][] = [
@@ -16,7 +17,9 @@ const KEYS: [number, string, string, string, number, number][] = [
   [6.6, '#5b8fd0', '#ffcf95', '#ffc27a', 1.9, 0.7],
   [9, '#4f8fe0', '#c3d8ee', '#fff0d8', 2.6, 0.9],
   [15, '#4a8ad8', '#c8d9ea', '#fff0d8', 2.6, 0.9],
-  [17.3, '#5a7fc4', '#f5c58c', '#ffbd6e', 2.0, 0.75],
+  // The golden hour: a low amber sun, long shadows and cool shade.
+  [16.4, '#5285cc', '#f7d29a', '#ffc46b', 2.6, 0.7],
+  [17.3, '#5a7fc4', '#ffb877', '#ffa445', 2.5, 0.62],
   [18.3, '#3d4a86', '#f2735a', '#ff7a45', 1.0, 0.5],
   [19.3, '#141f48', '#5a3f66', '#9aa6d8', 0.35, 0.3],
   [20.5, '#050a1a', '#0d1730', '#8fa8d8', 0.35, 0.22],
@@ -116,6 +119,9 @@ export function DaySky({ quality }: { quality: Quality }) {
     u.night.value = night
     u.time.value += dt
 
+    SUN.view.value.copy(direction).transformDirection(camera.matrixWorldInverse)
+    SUN.color.value.copy(u.glow.value).multiplyScalar(strength * (1 - night))
+    SUN.direction.copy(direction)
     sun.current!.color.copy(u.glow.value)
     sun.current!.intensity = strength * 1.3
     // Move the shadow map in whole texels, or shadow edges shimmer as the bike rides.
@@ -129,6 +135,7 @@ export function DaySky({ quality }: { quality: Quality }) {
     ambient.current!.intensity = soft * 0.72
     ambient.current!.color.copy(u.horizon.value).lerp(a.set('#f4eee4'), 0.6 * (1 - night))
     fog.color.copy(u.horizon.value).multiplyScalar(0.95)
+    SUN.haze.copy(fog.color)
     scene.environmentIntensity = 0.38 * (1 - night * 0.85)
     BAKED.pane.emissiveIntensity = night * 1.1
     BAKED.glow.emissiveIntensity = night * 3
@@ -141,7 +148,7 @@ export function DaySky({ quality }: { quality: Quality }) {
         <sphereGeometry args={[6000, 32, 20]} />
       </mesh>
       <hemisphereLight ref={ambient} args={['#f4eee4', '#8a7458', 0.9]} />
-      <directionalLight ref={sun} castShadow={quality.shadow > 0} shadow-bias={-0.0004} shadow-normalBias={0.04}
+      <directionalLight ref={sun} castShadow={quality.shadow > 0} shadow-bias={-0.0004} shadow-normalBias={0.04} shadow-radius={quality.shadowRange > 40 ? 3.5 : 2.5}
         shadow-camera-near={1} shadow-camera-far={260} />
       <group ref={target} />
     </>

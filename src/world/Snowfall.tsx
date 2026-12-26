@@ -3,7 +3,7 @@ import { useFrame } from '@react-three/fiber'
 import { useMemo, useRef } from 'react'
 import { BufferAttribute, BufferGeometry, Points, ShaderMaterial, Vector3 } from 'three'
 import { focus } from '../state/live'
-import { snowLine } from './snow'
+import { snowFree, snowLine } from './snow'
 
 export function Snowfall({ flakes }: { flakes: number }) {
   const points = useRef<Points>(null)
@@ -35,7 +35,7 @@ void main() {
 }`,
   }), [])
   useFrame(({ camera }, dt) => {
-    const strength = Math.max(0, Math.min(1, (focus.y - snowLine.value + 8) / 25))
+    const strength = Math.max(0, Math.min(1, ((focus.x > snowFree.value.x && focus.x < snowFree.value.z && focus.z > snowFree.value.y && focus.z < snowFree.value.w ? 0 : focus.y) - snowLine.value + 8) / 25))
     points.current!.visible = strength > 0
     material.uniforms.strength.value = strength * 0.9
     material.uniforms.time.value += dt

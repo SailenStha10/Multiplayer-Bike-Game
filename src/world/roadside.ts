@@ -68,7 +68,7 @@ export function roadsideFor(world: Nepal, segments: [number, number][], detail: 
   /** Tarmac under a junction, so no ground shows between the roads that meet there. */
   const apron = (node: number, n: number) => {
     const { links, x, z } = world.net.nodes[node]
-    const roads = links.map((l) => world.net.chains[l]).filter((c) => !c.raised && !c.quarter)
+    const roads = links.map((l) => world.net.chains[l]).filter((c) => !c.raised && !c.valley)
     if (roads.length < 2 || roads[0] !== world.net.chains[n]) return
     const main = roads.reduce((a, c) => (c.half > a.half || (c.half === a.half && a.kind === 'lane') ? c : a))
     const at = main.points[main.a === node ? 0 : main.points.length - 1], r = main.half * 1.32, last: V3[] = []

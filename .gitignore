@@ -6,3 +6,8 @@ data/raw
 
 # Local Netlify folder
 .netlify
+
+# Reference photos stay on this computer
+references/*
+!references/README.md
+!references/SOURCES.md

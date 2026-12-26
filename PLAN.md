@@ -32,7 +32,9 @@ Built at the user's request in one pass. Speed limits and fines were later remov
 
 ## Added 2026-12-26: real valley streets and better graphics
 
-- Thamel (north of Kathmandu), Patan Durbar Square (south of Patan) and Bhaktapur Durbar Square (south of Bhaktapur) on the open map, from OpenStreetMap, joined to their towns by road.
+- The whole Kathmandu valley (Kathmandu, Lalitpur, Bhaktapur) at life size from OpenStreetMap, inside the open map.
+- Full map: drag, zoom, search any place and be shown the way.
+- Graphics: golden hour, soft shadows, ambient occlusion, haze and sun shafts, motion blur, light through leaves and skin, mirror water on lakes and ponds.
 - Brick and concrete buildings, shop fronts, Nepali signboards, wires, clutter and people; tiled eaves and pagoda temples in the two squares.
 - Ribbed grips, levers, buttons, cables and cupped mirrors on every bike; hands wrap the grips.
 - Medium holds 60 fps there on the development Mac; High runs at 26 to 39.

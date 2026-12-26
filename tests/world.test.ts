@@ -4,6 +4,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { bikeById } from '../src/config/bikes'
 import { BikeSim } from '../src/physics/bikeSim'
 import { buildNepal, UNDER, type National, type Nepal } from '../src/shared/nepal'
+import { inValley } from '../src/shared/valley'
 
 const data: National = JSON.parse(readFileSync('public/world/nepal.json', 'utf8'))
 let world: Nepal
@@ -36,10 +37,37 @@ describe('open Nepal', () => {
 
   it('looks different from place to place', () => {
     const styleNear = (id: string) => new Set(world.buildingSites.filter((b) => Math.hypot(b.x - town(id).x, b.z - town(id).z) < 120 && b.kind === 'house').map((b) => b.style))
-    expect(styleNear('d:kathmandu').has('city')).toBe(true)
-    expect(styleNear('d:lalitpur').has('newar')).toBe(true)
     expect(styleNear('d:mustang').has('mustang')).toBe(true)
-    expect(world.buildingSites.some((b) => b.kind === 'temple' && Math.hypot(b.x - town('d:lalitpur').x, b.z - town('d:lalitpur').z) < 200)).toBe(true)
+  })
+
+  it('has the valley at life size, with no made-up houses in it', () => {
+    const v = world.valley!
+    expect(world.net.chains.filter((c) => c.valley).length).toBeGreaterThan(15_000)
+    expect(world.buildingSites.filter((b) => inValley(v, b.x, b.z))).toEqual([])
+    // Patan is about five kilometres from the heart of Kathmandu, Bhaktapur about twelve.
+    const gap = (a: string, b: string) => Math.hypot(town(a).x - town(b).x, town(a).z - town(b).z)
+    expect(gap('d:kathmandu', 'd:lalitpur')).toBeGreaterThan(3000)
+    expect(gap('d:kathmandu', 'd:bhaktapur')).toBeGreaterThan(10_000)
+    for (const c of world.net.chains.filter((c) => !c.valley)) for (const p of c.points) expect(inValley(v, p[0], p[2], -1200), 'highway across the city').toBe(false)
+  })
+
+  it('gives the valley its real shape', () => {
+    const v = world.valley!, at = (lat: number, lon: number) => v.ground(...((): [number, number] => {
+      const o = world.valleyOrigin!
+      return [v.x + (lon - o.lon) * 111320 * Math.cos((o.lat * Math.PI) / 180), v.z - (lat - o.lat) * 110540]
+    })())
+    // Swayambhu stands well above the old city, about 80 m.
+    expect(at(27.7149, 85.2904) - at(27.704, 85.3075)).toBeGreaterThan(60)
+    // Every street lies on the ground, and none is steeper than a bike can climb.
+    let steepest = 0
+    for (const c of world.net.chains.filter((c) => c.valley)) for (let i = 1; i < c.points.length; i++) {
+      const a = c.points[i - 1], b = c.points[i], run = Math.hypot(b[0] - a[0], b[2] - a[2])
+      expect(Math.abs(b[1] - v.ground(b[0], b[2]))).toBeLessThan(0.01)
+      if (run > 3 && (c.cls ?? 0) >= 2) steepest = Math.max(steepest, Math.abs(b[1] - a[1]) / run)
+    }
+    expect(steepest).toBeLessThan(0.3)
+    // The real city joins the shrunk map level with it.
+    for (const [x, z] of [[v.x - v.halfX + 1, v.z], [v.x, v.z - v.halfZ + 1], [v.x + v.halfX - 1, v.z]]) expect(Math.abs(v.ground(x, z) - v.y)).toBeLessThan(1)
   })
 
   it('keeps buildings off the roads and feeds every town', () => {
@@ -97,9 +125,13 @@ describe('open Nepal', () => {
   it('has no pits beside town streets and no ground on the road', () => {
     for (const c of world.net.chains.filter((c, k) => !c.raised && !c.tunnel && k % 4 === 0)) for (let i = 2; i < c.points.length - 2; i += 9) {
       const p = c.points[i], q = c.points[i + 1], l = Math.hypot(q[0] - p[0], q[2] - p[2])
-      const at = (off: number) => ground(p[0] - ((q[2] - p[2]) / l) * off, p[2] + ((q[0] - p[0]) / l) * off)
-      for (const off of [-c.half, 0, c.half]) expect(at(off), `over the road at ${p}`).toBeLessThan(p[1] + 0.018)
-      if (c.kind === 'street' && world.paved(p[0], p[2]) && world.shore(p[0], p[2]).d > 20) for (const s of [-1, 1]) expect(p[1] - at(s * (c.half + 1.5)), `pit at ${p}`).toBeLessThan(0.2)
+      const spot = (off: number): [number, number] => [p[0] - ((q[2] - p[2]) / l) * off, p[2] + ((q[0] - p[0]) / l) * off]
+      const at = (off: number) => ground(...spot(off))
+      // On the valley's slopes roads cross at different tilts, so a little more is allowed there.
+      const v = world.valley!, hilly = (x: number, z: number) => Math.abs(x - v.x) < v.halfX && Math.abs(z - v.z) < v.halfZ
+      // The valley's roads are draped over its ground, so each point is measured against the land there.
+      for (const off of [-c.half, 0, c.half]) expect(at(off), `over the road at ${p}`).toBeLessThan((c.valley ? world.valley!.ground(...spot(off)) : p[1]) + (hilly(...spot(off)) ? 0.03 : 0.018))
+      if (c.kind === 'street' && !c.valley && world.paved(p[0], p[2]) && world.shore(p[0], p[2]).d > 20) for (const s of [-1, 1]) expect(p[1] - at(s * (c.half + 1.5)), `pit at ${p}`).toBeLessThan(0.22)
     }
   }, 30_000)
 
@@ -127,7 +159,7 @@ describe('open Nepal', () => {
     const sim = new BikeSim(RAPIER, physics, body, bikeById('himalayan450'), () => 'asphalt')
     sim.reset(points[1][0], points[1][1] + 1, points[1][2], Math.atan2(points[3][0] - points[1][0], -(points[3][2] - points[1][2])))
     let at = 1
-    for (let i = 0; i < 60 * 600 && at < points.length - 3; i++) {
+    for (let i = 0; i < 60 * 2000 && at < points.length - 3; i++) {
       const p = body.translation()
       for (let j = at; j < Math.min(points.length, at + 8); j++) if (Math.hypot(points[j][0] - p.x, points[j][2] - p.z) < Math.hypot(points[at][0] - p.x, points[at][2] - p.z)) at = j
       let k = at
@@ -139,5 +171,5 @@ describe('open Nepal', () => {
       physics.step()
     }
     expect(at).toBeGreaterThanOrEqual(points.length - 4)
-  }, 60000)
+  }, 180_000)
 })

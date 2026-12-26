@@ -1,0 +1,229 @@
+// Drawing the map, small or full screen. The roads are turned into shapes once, in squares, so even
+// the whole of Kathmandu can be redrawn many times a second.
+import { RIDER_COLORS } from '../game/Remotes'
+import { useNet } from '../net/client'
+import type { Nepal } from '../shared/nepal'
+import { BORDER } from '../shared/geography'
+import { LANDMARKS } from '../shared/landmarks'
+import { remotePoses } from '../state/live'
+import { useHud } from '../state/store'
+import { useJourney } from '../state/journey'
+import { currentTarget } from '../state/target'
+import { MAP, type Route } from '../world/map'
+
+export const MARK = { meet: '#ffb03a', checkpoint: '#4fe08a', destination: '#ff5252', home: '#6cc6ff', place: '#ff4d4d' }
+
+export type Kind = 'town' | 'sight' | 'other'
+export interface Spot { name: string; kind: Kind; x: number; z: number; /** Lower shows from farther out */ rank: number }
+export const KINDS: Record<Kind, { label: string; color: string; icon: string }> = {
+  town: { label: 'Major towns', color: '#ffffff', icon: '●' },
+  sight: { label: 'Landmarks', color: '#ffc53d', icon: '★' },
+  other: { label: 'Marked', color: '#93a4c0', icon: '●' },
+}
+
+/** What the maps name: the major towns and the valley's ten landmarks. Nothing smaller. */
+export function mapSpots(): Spot[] {
+  const towns: Spot[] = MAP.places.map((p) => ({ name: p.name, kind: 'town', x: p.x, z: p.z, rank: 0 }))
+  const nepal = MAP.kind === 'open' ? (MAP as Nepal) : null
+  const v = nepal?.valley, o = nepal?.valleyOrigin
+  if (!v || !o) return towns
+  const sights: Spot[] = LANDMARKS.map((l) => ({ name: l.name, kind: 'sight', x: v.x + (l.lon - o.lon) * 111320 * Math.cos((o.lat * Math.PI) / 180), z: v.z - (l.lat - o.lat) * 110540, rank: 1 }))
+  return [...towns, ...sights]
+}
+
+// ---------------------------------------------------------------- the roads, ready to draw
+const CELL = 1500
+const CLASSES = ['main', 'highway'] as const
+type Class = (typeof CLASSES)[number]
+let built: { map: unknown; cells: Map<string, { x: number; z: number; paths: Partial<Record<Class, Path2D>> }> } | null = null
+
+function cells() {
+  if (built?.map === MAP) return built.cells
+  const out = new Map<string, { x: number; z: number; paths: Partial<Record<Class, Path2D>> }>()
+  for (const chain of MAP.net.chains) {
+    const p = chain.points, mid = p[p.length >> 1]
+    const x = Math.floor(mid[0] / CELL), z = Math.floor(mid[2] / CELL), key = `${x},${z}`
+    const cell = out.get(key) ?? out.set(key, { x, z, paths: {} }).get(key)!
+    // Major roads only. In the valley OpenStreetMap says which those are.
+    if (chain.valley ? (chain.cls ?? 0) < 2 : chain.kind !== 'highway' && chain.half < 4) continue
+    const kind: Class = chain.kind === 'highway' || (chain.cls ?? 0) >= 4 ? 'highway' : 'main'
+    const path = (cell.paths[kind] ??= new Path2D())
+    path.moveTo(p[0][0], p[0][2])
+    for (let i = 1; i < p.length; i++) path.lineTo(p[i][0], p[i][2])
+  }
+  built = { map: MAP, cells: out }
+  return out
+}
+
+const STYLE: Record<Class, { color: string; casing: string; px: number; wide: number }> = {
+  main: { color: '#f3d489', casing: '#3a2d10', px: 1.6, wide: 8 },
+  highway: { color: '#ffb347', casing: '#3a2108', px: 2.2, wide: 10 },
+}
+
+export interface View { x: number; z: number; /** Pixels per metre */ scale: number; /** Turn of the map, radians */ turn: number; /** Where the view's middle sits on the canvas */ at: [number, number] }
+
+export function toScreen(v: View, x: number, z: number): [number, number] {
+  const dx = (x - v.x) * v.scale, dz = (z - v.z) * v.scale, c = Math.cos(v.turn), s = Math.sin(v.turn)
+  return [v.at[0] + dx * c - dz * s, v.at[1] + dx * s + dz * c]
+}
+export function toWorld(v: View, px: number, py: number): [number, number] {
+  const dx = px - v.at[0], dy = py - v.at[1], c = Math.cos(v.turn), s = Math.sin(v.turn)
+  return [v.x + (dx * c + dy * s) / v.scale, v.z + (-dx * s + dy * c) / v.scale]
+}
+
+export interface Extras {
+  spots: Spot[]
+  /** Which kinds to show on the full map */
+  show?: Set<Kind>
+  picked?: Spot | null
+  /** Text and marks are this much bigger, for sharp screens */
+  ratio: number
+  big: boolean
+}
+
+export function drawMap(canvas: HTMLCanvasElement, view: View, route: Route, extras: Extras) {
+  const g = canvas.getContext('2d')!
+  const { width, height } = canvas
+  const { ratio, big } = extras
+  const reach = Math.hypot(width, height) / view.scale
+  const near = (x: number, z: number) => Math.abs(x - view.x) < reach && Math.abs(z - view.z) < reach
+  const world = () => {
+    const c = Math.cos(view.turn) * view.scale, s = Math.sin(view.turn) * view.scale
+    g.setTransform(c, s, -s, c, view.at[0] - (c * view.x - s * view.z), view.at[1] - (s * view.x + c * view.z))
+  }
+  g.setTransform(1, 0, 0, 1, 0, 0)
+  g.fillStyle = '#141d2f'
+  g.fillRect(0, 0, width, height)
+  world()
+  g.lineJoin = g.lineCap = 'round'
+  const px = (n: number) => (n * ratio) / view.scale
+
+  // The country, the built-up valley, water.
+  const nepal = MAP.kind === 'open' ? (MAP as Nepal) : null
+  if (nepal) {
+    g.beginPath()
+    BORDER.forEach(([lat, lon], i) => {
+      // The outline is pushed out like everything else.
+      const [x, z] = nepal.place(lat, lon)
+      if (i) g.lineTo(x, z)
+      else g.moveTo(x, z)
+    })
+    g.fillStyle = '#1a2740'
+    g.fill()
+    const v = nepal.valley
+    if (v) {
+      g.fillStyle = '#212b40'
+      g.fillRect(v.x - v.halfX, v.z - v.halfZ, v.halfX * 2, v.halfZ * 2)
+    }
+  }
+  g.strokeStyle = '#2f6f9e'
+  for (const river of MAP.rivers) {
+    g.lineWidth = Math.max(river.halfWidth * 2, px(1.5))
+    g.beginPath()
+    river.points.forEach((p, i) => (i ? g.lineTo(p[0], p[2]) : g.moveTo(p[0], p[2])))
+    g.stroke()
+  }
+  g.fillStyle = '#2f6f9e'
+  for (const lake of nepal?.lakes ?? []) {
+    g.beginPath()
+    g.arc(lake.x, lake.z, lake.radius, 0, Math.PI * 2)
+    g.fill()
+  }
+
+  // Roads: casings first, then fills, small under large.
+  const seen = [...cells().values()].filter((c) => near((c.x + 0.5) * CELL, (c.z + 0.5) * CELL))
+  for (const casing of [true, false]) for (const kind of CLASSES) {
+    const style = STYLE[kind]
+    const wide = Math.max(px(style.px), style.wide)
+    g.strokeStyle = casing ? style.casing : style.color
+    g.lineWidth = casing ? wide + px(1.6) : wide
+    for (const cell of seen) if (cell.paths[kind]) g.stroke(cell.paths[kind]!)
+  }
+
+  if (route.points.length > 1) {
+    g.beginPath()
+    route.points.forEach((p, i) => (i ? g.lineTo(p[0], p[2]) : g.moveTo(p[0], p[2])))
+    for (const [color, w] of [['#04222b', 9], ['#35d6ff', 5]] as const) {
+      g.strokeStyle = color
+      g.lineWidth = px(w)
+      g.stroke()
+    }
+  }
+
+  // Marks and names, upright, in screen pixels.
+  g.setTransform(1, 0, 0, 1, 0, 0)
+  const taken: [number, number, number][] = []
+  g.textAlign = 'center'
+  const label = (text: string, sx: number, sy: number, size: number, color: string, force = false) => {
+    g.font = `600 ${size * ratio}px "Avenir Next", system-ui, sans-serif`
+    const half = g.measureText(text).width / 2
+    if (!force && taken.some(([ax, ay, w]) => Math.abs(ax - sx) < w + half + 4 * ratio && Math.abs(ay - sy) < (size + 3) * ratio)) return
+    taken.push([sx, sy, half])
+    g.lineWidth = 3.5 * ratio
+    g.strokeStyle = '#0a1020e0'
+    g.strokeText(text, sx, sy)
+    g.fillStyle = color
+    g.fillText(text, sx, sy)
+  }
+  const dot = (x: number, z: number, color: string, r: number) => {
+    const [sx, sy] = toScreen(view, x, z)
+    g.beginPath()
+    g.arc(sx, sy, r * ratio, 0, Math.PI * 2)
+    g.fillStyle = color
+    g.fill()
+    g.lineWidth = 2 * ratio
+    g.strokeStyle = '#0a1020'
+    g.stroke()
+    return [sx, sy] as const
+  }
+  const pin = (x: number, z: number, color: string, name: string, r = 7) => {
+    const [sx, sy] = dot(x, z, color, r)
+    label(name, sx, sy - (r + 6) * ratio, 12, '#fff', true)
+  }
+
+  const goal = currentTarget()
+  if (goal) pin(goal.x, goal.z, MARK[goal.kind], goal.name, 8)
+  const j = useJourney.getState()
+  j.stops.forEach((s, i) => i > j.next && pin(s.x, s.z, MARK[s.kind], s.name, 6))
+  if (extras.picked) pin(extras.picked.x, extras.picked.z, '#35d6ff', extras.picked.name, 8)
+
+  // Towns and landmarks, landmarks once you are close enough to tell them apart.
+  const zoom = view.scale / ratio
+  for (const s of extras.spots) {
+    if ((s.rank > 0 && zoom < 0.05) || !near(s.x, s.z) || (extras.show && !extras.show.has(s.kind))) continue
+    const [sx, sy] = toScreen(view, s.x, s.z)
+    if (sx < -20 || sy < -20 || sx > width + 20 || sy > height + 20) continue
+    const busy = taken.some(([ax, ay, w]) => Math.abs(ax - sx) < w + 8 * ratio && Math.abs(ay - sy) < 14 * ratio)
+    if (busy) continue
+    dot(s.x, s.z, KINDS[s.kind].color, s.kind === 'town' ? 4 : 3)
+    label(s.name, sx, sy - 8 * ratio, s.kind === 'town' ? 13 : 11, KINDS[s.kind].color)
+  }
+
+  for (const [i, p] of (useNet.getState().lobby?.players ?? []).entries()) {
+    const r = remotePoses.get(p.id)
+    if (r) pin(r.pose[0], r.pose[2], RIDER_COLORS[i % 10], p.name, 6)
+  }
+
+  // You.
+  const { x, z, heading } = useHud.getState()
+  const [sx, sy] = toScreen(view, x, z)
+  g.translate(sx, sy)
+  g.rotate(heading + view.turn)
+  g.scale(ratio, ratio)
+  g.beginPath()
+  g.arc(0, 0, 15, 0, Math.PI * 2)
+  g.fillStyle = '#35d6ff33'
+  g.fill()
+  g.beginPath()
+  g.moveTo(0, -11)
+  g.lineTo(8, 9)
+  g.lineTo(0, 4)
+  g.lineTo(-8, 9)
+  g.closePath()
+  g.fillStyle = '#35d6ff'
+  g.strokeStyle = '#fff'
+  g.lineWidth = 2
+  g.fill()
+  g.stroke()
+  g.setTransform(1, 0, 0, 1, 0, 0)
+}

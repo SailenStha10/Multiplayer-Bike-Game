@@ -3,16 +3,25 @@
 import { DESTINATIONS } from './destinations'
 import { LAKES, RIVERS } from './geography'
 import { withPass } from './pass'
-import { addStreets, inQuarter, placeQuarter, QUARTERS, type Quarter } from './quarters'
+import { addValleyRoads, groundOf, inValley, MARGIN, pushOut, type Valley, type ValleyData } from './valley'
 import { Network, type RoadPoint } from './network'
 import { beside, type Place, type Region, type River, type Stop, type StopKind } from './region'
 
 export interface Town { id: string; district: string; name: string; lat: number; lon: number }
-export interface National { towns: Town[]; edges: { a: number; b: number; real: boolean; km: number; points: [number, number, number][] }[] }
+export interface National { towns: Town[]; edges: { a: number; b: number; real: boolean; km: number; points: [number, number, number][] }[]
+  /** Kathmandu, Lalitpur and Bhaktapur at life size (scripts/build-valley.mjs) */
+  valley?: ValleyData }
 
 export type Style = 'city' | 'newar' | 'lake' | 'terai' | 'hill' | 'mountain' | 'mustang'
 export type BuildingKind = 'house' | 'temple' | 'stupa' | 'tower' | 'monastery' | 'chorten' | 'flags' | 'palace' | 'janaki' | 'mayadevi' | 'elephant' | 'tea'
 export interface Building { x: number; y: number; z: number; facing: number; style: Style; kind: BuildingKind; variant: number }
+
+/** Height of the valley floor, real metres */
+const VALLEY_ALT = 1310
+/** The heart of each valley town: Ratna Park, and the two Durbar Squares */
+const CENTRES: Record<string, [number, number]> = { 'd:kathmandu': [27.7052, 85.3138], 'd:lalitpur': [27.6727, 85.3251], 'd:bhaktapur': [27.6722, 85.4281] }
+/** Where riders stop for food and petrol between the three cities */
+const JUNCTIONS: [string, number, number][] = [['Koteshwor', 27.6787, 85.3495], ['Kalanki', 27.6933, 85.2816], ['Gongabu', 27.735, 85.3145], ['Chabahil', 27.7173, 85.3466], ['Satdobato', 27.659, 85.3245], ['Thimi', 27.674, 85.385], ['Balaju', 27.727, 85.301]]
 
 export const ZONES = ['Terai plains', 'Middle hills', 'High hills', 'Mountain valleys', 'High desert']
 /** Game metres per real kilometre. */
@@ -21,6 +30,8 @@ export const SCALE = 45
 export const RISE = 0.085
 /** The ground beside a road or a plot lies this far under it: enough to hide, not enough to fall into. */
 export const SUNK = 0.08
+/** Deeper in the valley, where the ground folds under roads draped on it */
+export const VALLEY_SUNK = 0.12
 /** The banks reach this far out from the water's edge */
 export const BANK = 14
 /** How far water is drawn under its banks, so that no edge of it ever shows */
@@ -78,8 +89,11 @@ export interface Nepal extends Region {
   towns: TownSite[]
   buildingSites: Building[]
   lakes: { name: string; x: number; y: number; z: number; radius: number }[]
-  quarters: Quarter[]
-  quarterAt(x: number, z: number): Quarter | undefined
+  valley?: Valley
+  /** Where a latitude and longitude falls on this map */
+  place(lat: number, lon: number): [number, number]
+  /** Latitude and longitude of the valley's middle */
+  valleyOrigin?: { lat: number; lon: number }
   height(x: number, z: number): number
   /** Distance to the nearest water's edge (negative inside), its level, and which way it runs (0, 0 for a lake). */
   shore(x: number, z: number): Shore
@@ -91,7 +105,7 @@ export interface Nepal extends Region {
 }
 
 /** The road graph: sample every route onto a grid so shared highways merge into one. */
-function skeleton(data: National, sites: { x: number; z: number; alt: number }[]) {
+function skeleton(edges: { a: number; b: number; line: number[][] }[], sites: { x: number; z: number; alt: number }[]) {
   const CELL = 70
   interface V { x: number; z: number; alt: number; n: number; next: Set<number> }
   const verts: V[] = sites.map((s) => ({ x: s.x, z: s.z, alt: s.alt, n: 1e6, next: new Set() }))
@@ -114,8 +128,8 @@ function skeleton(data: National, sites: { x: number; z: number; alt: number }[]
     }
     return id
   }
-  for (const edge of data.edges) {
-    const line = edge.points.map(([lat, lon, alt]) => { const [x, z] = project(lat, lon); return [x, alt, z] })
+  for (const edge of edges) {
+    const line = edge.line
     let last = edge.a
     for (const [x, alt, z] of resample(line, 20)) {
       const id = vertex(x, z, alt)
@@ -233,23 +247,65 @@ export function buildNepal(data: National): Nepal {
   let seed = 11
   const random = () => (seed = (seed * 9301 + 49297) % 233280) / 233280
 
-  // Towns, nudged apart where compression would pile them up.
-  const sites = data.towns.map((t) => {
-    const [x, z] = project(t.lat, t.lon)
-    const id = t.id.slice(2)
-    const ends = data.edges.flatMap((e) => (data.towns[e.a].id === t.id ? [e.points[0][2]] : data.towns[e.b].id === t.id ? [e.points[e.points.length - 1][2]] : []))
-    return { x, z, alt: ends[0] ?? 1000, id }
-  })
-  for (let pass = 0; pass < 20; pass++) for (const a of sites) for (const b of sites) {
-    const d = Math.hypot(b.x - a.x, b.z - a.z)
-    if (a !== b && d < 330) {
-      const push = (330 - d) / 2 / (d || 1)
-      const dx = (b.x - a.x) * push, dz = (b.z - a.z) * push
-      a.x -= dx; a.z -= dz; b.x += dx; b.z += dz
-    }
+  const vd = data.valley
+  const valley: Valley | undefined = vd && (() => {
+    const [x, z] = project(vd.lat, vd.lon)
+    const y = VALLEY_ALT * RISE
+    return { x, z, y, halfX: vd.halfX, halfZ: vd.halfZ, file: vd.file, files: vd.files, ground: groundOf(vd.ground, x - vd.halfX, z - vd.halfZ, y) }
+  })()
+  /** A point of the valley in life-size metres */
+  const real = (lat: number, lon: number): [number, number] => {
+    const metres = (la: number, lo: number): [number, number] => [(lo - vd!.lon) * 111320 * Math.cos((vd!.lat * Math.PI) / 180), -(la - vd!.lat) * 110540]
+    const [x, z] = metres(lat, lon)
+    return [valley!.x + x, valley!.z + z]
   }
 
-  const verts = skeleton(withPass(data), sites)
+  // Towns, nudged apart where compression would pile them up. The three of the valley stand in
+  // their real places, and the rest move out round it.
+  const whole = withPass(data)
+  const inside = data.towns.map((t) => !!valley && t.id in CENTRES)
+  const flat = data.towns.map((t) => project(t.lat, t.lon))
+  const sites = data.towns.map((t, i) => {
+    const [x, z] = inside[i] ? real(...CENTRES[t.id]) : flat[i]
+    const ends = whole.edges.flatMap((e) => (data.towns[e.a].id === t.id ? [e.points[0][2]] : data.towns[e.b].id === t.id ? [e.points[e.points.length - 1][2]] : []))
+    return { x, z, alt: inside[i] ? VALLEY_ALT : ends[0] ?? 1000, id: t.id.slice(2) }
+  })
+  for (let pass = 0; pass < 20; pass++) sites.forEach((a, i) => sites.forEach((b, j) => {
+    const d = Math.hypot(b.x - a.x, b.z - a.z)
+    if (i === j || inside[i] || inside[j] || d >= 330) return
+    const push = (330 - d) / 2 / (d || 1)
+    const dx = (b.x - a.x) * push, dz = (b.z - a.z) * push
+    a.x -= dx; a.z -= dz; b.x += dx; b.z += dz
+  }))
+  if (valley) sites.forEach((s, i) => { if (!inside[i]) [s.x, s.z] = pushOut(valley, s.x, s.z) })
+  const moved = sites.map((s, i) => [s.x - flat[i][0], s.z - flat[i][1]])
+
+  /** A route's points shifted by `from` at one end and `to` at the other, keeping its bends. */
+  const shift = (line: number[][], from: number[], to: number[]) => {
+    const at = [0]
+    for (let i = 1; i < line.length; i++) at.push(at[i - 1] + Math.hypot(line[i][0] - line[i - 1][0], line[i][2] - line[i - 1][2]))
+    return line.map((p, i) => {
+      const f = at[i] / (at[at.length - 1] || 1)
+      let x = p[0] + from[0] + (to[0] - from[0]) * f, z = p[2] + from[1] + (to[1] - from[1]) * f
+      if (valley && inValley(valley, x, z, MARGIN - 1)) [x, z] = pushOut(valley, x, z)
+      return [x, p[1], z]
+    })
+  }
+  const flatLine = (e: National['edges'][number]) => e.points.map(([lat, lon, alt]) => { const [x, z] = project(lat, lon); return [x, alt, z] })
+  const routes = whole.edges.filter((e) => !inside[e.a] && !inside[e.b]).map((e) => ({ a: e.a, b: e.b, line: valley ? shift(flatLine(e), moved[e.a], moved[e.b]) : flatLine(e) }))
+  /** Roads that leave the valley: the valley town, the far one, and the way between. */
+  const exits = whole.edges.filter((e) => inside[e.a] !== inside[e.b]).map((e) => {
+    const far = inside[e.a] ? e.b : e.a
+    const line = inside[e.a] ? flatLine(e) : flatLine(e).reverse()
+    // The stretch inside the valley is given by its own streets.
+    let first = line.findIndex((p) => Math.hypot(p[0] - valley!.x, p[2] - valley!.z) > 420)
+    first = first < 0 || first > line.length - 2 ? line.length - 2 : first
+    const rest = line.slice(first)
+    const gate = pushOut(valley!, rest[0][0], rest[0][2])
+    return { far, gate, line: shift(rest, [gate[0] - rest[0][0], gate[1] - rest[0][2]], moved[far]) }
+  })
+
+  const verts = skeleton(routes, sites)
   // Smooth the altitudes between towns so merged routes do not leave sudden steps.
   for (let pass = 0; pass < 60; pass++) for (let i = sites.length; i < verts.length; i++) {
     let sum = verts[i].alt, n = 1
@@ -264,6 +320,12 @@ export function buildNepal(data: National): Nepal {
     return id
   }
   sites.forEach((_, i) => node(i))
+
+  const valleyChains = valley ? addValleyRoads(net, vd!, valley) : []
+  const major = [...new Set(valleyChains.filter((c) => net.chains[c].half >= 4).flatMap((c) => [net.chains[c].a, net.chains[c].b]))]
+  const joints = [...new Set(valleyChains.flatMap((c) => [net.chains[c].a, net.chains[c].b]))]
+  const closest = (list: number[], x: number, z: number) => list.reduce((best, id) => (Math.hypot(net.nodes[id].x - x, net.nodes[id].z - z) < Math.hypot(net.nodes[best].x - x, net.nodes[best].z - z) ? id : best), list[0])
+  sites.forEach((s, i) => { if (inside[i] && joints.length) nodeOf.set(i, closest(joints, s.x, s.z)) })
   const special = (v: number) => v < sites.length || verts[v].next.size !== 2
 
   // Highways: walk from junction to junction, then round the corners and add a little wander.
@@ -324,19 +386,34 @@ export function buildNepal(data: National): Nepal {
     }
   })
 
+  // Out of the valley: from the main road nearest the edge, over the low ground, to the far town.
+  for (const exit of exits) {
+    if (!major.length) break
+    const a = closest(major, exit.gate[0], exit.gate[1])
+    const from = net.nodes[a], to = net.nodes[node(exit.far)]
+    let line = [[from.x, from.y, from.z], ...exit.line.map((p) => [p[0], p[1] * RISE, p[2]])]
+    line = relax(resample(line, 14), 6)
+    line = resample(line, 4)
+    const total = (line.length - 1) * 4, grade = Math.max(0.1, (Math.abs(to.y - from.y) / total) * 1.05)
+    line.forEach((p, i) => (p[1] = Math.max(from.y - grade * i * 4, to.y - grade * (total - i * 4), Math.min(p[1], from.y + grade * i * 4, to.y + grade * (total - i * 4)))))
+    line[line.length - 1] = [to.x, to.y, to.z]
+    highways.push({ a, b: node(exit.far), line })
+  }
+
   const towns: TownSite[] = data.towns.map((town, i) => {
     const n = nodeOf.get(i)!
     const p = net.nodes[n]
     const out = highways.find((h) => h.a === n || h.b === n)
     const q = out ? out.line[out.a === n ? Math.min(20, out.line.length - 1) : Math.max(0, out.line.length - 21)] : [p.x, 0, p.z - 1]
-    const city = CITIES.has(sites[i].id)
-    return { town, x: p.x, y: p.y, z: p.z, node: n, angle: Math.atan2(q[0] - p.x, -(q[2] - p.z)), radius: city ? 130 : 75, style: styleOf(sites[i].id, sites[i].alt), city }
+    const city = CITIES.has(sites[i].id) && !inside[i]
+    return { town, x: p.x, y: p.y, z: p.z, node: n, angle: Math.atan2(q[0] - p.x, -(q[2] - p.z)), radius: city || inside[i] ? 130 : 75, style: styleOf(sites[i].id, sites[i].alt), city }
   })
 
   // Towns sit level: ease every highway onto the town's height as it arrives.
   const level = (p: number[]) => {
     let best: TownSite | null = null, weight = 0
     for (const t of towns) {
+      if (inside[data.towns.indexOf(t.town)]) continue
       if (Math.abs(t.x - p[0]) > 320 || Math.abs(t.z - p[2]) > 320) continue
       const w = 1 - smooth((Math.hypot(t.x - p[0], t.z - p[2]) - t.radius) / 110)
       if (w > weight) { weight = w; best = t }
@@ -368,6 +445,7 @@ export function buildNepal(data: National): Nepal {
   // Side lanes branch off the highways; some loop back, giving another way round.
   const gravel = (y: number) => (y / RISE > 2500 ? 1 : 0)
   const road = (line: number[][], g?: number) => line.map((p) => [p[0], p[1], p[2], g ?? gravel(p[1])] as RoadPoint)
+  const isValley = (t: TownSite) => inside[data.towns.indexOf(t.town)]
   const inTown = (p: number[], extra: number) => towns.some((t) => Math.hypot(t.x - p[0], t.z - p[2]) < t.radius + extra)
   const lanes: { a: number; line: number[][]; b: number }[] = []
   const hamlets: { line: number[][]; style: Style }[] = []
@@ -380,7 +458,7 @@ export function buildNepal(data: National): Nepal {
     }
     for (let i = 70; i < h.line.length - 90; i += 110 + Math.floor(random() * 50)) {
       const p = h.line[i]
-      if (i <= cut + 20 || inTown(p, 90)) continue
+      if (i <= cut + 20 || inTown(p, 90) || (valley && inValley(valley, p[0], p[2], 500))) continue
       const heading = Math.atan2(h.line[i + 1][0] - h.line[i - 1][0], -(h.line[i + 1][2] - h.line[i - 1][2]))
       const side = random() > 0.5 ? 1 : -1
       const rx = Math.cos(heading) * side, rz = Math.sin(heading) * side
@@ -416,6 +494,7 @@ export function buildNepal(data: National): Nepal {
   // Town streets: a grid with a junction at every corner.
   const BLOCK = 55
   for (const t of towns) {
+    if (isValley(t)) continue
     const half = t.city ? 2 : 1
     const c = Math.cos(t.angle), s = Math.sin(t.angle)
     const corner = (i: number, j: number): [number, number] => [t.x + (i * c - j * s) * BLOCK, t.z + (i * s + j * c) * BLOCK]
@@ -436,52 +515,19 @@ export function buildNepal(data: National): Nepal {
       street([j, i], [j + 1, i])
     }
   }
-  // The real quarters, each with two roads in from the grid of its town.
-  const grid_nodes = net.nodes.length
-  const quarters = QUARTERS.flatMap((def) => {
-    const t = towns.find((t) => t.town.id === def.town)
-    if (!t) return []
-    const q = placeQuarter(def, t)
-    const own = [...addStreets(net, q.data, q.x, q.y, q.z).values()]
-    const far = (id: number) => Math.hypot(net.nodes[id].x - t.x, net.nodes[id].z - t.z)
-    own.sort((a, b) => far(a) - far(b))
-    const ends = [own[0], own.find((id) => Math.abs(net.nodes[id].x - net.nodes[own[0]].x) > 60)]
-    for (const end of ends) {
-      if (end === undefined) continue
-      const to = net.nodes[end]
-      let from = t.node, best = Infinity
-      for (let id = 0; id < grid_nodes; id++) {
-        const d = Math.hypot(net.nodes[id].x - to.x, net.nodes[id].z - to.z)
-        if (d < best) { best = d; from = id }
-      }
-      const a = net.nodes[from]
-      const line = road(resample([[a.x, t.y, a.z], [to.x, q.y, to.z]], 4), 0)
-      net.addChain(from, end, line, 3, 'street')
-    }
-    // No house of a quarter may stand on a road of the main map: the roads in from town, and any
-    // lane or corner of the town grid that reaches this far.
-    const through = net.chains.filter((c) => !c.quarter).flatMap((c) => c.points.filter((p) => inQuarter(q, p[0], p[2], 8)).map((p) => ({ x: p[0], z: p[2], gap: c.half + 2.2 })))
-    const onRoad = (x: number, z: number) => through.some((p) => Math.hypot(p.x - x, p.z - z) < p.gap)
-    q.data = {
-      ...q.data,
-      buildings: q.data.buildings.filter((b) => {
-        // Walls, sampled every metre or two, and nothing may be swallowed whole either.
-        const walls = b.p.flatMap((a, i) => {
-          const c = b.p[(i + 1) % b.p.length]
-          const steps = Math.max(1, Math.ceil(Math.hypot(c[0] - a[0], c[1] - a[1]) / 2))
-          return Array.from({ length: steps }, (_, k) => [q.x + a[0] + ((c[0] - a[0]) * k) / steps, q.z + a[1] + ((c[1] - a[1]) * k) / steps])
-        })
-        const middle = walls.reduce((s, w) => [s[0] + w[0] / walls.length, s[1] + w[1] / walls.length], [0, 0])
-        return !onRoad(middle[0], middle[1]) && !walls.some(([x, z]) => onRoad(x, z))
-      }),
-    }
-    return [q]
-  })
-  const quarterAt = (x: number, z: number) => quarters.find((q) => inQuarter(q, x, z))
   net.index()
   flyovers(net, towns)
   tunnels(net, towns)
   net.index()
+  // Highways that run into the valley lie on its ground, and ease down to it on the way in.
+  if (valley) {
+    const settle = (x: number, y: number, z: number) => {
+      const away = Math.max(Math.abs(x - valley.x) - valley.halfX, Math.abs(z - valley.z) - valley.halfZ)
+      return away <= 0 ? valley.ground(x, z) : valley.y + (y - valley.y) * smooth(away / 600)
+    }
+    for (const chain of net.chains) if (!chain.valley) for (const p of chain.points) p[1] = settle(p[0], p[1], p[2])
+    for (const n of net.nodes) if (n.links.some((c) => !net.chains[c].valley)) n.y = settle(n.x, n.y, n.z)
+  }
 
   // A coarse height field for the land between roads.
   const xs = net.nodes.map((n) => n.x), zs = net.nodes.map((n) => n.z)
@@ -522,7 +568,7 @@ export function buildNepal(data: National): Nepal {
 
   // Lakes and rivers. Water runs downhill and steps aside where it would run along a road.
   const lakes = LAKES.map((l) => {
-    let [x, z] = project(l.lat, l.lon)
+    let [x, z] = valley ? pushOut(valley, ...project(l.lat, l.lon)) : project(l.lat, l.lon)
     for (let pass = 0; pass < 10; pass++) for (const t of towns) {
       const d = Math.hypot(x - t.x, z - t.z), min = t.radius + l.radius + 25
       if (d < min) { x = t.x + ((x - t.x) / (d || 1)) * min; z = t.z + ((z - t.z) / (d || 1)) * min }
@@ -533,7 +579,16 @@ export function buildNepal(data: National): Nepal {
     return { name: l.name, x, z, y, radius: l.radius }
   })
   const rivers: River[] = RIVERS.map((r) => {
-    const line = relax(resample(r.line.map(([lat, lon]) => { const [x, z] = project(lat, lon); return [x, 0, z] }), 60), 3)
+    let course = r.line.map(([lat, lon]) => project(lat, lon))
+    if (valley) {
+      // The valley has its own rivers: keep the longest stretch clear of it, then walk it closely,
+      // so the pushed course goes round the city instead of cutting across.
+      const runs: [number, number][][] = [[]]
+      for (const p of course) Math.hypot(p[0] - valley.x, p[1] - valley.z) > 700 ? runs[runs.length - 1].push(p) : runs.push([])
+      const long = runs.reduce((a, b) => (b.length > a.length ? b : a))
+      course = resample(long.map(([x, z]) => [x, 0, z]), 20).map((p) => pushOut(valley, p[0], p[2]))
+    }
+    const line = relax(resample(course.map(([x, z]) => [x, 0, z]), 60), 3)
     const fine = resample(line, 8)
     fine.forEach((p, i) => { p[0] += Math.sin(i * 0.11) * 14; p[2] += Math.cos(i * 0.083) * 14 })
     for (let pass = 0; pass < 3; pass++) {
@@ -609,7 +664,6 @@ export function buildNepal(data: National): Nepal {
   const buildingSites: Building[] = []
   const occupied = new Map<string, { x: number; z: number; r: number }[]>()
   const clear = (x: number, z: number, r: number, roadGap: number) => {
-    if (quarters.some((q) => inQuarter(q, x, z, r + 2))) return false
     const n = net.nearest(x, z, 1)
     if (n && n.dist < n.half + roadGap) return false
     if (shore(x, z).d < 14) return false // the bank slopes away this far; a house here would hang over it
@@ -665,8 +719,13 @@ export function buildNepal(data: National): Nepal {
   }
 
   const foods = ['Thakali Kitchen', 'Khaja Ghar', 'Himal Bhojanalaya', 'Namaste Restaurant', 'Didi ko Kitchen', 'Newa Lahana']
+  /** Valley streets near a spot, wide enough to pull in on, nearest first. */
+  const streetsNear = (x: number, z: number, half: number) => {
+    const away = (c: number) => { const p = net.chains[c].points, m = p[p.length >> 1]; return Math.hypot(m[0] - x, m[2] - z) }
+    return valleyChains.filter((c) => net.chains[c].half >= half && net.chains[c].length > 24 && away(c) < 320).sort((a, b) => away(a) - away(b))
+  }
   towns.forEach((t, n) => {
-    const chains = net.nodes[t.node].links.filter((c) => net.chains[c].kind === 'street')
+    const chains = isValley(t) ? streetsNear(t.x, t.z, 2.5) : net.nodes[t.node].links.filter((c) => net.chains[c].kind === 'street')
     // The big hotel goes up first, while there is still room for it.
     const stay = DESTINATIONS.find((d) => d.id === t.town.id)
     if (stay && !plant(chains, 3, 'hotel', stay.hotel, n % 3)) plant(net.nodes[t.node].links, 0, 'hotel', stay.hotel, n % 3)
@@ -675,6 +734,13 @@ export function buildNepal(data: National): Nepal {
     plant(chains, 2, 'stall', 'Chiya Pasal', n % 3)
     // The towns riders can call home have a house for each of them.
     if (stay) for (let k = 0; k < 10; k++) if (!plant(chains, k, 'home', `home:${t.town.id}`, k % 3)) plant(net.nodes[t.node].links, k, 'home', `home:${t.town.id}`, k % 3)
+  })
+  // And at the big junctions between the three cities.
+  if (valley) JUNCTIONS.forEach(([name, lat, lon], n) => {
+    const chains = streetsNear(...real(lat, lon), 3.5)
+    plant(chains, 0, 'restaurant', `${name} ${foods[n % 6]}`, n % 3)
+    plant(chains, 1, 'petrol', `${name} Petrol Pump`, 0)
+    plant(chains, 2, 'stall', 'Chiya Pasal', n % 3)
   })
   // Service areas along the highways: somewhere to eat, fill up and have chiya, side by side.
   let since = 0, along = 0
@@ -696,6 +762,7 @@ export function buildNepal(data: National): Nepal {
     return true
   }
   for (const t of towns) {
+    if (isValley(t)) continue
     const c = Math.cos(t.angle), s = Math.sin(t.angle)
     const at = (i: number, j: number): [number, number] => [t.x + (i * c - j * s) * 55, t.z + (i * s + j * c) * 55]
     const landmark = (i: number, j: number, kind: BuildingKind, r: number) => {
@@ -786,6 +853,25 @@ export function buildNepal(data: National): Nepal {
 
   const RELIEF = [1.5, 34, 60, 125, 95]
   const height = (x: number, z: number) => {
+    // The valley has its real shape; only the plots under stops and houses are levelled.
+    if (valley && inValley(valley, x, z)) {
+      const lie = valley.ground(x, z) - VALLEY_SUNK
+      let h = lie
+      for (const p of plots.get(`${Math.floor(x / 64)},${Math.floor(z / 64)}`) ?? []) {
+        const gap = Math.hypot(x - p.x, z - p.z)
+        if (gap < p.r + 10) h += (p.y - SUNK - h) * (1 - smooth((gap - p.r) / 10))
+      }
+      const n = net.nearest(x, z, 1)
+      if (n) {
+        // Streets are draped on the land, so no plot may lift or cut the ground beside one.
+        if (net.chains[n.chain].valley) h = lie + (h - lie) * smooth((n.dist - n.half - 4) / 4)
+        // The highways in from outside are flat across, so the land is levelled beside them.
+        else if (n.dist < n.half + 10) h += (n.y - VALLEY_SUNK - h) * (1 - smooth((n.dist - n.half - 6) / 4))
+        // Where it meets a street at another tilt, the land goes under the lower of the two.
+        if (!net.chains[n.chain].valley && n.dist < n.half + 10) h = Math.min(h, net.lowest(x, z, 6) - VALLEY_SUNK)
+      }
+      return h
+    }
     const n = net.nearest(x, z, 4, true)
     const d = n ? n.dist : 170
     let h = base(x, z)
@@ -805,10 +891,10 @@ export function buildNepal(data: National): Nepal {
       const gap = Math.hypot(x - p.x, z - p.z)
       if (gap < p.r + 10) h += (p.y - SUNK - h) * (1 - smooth((gap - p.r) / 10))
     }
-    // Flat ground under the real quarters, easing into the land round them.
-    for (const q of quarters) {
-      const away = Math.max(Math.abs(x - q.x) - q.hx, Math.abs(z - q.z) - q.hz)
-      if (away < 50) h += (q.y - SUNK - h) * (1 - smooth((away - 8) / 42))
+    // The valley floor eases into the hills round it.
+    if (valley) {
+      const away = Math.max(Math.abs(x - valley.x) - valley.halfX, Math.abs(z - valley.z) - valley.halfZ)
+      if (away < MARGIN) h += (valley.y - SUNK - h) * (1 - smooth((away - 40) / (MARGIN - 40)))
     }
     // The verge follows the road, whatever is built on it.
     if (n && d < n.half + 6) h += (n.y - SUNK - h) * (1 - smooth((d - n.half - 3) / 3))
@@ -827,9 +913,9 @@ export function buildNepal(data: National): Nepal {
   }))
 
   return {
-    styleAt: (x, z) => towns.find((t) => Math.abs(t.x - x) < t.radius && Math.abs(t.z - z) < t.radius)?.style,
-    kind: 'open', title: 'Nepal', net, rivers, lakes, quarters, quarterAt, buildings: [], places, stops, area, towns, buildingSites, height, shore, zone,
-    altitude: (x, z) => (net.nearest(x, z, 2)?.y ?? base(x, z)) / RISE,
-    paved: (x, z) => !!quarterAt(x, z) || towns.some((t) => Math.abs(t.x - x) < t.radius && Math.abs(t.z - z) < t.radius),
+    styleAt: (x, z) => (valley && inValley(valley, x, z) ? undefined : towns.find((t) => Math.abs(t.x - x) < t.radius && Math.abs(t.z - z) < t.radius)?.style),
+    kind: 'open', title: 'Nepal', net, rivers, lakes, valley, place: (lat, lon) => (valley ? pushOut(valley, ...project(lat, lon)) : project(lat, lon)), valleyOrigin: vd && { lat: vd.lat, lon: vd.lon }, buildings: [], places, stops, area, towns, buildingSites, height, shore, zone,
+    altitude: (x, z) => (valley && inValley(valley, x, z) ? VALLEY_ALT + valley.ground(x, z) - valley.y : (net.nearest(x, z, 2)?.y ?? base(x, z)) / RISE),
+    paved: (x, z) => !!(valley && inValley(valley, x, z)) || towns.some((t) => Math.abs(t.x - x) < t.radius && Math.abs(t.z - z) < t.radius),
   }
 }

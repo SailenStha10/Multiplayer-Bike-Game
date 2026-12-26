@@ -1,5 +1,6 @@
 // A rider with a sculpted face that blinks, seamless limbs posed by two-bone inverse kinematics,
 // and a choice of clothes. The same figure rides, stands, walks and eats.
+import { translucent } from '../world/shading'
 import { BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, Group, Mesh, MeshStandardMaterial, Quaternion, SphereGeometry, TorusGeometry, Vector3, type Material, type Object3D } from 'three'
 import type { Character } from '../config/characters'
 import { strideLength } from '../physics/walkSim'
@@ -103,7 +104,7 @@ class Limb {
   }
 }
 
-const skinPaint = new MeshStandardMaterial({ vertexColors: true, roughness: 0.62 })
+const skinPaint = translucent(new MeshStandardMaterial({ vertexColors: true, roughness: 0.62 }), '#ff7a55', 0.35)
 /** A head sculpted from a sphere: jaw, chin, cheeks, eye sockets, nose and lips. */
 function skull(c: Character): Mesh {
   const g = new SphereGeometry(0.5, 56, 44)

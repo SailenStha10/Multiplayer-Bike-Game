@@ -1,0 +1,38 @@
+# Reference photos
+
+Put your own photos here (or photos whose licence allows this use). Name them
+`place-view-number.jpg`, for example `dharahara-front-1.jpg`. Photos stay on your
+computer: they are not committed to git.
+
+For each place, four sides from eye level, one wide view from a distance and one
+close-up of materials is ideal. Do not use Google Maps or Street View images.
+
+## What is needed, and what is not yet verified
+
+| Step | Place | Photos wanted | Not verified yet |
+|---|---|---|---|
+| 3 | New Road Gate | Front, back, side, the junction from Kantipath | Height, width, colours, date |
+| 3 | Basantapur | Nine-storey tower from the square, the square from each corner, courtyard | Tower about 30 m (one source); which buildings are restored |
+| 3 | Dharahara | All sides from the ground, the base with the old stump, the park, the top balcony from below | Height: sources say 72 m to 84 m, 22 or 23 floors; materials |
+| 4 | Kalanki | Both underpass mouths, inside, each ramp, the junction above, service roads, signs, lights | Length 800 m and four lanes reported; width, depth, clearance unknown |
+| 5 | Swayambhu | Eastern stairway from bottom and middle, stupa all sides, the platform, the hill from the city | Steps: 365 is often quoted, counts differ; stupa height |
+| 5 | Pashupatinath | West gate, main temple from across the Bagmati, both bridges, the ghats | Main temple about 23 m, two gilded roofs, silver doors (reported); bridges and ghats |
+| 5 | Boudhanath | From the south entrance, from each side of the ring, the plinths, surrounding houses | Height about 36 m; width reported as 100 m to 120 m |
+| 5 | Tundikhel | Each edge, gates, railings, trees, statues | Fences, gates and surface |
+| 5 | Patan Durbar Square | North and south ends, palace front, Krishna Mandir, courtyards | Temple heights (the map's numbers are not reliable) |
+| 5 | Bhaktapur Durbar Square | 55-window palace, Golden Gate, Nyatapola in Taumadhi | Nyatapola: sources say 30 m or 33 m |
+| 6 | Roads | New Road lanes, Tripureshwor to Kopundole, Ring Road, a highway out of the valley | Lanes, dividers, flyovers, surface |
+
+Map data has no building height for most buildings (277 of 349,447 give a
+height, 16,411 give a number of floors), so ordinary buildings are estimated
+unless photos show otherwise.
+
+## Sources read so far
+
+- Dharahara: https://en.wikipedia.org/wiki/Dharahara
+- Boudhanath: https://www.wikipedia.org/wiki/Boudha
+- Swayambhu steps: https://ecs.com.np/destination/how-many-steps-to-swayambhu
+- Pashupatinath: https://en.Wikipedia.com/wiki/Pashupatinath_Temple
+- Kalanki: https://thehimalayantimes.com/kathmandu/nepals-maiden-underpass-to-start-operation-in-kalanki-today/
+- Nyatapola: https://en.wikipedia.org/wiki/Nyatapola_Temple
+- Basantapur: https://en.wikipedia.org/wiki/Nautalle_Durbar

@@ -44,7 +44,7 @@ interface Settings {
 }
 
 export const useSettings = create<Settings>()(
-  persist((): Settings => ({ name: '', bikeId: 'himalayan450', characterId: 'aasha', outfit: 'real', outfitColor: '', startTime: 480, budget: 3000, camera: 'classic', sound: true, bikeVolume: 0.6, worldVolume: 0.5, voiceVolume: 0.9, quality: 'medium', from: 'd:kathmandu', to: 'd:kaski', home: 'd:kathmandu', mission: 'none', manual: false, style: '' }), {
+  persist((): Settings => ({ name: '', bikeId: 'himalayan450', characterId: 'aasha', outfit: 'real', outfitColor: '', startTime: 1000, budget: 3000, camera: 'classic', sound: true, bikeVolume: 0.6, worldVolume: 0.5, voiceVolume: 0.9, quality: 'medium', from: 'd:kathmandu', to: 'd:kaski', home: 'd:kathmandu', mission: 'none', manual: false, style: '' }), {
     name: 'chunari-settings-v4', version: 2,
     migrate: (old) => {
       const s = { ...(old as Settings), outfit: 'real' as const }
@@ -61,6 +61,8 @@ export const useUi = create(() => ({
   solo: true,
   menu: false,
   bigMap: false,
+  /** A place picked on the full map to be shown the way to */
+  pin: null as null | { x: number; z: number; name: string },
   chatting: false,
   worldReady: false,
   /** Bumped to move the rider back to the start of the route. */

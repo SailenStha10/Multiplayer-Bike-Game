@@ -3,7 +3,7 @@ import type { Surface } from '../config/surfaces'
 import type { Water } from '../physics/bikeSim'
 import { kagbeniRegion } from '../shared/kagbeni'
 import { buildNepal, SNOW_Y, type National, type Nepal } from '../shared/nepal'
-import { snowLine } from './snow'
+import { snowFree, snowLine } from './snow'
 import type { Route } from '../shared/network'
 import type { Place, Region } from '../shared/region'
 
@@ -28,6 +28,8 @@ export const regionKey = (from: string) => (isOpen(from) ? 'nepal' : 'kagbeni')
 export function activateRegion(from: string): Region {
   MAP = isOpen(from) ? (nepal ??= buildNepal(NATIONAL)) : (kagbeni ??= kagbeniRegion(KAGBENI))
   snowLine.value = MAP.kind === 'open' ? SNOW_Y : 1e9
+  const v = MAP.kind === 'open' ? (MAP as Nepal).valley : undefined
+  if (v) snowFree.value.set(v.x - v.halfX, v.z - v.halfZ, v.x + v.halfX, v.z + v.halfZ)
   return MAP
 }
 
@@ -52,9 +54,9 @@ export function waterAt(x: number, z: number): Water | null {
 
 export function surfaceAt(x: number, z: number): Surface {
   const n = MAP.net.nearest(x, z, 1)
-  if (n && n.dist <= n.half) return MAP.kind === 'open' && n.y > SNOW_Y ? 'snow' : n.gravel ? 'gravel' : 'asphalt'
+  if (n && n.dist <= n.half) return MAP.kind === 'open' && n.y > SNOW_Y && !MAP.net.chains[n.chain].valley ? 'snow' : n.gravel ? 'gravel' : 'asphalt'
   if (waterAt(x, z)) return 'mud'
-  return MAP.kind === 'open' && (MAP as Nepal).quarterAt(x, z) ? 'asphalt' : 'grass'
+  return MAP.kind === 'open' && (MAP as Nepal).paved(x, z) ? 'asphalt' : 'grass'
 }
 
 /** The way from a position to a place. */

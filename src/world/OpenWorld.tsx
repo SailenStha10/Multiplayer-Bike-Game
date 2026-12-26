@@ -8,6 +8,7 @@ import { CHARACTERS } from '../config/characters'
 import { QUALITY } from '../config/quality'
 import { Builder, std } from '../game/builder'
 import { buildRider, walkingPose } from '../game/rider'
+import { inValley } from '../shared/valley'
 import { noise, UNDER, type Building, type Nepal } from '../shared/nepal'
 import type { Stop } from '../shared/region'
 import { distant, focus } from '../state/live'
@@ -60,7 +61,7 @@ function sortIntoChunks(world: Nepal) {
     return c
   }
   world.net.chains.forEach((chain, n) => {
-    if (chain.quarter) return
+    if (chain.valley) return
     for (let i = 0; i < chain.points.length - 1; i++) at(chain.points[i][0], chain.points[i][2]).segments.push([n, i])
   })
   world.buildingSites.forEach((b) => at(b.x, b.z).buildings.push(b))
@@ -144,8 +145,10 @@ function* ground(world: Nepal, cx: number, cz: number, cell: number): Generator<
     normal.push(-dx / l, (2 * cell) / l, -dz / l)
     // Cobbled squares in the valley and lake towns; earth and shingle elsewhere.
     const cobbled = paved && ['city', 'newar', 'lake'].includes(world.styleAt(x, z) ?? '')
-    color.push(farm, Math.max(0, Math.min(1, (1 - (2 * cell) / l - 0.16) / 0.2)), cobbled ? 1 : paved || wet ? 0.5 : 0)
-    tint.push(...(paved ? [1.02, 0.88, 0.8] : TINT[zone]))
+    // The city's open ground: trodden grey earth with grass growing in patches.
+    const city = !!world.valley && inValley(world.valley, x, z)
+    color.push(farm, Math.max(0, Math.min(1, (1 - (2 * cell) / l - 0.16) / 0.2)), city ? 0 : cobbled ? 1 : paved || wet ? 0.5 : 0)
+    tint.push(...(city ? (noise(x / 70 + 5, z / 70) > 0.56 ? [0.5, 0.68, 0.36] : [0.66, 0.66, 0.62]) : paved ? [1.02, 0.88, 0.8] : TINT[zone]))
   }
   const index: number[] = []
   for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) {
@@ -180,7 +183,7 @@ function* scatterFor(world: Nepal, c: Contents, cx: number, cz: number, step: nu
     if (near && near.dist < near.half + 4) continue
     const bored = near && world.net.chains[near.chain].tunnel
     if (bored && near.i >= bored[0] - 3 && near.i < bored[1] + 3 && near.dist < near.half + 16) continue
-    if (world.quarterAt(x, z) || (world.paved(x, z) && rand(z, x) > 0.06)) continue
+    if ((world.valley && inValley(world.valley, x, z, 60)) || (world.paved(x, z) && rand(z, x) > 0.06)) continue
     if (world.shore(x, z).d < 3) continue
     if (c.buildings.some((b) => Math.hypot(b.x - x, b.z - z) < 7) || c.stops.some((s) => Math.hypot(s.x - x, s.z - z) < 11)) continue
     const y = world.height(x, z)

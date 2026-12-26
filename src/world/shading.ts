@@ -1,0 +1,111 @@
+// Extra touches added to standard materials: light passing through leaves and skin, roughness that
+// varies from patch to patch, and bricks and stones that stand out from their mortar.
+import { Color, Vector3, type MeshStandardMaterial } from 'three'
+
+/** Set every frame by the sky, for everything that glows against the sun. */
+export const SUN = { view: { value: new Vector3(0, 1, 0) }, color: { value: new Color() }, direction: new Vector3(0, 1, 0), haze: new Color() }
+
+type Compile = MeshStandardMaterial['onBeforeCompile']
+/** Add a change on top of whatever the material already does. */
+function also(material: MeshStandardMaterial, key: string, change: Compile) {
+  const before = material.onBeforeCompile.bind(material), was = material.customProgramCacheKey.bind(material)
+  material.onBeforeCompile = (shader, renderer) => {
+    before(shader, renderer)
+    change(shader, renderer)
+  }
+  const old = was()
+  material.customProgramCacheKey = () => `${old}|${key}`
+  material.needsUpdate = true
+  return material
+}
+
+/** Light that gets through a thin thing, seen with the sun behind it. */
+export function translucent(material: MeshStandardMaterial, tint: string, strength: number) {
+  const colour = new Color(tint).multiplyScalar(strength)
+  return also(material, `through${tint}${strength}`, (shader) => {
+    Object.assign(shader.uniforms, { uSunView: SUN.view, uSunColour: SUN.color, uThrough: { value: colour } })
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform vec3 uSunView, uSunColour, uThrough;')
+      .replace('#include <opaque_fragment>', `{
+  vec3 toEye = normalize(vViewPosition);
+  float against = pow(max(dot(-toEye, uSunView), 0.0), 3.0);
+  float wrapped = max(0.0, 0.6 - dot(normal, uSunView)) * 0.35;
+  outgoingLight += diffuseColor.rgb * uThrough * uSunColour * (against + wrapped);
+}
+#include <opaque_fragment>`)
+  })
+}
+
+const NOISE = `
+// No sine of big numbers: far from the middle of the map that breaks up into stripes.
+float speckle(vec2 p) { vec3 q = fract(mod(p.xyx, 289.0) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float patchy(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(speckle(i), speckle(i + vec2(1.0, 0.0)), f.x), mix(speckle(i + vec2(0.0, 1.0)), speckle(i + vec2(1.0)), f.x), f.y); }
+`
+
+/** Worn and smooth in places: roughness wanders with where on the ground or wall it is. */
+export function weathered(material: MeshStandardMaterial, amount = 0.35) {
+  return also(material, `worn${amount}`, (shader) => {
+    shader.uniforms.uWorn = { value: amount }
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWorn;')
+      .replace('#include <project_vertex>', `#include <project_vertex>
+{
+  vec4 at = vec4(transformed, 1.0);
+  #ifdef USE_INSTANCING
+  at = instanceMatrix * at;
+  #endif
+  vWorn = (modelMatrix * at).xyz;
+}`)
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>\nvarying vec3 vWorn; uniform float uWorn;${NOISE}`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+{
+  vec2 q = vWorn.xz + vec2(vWorn.y * 0.7);
+  float wear = patchy(q * 0.45) * 0.65 + patchy(q * 2.3) * 0.35;
+  roughnessFactor = clamp(roughnessFactor - uWorn * smoothstep(0.45, 0.8, wear), 0.08, 1.0);
+  diffuseColor.rgb *= 0.9 + 0.2 * patchy(q * 0.13);
+}`)
+  })
+}
+
+/**
+ * Relief without more triangles: the picture is shifted by how deep each spot sits, taking the dark
+ * mortar as low, so bricks and paving stones hide their joints when seen at a slant.
+ */
+export function raised(material: MeshStandardMaterial, depth = 0.02) {
+  if (!material.map) return material
+  return also(material, `raised${depth}`, (shader) => {
+    shader.uniforms.uDepth = { value: depth }
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <map_pars_fragment>', `#include <map_pars_fragment>
+#ifdef USE_MAP
+uniform float uDepth;
+vec2 relief(vec2 uv) {
+  // How the texture runs across the screen gives the directions along the surface.
+  vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition);
+  vec2 ux = dFdx(uv), uy = dFdy(uv);
+  float det = ux.x * uy.y - uy.x * ux.y;
+  if (abs(det) < 1e-9) return uv;
+  vec3 t = (dx * uy.y - dy * ux.y) / det, b = (dy * ux.x - dx * uy.x) / det;
+  vec3 eye = normalize(vViewPosition), n = normalize(cross(dx, dy));
+  float far = length(vViewPosition);
+  if (far > 18.0) return uv;
+  vec2 slide = vec2(dot(eye, normalize(t)) / length(t), dot(eye, normalize(b)) / length(b)) / max(dot(eye, n), 0.35);
+  vec2 stride = slide * uDepth * (1.0 - smoothstep(10.0, 18.0, far)) / 6.0;
+  vec2 at = uv;
+  for (int i = 0; i < 6; i++) {
+    float low = 1.0 - smoothstep(0.08, 0.45, dot(textureGrad(map, at, ux, uy).rgb, vec3(0.333)));
+    if (float(i) / 6.0 >= low) break;
+    at -= stride;
+  }
+  return at;
+}
+#endif`)
+      .replace('#include <map_fragment>', `
+#ifdef USE_MAP
+vec2 sunk = relief(vMapUv);
+diffuseColor *= textureGrad(map, sunk, dFdx(vMapUv), dFdy(vMapUv));
+#endif`)
+  })
+}

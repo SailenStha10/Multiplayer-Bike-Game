@@ -8,11 +8,13 @@ import { gltfLoader } from '../world/geometry'
 import { accessories, dress, tailor } from './outfits'
 import { bend, UP_Y, type Pose, type Rider } from './rider'
 
+import { translucent } from '../world/shading'
 const RIGHT_X = new Vector3(1, 0, 0)
 
 export const PASSERS = ['didi', 'bahini', 'dai', 'suman', 'tenzing', 'aasha', 'bikash']
 const IDS = ['aasha', 'bikash', 'dawa', 'sabina', 'suman', 'tenzing', 'didi', 'bahini', 'dai']
 const models = new Map<string, Object3D>()
+const skinLit = new WeakSet<MeshStandardMaterial>()
 
 export const hasPerson = (id: string) => models.has(id)
 
@@ -58,6 +60,11 @@ export function buildPerson(who: Character): Rider {
   body.rotation.y = Math.PI // they are made facing +z, the game's riders face -z
   group.add(body)
   dress(body, who)
+  // Light softens into skin and glows at its edges.
+  body.traverse((o) => {
+    const m = o instanceof Mesh ? (o.material as MeshStandardMaterial) : null
+    if (m && m.name.includes('head') && !m.name.includes('opacity') && !skinLit.has(m)) skinLit.add(translucent(m, '#ff7a55', 0.35))
+  })
   const extras = accessories(who)
   for (const e of extras) group.add(e.object)
 

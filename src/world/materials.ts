@@ -1,4 +1,5 @@
 import { snowy } from './snow'
+import { raised, translucent, weathered } from './shading'
 import {
   Color, DoubleSide, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace, TextureLoader, Vector2, CanvasTexture, type Texture,
 } from 'three'
@@ -151,7 +152,7 @@ diffuseColor.rgb = mix(ground2, cliffSample(tCliff) * vec3(1.1, 0.98, 0.86), vSp
 function makeMaterials(normalMaps: boolean) {
   const surface = (name: string, params = {}) =>
     new MeshStandardMaterial({ map: tex(`${name}_diff`, true), normalMap: normalMaps ? tex(`${name}_nor`, false) : null, roughness: 0.92, ...params })
-  return {
+  const made = {
     terrain: terrainMaterial(normalMaps),
     hills: snowy(terrainMaterial(normalMaps, true), 1),
     asphalt: surface('asphalt', { color: new Color('#b8bcc2'), roughness: 0.85, side: DoubleSide }),
@@ -180,6 +181,12 @@ function makeMaterials(normalMaps: boolean) {
     bamboo: new MeshStandardMaterial({ map: leafTexture(['#6c9a3a', '#86b048', '#58822f'], [20, 3.5], 90), alphaTest: 0.35, side: DoubleSide, roughness: 0.92 }),
     grass: new MeshStandardMaterial({ map: bladeTexture(['#8fb04c', '#aac45c', '#c6c470', '#7a9a44'], false), emissive: '#1b260c', alphaTest: 0.3, side: DoubleSide, roughness: 0.92 }),
   }
+  // Sunlight comes through leaves and grass; roads and walls are worn in patches; joints sit low.
+  for (const m of [made.leaf, made.apple, made.poplar, made.shrub, made.bamboo, made.gurans, made.grass]) translucent(m, '#d8f07a', 0.55)
+  translucent(made.needle, '#b8d870', 0.3)
+  for (const m of [made.asphalt, made.concrete, made.walls, made.footpath]) weathered(m, m === made.asphalt ? 0.4 : 0.25)
+  if (normalMaps) for (const m of [made.brickroad, made.cobble, made.footpath]) raised(m, 0.018)
+  return made
 }
 
 export type Materials = ReturnType<typeof makeMaterials>
