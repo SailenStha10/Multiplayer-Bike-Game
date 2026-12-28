@@ -14,6 +14,10 @@ from common import DATA, GATE, TILES, Build, Map, export, tile_rect
 FLOCKS = [[-5668, -1606, 6, 70], [-5728, -1592, 7, 60], [-5802, -1537, 5, 40]]
 
 
+def box(x0, z0, x1, z1):
+    return [[x0, z0], [x1, z0], [x1, z1], [x0, z1]]
+
+
 def main(out):
     world = Map()
     data = json.load(open(f'{DATA}/central.json'))
@@ -37,14 +41,14 @@ def main(out):
     lods[0].subdivide(0.7)
     lods[0].bake(world.ground)
     landmark('new-road-gate', lods, gate.gate_collision(world.ground, *GATE), [GATE[0] - 6, GATE[1] - 5, GATE[0] + 4, GATE[1] + 18],
-             [[GATE[0] - 6, GATE[1] - 5, GATE[0] + 4, GATE[1] + 18], list(tile.TEMPLE_GROUND)])
+             [box(GATE[0] - 6, GATE[1] - 5, GATE[0] + 4, GATE[1] + 18), box(*tile.TEMPLE_GROUND)])
 
     solid = Build()
-    lods = [temples.square(k, world.ground, solid) for k in (0, 1, 2)]
-    lods[0].subdivide(1.4)
+    lods = [temples.square(k, world.ground, solid, data['shapes']) for k in (0, 1, 2)]
+    lods[0].subdivide(2.6)
     lods[0].bake(world.ground, rays=10)
     lods[1].bake(world.ground, rays=6)
-    landmark('basantapur', lods, solid, [-5860, -1710, -5570, -1490], temples.footprints())
+    landmark('basantapur', lods, solid, [-5860, -1710, -5570, -1490], temples.footprints(data['shapes']))
 
     json.dump(meta, open(f'{out}/meta.json', 'w'))
 

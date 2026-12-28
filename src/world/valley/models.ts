@@ -20,7 +20,7 @@ type Rect = [number, number, number, number]
 /** Everything in metres from the valley middle */
 interface Manifest {
   tiles: { file: string; rect: Rect }[]
-  landmarks: { file: string; rect: Rect; clears: Rect[] }[]
+  landmarks: { file: string; rect: Rect; clears: [number, number][][] }[]
   newRoad: [number, number][][]
   /** Outlines of the flagged ground of Basantapur Durbar Square */
   paved: [number, number][][]
@@ -204,7 +204,10 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boo
     }
   }
 
-  const within = ([x0, z0, x1, z1]: Rect, x: number, z: number) => x >= x0 && x < x1 && z >= z0 && z < z1
+  const within = (ring: [number, number][], x: number, z: number) => ring.reduce((odd, a, i) => {
+    const b = ring[(i + 1) % ring.length]
+    return (a[1] > z) !== (b[1] > z) && x < ((b[0] - a[0]) * (z - a[1])) / (b[1] - a[1]) + a[0] ? !odd : odd
+  }, false)
 
   return {
     root,
@@ -215,11 +218,7 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boo
     covered: (x: number, z: number) => manifest?.landmarks.some((l) => l.clears.some((c) => within(c, x - valley.x, z - valley.z))) ?? false,
     /** In the square, where the flagstones lie instead of the generated brick. */
     paved(x: number, z: number) {
-      const px = x - valley.x, pz = z - valley.z
-      return manifest?.paved.some((p) => p.reduce((odd, a, i) => {
-        const b = p[(i + 1) % p.length]
-        return (a[1] > pz) !== (b[1] > pz) && px < ((b[0] - a[0]) * (pz - a[1])) / (b[1] - a[1]) + a[0] ? !odd : odd
-      }, false)) ?? false
+      return manifest?.paved.some((ring) => within(ring, x - valley.x, z - valley.z)) ?? false
     },
     /** Along New Road: its painted fronts, and no overhead wires. */
     newRoad(x: number, z: number, reach = 17) {

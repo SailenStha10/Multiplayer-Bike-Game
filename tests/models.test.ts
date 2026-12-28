@@ -75,7 +75,17 @@ describe('valley models', () => {
       }
     }
     expect(spots.length).toBeGreaterThan(50)
-    // Every collision shape is a box square to the map, so its triangles' outlines say where it stands.
+    // How near each road spot comes to each triangle of the collision shapes, seen from above.
+    const toEdge = (x: number, z: number, a: number[], b: number[]) => {
+      const dx = b[0] - a[0], dz = b[1] - a[1]
+      const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1)))
+      return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t)
+    }
+    const covers = (x: number, z: number, t: number[][]) => {
+      const side = (a: number[], b: number[]) => (b[0] - a[0]) * (z - a[1]) - (b[1] - a[1]) * (x - a[0])
+      const d = [side(t[0], t[1]), side(t[1], t[2]), side(t[2], t[0])]
+      return (d.every((v) => v > 1e-6) || d.every((v) => v < -1e-6))
+    }
     const hit = new Set<string>()
     const walk = (node: Node): Node[] => [node, ...node.listChildren().flatMap(walk)]
     for (const node of walk(solid)) for (const prim of node.getMesh()?.listPrimitives() ?? []) {
@@ -86,8 +96,9 @@ describe('valley models', () => {
       }
       for (let t = 0; t < index.getCount(); t += 3) {
         const tri = [at(t), at(t + 1), at(t + 2)]
-        const lo = [0, 1].map((k) => Math.min(...tri.map((p) => p[k]))), hi = [0, 1].map((k) => Math.max(...tri.map((p) => p[k])))
-        for (const [x, z] of spots) if (x > lo[0] - 0.6 && x < hi[0] + 0.6 && z > lo[1] - 0.6 && z < hi[1] + 0.6) hit.add(`${x.toFixed(0)},${z.toFixed(0)}`)
+        for (const [x, z] of spots) {
+          if (covers(x, z, tri) || Math.min(toEdge(x, z, tri[0], tri[1]), toEdge(x, z, tri[1], tri[2]), toEdge(x, z, tri[2], tri[0])) < 0.6) hit.add(`${x.toFixed(0)},${z.toFixed(0)}`)
+        }
       }
     }
     expect([...hit]).toEqual([])

@@ -347,7 +347,7 @@ export function buildBlock(net: Network, houses: House[], chains: number[], area
   const STEP = 4
   for (let x = x0; x < x1 - 1; x += STEP) for (let z = z0; z < z1 - 1; z += STEP) {
     // Old brick underfoot round the squares, clear of the roads.
-    if (!newarAt(x + 2, z + 2) || roadDistance(x + 2, z + 2) < 5 || models.paved(x + 2, z + 2)) continue
+    if (!newarAt(x + 2, z + 2) || roadDistance(x + 2, z + 2) < 5 || [[0, 0], [STEP, 0], [0, STEP], [STEP, STEP]].every(([a, b]) => models.paved(x + a, z + b))) continue
     const k = 0.72 + 0.24 * hash(Math.floor(x / STEP), Math.floor(z / STEP))
     const corner: [number, number][] = [[x, z + STEP], [x + STEP, z + STEP], [x + STEP, z], [x, z]]
     quad(tile, 'brick', corner.map(([a, b]) => [a, -0.02, b]) as [V, V, V, V], corner.map(([a, b]) => [a / SCALE.brick, -b / SCALE.brick]), corner.map(() => [k, k * 0.95, k * 0.9, 1]))

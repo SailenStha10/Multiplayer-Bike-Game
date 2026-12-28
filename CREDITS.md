@@ -213,3 +213,26 @@ Built by `scripts/blender/` (original shapes; no photo is used as a texture). Ne
 | basantapur-views/basantapur-views-49.jpg | [Kathmandu-Durbar Square-25-Kageshwor-Taleju-Indrapur-Kala Bhairav-Jagannath-2015-gje.jpg](https://commons.wikimedia.org/wiki/File:Kathmandu-Durbar_Square-25-Kageshwor-Taleju-Indrapur-Kala_Bhairav-Jagannath-2015-gje.jpg) | Gerd Eichmann | CC BY-SA 4.0 | 2015-09-24 |
 | basantapur-views/basantapur-views-50.jpg | [Kathmandu-Durbar Square-27-Mini vor Vishnu-Taleju-Pratapamalla-Jagannath-Agmchhen-2015-gje.jpg](https://commons.wikimedia.org/wiki/File:Kathmandu-Durbar_Square-27-Mini_vor_Vishnu-Taleju-Pratapamalla-Jagannath-Agmchhen-2015-gje.jpg) | Gerd Eichmann | CC BY-SA 4.0 | 2015-09-24 |
 <!-- /photos:basantapur-views -->
+
+<!-- photos:square-survey -->
+### Reference photos: square-survey (looked at only, not shipped)
+
+| File | Photo | Author | Licence | Taken |
+|---|---|---|---|---|
+| square-survey/square-survey-1.jpg | [Basantapur Tower, Kathmandu.jpg](https://commons.wikimedia.org/wiki/File:Basantapur_Tower,_Kathmandu.jpg) | Radosław Botev | CC BY 3.0 pl | 2023-07-04 |
+| square-survey/square-survey-2.jpg | [Gaddi Baithak, Kathmandu (2023) - img 01.jpg](https://commons.wikimedia.org/wiki/File:Gaddi_Baithak,_Kathmandu_(2023)_-_img_01.jpg) | Chainwit. | CC BY 4.0 | 2023-01-28 |
+| square-survey/square-survey-3.jpg | [Gaddi Baithak, Kathmandu (2023) - img 03.jpg](https://commons.wikimedia.org/wiki/File:Gaddi_Baithak,_Kathmandu_(2023)_-_img_03.jpg) | Chainwit. | CC BY 4.0 | 2023-01-28 |
+| square-survey/square-survey-4.jpg | [Gaddi Baithak, Kathmandu Durbar Square5.jpg](https://commons.wikimedia.org/wiki/File:Gaddi_Baithak,_Kathmandu_Durbar_Square5.jpg) | Shadow Ayush | CC BY-SA 4.0 | 2018-09-24 |
+| square-survey/square-survey-5.jpg | [Hanuman Dhoka 2020.jpg](https://commons.wikimedia.org/wiki/File:Hanuman_Dhoka_2020.jpg) | Janak Bhatta | CC BY-SA 4.0 | 2020-09-28 |
+| square-survey/square-survey-6.jpg | [Jagannath Temple, Kathmandu 17 May 2019.jpg](https://commons.wikimedia.org/wiki/File:Jagannath_Temple,_Kathmandu_17_May_2019.jpg) | Alexey Komarov | CC BY-SA 4.0 | Taken on 1 |
+| square-survey/square-survey-7.jpg | [KAL BHAIRAB 03.jpg](https://commons.wikimedia.org/wiki/File:KAL_BHAIRAB_03.jpg) | Arnav shk | CC BY-SA 4.0 | 2026-10-14 |
+| square-survey/square-survey-8.jpg | [Kaal Bhairav,Kathmandu.jpg](https://commons.wikimedia.org/wiki/File:Kaal_Bhairav,Kathmandu.jpg) | Sanish shr | CC BY-SA 4.0 | 2019-11-21 |
+| square-survey/square-survey-9.jpg | [Kathmandu Durbar Square - view to Vishnu Temple, Indrapur Temple and Kal Bhairav.jpg](https://commons.wikimedia.org/wiki/File:Kathmandu_Durbar_Square_-_view_to_Vishnu_Temple,_Indrapur_Temple_and_Kal_Bhairav.jpg) | Radosław Botev | CC BY 3.0 pl | 2023-07-04 |
+| square-survey/square-survey-10.jpg | [Nepali architecture (palace) (12653517113).jpg](https://commons.wikimedia.org/wiki/File:Nepali_architecture_(palace)_(12653517113).jpg) | Francisco Anzola | CC BY 2.0 | 2014-02-19 |
+| square-survey/square-survey-11.jpg | [Pratap Malla's Column and Jagannath Temple, Kathmandu.jpg](https://commons.wikimedia.org/wiki/File:Pratap_Malla%27s_Column_and_Jagannath_Temple,_Kathmandu.jpg) | Radosław Botev | CC BY 3.0 pl | 2023-07-04 |
+| square-survey/square-survey-12.jpg | [Rooftop lunch in Durbar Square, Kathmandu, Nepal (24775078459).jpg](https://commons.wikimedia.org/wiki/File:Rooftop_lunch_in_Durbar_Square,_Kathmandu,_Nepal_(24775078459).jpg) | Matt Zimmerman | CC BY 2.0 | 2012-11-16 |
+| square-survey/square-survey-13.jpg | [Taleju Temple Krish 01.jpg](https://commons.wikimedia.org/wiki/File:Taleju_Temple_Krish_01.jpg) | Krish Dulal | CC BY-SA 3.0 | 2013-09-29 |
+| square-survey/square-survey-14.jpg | [Trailokya Mohan, and Maju Dega, Kathmandu-1.jpg](https://commons.wikimedia.org/wiki/File:Trailokya_Mohan,_and_Maju_Dega,_Kathmandu-1.jpg) | Immanuelle | CC BY 4.0 | 2024-10-04 |
+| square-survey/square-survey-15.jpg | [View from Maju Dega, Kathmandu.jpg](https://commons.wikimedia.org/wiki/File:View_from_Maju_Dega,_Kathmandu.jpg) | Immanuelle | CC BY 4.0 | 2024-10-04 |
+| square-survey/square-survey-16.jpg | [White House Basantapur.jpg](https://commons.wikimedia.org/wiki/File:White_House_Basantapur.jpg) | Dr Vijay Kumar Sah | CC BY-SA 4.0 | 2020-03-16 |
+<!-- /photos:square-survey -->

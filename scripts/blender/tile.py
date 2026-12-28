@@ -21,6 +21,14 @@ PAVED = [(-5858, -1562), (-5856, -1522), (-5790, -1503), (-5755, -1503), (-5670,
          (-5655, -1640), (-5648, -1678), (-5672, -1686), (-5700, -1660), (-5725, -1635), (-5755, -1615), (-5790, -1612), (-5800, -1590), (-5820, -1580)]
 # Solar street lamps in the square; their places are estimates.
 LAMPS = [(-5712, -1612), (-5668, -1600), (-5752, -1590), (-5806, -1556)]
+# Twin-armed street lamps and benches on Basantapur, south of Gaddi Baithak (from the user's photos).
+TWIN_LAMPS = [(-5741, -1524), (-5712, -1519), (-5684, -1514)]
+BENCHES = [(-5731, -1517), (-5724, -1516), (-5704, -1512), (-5697, -1511)]
+
+
+def brick_ground(x, z):
+    """Basantapur itself is laid with red brick, beyond a strip of stone along Gaddi Baithak."""
+    return -5752 < x < -5650 and z > min(-1530, -1541 + (x + 5754) * 0.2) + 6
 
 
 def flagged(p, square):
@@ -28,6 +36,27 @@ def flagged(p, square):
 
 
 def square_lamps(b, solid, rect, ground, detail):
+    for x, z in TWIN_LAMPS:
+        if not in_rect((x, z), rect):
+            continue
+        y = ground(x, z)
+        b.tube('paint', (x, y, z), 0.34, 0.3, 0.9, 12, '#a8522e')
+        b.tube('metal', (x, y + 0.9, z), 0.13, 0.08, 7.6, 10, '#9aa0a6')
+        for side in (-1, 1):
+            beam(b, 'metal', (x, y + 8.4, z), (x + side * 1.9, y + 9.0, z), 0.09, '#9aa0a6')
+            b.blob('lamp', (x + side * 2.05, y + 8.97, z), 0.24, '#fff3d0', seed=3, squash=0.6)
+        if detail == 0:
+            solid.box('collision', (x, y + 1.5, z), (0.6, 3.0, 0.6))
+    for x, z in BENCHES:
+        if not in_rect((x, z), rect) or detail == 2:
+            continue
+        y = ground(x, z)
+        b.box('metal', (x, y + 0.45, z), (1.8, 0.07, 0.5), '#3a2a20', 0.2)
+        b.box('metal', (x, y + 0.82, z + 0.26), (1.8, 0.42, 0.05), '#3a2a20', 0.2)
+        for side in (-0.8, 0.8):
+            b.box('metal', (x + side, y + 0.22, z - side * 0.2), (0.08, 0.45, 0.45), '#1c1d20', 0.2)
+        if detail == 0:
+            solid.box('collision', (x, y + 0.45, z), (1.8, 0.9, 0.6))
     for x, z in LAMPS:
         if not in_rect((x, z), rect):
             continue
@@ -90,7 +119,10 @@ def paving(b, rect, lines, square, ground, detail):
             za = z0 + j * deep
             if x >= x0 and flagged((x + w / 2, za + deep / 2), square):
                 tone = ['#b4b8c0', '#a3a9b4', '#c2c2c0', '#999ea8', '#b3aca6'][int(chance(j, k, 5) * 5)]
-                flat(b, 'stone', quad(x + 0.012, za + 0.012, w - 0.024, deep - 0.024), 0.058, ground, tone, 2.2, 0.9 + 0.1 * chance(k, j))
+                if brick_ground(x + w / 2, za + deep / 2):
+                    flat(b, 'paving', quad(x, za, w, deep), 0.059, ground, '#ad8f86', 1.6, 0.9 + 0.1 * chance(k // 3, j // 3))
+                else:
+                    flat(b, 'stone', quad(x + 0.012, za + 0.012, w - 0.024, deep - 0.024), 0.058, ground, tone, 2.2, 0.9 + 0.1 * chance(k, j))
             x += w
             k += 1
 
