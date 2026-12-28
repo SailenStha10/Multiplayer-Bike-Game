@@ -500,6 +500,15 @@ def wing(b, solid, ring, ground, white, detail):
     cap(b, 'concrete', ring, base + height + 0.2, '#8f7a6e')
 
 
+def platform(b, solid, ring, ground, height, detail):
+    for s, length in edges_of(ring, ground):
+        panel(b, 'oldbrick', s, -length / 2, length / 2, -0.3, height, 0)
+        s.box(b, 'paving', 0, height, 0, length, 0.12, 0.2, '#c3c6ca')
+        if solid is not None:
+            solid.face('collision', [s.at(-length / 2, -0.3, 0), s.at(length / 2, -0.3, 0), s.at(length / 2, height, 0), s.at(-length / 2, height, 0)])
+    cap(b, 'paving', ring, min(ground(x, z) for x, z in ring) + height, '#b4b8bd')
+
+
 def column(b, solid, spot):
     """Pratap Malla's column: a tall stone shaft with the gilt king on a lotus, on a low platform."""
     spot.box(b, 'oldbrick', 0, 0.2, 0, 3.6, 0.4, 3.6, WHITE, skip=('bottom',))
@@ -663,6 +672,8 @@ MONUMENTS = [
 WHITE_WINGS = [1029965548, 1415152800, 907080042, 1374620542, 12339739, 910121098]
 BRICK_WINGS = [1117943799, 910121099, 1029965549, 420797415, 906935471, 906985354, 12339740, 12314010]
 LOHAN_CHOWK = 12314010
+# Low brick platforms: the map gives their height, in metres.
+PLATFORMS = {906786371: 1.0, 908861401: 0.5}
 # Where the column stands, before the Jagannath temple (from photos; the map does not have it).
 COLUMN = (-5697, -1602)
 
@@ -681,7 +692,7 @@ def towers(shapes):
 
 def footprints(shapes):
     """The ground each monument and wing takes, for leaving out the generated buildings there."""
-    out = [shapes[str(i)] for i in [m[0] for m in MONUMENTS] + WHITE_WINGS + BRICK_WINGS]
+    out = [shapes[str(i)] for i in [m[0] for m in MONUMENTS] + WHITE_WINGS + BRICK_WINGS + list(PLATFORMS)]
     for kind, (x, z) in towers(shapes):
         h = 7 if kind == 'tower' else 5.5
         out.append([[x - h, z - h], [x + h, z - h], [x + h, z + h], [x - h, z + h]])
@@ -711,6 +722,8 @@ def square(detail, ground, solid, shapes):
             octagon(b, hard, centre, min(w, d) / 2 - 0.5, spot.base, detail)
     for key in WHITE_WINGS + BRICK_WINGS:
         wing(b, hard, [tuple(p) for p in shapes[str(key)]], ground, key in WHITE_WINGS, detail)
+    for key, height in PLATFORMS.items():
+        platform(b, hard, [tuple(p) for p in shapes[str(key)]], ground, height, detail)
     for kind, (x, z) in towers(shapes):
         spot = Spot(x, z, fit([tuple(p) for p in shapes[str(LOHAN_CHOWK)]], 0)[1], ground(x, z))
         (tower if kind == 'tower' else turret)(b, hard, spot, 11.0 if kind == 'tower' else 8.0, detail)
