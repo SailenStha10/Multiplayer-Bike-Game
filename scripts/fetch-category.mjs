@@ -24,7 +24,9 @@ await mkdir(`references/${place}`, { recursive: true })
 const rows = []
 let n = 0
 for (const page of pages) {
-  const info = page.imageinfo[0], meta = info.extmetadata
+  const info = page.imageinfo?.[0]
+  if (!info) continue
+  const meta = info.extmetadata
   const licence = plain(meta.LicenseShortName?.value)
   if (info.mime !== 'image/jpeg' || !/^(CC|Public domain)/i.test(licence)) continue
   const file = `${place}-${++n}.jpg`

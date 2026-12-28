@@ -1,18 +1,36 @@
 // The parts of the valley built in Blender (scripts/blender): 250 m tiles and landmarks, loaded as
-// the rider comes near. The files carry shapes, colours and material names; the look comes from
-// here. Where a tile has loaded, the generated buildings and poles under it are left out.
+// the rider comes near, with the trees, parked bikes and pigeons that stand in them. The files carry
+// shapes, colours and material names; the look comes from here, out of the same textures as the
+// generated streets.
 import {
-  BufferGeometry, Color, DoubleSide, Group, Material, Mesh, MeshStandardMaterial, Object3D, Vector3,
+  BufferGeometry, Color, ConeGeometry, DoubleSide, Group, InstancedMesh, Material, Matrix4, Mesh, MeshStandardMaterial, Object3D, Quaternion, SphereGeometry, Vector3,
 } from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import type { Valley } from '../../shared/valley'
+import { materials } from '../materials'
+import { PLANTS } from '../plants'
+import { weathered } from '../shading'
+import { buildVehicle } from '../vehicles'
 import type { Kit, Surface } from './kit'
 
+/** x0, z0, x1, z1 */
+type Rect = [number, number, number, number]
+/** Everything in metres from the valley middle */
 interface Manifest {
-  /** x0, z0, x1, z1 in metres from the valley middle */
-  tiles: { file: string; rect: [number, number, number, number] }[]
-  landmarks: { file: string; tile: string }[]
+  tiles: { file: string; rect: Rect }[]
+  landmarks: { file: string; rect: Rect; clears: Rect[] }[]
+  newRoad: [number, number][][]
+  /** Outlines of the flagged ground of Basantapur Durbar Square */
+  paved: [number, number][][]
+  /** x, z, size */
+  trees: [number, number, number][]
+  shrubs: [number, number, number][]
+  /** x, z, heading */
+  bikes: [number, number, number][]
+  /** x, z, radius, how many */
+  flocks: [number, number, number, number][]
 }
 
 type Collide = (vertices: Float32Array, indices: Uint32Array) => () => void
@@ -20,9 +38,7 @@ type Collide = (vertices: Float32Array, indices: Uint32Array) => () => void
 interface Model {
   file: string
   /** In world coordinates */
-  rect: [number, number, number, number]
-  /** Is this the tile that clears the generated town? */
-  clears: boolean
+  rect: Rect
   state: 'idle' | 'loading' | 'ready' | 'failed'
   group?: Group
   lods: Object3D[]
@@ -30,43 +46,102 @@ interface Model {
   free: (() => void) | null
 }
 
+interface Flock { x: number; z: number; r: number; mesh: InstancedMesh; birds: { a: number; d: number; turn: number; rate: number }[]; aloft: number }
+
 /** How near a tile must be for each level of detail */
-const DETAIL = { low: [40, 180], medium: [90, 280], high: [170, 420] }
-/** Ground surfaces throw no shadow worth drawing */
-const FLAT = new Set(['concrete', 'paving', 'sign', 'glass', 'lit', 'string', 'lamp'])
+const DETAIL = { low: [40, 170], medium: [85, 260], high: [160, 420] }
+/** Ground surfaces and thin things throw no shadow worth drawing */
+const FLAT = new Set(['concrete', 'paving', 'road', 'sign', 'glass', 'lit', 'string', 'lamp'])
 
 const loader = new GLTFLoader()
 loader.setMeshoptDecoder(MeshoptDecoder)
 
-export function makeModels(kit: Kit, valley: Valley, collide: Collide) {
+export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boolean) {
   const flat = (p: ConstructorParameters<typeof MeshStandardMaterial>[0]) => new MeshStandardMaterial({ vertexColors: true, ...p })
+  const plaster = kit.surfaces.plaster as MeshStandardMaterial, concrete = kit.surfaces.concrete as MeshStandardMaterial
   const own = {
-    paint: flat({ roughness: 0.75 }),
-    gilt: flat({ roughness: 0.32, metalness: 0.85 }),
-    metal: flat({ roughness: 0.45, metalness: 0.55 }),
+    // Painted stucco and dressed stone: the grain of the textures, in their own colours.
+    render: weathered(flat({ roughness: 0.62, normalMap: plaster.normalMap, aoMap: plaster.aoMap }), 0.16),
+    stone: weathered(flat({ roughness: 0.55, map: concrete.map, normalMap: concrete.normalMap }), 0.3),
+    paint: flat({ roughness: 0.55 }),
+    gilt: flat({ roughness: 0.26, metalness: 0.9, envMapIntensity: 1.8, emissive: new Color('#3a2500'), emissiveIntensity: 0.25 }),
+    metal: flat({ roughness: 0.38, metalness: 0.65 }),
+    cloth: flat({ roughness: 0.85, side: DoubleSide }),
     foliage: flat({ roughness: 1, side: DoubleSide }),
-    glass: new MeshStandardMaterial({ color: '#1d2a33', roughness: 0.08, metalness: 0.65, envMapIntensity: 2.2 }),
+    glass: new MeshStandardMaterial({ color: '#1d2a33', roughness: 0.06, metalness: 0.7, envMapIntensity: 2.4 }),
     lit: new MeshStandardMaterial({ color: '#2a3038', roughness: 0.15, metalness: 0.4, emissive: new Color('#ffbf66'), emissiveIntensity: 0 }),
     lamp: flat({ roughness: 0.3, emissive: new Color('#ffdf9a'), emissiveIntensity: 0.05 }),
     string: flat({ roughness: 0.5, emissive: new Color('#ffc24d'), emissiveIntensity: 0 }),
   }
   const look = (name: string): Material => (own as Record<string, Material>)[name] ?? kit.surfaces[name as Surface] ?? own.paint
+  const plants = materials(maps)
 
   const root = new Group()
   const models: Model[] = []
+  const flocks: Flock[] = []
+  let manifest: Manifest | null = null
   let gone = false
-  /** Goes up whenever the set of cleared squares changes */
+  /** Goes up once the town the models replace is known */
   let version = 0
 
-  const toWorld = ([x0, z0, x1, z1]: [number, number, number, number]): [number, number, number, number] => [valley.x + x0, valley.z + z0, valley.x + x1, valley.z + z1]
+  const toWorld = ([x0, z0, x1, z1]: Rect): Rect => [valley.x + x0, valley.z + z0, valley.x + x1, valley.z + z1]
+  const groundAt = (x: number, z: number) => valley.ground(x, z)
+
+  // A pigeon: body, head and tail.
+  const pigeon = mergeGeometries([
+    new SphereGeometry(0.09, 7, 5).scale(0.85, 0.85, 1.5).translate(0, 0.1, 0),
+    new SphereGeometry(0.048, 6, 4).translate(0, 0.19, 0.11),
+    new ConeGeometry(0.05, 0.16, 5).rotateX(-Math.PI / 2).translate(0, 0.11, -0.18),
+  ])
+  const feathers = new MeshStandardMaterial({ roughness: 0.6, metalness: 0.15 })
+
+  function furnish(m: Manifest) {
+    const size = new Vector3(), at = new Vector3(), turn = new Quaternion(), up = new Vector3(0, 1, 0), matrix = new Matrix4()
+    const plant = (list: [number, number, number][], kind: 'tree' | 'shrub', y: number) => {
+      const model = PLANTS[kind]
+      const meshes = [new InstancedMesh(model.leaves, kind === 'shrub' ? plants.shrub : plants.leaf, list.length)]
+      if (model.wood) meshes.push(new InstancedMesh(model.wood, plants.bark, list.length))
+      list.forEach(([x, z, s], i) => {
+        const wx = valley.x + x, wz = valley.z + z
+        matrix.compose(at.set(wx, groundAt(wx, wz) + y, wz), turn.setFromAxisAngle(up, i * 2.4), size.setScalar(s))
+        meshes.forEach((mesh) => mesh.setMatrixAt(i, matrix))
+      })
+      for (const mesh of meshes) {
+        mesh.computeBoundingSphere()
+        mesh.castShadow = mesh.receiveShadow = true
+        mesh.userData.shared = true
+        root.add(mesh)
+      }
+    }
+    plant(m.trees, 'tree', 0)
+    plant(m.shrubs, 'shrub', 0.55)
+    m.bikes.forEach(([x, z, heading], i) => {
+      const bike = buildVehicle('motorbike', i * 7 + 3)
+      const wx = valley.x + x, wz = valley.z + z
+      bike.group.position.set(wx, groundAt(wx, wz), wz)
+      bike.group.rotation.y = heading
+      root.add(bike.group)
+    })
+    for (const [x, z, r, n] of m.flocks) {
+      const mesh = new InstancedMesh(pigeon, feathers, n)
+      const shade = new Color()
+      const birds = Array.from({ length: n }, (_, i) => {
+        mesh.setColorAt(i, shade.set(['#5d6370', '#767c88', '#4a4f5c', '#8a8e96', '#b9b9bd'][(i * 7) % 5]))
+        return { a: i * 2.39996, d: r * Math.sqrt((i + 0.5) / n), turn: i * 1.9, rate: 2 + (i % 5) * 0.6 }
+      })
+      mesh.frustumCulled = false
+      mesh.castShadow = true
+      root.add(mesh)
+      flocks.push({ x: valley.x + x, z: valley.z + z, r, mesh, birds, aloft: 0 })
+    }
+  }
+
   void fetch('/models/valley/manifest.json').then((r) => (r.ok ? r.json() : null)).then((m: Manifest | null) => {
     if (!m || gone) return
-    const add = (file: string, rect: [number, number, number, number], clears: boolean) => models.push({ file, rect: toWorld(rect), clears, state: 'idle', lods: [], solid: null, free: null })
-    for (const t of m.tiles) add(t.file, t.rect, true)
-    for (const l of m.landmarks) {
-      const tile = m.tiles.find((t) => t.file === l.tile)
-      if (tile) add(l.file, tile.rect, false)
-    }
+    manifest = m
+    for (const t of [...m.tiles, ...m.landmarks]) models.push({ file: t.file, rect: toWorld(t.rect), state: 'idle', lods: [], solid: null, free: null })
+    furnish(m)
+    version++
   }).catch(() => {})
 
   function load(model: Model) {
@@ -91,7 +166,6 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide) {
       model.group = group
       root.add(group)
       model.state = 'ready'
-      if (model.clears) version++
     }, undefined, () => { model.state = 'failed' })
   }
 
@@ -109,11 +183,54 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide) {
     return indices.length ? collide(new Float32Array(vertices), new Uint32Array(indices)) : null
   }
 
+  /** Pigeons peck about, and go up in a wheeling cloud when someone comes close. */
+  function fly(x: number, z: number, time: number, dt: number) {
+    const matrix = new Matrix4(), turn = new Quaternion(), at = new Vector3(), one = new Vector3(1, 1, 1), up = new Vector3(0, 1, 0)
+    for (const f of flocks) {
+      const away = Math.hypot(f.x - x, f.z - z)
+      f.mesh.visible = away < 140
+      if (!f.mesh.visible) continue
+      f.aloft = away < f.r + 4 ? Math.min(1, f.aloft + dt * 1.4) : Math.max(0, f.aloft - dt * 0.22)
+      const lift = f.aloft * f.aloft * (3 - 2 * f.aloft)
+      f.birds.forEach((b, i) => {
+        const a = b.a + lift * time * (0.5 + (i % 7) * 0.07), d = b.d * (1 + lift * 1.3)
+        const hop = Math.max(0, Math.sin(time * b.rate + i) - 0.85) * 0.25 * (1 - lift)
+        const px = f.x + Math.cos(a) * d, pz = f.z + Math.sin(a) * d
+        const py = groundAt(px, pz) + 0.035 + hop + lift * (3 + (i % 9) * 0.55) + Math.sin(time * 9 + i) * 0.12 * lift
+        turn.setFromAxisAngle(up, lift > 0.05 ? -a : b.turn + Math.sin(time * 0.7 + i) * 0.8)
+        f.mesh.setMatrixAt(i, matrix.compose(at.set(px, py, pz), turn, one))
+      })
+      f.mesh.instanceMatrix.needsUpdate = true
+    }
+  }
+
+  const within = ([x0, z0, x1, z1]: Rect, x: number, z: number) => x >= x0 && x < x1 && z >= z0 && z < z1
+
   return {
     root,
     get version() { return version },
-    /** The squares cleared of generated buildings */
-    cleared: () => models.filter((m) => m.clears && m.state === 'ready').map((m) => m.rect),
+    /** Areas the models change, in world coordinates: the generated town is built again there. */
+    areas: () => (manifest?.tiles ?? []).map((t) => toWorld(t.rect)),
+    /** Is a monument standing here, in place of the generated buildings? */
+    covered: (x: number, z: number) => manifest?.landmarks.some((l) => l.clears.some((c) => within(c, x - valley.x, z - valley.z))) ?? false,
+    /** In the square, where the flagstones lie instead of the generated brick. */
+    paved(x: number, z: number) {
+      const px = x - valley.x, pz = z - valley.z
+      return manifest?.paved.some((p) => p.reduce((odd, a, i) => {
+        const b = p[(i + 1) % p.length]
+        return (a[1] > pz) !== (b[1] > pz) && px < ((b[0] - a[0]) * (pz - a[1])) / (b[1] - a[1]) + a[0] ? !odd : odd
+      }, false)) ?? false
+    },
+    /** Along New Road: its painted fronts, and no overhead wires. */
+    newRoad(x: number, z: number, reach = 17) {
+      const px = x - valley.x, pz = z - valley.z
+      return manifest?.newRoad.some((line) => line.some((b, i) => {
+        if (!i) return false
+        const a = line[i - 1], dx = b[0] - a[0], dz = b[1] - a[1]
+        const t = Math.max(0, Math.min(1, ((px - a[0]) * dx + (pz - a[1]) * dz) / (dx * dx + dz * dz || 1)))
+        return Math.hypot(px - a[0] - dx * t, pz - a[1] - dz * t) < reach
+      })) ?? false
+    },
     update(x: number, z: number, quality: keyof typeof DETAIL, far: number, night: number) {
       own.lit.emissiveIntensity = night * 1.2
       own.lamp.emissiveIntensity = 0.05 + night * 2.2
@@ -131,12 +248,16 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide) {
         else if (m.free && d > 220) { m.free(); m.free = null }
       }
     },
+    fly,
     dispose() {
       gone = true
       for (const m of models) {
         m.free?.()
         for (const o of [m.group, m.solid]) o?.traverse((c) => { if (c instanceof Mesh) c.geometry.dispose() })
       }
+      root.traverse((o) => { if (o instanceof InstancedMesh) o.dispose() })
+      pigeon.dispose()
+      feathers.dispose()
       for (const material of Object.values(own)) material.dispose()
       root.removeFromParent()
     },

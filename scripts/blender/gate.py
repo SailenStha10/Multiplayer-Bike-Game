@@ -43,14 +43,22 @@ def block(b, f, mat, u0, u1, y0, y1, d, colour, n=0.0, skip=()):
 
 
 def head(b, f, u, y, side, facing):
-    """A lion-like beast's head jutting from a corner of the lintel."""
-    n = side * (DEPTH / 2 + 0.28)
-    block(b, f, 'paint', u - 0.55, u + 0.55, y - 0.35, y + 0.35, 0.55, '#d8d4c8', n)
-    block(b, f, 'paint', u - 0.42 + facing * 0.45, u + 0.42 + facing * 0.45, y - 0.3, y + 0.25, 0.5, '#2a2422', n + side * 0.06)
-    block(b, f, 'paint', u - 0.2 + facing * 0.75, u + 0.2 + facing * 0.75, y - 0.18, y - 0.02, 0.4, '#a62a22', n + side * 0.1)
-    for k in (-0.14, 0.14):
-        block(b, f, 'paint', u + facing * 0.45 + k - 0.07, u + facing * 0.45 + k + 0.07, y + 0.06, y + 0.18, 0.1, '#f0ece0', n + side * 0.33)
-    block(b, f, 'paint', u - facing * 0.55 - 0.25, u - facing * 0.55 + 0.25, y - 0.05, y + 0.4, 0.3, BLUE, n)
+    """A lion-like beast's head jutting from a corner of the lintel: rounded, with mane and jaws."""
+    n = side * (DEPTH / 2 + 0.3)
+    b.blob('paint', f.at(u - facing * 0.35, y + 0.12, n - side * 0.06), 0.46, BLUE, seed=1, squash=0.9)
+    b.blob('paint', f.at(u, y + 0.04, n + side * 0.06), 0.42, '#ded9cc', seed=2, squash=0.85)
+    b.blob('paint', f.at(u + facing * 0.34, y + 0.02, n + side * 0.1), 0.3, '#e8e2d2', seed=3, squash=0.75)
+    block(b, f, 'paint', u + facing * 0.45 - 0.24, u + facing * 0.45 + 0.24, y - 0.34, y - 0.24, 0.36, '#d8d2c2', n + side * 0.1)
+    block(b, f, 'paint', u + facing * 0.5 - 0.2, u + facing * 0.5 + 0.2, y - 0.23, y - 0.12, 0.3, '#a41f1c', n + side * 0.12)
+    for k in range(5):
+        x = u + facing * (0.3 + k * 0.08)
+        block(b, f, 'paint', x - 0.018, x + 0.018, y - 0.2, y - 0.1, 0.04, '#f4f0e4', n + side * 0.29)
+    for k in (-0.02, 0.3):
+        b.blob('paint', f.at(u + facing * k, y + 0.2, n + side * 0.37), 0.1, '#f4f0e4', seed=4, squash=1)
+        b.blob('paint', f.at(u + facing * k, y + 0.2, n + side * 0.45), 0.05, '#17141a', seed=5, squash=1)
+    for k in range(7):
+        a = k * 0.5 + 0.4
+        b.blob('paint', f.at(u - facing * (0.25 + 0.3 * math.sin(a)), y + 0.1 + 0.4 * math.cos(a), n + side * 0.1), 0.14, '#2f6b4a' if k % 2 else BLUE, seed=k, squash=1)
 
 
 def deity(b, f, u, y, side):
@@ -79,7 +87,7 @@ def mask(b, f, u0, u1, y, side):
 
 def turret(b, f, u, detail):
     """The little tiled pavilion on top."""
-    block(b, f, 'paint', u - 1.05, u + 1.05, TOP, TOP + 1.5, 2.2, WHITE)
+    block(b, f, 'render', u - 1.05, u + 1.05, TOP, TOP + 1.5, 2.2, WHITE)
     for side in (-1, 1):
         block(b, f, 'paint', u - 0.55, u + 0.55, TOP + 0.35, TOP + 1.25, 0.08, DARK_WOOD, side * 1.14)
         if detail:
@@ -102,14 +110,14 @@ def gate(detail, ground, gx, gz):
     f, b = Frame(gx, gz, ground), Build()
     end = f.length
     for i, (u0, u1) in enumerate(PIERS):
-        block(b, f, 'paint', u0, u1, 0, MAIN_CLEAR if i in (1, 2) else SIDE_CLEAR, DEPTH, WHITE, skip=('bottom', 'top'))
+        block(b, f, 'render', u0, u1, 0, MAIN_CLEAR if i in (1, 2) else SIDE_CLEAR, DEPTH, WHITE, skip=('bottom', 'top'))
         if detail < 2:
             # Grime at the foot and a stone base.
             block(b, f, 'concrete', u0 - 0.05, u1 + 0.05, 0, 0.45, DEPTH + 0.1, '#8d877c', skip=('bottom',))
     # Over the side arches, and the deep beam over the road.
     for u0, u1 in ((0.0, 5.9), (13.9, end)):
-        block(b, f, 'paint', u0, u1, SIDE_CLEAR, MAIN_CLEAR, DEPTH, WHITE, skip=('top',))
-    block(b, f, 'paint', 0, end, MAIN_CLEAR, PARAPET, DEPTH - 0.02, WHITE)
+        block(b, f, 'render', u0, u1, SIDE_CLEAR, MAIN_CLEAR, DEPTH, WHITE, skip=('top',))
+    block(b, f, 'render', 0, end, MAIN_CLEAR, PARAPET, DEPTH - 0.02, WHITE)
     # The tiled canopy along both faces, and the parapet above.
     for side in (-1, 1):
         n0, n1 = side * DEPTH / 2, side * (DEPTH / 2 + 1.0)
@@ -121,15 +129,15 @@ def gate(detail, ground, gx, gz):
         under = [f.at(-0.3, EAVE - 0.1, n1), f.at(end + 0.3, EAVE - 0.1, n1), f.at(end + 0.3, EAVE - 0.1, n0), f.at(-0.3, EAVE - 0.1, n0)]
         b.face('paint', under if side > 0 else list(reversed(under)), DARK_WOOD)
         block(b, f, 'paint', -0.3, end + 0.3, EAVE - 0.3, EAVE - 0.08, 0.05, VALANCE, n1)
-    block(b, f, 'paint', 0, end, PARAPET, TOP, DEPTH - 1.0, WHITE)
-    block(b, f, 'paint', -0.1, end + 0.1, TOP - 0.1, TOP, DEPTH - 0.8, TRIM)
+    block(b, f, 'render', 0, end, PARAPET, TOP, DEPTH - 1.0, WHITE)
+    block(b, f, 'render', -0.1, end + 0.1, TOP - 0.1, TOP, DEPTH - 0.8, TRIM)
     for u in (3.2, end - 3.2):
         turret(b, f, u, detail == 0)
     # The round-topped crest in the middle.
     for side in (-1, 1):
         n = side * (DEPTH / 2 - 0.45)
         arc = [f.at(end / 2 + 0.95 * math.cos(a), TOP + 0.95 * math.sin(a), n) for a in [k * math.pi / 8 for k in range(9)]]
-        b.face('paint', list(reversed(arc)) if side > 0 else arc, WHITE)
+        b.face('render', list(reversed(arc)) if side > 0 else arc, WHITE)
         block(b, f, 'gilt', end / 2 - 0.3, end / 2 + 0.3, TOP - 0.15, TOP + 0.5, 0.1, GILT, n + side * 0.06)
     if detail == 2:
         return b

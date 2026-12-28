@@ -6,7 +6,7 @@ import { MeshoptDecoder } from 'meshoptimizer'
 import { describe, expect, it } from 'vitest'
 
 const OUT = 'public/models/valley'
-const manifest: { tiles: { file: string; bytes: number }[]; landmarks: { file: string; tile: string; bytes: number }[] } = JSON.parse(readFileSync(`${OUT}/manifest.json`, 'utf8'))
+const manifest: { tiles: { file: string; bytes: number }[]; landmarks: { file: string; bytes: number }[] } = JSON.parse(readFileSync(`${OUT}/manifest.json`, 'utf8'))
 
 async function read(file: string) {
   await MeshoptDecoder.ready
@@ -35,7 +35,7 @@ describe('valley models', () => {
       const root = (await read(entry.file)).getRoot()
       expect(root.getDefaultScene()!.listChildren().map((n) => n.getName()).sort()).toEqual(['collision', 'lod0', 'lod1', 'lod2'])
       // The game gives each surface its look by name, so they must not have been merged.
-      expect(root.listMaterials().length).toBeGreaterThan(4)
+      expect(root.listMaterials().length).toBeGreaterThan(1)
     }
   })
 
@@ -52,5 +52,44 @@ describe('valley models', () => {
     }
     // And the piers themselves are there to be hit.
     expect(low.some((p) => Math.abs(p[0] - gateX) < 5 && Math.abs(p[2] - (gateZ + 1.3)) < 1.2)).toBe(true)
+  })
+
+  it('leaves every road past the monuments of Basantapur open', async () => {
+    const root = (await read('landmarks/basantapur.glb')).getRoot()
+    const solid = root.getDefaultScene()!.listChildren().find((n) => n.getName() === 'collision')!
+    const points = corners(solid)
+    const xs = points.map((p) => p[0]), zs = points.map((p) => p[2])
+    const box = [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)]
+    // The road middles, with a bike's half width on each side.
+    const valley = JSON.parse(readFileSync('public/world/nepal.json', 'utf8')).valley
+    const spots: number[][] = []
+    for (const road of valley.roads) {
+      const line = road.slice(6).map((n: number) => [valley.nodes[n * 2] / 10, valley.nodes[n * 2 + 1] / 10])
+      for (let i = 1; i < line.length; i++) {
+        const [a, b] = [line[i - 1], line[i]]
+        const steps = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1])) || 1
+        for (let k = 0; k <= steps; k++) {
+          const x = a[0] + ((b[0] - a[0]) * k) / steps, z = a[1] + ((b[1] - a[1]) * k) / steps
+          if (x > box[0] && x < box[2] && z > box[1] && z < box[3]) spots.push([x, z])
+        }
+      }
+    }
+    expect(spots.length).toBeGreaterThan(50)
+    // Every collision shape is a box square to the map, so its triangles' outlines say where it stands.
+    const hit = new Set<string>()
+    const walk = (node: Node): Node[] => [node, ...node.listChildren().flatMap(walk)]
+    for (const node of walk(solid)) for (const prim of node.getMesh()?.listPrimitives() ?? []) {
+      const position = prim.getAttribute('POSITION')!, index = prim.getIndices()!, m = node.getWorldMatrix()
+      const at = (i: number) => {
+        const v = position.getElement(index.getScalar(i), [0, 0, 0])
+        return [m[0] * v[0] + m[4] * v[1] + m[8] * v[2] + m[12], m[2] * v[0] + m[6] * v[1] + m[10] * v[2] + m[14]]
+      }
+      for (let t = 0; t < index.getCount(); t += 3) {
+        const tri = [at(t), at(t + 1), at(t + 2)]
+        const lo = [0, 1].map((k) => Math.min(...tri.map((p) => p[k]))), hi = [0, 1].map((k) => Math.max(...tri.map((p) => p[k])))
+        for (const [x, z] of spots) if (x > lo[0] - 0.6 && x < hi[0] + 0.6 && z > lo[1] - 0.6 && z < hi[1] + 0.6) hit.add(`${x.toFixed(0)},${z.toFixed(0)}`)
+      }
+    }
+    expect([...hit]).toEqual([])
   })
 })

@@ -19,9 +19,9 @@ ORIGIN = (-9591, -7867)  # corner of tile 0, 0; chosen so New Road Gate sits ins
 # New Road Gate in local metres (the OpenStreetMap node).
 GATE = ((85.313094 - LON) * EAST, -(27.703271 - LAT) * SOUTH)
 
-AREAS = {
-    'new-road-gate': {'tile': (17, 25)},
-}
+# Everything built so far: the streets from New Road Gate to Basantapur.
+TILES = [(17, 25), (16, 25), (15, 25), (15, 24)]
+AREA = (-5841, -1867, -5091, -1367)
 
 
 def tile_rect(i, j):
@@ -156,6 +156,87 @@ class Build:
             out.append((cx + p[0] * k, cy + p[1] * k * squash, cz + p[2] * k))
         for f in [(0, 11, 5), (0, 5, 1), (0, 1, 7), (0, 7, 10), (0, 10, 11), (1, 5, 9), (5, 11, 4), (11, 10, 2), (10, 7, 6), (7, 1, 8), (3, 9, 4), (3, 4, 2), (3, 2, 6), (3, 6, 8), (3, 8, 9), (4, 9, 5), (2, 4, 11), (6, 2, 10), (8, 6, 7), (9, 8, 1)]:
             self.face(material, [out[i] for i in f], colour, shade=[0.7 + 0.3 * max(0, (out[i][1] - cy) / radius + 0.5) for i in f])
+
+    def subdivide(self, most=1.2):
+        """Cuts large four-cornered faces up, so that baked shading has somewhere to sit."""
+        for p in self.parts.values():
+            old = dict(p)
+            p.update(v=[], f=[], uv=[], c=[])
+            for face in old['f']:
+                q = [old['v'][i] for i in face]
+                uv = [old['uv'][i] for i in face]
+                col = [old['c'][i] for i in face]
+                nu = nv = 1
+                # Only broad faces: a thin timber gains nothing but triangles.
+                if len(face) == 4 and min(math.dist(q[0], q[1]), math.dist(q[1], q[2])) > 0.45:
+                    nu = max(1, min(24, math.ceil(max(math.dist(q[0], q[1]), math.dist(q[3], q[2])) / most)))
+                    nv = max(1, min(24, math.ceil(max(math.dist(q[1], q[2]), math.dist(q[0], q[3])) / most)))
+                if nu * nv == 1:
+                    n = len(p['v'])
+                    p['v'] += q
+                    p['uv'] += uv
+                    p['c'] += col
+                    p['f'].append(tuple(range(n, n + len(q))))
+                    continue
+                def mix(values, u, v):
+                    return tuple((values[0][k] * (1 - u) + values[1][k] * u) * (1 - v) + (values[3][k] * (1 - u) + values[2][k] * u) * v for k in range(len(values[0])))
+                # Every face keeps corners of its own: colours and texture places go by corner.
+                for j in range(nv):
+                    for i in range(nu):
+                        n = len(p['v'])
+                        for u, v in ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)):
+                            p['v'].append(mix(q, u / nu, v / nv))
+                            p['uv'].append(mix(uv, u / nu, v / nv))
+                            p['c'].append(mix(col, u / nu, v / nv))
+                        p['f'].append((n, n + 1, n + 2, n + 3))
+
+    def bake(self, ground, rays=14, reach=2.6, floor=0.42):
+        """Soft shadow where things meet, worked out once and kept in the colours."""
+        from mathutils import Vector
+        from mathutils.bvhtree import BVHTree
+        verts, faces = [], []
+        for p in self.parts.values():
+            n = len(verts)
+            verts += p['v']
+            faces += [[n + i for i in f] for f in p['f']]
+        tree = BVHTree.FromPolygons(verts, faces)
+        # Directions spread evenly over the half of the sky a surface faces.
+        dirs = []
+        for k in range(rays):
+            z, a = math.sqrt(1 - (k + 0.5) / rays), k * 2.39996
+            r = math.sqrt(1 - z * z)
+            dirs.append((r * math.cos(a), r * math.sin(a), z))
+        seen = {}
+        for p in self.parts.values():
+            for face in p['f']:
+                a, b, c = (Vector(p['v'][i]) for i in face[:3])
+                normal = (b - a).cross(c - a)
+                if normal.length < 1e-9:
+                    continue
+                normal.normalize()
+                side = normal.orthogonal().normalized()
+                other = normal.cross(side)
+                centre = sum((Vector(p['v'][i]) for i in face), Vector()) / len(face)
+                for i in face:
+                    at = Vector(p['v'][i])
+                    # Looked at from just inside the face, so that shared edges do not shade themselves.
+                    at = at + (centre - at) * 0.06 + normal * 0.025
+                    key = (round(at.x, 2), round(at.y, 2), round(at.z, 2), round(normal.x, 1), round(normal.y, 1), round(normal.z, 1))
+                    light = seen.get(key)
+                    if light is None:
+                        lost = 0.0
+                        for d in dirs:
+                            way = side * d[0] + other * d[1] + normal * d[2]
+                            hit = tree.ray_cast(at, way, reach)
+                            if hit[0] is not None:
+                                lost += 1 - hit[3] / reach * 0.6
+                        light = floor + (1 - floor) * max(0.0, 1 - lost / rays)
+                        # and a little darker close to the ground
+                        up = at.y - ground(at.x, at.z)
+                        light *= 0.78 + 0.22 * min(1.0, max(0.0, up) / 1.6)
+                        seen[key] = light
+                    col = p['c'][i]
+                    p['c'][i] = (col[0] * light, col[1] * light, col[2] * light, 1)
 
     def triangles(self):
         return sum(len(f) - 2 for p in self.parts.values() for f in p['f'])
