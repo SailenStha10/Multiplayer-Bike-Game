@@ -50,6 +50,8 @@ Browser-based 3D multiplayer motorcycle travel adventure set in Nepal. Relaxed a
 
 The user's goal: the valley follows the real layout like a blueprint and looks as close to real life as possible. Keep what works: room codes, bikes, walking, breaks, repair, day and night. Review and adapt, do not rewrite. Where this section disagrees with an older line below, this section wins.
 
+**Track every piece of work in `progress.md`** (the user asked, 2026-12-28). Its plan (stages A to H, set by the user's yatrakathmandu.com clip as the quality target) replaces the step table below.
+
 The guide is `Kathmandu Valley Game Sources and Build Guide.md` (sources, style, licences, Kalanki analysis). The plan below (2026-12-28) replaces the 2026-12-26 one.
 
 ### How each step ends
