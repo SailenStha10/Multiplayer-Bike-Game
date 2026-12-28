@@ -136,7 +136,7 @@ Minimap and names
 
 Accuracy
 - [ ] Landmarks built in Blender from map data and the photos in `references/`
-- [ ] No Google models or other games' assets (standing rule)
+- [ ] No Google models or other games' assets (standing rule; Google's Open Buildings height data is allowed, approved 2026-12-28)
 - [~] Sources and licences in `CREDITS.md`
 - [ ] Unverified details listed for the user with a photo request, never guessed silently (`references/README.md`)
 

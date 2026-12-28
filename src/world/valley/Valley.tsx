@@ -18,6 +18,7 @@ import { MAP } from '../map'
 import { buildVehicle } from '../vehicles'
 import { buildBlock, TILE, type House } from './build'
 import { farHouses, farRoads, makeFar, riverMesh, type Far } from './far'
+import { setBack } from './setback'
 import { makeModels, type Models } from './models'
 import { makeKit, PARTS, type Kit, type Part, type Surface } from './kit'
 
@@ -71,9 +72,10 @@ function loader(world: Nepal, valley: Valley) {
     const rows: number[][] = await response.json()
     const lists = new Map<string, House[]>()
     for (const [levels, kind, ...xz] of rows) {
-      const p: [number, number][] = []
-      for (let k = 0; k < xz.length; k += 2) p.push([x0 + i * valley.file + xz[k] / 10, z0 + j * valley.file + xz[k + 1] / 10])
-      if (!clear(p)) continue
+      const drawn: [number, number][] = []
+      for (let k = 0; k < xz.length; k += 2) drawn.push([x0 + i * valley.file + xz[k] / 10, z0 + j * valley.file + xz[k + 1] / 10])
+      const p = clear(drawn) && setBack(world.net, drawn)
+      if (!p) continue
       const key = `${Math.floor((p[0][0] - x0) / TILE)},${Math.floor((p[0][1] - z0) / TILE)}`
       ;(lists.get(key) ?? lists.set(key, []).get(key)!).push({ p, levels, kind })
     }

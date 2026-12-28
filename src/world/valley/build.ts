@@ -354,6 +354,8 @@ export function buildBlock(net: Network, houses: House[], chains: number[], area
   }
   // No drains, poles or wires where a monument stands or along New Road.
   const bare = (x: number, z: number) => models.covered(x, z) || models.newRoad(x, z) || models.paved(x, z)
+  /** On the carriageway of any road, this one or one that joins it. */
+  const onRoad = (x: number, z: number) => net.lowest(x, z, 0) < Infinity
   // Open drains down both sides of every road.
   for (const c of chains) {
     const { points, half } = net.chains[c]
@@ -362,9 +364,15 @@ export function buildBlock(net: Network, houses: House[], chains: number[], area
       if ((a[0] + b[0]) / 2 < x0 || (a[0] + b[0]) / 2 >= x1 || (a[2] + b[2]) / 2 < z0 || (a[2] + b[2]) / 2 >= z1 || bare((a[0] + b[0]) / 2, (a[2] + b[2]) / 2)) continue
       const d = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1, rx = -(b[2] - a[2]) / d, rz = (b[0] - a[0]) / d
       for (const s of [-1, 1]) {
-        const e = (q: number[], o: number): V => [q[0] + rx * o, 0.022, q[2] + rz * o]
+        const e = (f: number, o: number): V => [a[0] + (b[0] - a[0]) * f + rx * o, 0.022, a[2] + (b[2] - a[2]) * f + rz * o]
         const [l, r] = s > 0 ? [s * (half - 0.02), s * (half + 0.18)] : [s * (half + 0.18), s * (half - 0.02)]
-        shade(tile, [e(a, l), e(a, r), e(b, r), e(b, l)], [0.65, 0.65, 0.65, 0.65])
+        // In short lengths, so a drain stops at the edge of a road that joins and not across it.
+        const pieces = Math.max(1, Math.ceil(d / 1.5))
+        for (let k = 0; k < pieces; k++) {
+          const f = k / pieces, g = (k + 1) / pieces
+          const clear = [f, (f + g) / 2, g].every((t) => { const [x, , z] = e(t, s * (half + 0.18)); return !onRoad(x, z) })
+          if (clear) shade(tile, [e(f, l), e(f, r), e(g, r), e(g, l)], [0.65, 0.65, 0.65, 0.65])
+        }
       }
     }
   }
@@ -398,7 +406,7 @@ export function buildBlock(net: Network, houses: House[], chains: number[], area
       if (since > 17) {
         const x = b[0] + rx * side * (chain.half + 0.14), z = b[2] + rz * side * (chain.half + 0.14)
         if (!here(x, z)) since = 0
-        else if (!inside(x, z) && roadDistance(x, z) > chain.half - 0.1) {
+        else if (!inside(x, z) && !onRoad(x, z)) {
           since = 0
           place('pole', x, 0, z, 0)
           poles.push([x, z])

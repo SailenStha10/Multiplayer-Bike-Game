@@ -4,7 +4,7 @@ Updated after every piece of work. Newest state first; history at the bottom.
 
 ## Now
 
-Waiting for your answers to the questions under "Open questions". Branch `kathmandu-valley`.
+Stage A (roads and smoothness) is built and waiting for your approval. Next: stage B (sky, light, mountains). Branch `kathmandu-valley`.
 
 ## Target
 
@@ -40,7 +40,7 @@ One stage at a time. Each ends with a ride in the game, screenshots beside the r
 
 | Stage | What | Done when | Status |
 |---|---|---|---|
-| A | Roads and smoothness | An automated ride along every valley road finds no drops, walls in the road or flickering overlaps; no stutter while streets load | Not started |
+| A | Roads and smoothness | An automated ride along every valley road finds no drops, walls in the road or flickering overlaps; no stutter while streets load | Built, not yet approved |
 | B | Sky, light, mountains | Cloud sky, Himalaya to the north, layered hills, colour and shadows matched to the clip | Not started |
 | C | Basantapur to full finish (the quality bar) | Side by side with the clip: paving, brick, plinths, stalls, rickshaws, animals, people, wires, flags | Not started |
 | D | Whole-valley skyline | Every building visible from high up, real heights, roof colours, water tanks, rivers, trees; 60 fps at Medium | Not started |
@@ -53,12 +53,30 @@ Must keep working throughout: room codes and group rides, bikes, walking, breaks
 
 Limits, stated plainly: ordinary buildings are generated from map outlines, so they look right as a city but are not each house as it really stands. Landmarks are modelled by hand from photos. Heights and carvings stay estimates unless a source gives them.
 
+## Decisions (2026-12-28)
+
+- Sketchfab: your token is in `~/.sketchfab-token` (outside the project, never committed). 38 models are downloaded to `data/raw/models/` (`npm run fetch:models`); none is in the game yet.
+- Building heights: you approved Google Open Buildings 2.5D (data only). Confirm the licence version before using it, in stage D.
+- Road glitches: you see them mostly at intersections and turns.
+
 ## Open questions
 
-1. Sketchfab downloads need a free account token. None is set.
-2. May we use Google's building-height data? The earlier rule was "no Google models or imagery".
-3. Where have you seen glitchy roads?
-4. Which extras from the clip do you want?
+1. Which extras from the clip do you want: landmark name labels, "found" cards, the opening flight over the city?
+
+## Stage A: what was fixed
+
+| Fault | Cause | Fix |
+|---|---|---|
+| Notches and ragged corners at junctions and turns | Road pieces end square | Junctions and sharp bends rounded off (`far.ts`) |
+| Dark lines across junctions | Drains painted over crossing roads | Drains stop at any road's edge |
+| Flicker where roads overlap | Each piece a slightly different height and shade | Colour and texture follow from the spot |
+| Dark gap along road edges | Road 12 cm above the grass | Sloping dusty shoulder |
+| Walls in the road (12,534 buildings, 1,125 by over 1 m) | Map outlines reach into roads | Set back as they load; under 2% left out (`setback.ts`) |
+| Poles standing on a crossing road | Only the pole's own road was checked | All roads checked |
+
+Measured: 60 fps at Medium at five junctions (standing). Jumping through 1.5 km of new streets: 2,399 frames, median 16.5 ms, 99th percentile 22.4 ms, one over 50 ms. 146 tests pass.
+
+Not done: no automated ride along every road; the checks are on geometry (junction coverage, walls) and five junctions by eye. Not tested riding through by hand. Flyovers and bridges are still flat.
 
 ## Done so far
 
@@ -74,7 +92,8 @@ Bike handling and 18 bikes, walking, getting on and off, pillion, crashes, room 
 | | Step 2: New Road Gate and its 250 m tile | Approved | `47796c2` |
 | | Step 3: New Road and Basantapur, textured | Built | `42a753b` |
 | | Basantapur placed again from map outlines and geotagged photos (your three photos) | Built, not yet approved | `02df585`, `2758263` |
-| | Reviewed your clip and reference list; wrote this plan | Done | |
+| | Reviewed your clip and reference list; wrote this plan | Done | `cc228a3` |
+| | Stage A: junctions, turns, road edges, walls in roads | Built, not yet approved | |
 
 Last measured (2026-12-28): 60 fps at Medium on the development Mac, standing still, day and night; 144 tests pass; `basantapur.glb` 5.8 MB (target 2.5 MB). Not yet measured on a mid-range laptop.
 
