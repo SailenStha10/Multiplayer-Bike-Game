@@ -60,8 +60,8 @@ Test in the game; show screenshots beside the reference photos from the same ang
 
 | Step | What | Status |
 |---|---|---|
-| 1 | This plan and checklist | Waiting for approval |
-| 2 | One 250 m tile at New Road Gate: the gate, about 200 m of road, everything round it | |
+| 1 | This plan and checklist | Approved |
+| 2 | One 250 m tile at New Road Gate: the gate, about 200 m of road, everything round it | Waiting for approval |
 | 3 | New Road and Basantapur | |
 | 4 | Dharahara and Tundikhel | |
 | 5 | Kalanki underpass | |
@@ -78,7 +78,8 @@ The earlier work (valley terrain, major roads, minimap, locality names) is built
 - **Blender.** Scripts in `scripts/blender/`, run headless (`npm run blender -- <area>`) so any area rebuilds without a live session. The live connection is only for looking.
 - **Output.** `public/models/valley/tiles/<i>_<j>.glb` (250 m, anchored at the valley's north-west corner) and one `.glb` per landmark, meshopt-compressed with WebP textures, three levels of detail.
 - **Game.** Tiles load and unload round the rider. A built tile or landmark footprint replaces the generated buildings there; elsewhere they stay. Simple separate collision meshes. Falls back to the generated street if a file is missing.
-- **Budgets (targets, to be checked at step 2).** Tile up to 1.5 MB, landmark up to 2.5 MB, 60 fps at Medium.
+- **Budgets.** Tile target 1.5 MB (the first one is 2.7 MB), landmark up to 2.5 MB, 60 fps at Medium.
+- **Built so far.** `npm run blender -- new-road-gate`: tile `17_25` and the gate. Models carry only shapes, colours and material names; `src/world/valley/models.ts` gives the look, adds collision and clears the generated town under a loaded tile. Never let the compressor merge materials, and keep node names `lod0..2` and `collision` (`tests/models.test.ts`).
 - **Photos.** `references/<place>/`, looked at only, never used as textures or shipped. Each one used is credited in `CREDITS.md` with author and licence.
 - **Multiplayer.** Models are static scenery and `public/world/nepal.json` stays the only thing the server reads. `npm test` and `npm run build` pass at every step.
 
@@ -103,7 +104,7 @@ Keep working
 
 Landmarks (all mandatory; for each: footprint, height, tiers, colours, materials, courtyards, steps, paths, surrounding buildings)
 - [ ] Basantapur
-- [ ] New Road Gate
+- [~] New Road Gate (plan from the map; heights and carvings estimated)
 - [ ] Dharahara (rebuilt tower)
 - [ ] Swayambhu Stupa, on its hill with its stairway
 - [ ] Pashupatinath, with the Bagmati, bridges and ghats
@@ -138,9 +139,9 @@ Performance
 - [x] Tile streaming
 - [~] Levels of detail (buildings yes, landmarks to come)
 - [x] Instancing
-- [ ] Compressed `.glb` for valley models
-- [ ] 250 m tiles with detail levels and simple collision
-- [ ] Saved Blender scripts that rebuild any area
+- [x] Compressed `.glb` for valley models
+- [~] 250 m tiles with detail levels and simple collision (one tile)
+- [~] Saved Blender scripts that rebuild any area (New Road Gate)
 - [x] Low, Medium and High
 - [~] 60 fps at Medium on a mid-range laptop (60 on the development Mac, standing still; not yet measured riding or on a mid-range laptop)
 
@@ -176,6 +177,7 @@ Vite, React, TypeScript, React Three Fiber, drei, Rapier, Zustand. Colyseus 0.18
 - `npm run build`: type-check and production build
 - `npm run people`: rebuild `public/people/*.glb` (needs Blender)
 - `npm run valley`: download the Kathmandu valley from OpenStreetMap and rebuild `public/world/valley/` and the valley roads
+- `npm run blender -- <area>`: rebuild a valley tile and landmark with Blender (the first run downloads the 400 MB Geofabrik extract)
 - `npm run models`: convert the user's downloaded models in `models-inbox/` into `public/models/`
 - `npm run world`: download source data and rebuild terrain, roads, assets and the national road network
 - `SKETCHFAB_TOKEN=… npm run fetch:bikes`: install the models in `scripts/sketchfab-bikes.json`

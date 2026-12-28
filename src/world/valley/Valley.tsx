@@ -18,6 +18,7 @@ import { MAP } from '../map'
 import { buildVehicle } from '../vehicles'
 import { buildBlock, TILE, type House } from './build'
 import { farHouses, farRoads, makeFar, riverMesh, type Far } from './far'
+import { makeModels, type Models } from './models'
 import { makeKit, PARTS, type Kit, type Part, type Surface } from './kit'
 
 /** How far full streets and plain blocks are drawn, and how many people are about */
@@ -96,7 +97,7 @@ export function ValleyWorld() {
   const name = useSettings((s) => s.quality)
   const root = useRef<Group>(null)
   const bounce = useRef<HemisphereLight>(null)
-  const state = useRef<{ far: Far; kit: Kit; plain: Map<string, Plain>; full: Map<string, Full> } | null>(null)
+  const state = useRef<{ models: Models | null; cleared: number; far: Far; kit: Kit; plain: Map<string, Plain>; full: Map<string, Full> } | null>(null)
   const crowd = useRef<{ walkers: { rider: Rider; chain: number; along: number; way: 1 | -1; side: number; phase: number }[] }>({ walkers: [] })
   const shared = useRef<{ roads: Map<string, Set<number>>; files: ReturnType<typeof loader>; newar: (x: number, z: number) => boolean } | null>(null)
   const timer = useRef(1)
@@ -135,8 +136,14 @@ export function ValleyWorld() {
   useEffect(() => {
     const quality = QUALITY[name]
     const holder = root.current!
-    const s = { far: makeFar(quality.normalMaps), kit: makeKit(quality.normalMaps), plain: new Map<string, Plain>(), full: new Map<string, Full>() }
+    const kit = makeKit(quality.normalMaps), valley = (MAP as Nepal).valley
+    const models = valley && makeModels(kit, valley, (vertices, indices) => {
+      const made = world.createCollider(rapier.ColliderDesc.trimesh(vertices, indices))
+      return () => world.removeCollider(made, false)
+    })
+    const s = { models: models ?? null, cleared: 0, far: makeFar(quality.normalMaps), kit, plain: new Map<string, Plain>(), full: new Map<string, Full>() }
     state.current = s
+    if (models) holder.add(models.root)
     const walkers = Array.from({ length: (MAP as Nepal).valley ? RANGE[name].people : 0 }, (_, i) => {
       const c = CHARACTERS[i % CHARACTERS.length]
       const rider = buildRider({ ...c, outfit: 'real', backpack: false, gloves: c.skin, boots: '#3a2b20', jacket: ['#7a3b69', '#2f6b5a', '#8c5a2b', '#31507a'][i % 4], helmet: 'open' })
@@ -149,6 +156,7 @@ export function ValleyWorld() {
     return () => {
       for (const t of s.plain.values()) drop(t.group)
       for (const t of s.full.values()) t.dispose()
+      s.models?.dispose()
       s.far.dispose()
       s.kit.dispose()
       holder.clear()
@@ -162,8 +170,8 @@ export function ValleyWorld() {
   }
 
   /** The full street of one square. */
-  function buildFull(square: Square, valley: Valley, kit: Kit): Full {
-    const built = buildBlock(MAP.net, square.houses, square.chains, square.area, valley.ground, shared.current!.newar)
+  function buildFull(square: Square, valley: Valley, kit: Kit, covered: (x: number, z: number) => boolean): Full {
+    const built = buildBlock(MAP.net, square.houses, square.chains, square.area, valley.ground, shared.current!.newar, covered)
     const group = new Group()
     const matrix = new Matrix4(), turn = new Quaternion(), euler = new Euler(0, 0, 0, 'YXZ'), at = new Vector3(), size = new Vector3(), color = new Color()
     for (const [surface, data] of Object.entries(built.tile.surfaces)) {
@@ -286,8 +294,20 @@ export function ValleyWorld() {
     const x0 = valley.x - valley.halfX, z0 = valley.z - valley.halfZ
     const gx = Math.floor((focus.x - x0) / TILE), gz = Math.floor((focus.z - z0) / TILE)
     const away = (a: number, b: number) => Math.hypot(Math.max(0, x0 + a * TILE - focus.x, focus.x - x0 - (a + 1) * TILE), Math.max(0, z0 + b * TILE - focus.z, focus.z - z0 - (b + 1) * TILE))
+    const cleared = s.models?.cleared() ?? []
+    const covered = (x: number, z: number) => cleared.some(([x0, z0, x1, z1]) => x >= x0 && x < x1 && z >= z0 && z < z1)
+    // A tile has arrived: the squares under it are built again without the town it replaces.
+    if (s.models && s.models.version !== s.cleared) {
+      s.cleared = s.models.version
+      const touches = (key: string) => {
+        const [a, b] = key.split(',').map(Number)
+        return cleared.some(([cx0, cz0, cx1, cz1]) => x0 + a * TILE < cx1 && x0 + (a + 1) * TILE > cx0 && z0 + b * TILE < cz1 && z0 + (b + 1) * TILE > cz0)
+      }
+      for (const [key, t] of s.full) if (touches(key)) { t.dispose(); s.full.delete(key) }
+      for (const [key, t] of s.plain) if (touches(key)) { drop(t.group); s.plain.delete(key) }
+    }
     const square = (a: number, b: number): Square | null => {
-      const houses = sh.files.get(a, b)
+      const houses = sh.files.get(a, b)?.filter((h) => !covered(h.p.reduce((t, q) => t + q[0] / h.p.length, 0), h.p.reduce((t, q) => t + q[1] / h.p.length, 0)))
       return !houses ? null : { i: a, j: b, houses, chains: [...(sh.roads.get(`${a},${b}`) ?? [])], area: [x0 + a * TILE, z0 + b * TILE, x0 + (a + 1) * TILE, z0 + (b + 1) * TILE] }
     }
     // One square a frame, the nearest first: full streets before plain blocks.
@@ -301,7 +321,7 @@ export function ValleyWorld() {
     }
     const next = full && square(full[0], full[1])
     if (next) {
-      const made = buildFull(next, valley, s.kit)
+      const made = buildFull(next, valley, s.kit, covered)
       holder.add(made.group)
       s.full.set(`${next.i},${next.j}`, made)
     } else if (plain) {
@@ -330,6 +350,7 @@ export function ValleyWorld() {
     s.kit.glow.lit.emissiveIntensity = night * 1.2
     s.kit.glow.signs.emissiveIntensity = night * 0.55
     s.far.houses.emissiveIntensity = night * 0.8
+    s.models?.update(focus.x, focus.z, name, range.far, night)
     // Light thrown back and forth between close walls, which the sky alone does not give.
     if (bounce.current) bounce.current.intensity = inValley(valley, focus.x, focus.z) ? 0.75 * (1 - night * 0.8) : 0
   })

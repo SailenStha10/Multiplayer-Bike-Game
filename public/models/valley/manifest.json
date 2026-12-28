@@ -1,0 +1,21 @@
+{
+ "tiles": [
+  {
+   "file": "tiles/17_25.glb",
+   "rect": [
+    -5341,
+    -1617,
+    -5091,
+    -1367
+   ],
+   "bytes": 2707516
+  }
+ ],
+ "landmarks": [
+  {
+   "file": "landmarks/new-road-gate.glb",
+   "tile": "tiles/17_25.glb",
+   "bytes": 100764
+  }
+ ]
+}

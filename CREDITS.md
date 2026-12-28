@@ -60,3 +60,42 @@ Bikes, instruments, the other outfits, plants, water, sky, houses, temples and o
 | geotiff.js | MIT |
 
 Bike model names are used for a private game among friends. The makers are not affiliated with it.
+
+<!-- photos:new-road-gate -->
+### Reference photos: new-road-gate (looked at only, not shipped)
+
+| File | Photo | Author | Licence | Taken |
+|---|---|---|---|---|
+| new-road-gate/new-road-gate-1.jpg | [Naya Sadak 1979.jpg](https://commons.wikimedia.org/wiki/File:Naya_Sadak_1979.jpg) | Till Niermann | CC BY-SA 3.0 | 1979-04-01 |
+| new-road-gate/new-road-gate-2.jpg | [New road bhintuna gate.jpg](https://commons.wikimedia.org/wiki/File:New_road_bhintuna_gate.jpg) | Kamal Ratna Tuladhar | CC BY-SA 3.0 | 2012-11-14 |
+| new-road-gate/new-road-gate-3.jpg | [New Road Gate.jpg](https://commons.wikimedia.org/wiki/File:New_Road_Gate.jpg) | Prakashphuyal30 | CC0 | 4 October  |
+| new-road-gate/new-road-gate-4.jpg | [New Road-kathmandu-02.jpg](https://commons.wikimedia.org/wiki/File:New_Road-kathmandu-02.jpg) | S Pakhrin from DC, USA | CC BY 2.0 | 2009-07-24 |
+| new-road-gate/new-road-gate-5.jpg | [New Road-kathmandu-06.jpg](https://commons.wikimedia.org/wiki/File:New_Road-kathmandu-06.jpg) | S Pakhrin from DC, USA | CC BY 2.0 | 2009-07-24 |
+| new-road-gate/new-road-gate-6.jpg | [New Road-kathmandu-16.jpg](https://commons.wikimedia.org/wiki/File:New_Road-kathmandu-16.jpg) | S Pakhrin from DC, USA | CC BY 2.0 | 2009-07-24 |
+| new-road-gate/new-road-gate-7.jpg | [The Center Of Kathmandu (222385625).jpeg](https://commons.wikimedia.org/wiki/File:The_Center_Of_Kathmandu_(222385625).jpeg) | Francisco Anzola | CC BY 3.0 | 20 Februar |
+| new-road-gate/new-road-gate-8.jpg | [Wooden struts from Bhaktapur at New Road Gate, Kathmandu.jpg](https://commons.wikimedia.org/wiki/File:Wooden_struts_from_Bhaktapur_at_New_Road_Gate,_Kathmandu.jpg) | Nyeta | CC BY-SA 4.0 | 2023-11-05 |
+<!-- /photos:new-road-gate -->
+
+<!-- photos:new-road -->
+### Reference photos: new-road (looked at only, not shipped)
+
+| File | Photo | Author | Licence | Taken |
+|---|---|---|---|---|
+| new-road/new-road-1.jpg | [Mahalaxmi Mata Bandir Bishal Bazaar Kathmandu Nepal Rajesh dhungana1.jpg](https://commons.wikimedia.org/wiki/File:Mahalaxmi_Mata_Bandir_Bishal_Bazaar_Kathmandu_Nepal_Rajesh_dhungana1.jpg) | Rajesh Dhungana | CC BY-SA 4.0 | 2021-07-23 |
+| new-road/new-road-2.jpg | [Nepal sbi bank .jpeg](https://commons.wikimedia.org/wiki/File:Nepal_sbi_bank_.jpeg) | Vandana Agrawal Goyal | CC BY-SA 4.0 | 2020-01-21 |
+| new-road/new-road-3.jpg | [New Road of Kathmandu, Nepal (1).jpg](https://commons.wikimedia.org/wiki/File:New_Road_of_Kathmandu,_Nepal_(1).jpg) | Saddam Hussain Ansari | CC BY 4.0 | 2026-08-25 |
+| new-road/new-road-4.jpg | [New Road of Kathmandu, Nepal (2).jpg](https://commons.wikimedia.org/wiki/File:New_Road_of_Kathmandu,_Nepal_(2).jpg) | Saddam Hussain Ansari | CC BY 4.0 | 2026-08-25 |
+| new-road/new-road-5.jpg | [New Road of Kathmandu, Nepal (3).jpg](https://commons.wikimedia.org/wiki/File:New_Road_of_Kathmandu,_Nepal_(3).jpg) | Saddam Hussain Ansari | CC BY 4.0 | 2026-08-25 |
+| new-road/new-road-6.jpg | [New Road of Kathmandu, Nepal (4).jpg](https://commons.wikimedia.org/wiki/File:New_Road_of_Kathmandu,_Nepal_(4).jpg) | Saddam Hussain Ansari | CC BY 4.0 | 2026-08-25 |
+| new-road/new-road-7.jpg | [New Road of Kathmandu, Nepal (5).jpg](https://commons.wikimedia.org/wiki/File:New_Road_of_Kathmandu,_Nepal_(5).jpg) | Saddam Hussain Ansari | CC BY 4.0 | 2026-08-25 |
+| new-road/new-road-8.jpg | [New Road of Kathmandu, Nepal (6).jpg](https://commons.wikimedia.org/wiki/File:New_Road_of_Kathmandu,_Nepal_(6).jpg) | Saddam Hussain Ansari | CC BY 4.0 | 2026-08-25 |
+| new-road/new-road-9.jpg | [New Road-cornelii-01.jpg](https://commons.wikimedia.org/wiki/File:New_Road-cornelii-01.jpg) | Michael Cornelius from Lincoln, Nebraska, USA | CC BY-SA 2.0 | 2013-01-08 |
+| new-road/new-road-10.jpg | [New Road-kathmandu-01.jpg](https://commons.wikimedia.org/wiki/File:New_Road-kathmandu-01.jpg) | S Pakhrin from DC, USA | CC BY 2.0 | 2009-07-24 |
+| new-road/new-road-11.jpg | [New Road-kathmandu-04.jpg](https://commons.wikimedia.org/wiki/File:New_Road-kathmandu-04.jpg) | S Pakhrin from DC, USA | CC BY 2.0 | 2009-07-24 |
+| new-road/new-road-12.jpg | [New Road-kathmandu-09.jpg](https://commons.wikimedia.org/wiki/File:New_Road-kathmandu-09.jpg) | S Pakhrin from DC, USA | CC BY 2.0 | 2009-07-24 |
+| new-road/new-road-13.jpg | [New Road-kathmandu-14.jpg](https://commons.wikimedia.org/wiki/File:New_Road-kathmandu-14.jpg) | S Pakhrin from DC, USA | CC BY 2.0 | 2009-07-24 |
+<!-- /photos:new-road -->
+
+### Kathmandu Valley models (`public/models/valley/`)
+
+Built by `scripts/blender/` (original shapes; no photo is used as a texture). Building outlines, the gate's plan and trees © OpenStreetMap contributors, ODbL, from the [Geofabrik Nepal extract](https://download.geofabrik.de/asia/nepal.html). Ground from Copernicus GLO-30 as elsewhere. Shop names on the signs are invented. Further photos looked at are listed in `references/SOURCES.md`.

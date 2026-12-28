@@ -29,7 +29,7 @@ const CARVED = ['#3a2416', '#4a2c18', '#5a3620']
 const FLAGS = ['#2a62b8', '#e8e8e4', '#c4302b', '#2f8f4e', '#e8c22c']
 
 /** `area` is the square, `ground` the height of the land at any spot, `chains` the roads that cross it. */
-export function buildBlock(net: Network, houses: House[], chains: number[], area: [number, number, number, number], ground: (x: number, z: number) => number, newarAt: (x: number, z: number) => boolean): Built {
+export function buildBlock(net: Network, houses: House[], chains: number[], area: [number, number, number, number], ground: (x: number, z: number) => number, newarAt: (x: number, z: number) => boolean, covered: (x: number, z: number) => boolean = () => false): Built {
   const tile: Tile = { surfaces: {}, parts: {} }
   const solid: number[] = [], wires: number[] = [], poles: [number, number][] = [], shops: Spot[] = []
   const tileAt = (_x: number, _z: number) => tile
@@ -346,7 +346,7 @@ export function buildBlock(net: Network, houses: House[], chains: number[], area
     const { points, half } = net.chains[c]
     for (let i = 1; i < points.length; i++) {
       const a = points[i - 1], b = points[i]
-      if ((a[0] + b[0]) / 2 < x0 || (a[0] + b[0]) / 2 >= x1 || (a[2] + b[2]) / 2 < z0 || (a[2] + b[2]) / 2 >= z1) continue
+      if ((a[0] + b[0]) / 2 < x0 || (a[0] + b[0]) / 2 >= x1 || (a[2] + b[2]) / 2 < z0 || (a[2] + b[2]) / 2 >= z1 || covered((a[0] + b[0]) / 2, (a[2] + b[2]) / 2)) continue
       const d = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1, rx = -(b[2] - a[2]) / d, rz = (b[0] - a[0]) / d
       for (const s of [-1, 1]) {
         const e = (q: number[], o: number): V => [q[0] + rx * o, 0.022, q[2] + rz * o]
@@ -358,7 +358,7 @@ export function buildBlock(net: Network, houses: House[], chains: number[], area
 
   // ---------------------------------------------------------------- poles, wires and prayer flags
   const inside = (x: number, z: number) => houses.some((b) => inPolygon(x, z, b.p))
-  const here = (x: number, z: number) => x >= x0 && x < x1 && z >= z0 && z < z1
+  const here = (x: number, z: number) => x >= x0 && x < x1 && z >= z0 && z < z1 && !covered(x, z)
   const wire = (a: V, b: V, sag: number) => {
     let last = a
     for (let k = 1; k <= 8; k++) {

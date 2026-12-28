@@ -11,3 +11,5 @@ data/raw
 references/*
 !references/README.md
 !references/SOURCES.md
+
+__pycache__/
