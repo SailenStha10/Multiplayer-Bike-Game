@@ -50,25 +50,44 @@ Browser-based 3D multiplayer motorcycle travel adventure set in Nepal. Relaxed a
 
 The user's goal: the valley follows the real layout like a blueprint and looks as close to real life as possible. Keep what works: room codes, bikes, walking, breaks, repair, day and night. Review and adapt, do not rewrite. Where this section disagrees with an older line below, this section wins.
 
+The guide is `Kathmandu Valley Game Sources and Build Guide.md` (sources, style, licences, Kalanki analysis). The plan below (2026-12-28) replaces the 2026-12-26 one.
+
 ### How each step ends
 
-Test in the game; show screenshots beside the reference photos from the same angles; report frame rate and file size; list the remaining differences; **wait for approval**.
+Test in the game; show screenshots beside the reference photos from the same angles; report frame rate and file size; list the differences and what could not be verified; commit to Git; **wait for approval**. Never invent a detail silently: estimates are marked in the script and listed for the user.
 
 ### Plan
 
 | Step | What | Status |
 |---|---|---|
-| 1 | This plan and checklist | Approved |
-| 2 | Rough valley terrain, major roads, minimap | Waiting for approval |
-| 3 | New Road Gate, Basantapur, Dharahara | |
-| 4 | Kalanki underpass | |
-| 5 | Landmarks one at a time: Swayambhu, Pashupatinath, Boudhanath, Tundikhel, Patan Durbar Square, Bhaktapur Durbar Square | |
-| 6 | Road corridors and surroundings one at a time: New Road lanes, Tripureshwor to Lalitpur, Ring Road, highways, then the rest | |
+| 1 | This plan and checklist | Waiting for approval |
+| 2 | One 250 m tile at New Road Gate: the gate, about 200 m of road, everything round it | |
+| 3 | New Road and Basantapur | |
+| 4 | Dharahara and Tundikhel | |
+| 5 | Kalanki underpass | |
+| 6 | Swayambhu, Pashupatinath, Boudhanath | |
+| 7 | Patan Durbar Square, then Bhaktapur Durbar Square | |
+| 8 | Connecting roads: New Road lanes, Tripureshwor to Lalitpur, Ring Road, highways | |
 
-- **Step 2.** Valley ground from Copernicus GLO-30 heights instead of flat (hills, Swayambhu hill, river beds), stored in `public/world/` so server and players agree. `scripts/build-valley.mjs` keeps what it drops today: road class, one-way, lanes, width, surface, bridge, tunnel and layer. Major roads drawn at those widths. Minimap and full map show only major roads, rivers, major towns and the ten landmarks; a small name appears on screen on entering a locality.
-- **Steps 3 to 5.** One Blender script per landmark (`scripts/blender/`), built from OSM footprints, open heights and the photos in `references/`, exported as meshopt `.glb` with levels of detail into `public/models/valley/`. The generic buildings are cleared from its footprint. Temple compounds get walls and gates: the bike stops outside and the rider walks in. Blender runs headless, as `npm run people` does.
-- **Step 4 risk.** An underpass needs a hole in the ground: the valley ground, its colliders and the terrain must be cut, and both levels tested for falling through (a physics test that rides every path).
-- **Step 6.** Per corridor: width, lanes, dividers, flyovers, bridges, one-ways, slope, surface, then building heights and colours, shopfronts, signs, poles, wires, walls, trees, traffic and dust.
+The earlier work (valley terrain, major roads, minimap, locality names) is built and stays; it was never separately approved.
+
+### Pipeline (set up in step 2)
+
+- **Coordinates.** One system, the game's own: metres from the valley middle (`LAT`, `LON` in `scripts/build-valley.mjs`), x east, z south, heights from `valley.ground`. In Blender x is east, y north, z up, which glTF export turns into the game's axes. Scripts and game share one module for it.
+- **Data.** OpenStreetMap from the Geofabrik Nepal extract (replacing the Overpass download) and Copernicus GLO-30. Built outputs are committed, so the server and every player agree.
+- **Blender.** Scripts in `scripts/blender/`, run headless (`npm run blender -- <area>`) so any area rebuilds without a live session. The live connection is only for looking.
+- **Output.** `public/models/valley/tiles/<i>_<j>.glb` (250 m, anchored at the valley's north-west corner) and one `.glb` per landmark, meshopt-compressed with WebP textures, three levels of detail.
+- **Game.** Tiles load and unload round the rider. A built tile or landmark footprint replaces the generated buildings there; elsewhere they stay. Simple separate collision meshes. Falls back to the generated street if a file is missing.
+- **Budgets (targets, to be checked at step 2).** Tile up to 1.5 MB, landmark up to 2.5 MB, 60 fps at Medium.
+- **Photos.** `references/<place>/`, looked at only, never used as textures or shipped. Each one used is credited in `CREDITS.md` with author and licence.
+- **Multiplayer.** Models are static scenery and `public/world/nepal.json` stays the only thing the server reads. `npm test` and `npm run build` pass at every step.
+
+### Risks
+
+- Temple compounds: the bike stops outside and the rider walks in.
+- Kalanki needs a hole in the ground: the valley ground, its colliders and the terrain must be cut, and both levels tested for falling through (a physics test that rides every path). Its width, depth, height and beam spacing are unknown.
+- Map data gives almost no building heights, so ordinary buildings are estimates from photos.
+- Few photos exist of New Road Gate and New Road.
 
 ### Checklist
 
@@ -120,6 +139,8 @@ Performance
 - [~] Levels of detail (buildings yes, landmarks to come)
 - [x] Instancing
 - [ ] Compressed `.glb` for valley models
+- [ ] 250 m tiles with detail levels and simple collision
+- [ ] Saved Blender scripts that rebuild any area
 - [x] Low, Medium and High
 - [~] 60 fps at Medium on a mid-range laptop (60 on the development Mac, standing still; not yet measured riding or on a mid-range laptop)
 
