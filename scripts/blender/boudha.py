@@ -113,11 +113,11 @@ def dome(b, f, y0, detail):
     return y0 + H, R * math.cos(math.pi / 2 * 0.93) ** 0.85
 
 
-def eyes(b, f, k, y, half):
+def eyes(b, f, k, y, half, size=1.0):
     at = f.side(k)
     out = half + 0.03
     def poly(mat, pts, colour, lift=0.0):
-        b.face(mat, [at(u, y + h, out + lift) for u, h in pts], colour)
+        b.face(mat, [at(u * size, y + h * size, out + lift) for u, h in pts], colour)
     for s in (-1, 1):
         c = s * 1.75
         almond = [(c - 1.25, 1.9), (c - 0.55, 1.5), (c + 0.55, 1.5), (c + 1.25, 1.9), (c + 0.5, 2.25), (c - 0.5, 2.25)]

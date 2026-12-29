@@ -4,7 +4,7 @@ Updated after every piece of work. Newest state first; history at the bottom.
 
 ## Now
 
-Stage E: Dharahara and Tundikhel are approved. Boudhanath is built and waiting for your approval. Next landmark: Swayambhunath.
+Stage E: Boudhanath is approved. Swayambhunath is built and waiting for your approval. Next landmark: Pashupatinath.
 
 ## Target
 
@@ -44,7 +44,7 @@ One stage at a time. Each ends with a ride in the game, screenshots beside the r
 | B | Sky, light, mountains | Cloud sky, Himalaya to the north, layered hills, colour and shadows matched to the clip | Built, not yet approved |
 | C | Basantapur to full finish (the quality bar) | Side by side with the clip: paving, brick, plinths, stalls, rickshaws, animals, people, wires, flags | Built, not yet approved |
 | D | Whole-valley skyline | Every building visible from high up, real heights, roof colours, water tanks, rivers, trees; 60 fps at Medium | Approved 2026-12-29 |
-| E | Landmarks, one at a time: Dharahara and Tundikhel, Boudha, Swayambhu, Pashupati, Patan, Bhaktapur | Each approved against photos | Dharahara and Tundikhel approved; Boudha built, waiting for approval |
+| E | Landmarks, one at a time: Dharahara and Tundikhel, Boudha, Swayambhu, Pashupati, Patan, Bhaktapur | Each approved against photos | Dharahara and Tundikhel approved; Boudha approved; Swayambhu built, waiting for approval |
 | F | Kalanki underpass | Both levels rideable, no falling through | Not started |
 | G | Streets between: New Road lanes, Tripureshwor to Lalitpur, Ring Road, highways | Each feels distinct and rides cleanly | Not started |
 | H | Extras: landmark labels and found cards, opening flight, more sounds | As you choose | Not started |
@@ -62,6 +62,18 @@ Limits, stated plainly: ordinary buildings are generated from map outlines, so t
 ## Open questions
 
 1. Which extras from the clip do you want: landmark name labels, "found" cards, the opening flight over the city?
+
+## Stage E3: Swayambhunath (2026-12-29)
+
+- The stupa on its hill: dome, gilt cube with eyes and crests, thirteen rings, parasol, five gilt shrines, prayer flags; the two white tower temples; a two-roofed temple; the great vajra; 90 stone shrines; flagstones; the wooded hill; the stairways with treads you can walk on, rails and painted beasts. Seen from across the city. 1.12 MB.
+
+From the map: the round base, the spire's 26 m, the tower temples, the hilltop outline, the stairway lines, the grounds. The hill is the surveyed ground.
+
+Estimated: the dome, gilt work, colours, shrines, statues, trees. The two-roofed temple's place is assumed.
+
+Not seen: the back of the hill. The summit's level terraces are not modelled: the paving follows the slope.
+
+Frame rate on the development Mac: 60 fps at Medium.
 
 ## Stage E2: Boudhanath (2026-12-29)
 

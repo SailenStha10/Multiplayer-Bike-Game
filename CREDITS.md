@@ -278,3 +278,16 @@ Built by `scripts/blender/boudha.py` from OpenStreetMap outlines (ODbL); origina
 - [Boudhanath Stupa and Butter Lamp.jpg](https://commons.wikimedia.org/wiki/File:Boudhanath_Stupa_and_Butter_Lamp.jpg) by Gaurav Dhwaj Khadka, CC BY-SA 4.0
 - [Boudhanath Stupa Night View-070A0026.jpg](https://commons.wikimedia.org/wiki/File:Boudhanath_Stupa_Night_View-070A0026.jpg) by Bijay Chaurasia, CC BY-SA 4.0
 - [BOUDHANATH.jpg](https://commons.wikimedia.org/wiki/File:BOUDHANATH.jpg) by Shubhamta, CC BY-SA 4.0
+
+## Swayambhunath
+
+Built by `scripts/blender/swayambhu.py` from OpenStreetMap outlines (ODbL); original shapes. Photos looked at, never used as textures or shipped, all from Wikimedia Commons:
+
+- [Swayambhunath temple - an ancient religious architecture of Nepal.jpg](https://commons.wikimedia.org/wiki/File:Swayambhunath_temple_-_an_ancient_religious_architecture_of_Nepal.jpg) by Nirmal Dulal, CC BY-SA 4.0
+- [Swayambhunath Stupa -Kathmandu Nepal-0336.jpg](https://commons.wikimedia.org/wiki/File:Swayambhunath_Stupa_-Kathmandu_Nepal-0336.jpg) by Bijay Chaurasia, CC BY-SA 4.0
+- [Folklore items selling at Swayambhunath Mahachaitya, Kathmandu 03.jpg](https://commons.wikimedia.org/wiki/File:Folklore_items_selling_at_Swayambhunath_Mahachaitya,_Kathmandu_03.jpg) by Suyash Dwivedi, CC BY-SA 4.0
+- [Stairs at Swayambhunath Temple, Kathmandu, 2014.JPG](https://commons.wikimedia.org/wiki/File:Stairs_at_Swayambhunath_Temple,_Kathmandu,_2014.JPG) by Baldersdod, CC BY-SA 4.0
+- [Statue by the stairs to Swayambhunath (17832065745).jpg](https://commons.wikimedia.org/wiki/File:Statue_by_the_stairs_to_Swayambhunath_(17832065745).jpg) by Jorge Láscar from Melbourne, Australia, CC BY 2.0
+- [Statue by the stairs to Swayambhunath (17828566075).jpg](https://commons.wikimedia.org/wiki/File:Statue_by_the_stairs_to_Swayambhunath_(17828566075).jpg) by Jorge Láscar from Melbourne, Australia, CC BY 2.0
+- [Kathmandu, view from Swayambhu hill.jpg](https://commons.wikimedia.org/wiki/File:Kathmandu,_view_from_Swayambhu_hill.jpg) by Vadim Tolbatov, CC BY-SA 4.0
+- [Descent from swayambhu hill (7).JPG](https://commons.wikimedia.org/wiki/File:Descent_from_swayambhu_hill_(7).JPG) by Prabin, CC BY-SA 3.0
