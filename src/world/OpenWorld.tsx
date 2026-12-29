@@ -9,6 +9,7 @@ import { QUALITY } from '../config/quality'
 import { Builder, std } from '../game/builder'
 import { buildRider, walkingPose } from '../game/rider'
 import { inValley } from '../shared/valley'
+import { OLD_TOWNS } from './valley/tones'
 import { noise, UNDER, type Building, type Nepal } from '../shared/nepal'
 import type { Stop } from '../shared/region'
 import { distant, focus } from '../state/live'
@@ -116,6 +117,22 @@ function specks(normalMaps: boolean) {
   return group
 }
 
+/** How built over a spot of the valley is, 0 to 1: how many of five places round it have a street near. */
+function builtUp(world: Nepal, x: number, z: number) {
+  let near = 0
+  for (const [dx, dz] of [[0, 0], [45, 0], [-45, 0], [0, 45], [0, -45]]) {
+    const n = world.net.nearest(x + dx, z + dz, 1)
+    if (n && n.dist < 32 && world.net.chains[n.chain].valley) near++
+  }
+  return Math.max(0, Math.min(1, (near - 1) / 3))
+}
+
+function oldTown(world: Nepal, x: number, z: number) {
+  const o = world.valleyOrigin, v = world.valley
+  if (!o || !v) return false
+  return OLD_TOWNS.some(([lat, lon, r]) => Math.hypot(x - v.x - (lon - o.lon) * 111320 * Math.cos((o.lat * Math.PI) / 180), z - v.z + (lat - o.lat) * 110540) < r)
+}
+
 function* ground(world: Nepal, cx: number, cz: number, cell: number): Generator<void, BufferGeometry> {
   const n = SIZE / cell + 1, w = n + 2
   const h = new Float32Array(w * w)
@@ -146,10 +163,15 @@ function* ground(world: Nepal, cx: number, cz: number, cell: number): Generator<
     normal.push(-dx / l, (2 * cell) / l, -dz / l)
     // Cobbled squares in the valley and lake towns; earth and shingle elsewhere.
     const cobbled = paved && ['city', 'newar', 'lake'].includes(world.styleAt(x, z) ?? '')
-    // The city's open ground: trodden grey earth with grass growing in patches.
+    // The valley's open ground: grass in the country, dust and grit where streets crowd together,
+    // and brick underfoot in the old towns.
     const city = !!world.valley && inValley(world.valley, x, z)
-    color.push(farm, Math.max(0, Math.min(1, (1 - (2 * cell) / l - 0.16) / 0.2)), city ? 0 : cobbled ? 1 : paved || wet ? 0.5 : 0)
-    tint.push(...(city ? (noise(x / 70 + 5, z / 70) > 0.56 ? [0.5, 0.68, 0.36] : [0.66, 0.66, 0.62]) : paved ? [1.02, 0.88, 0.8] : TINT[zone]))
+    const built = city ? builtUp(world, x, z) : 0
+    const brick = built > 0.3 && oldTown(world, x, z) && !wet
+    color.push(city && built > 0.3 ? 0 : farm, Math.max(0, Math.min(1, (1 - (2 * cell) / l - 0.16) / 0.2)), city ? (brick ? 1 : built * 0.11) : cobbled ? 1 : paved || wet ? 0.5 : 0)
+    const green = noise(x / 70 + 5, z / 70) > 0.56 ? [0.5, 0.68, 0.36] : [0.66, 0.66, 0.62]
+    const dust = noise(x / 19 + 3, z / 19) > 0.5 ? [1.0, 0.86, 0.78] : [0.84, 0.74, 0.69]
+    tint.push(...(city ? (brick ? [1, 0.84, 0.76] : green.map((g, i) => g + (dust[i] - g) * built)) : paved ? [1.02, 0.88, 0.8] : TINT[zone]))
   }
   const index: number[] = []
   for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) {

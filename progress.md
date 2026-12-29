@@ -37,6 +37,7 @@ Your request: finish stage E, give every building in the valley the Basantapur f
 |---|---|---|
 | 1 | Roads and drawing faults: a dip where highways enter (1.14 to 0.55 m), divided roads no longer overlap (50 places, 3.5 km, down to 16, 0.6 km), road surface no longer dips into crests (about 1% of road length down to 0.1% or less), shop awnings clear the camera, a new test rides every valley road | Approved, committed and pushed |
 | 2 | Ordinary buildings across the valley: aged brick, streaked paint and concrete, weathered roofs everywhere, brick courses at each floor in the old towns, duller distant tiles. Monuments unchanged. 60 fps at Medium and High on this Mac | Approved, committed and pushed |
+| 2b | Valley ground: trodden earth where streets crowd together, brick paving in the old-town cores, grass only in open country | Committed and pushed |
 | 3 | Monuments, and Bhaktapur | Not started (after your check of Patan) |
 
 Seen and not yet fixed: pop-in (a wider full-detail range cost 12 fps on a slowed processor at Medium and was mixed at High, so it was not kept); 111 sharp crests; a saw-toothed paving edge and an eating place on the square at Patan.

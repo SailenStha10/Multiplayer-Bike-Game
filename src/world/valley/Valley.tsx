@@ -20,14 +20,13 @@ import { buildVehicle } from '../vehicles'
 import { buildBlock, TILE, type House } from './build'
 import { makeCity, type City } from './city'
 import { farHouses, farRoads, makeFar, riverMesh, type Far } from './far'
+import { OLD_TOWNS } from './tones'
 import { setBack } from './setback'
 import { makeModels, type Models } from './models'
 import { makeKit, PARTS, type Kit, type Part, type Surface } from './kit'
 
 /** How far full streets and plain blocks are drawn, and how many people are about */
 const RANGE = { low: { full: 20, far: 340, people: 4 }, medium: { full: 55, far: 560, people: 8 }, high: { full: 85, far: 750, people: 14 } }
-/** The old brick squares and the streets round them */
-const OLD: [number, number, number][] = [[27.6727, 85.3251, 330], [27.6722, 85.4281, 420], [27.6716, 85.4374, 260], [27.7042, 85.3074, 220]]
 /** Extra people strolling in Basantapur Durbar Square, which is never empty */
 const STROLLERS = { low: 3, medium: 9, high: 16 }
 const warm = new Color('#ffd9a0')
@@ -136,7 +135,7 @@ export function ValleyWorld() {
     const nepal = MAP as Nepal
     const valley = nepal.valley
     if (!valley) return
-    const centres = OLD.map(([lat, lon, r]) => {
+    const centres = OLD_TOWNS.map(([lat, lon, r]) => {
       const vd = nepal.valleyOrigin!
       return [valley.x + (lon - vd.lon) * 111320 * Math.cos((vd.lat * Math.PI) / 180), valley.z - (lat - vd.lat) * 110540, r]
     })

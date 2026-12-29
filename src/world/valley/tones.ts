@@ -16,6 +16,9 @@ const pick = (list: Color[], x: number, z: number, k: number) => list[Math.floor
 export const wallTone = (x: number, z: number, old: boolean) => pick(old ? OLD : WALLS, x, z, 1.7)
 export const roofTone = (x: number, z: number, old: boolean) => pick(old ? TILES : ROOFS, x, z, 2.3)
 
+/** The old brick squares and the streets round them: latitude, longitude, radius in metres */
+export const OLD_TOWNS: [number, number, number][] = [[27.6727, 85.3251, 330], [27.6722, 85.4281, 420], [27.6716, 85.4374, 260], [27.7042, 85.3074, 220]]
+
 /** Floors, where neither the map nor the survey says. */
 export const guessFloors = (x: number, z: number, old: boolean) => (old ? 3 : 2 + Math.floor(hash(x, z) * 3.4))
 
