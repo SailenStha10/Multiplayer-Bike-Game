@@ -3,6 +3,7 @@
 ## Map and elevation data
 
 - Elevation: Copernicus DEM GLO-30. © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA; all rights reserved.
+- The skyline in the valley's sky (`public/world/valley/horizon.png`): Copernicus DEM GLO-90, same terms, built by `scripts/build-horizon.mjs`.
 - Kathmandu valley ground: the same Copernicus DEM GLO-30 (tile N27 E085), cleaned and graded by `scripts/build-valley.mjs`.
 - Reference photos (looked at while building, not shipped): Wikimedia Commons; each photo's author and licence are in `references/SOURCES.md`.
 - Roads, rivers, buildings and place names: © OpenStreetMap contributors, [ODbL](https://www.openstreetmap.org/copyright).

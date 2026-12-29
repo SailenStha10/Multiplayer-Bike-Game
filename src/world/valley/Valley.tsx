@@ -391,15 +391,15 @@ export function ValleyWorld() {
     // At night New Road is lit by its own lamps and shop fronts.
     const lamps = s.models?.newRoad(focus.x, focus.z) ? night : 0
     if (bounce.current) {
-      bounce.current.intensity = inValley(valley, focus.x, focus.z) ? 0.75 * (1 - night * 0.8) + lamps * 1.3 : 0
+      bounce.current.intensity = inValley(valley, focus.x, focus.z) ? 1 - night * 0.85 + lamps * 1.3 : 0
       bounce.current.color.set('#dfe8f5').lerp(warm, lamps)
-      bounce.current.groundColor.set('#c9a887').lerp(warm, lamps)
+      bounce.current.groundColor.set('#b4a493').lerp(warm, lamps)
     }
   })
 
   return (
     <>
-      <hemisphereLight ref={bounce} args={['#dfe8f5', '#c9a887', 0]} />
+      <hemisphereLight ref={bounce} args={['#dfe8f5', '#b4a493', 0]} />
       <group ref={root} />
       <group ref={rivers} />
     </>

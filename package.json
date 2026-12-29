@@ -18,7 +18,8 @@
     "dev:lan": "concurrently -k -n web,server \"vite --host\" \"npm run server\"",
     "play": "npm run build && tsx server/index.ts --serve",
     "start": "tsx server/index.ts",
-    "fetch:models": "node scripts/fetch-models.mjs"
+    "fetch:models": "node scripts/fetch-models.mjs",
+    "horizon": "node scripts/build-horizon.mjs"
   },
   "dependencies": {
     "@colyseus/core": "^0.18.30",

@@ -4,7 +4,7 @@ Updated after every piece of work. Newest state first; history at the bottom.
 
 ## Now
 
-Stage A (roads and smoothness) is built and waiting for your approval. Next: stage B (sky, light, mountains). Branch `kathmandu-valley`.
+Stage B (sky, light, mountains) is built and waiting for your approval. You started it on 2026-12-29. Next: stage C (Basantapur to full finish). Branch `kathmandu-valley`.
 
 ## Target
 
@@ -15,7 +15,7 @@ What the clip has that we do not:
 | In the clip | Ours today |
 |---|---|
 | The whole city to the horizon | Buildings drawn to 560 m at Medium |
-| Snow mountains, layered blue hills, cumulus sky | Bare hills, plain hazy sky |
+| Snow mountains, layered blue hills, cumulus sky | Done in stage B (below) |
 | Large varied stone paving, warm brick, crisp shadows | Smaller, flatter textures, orange cast |
 | Stalls, umbrellas, rickshaws, cows, pigeons, bins, bollards, flags, wires | Benches, lamps, parked bikes, pigeons, a few people |
 | Temples on tall stepped plinths with statues | Temples built, little around them |
@@ -41,7 +41,7 @@ One stage at a time. Each ends with a ride in the game, screenshots beside the r
 | Stage | What | Done when | Status |
 |---|---|---|---|
 | A | Roads and smoothness | An automated ride along every valley road finds no drops, walls in the road or flickering overlaps; no stutter while streets load | Built, not yet approved |
-| B | Sky, light, mountains | Cloud sky, Himalaya to the north, layered hills, colour and shadows matched to the clip | Not started |
+| B | Sky, light, mountains | Cloud sky, Himalaya to the north, layered hills, colour and shadows matched to the clip | Built, not yet approved |
 | C | Basantapur to full finish (the quality bar) | Side by side with the clip: paving, brick, plinths, stalls, rickshaws, animals, people, wires, flags | Not started |
 | D | Whole-valley skyline | Every building visible from high up, real heights, roof colours, water tanks, rivers, trees; 60 fps at Medium | Not started |
 | E | Landmarks, one at a time: Dharahara and Tundikhel, Boudha, Swayambhu, Pashupati, Patan, Bhaktapur | Each approved against photos | Not started |
@@ -62,6 +62,23 @@ Limits, stated plainly: ordinary buildings are generated from map outlines, so t
 ## Open questions
 
 1. Which extras from the clip do you want: landmark name labels, "found" cards, the opening flight over the city?
+
+## Stage B: what was built (2026-12-29)
+
+| What | How |
+|---|---|
+| Real skyline all round: valley rim, layered ridges, Himalaya | Worked out from Copernicus GLO-90 elevation (`scripts/build-horizon.mjs`, `npm run horizon`), drawn in the sky (`src/world/sky.ts`); 0.7 MB |
+| Heaped clouds lit from the sun's side | New cloud pattern in the sky shader |
+| Bluer sky and distance, whiter daylight, sharper shadows, less orange | `DaySky.tsx`, `Valley.tsx`, `Effects.tsx` |
+| Made-up peaks hidden inside the valley | They remain for the rest of Nepal |
+
+Not true to life, on purpose: the skyline is seen from 1,600 m (about 300 m above the streets), and peaks beyond 30 to 55 km are drawn up to 1.4 times taller. At true size only a sliver of snow shows over the valley rim. Say if you want the true view (two numbers in `build-horizon.mjs`).
+
+Measured: 60 fps at Medium and High at the places tried (development Mac, standing). 147 tests pass. Not measured on a mid-range laptop.
+
+Differences from the clip: our snow range is a thinner band and clouds are flatter and less rounded; hills are smoother, with no houses or trees on them; the sunlit concrete road looks pale. From the streets, buildings hide most of the skyline. Plain far buildings still look pale and flat (stage D).
+
+Not checked: the skyline does not shift as you ride across the valley; it is one view from the middle.
 
 ## Stage A: what was fixed
 
@@ -98,3 +115,4 @@ Bike handling and 18 bikes, walking, getting on and off, pillion, crashes, room 
 Last measured (2026-12-28): 60 fps at Medium on the development Mac, standing still, day and night; 144 tests pass; `basantapur.glb` 5.8 MB (target 2.5 MB). Not yet measured on a mid-range laptop.
 
 Known gaps at Basantapur: small shrines and the round brick structure before Gaddi Baithak, market stalls, props and flags by the temples, fine carving, crowds. Unverified: heights, three of the four palace towers, which wings are white or brick, which way some temples face (`references/README.md`).
+| 2026-12-29 | Stage B: real skyline, clouds, daylight and shadow colours | Built, not yet approved | |

@@ -155,7 +155,7 @@ void main() {
   float amount = mist * low * (abs(slope) < 1e-4 ? along : (1.0 - exp(-clamp(slope * along, -8.0, 30.0))) / slope);
   float towards = max(dot(ray, sun), 0.0);
   vec3 glow = haze + sunColour * (pow(towards, 6.0) * 0.45);
-  colour.rgb = mix(colour.rgb, glow, clamp(1.0 - exp(-amount), 0.0, sky ? 0.5 : 0.85));
+  colour.rgb = mix(colour.rgb, glow, clamp(1.0 - exp(-amount), 0.0, sky ? 0.12 : 0.85));
 
   colour.rgb += sunColour * soft.g * shafts * 0.022;
   gl_FragColor = colour;

@@ -150,6 +150,7 @@ Performance
 - [x] Low, Medium and High
 - [~] 60 fps at Medium on a mid-range laptop (60 on the development Mac, standing and riding; not yet measured on a mid-range laptop)
 
+- The valley's skyline (hills and Himalaya) is a picture drawn in the sky, made by `npm run horizon` from Copernicus GLO-90; the far peaks are deliberately drawn taller (`STRETCH`).
 - Valley ground: `scripts/build-valley.mjs` cleans the survey of roofs and trees, caps the slope where roads run (8% main, 12% lanes) and stores a 30 m grid in `nepal.json`. `valley.ground(x, z)` is the one height everything uses; roads and rivers are draped on it, each house stands level at its lowest corner.
 - Reference photos come from Wikimedia Commons (`scripts/fetch-references.mjs`, sources in `references/SOURCES.md`); they are looked at, never shipped.
 
@@ -180,6 +181,7 @@ Vite, React, TypeScript, React Three Fiber, drei, Rapier, Zustand. Colyseus 0.18
 - `npm start`: ride server alone, for hosting (`render.yaml`); a Vercel build finds it through `VITE_SERVER_URL`
 - `npm test`: handling, road and 10-rider multiplayer tests
 - `npm run build`: type-check and production build
+- `npm run horizon`: rebuild the skyline seen in the valley's sky
 - `npm run people`: rebuild `public/people/*.glb` (needs Blender)
 - `npm run valley`: download the Kathmandu valley from OpenStreetMap and rebuild `public/world/valley/` and the valley roads
 - `npm run blender`: rebuild the Blender tiles and landmarks (`-- --extract` cuts the map data again, downloading the 400 MB Geofabrik extract if missing)
