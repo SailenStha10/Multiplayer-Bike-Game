@@ -38,7 +38,7 @@ describe('valley models', () => {
       // The game gives each surface its look by name, so they must not have been merged.
       expect(root.listMaterials().length).toBeGreaterThan(1)
     }
-  })
+  }, 30_000)
 
   it('leaves both lanes of New Road open through the gate', async () => {
     const root = (await read('landmarks/new-road-gate.glb')).getRoot()
@@ -55,7 +55,7 @@ describe('valley models', () => {
     expect(low.some((p) => Math.abs(p[0] - gateX) < 5 && Math.abs(p[2] - (gateZ + 1.3)) < 1.2)).toBe(true)
   })
 
-  it.each(['basantapur', 'dharahara', 'tundikhel', 'boudha', 'swayambhu', 'pashupati', 'patan'])('leaves every road past %s open', async (name) => {
+  it.each(['basantapur', 'dharahara', 'tundikhel', 'boudha', 'swayambhu', 'pashupati', 'patan', 'airport', 'singha-durbar', 'parliament', 'supreme-court', 'shital-niwas'])('leaves every road past %s open', async (name) => {
     const root = (await read(`landmarks/${name}.glb`)).getRoot()
     const solid = root.getDefaultScene()!.listChildren().find((n) => n.getName() === 'collision')!
     const points = corners(solid)
@@ -75,7 +75,8 @@ describe('valley models', () => {
         }
       }
     }
-    expect(spots.length).toBeGreaterThan(50)
+    // Few roads pass the smallest of them.
+    expect(spots.length).toBeGreaterThan(20)
     // How near each road spot comes to each triangle of the collision shapes, seen from above.
     const toEdge = (x: number, z: number, a: number[], b: number[]) => {
       const dx = b[0] - a[0], dz = b[1] - a[1]

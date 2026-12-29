@@ -1,10 +1,13 @@
 // Rebuilds the parts of the valley made in Blender: cuts their map data from the Geofabrik extract
 // (once), runs Blender headless, compresses the .glb files and writes public/models/valley/manifest.json.
 //   npm run blender            (add -- --extract to cut the map data again)
-// BLENDER=/path/to/blender if it is not in the usual place.
-import { execFileSync } from 'node:child_process'
+//   npm run blender -- --only parliament,airport   (just these landmarks; the rest stay as they are)
+// BLENDER=/path/to/blender if it is not in the usual place, or BLENDER_PYTHON=/path/to/python with
+// the `bpy` package, which needs no Blender installed.
+import { execFile, execFileSync } from 'node:child_process'
 import { existsSync, statSync } from 'node:fs'
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { promisify } from 'node:util'
 import { NodeIO, PropertyType } from '@gltf-transform/core'
 import { ALL_EXTENSIONS, EXTMeshoptCompression } from '@gltf-transform/extensions'
 import { dedup, prune, quantize, reorder, weld } from '@gltf-transform/functions'
@@ -14,13 +17,33 @@ const blender = process.env.BLENDER ?? (existsSync('/Applications/Blender.app/Co
 if (!existsSync('scripts/blender/data/central.json') || process.argv.includes('--extract')) {
   execFileSync('uv', ['run', '--with', 'osmium', 'python3', 'scripts/extract-osm.py'], { stdio: 'inherit' })
 }
-const raw = 'node_modules/.cache/blender'
+const only = process.argv.includes('--only') ? process.argv[process.argv.indexOf('--only') + 1] : ''
+const raw = `node_modules/.cache/blender${only && `-${only.replaceAll(',', '-')}`}`
 await rm(raw, { recursive: true, force: true })
-const log = execFileSync(blender, ['-b', '--factory-startup', '--python-exit-code', '1', '-P', 'scripts/blender/build.py', '--', `${process.cwd()}/${raw}`], { encoding: 'utf8', maxBuffer: 1 << 26 })
-console.log(log.split('\n').filter((l) => l.startsWith('BUILT')).join('\n'))
+const python = process.env.BLENDER_PYTHON
+/** Builds into a folder; with names, only those landmarks. */
+const build = async (folder, names) => {
+  const args = ['scripts/blender/build.py', '--', folder, ...(names ? [names] : [])]
+  const { stdout } = await promisify(execFile)(python ?? blender, python ? args : ['-b', '--factory-startup', '--python-exit-code', '1', '-P', ...args], { encoding: 'utf8', maxBuffer: 1 << 26 })
+  console.log(stdout.split('\n').filter((l) => l.startsWith('BUILT')).join('\n'))
+}
+if (!only) await build(`${process.cwd()}/${raw}`)
+else {
+  // One Blender to a landmark, three at a time; then their lists are put together.
+  const names = only.split(','), merged = { landmarks: [] }
+  for (const n of names) await mkdir(`${raw}/${n}`, { recursive: true })
+  const queue = [...names]
+  await Promise.all([1, 2, 3].map(async () => { for (let n; (n = queue.shift()); ) await build(`${process.cwd()}/${raw}/${n}`, n) }))
+  await mkdir(`${raw}/landmarks`, { recursive: true })
+  for (const n of names) {
+    merged.landmarks.push(...JSON.parse(await readFile(`${raw}/${n}/meta.json`, 'utf8')).landmarks)
+    await rename(`${raw}/${n}/landmarks/${n}.glb`, `${raw}/landmarks/${n}.glb`)
+  }
+  await writeFile(`${raw}/meta.json`, JSON.stringify({ tiles: [], ...merged }))
+}
 
 /** Surfaces with a texture, which need their coordinates. Kept in step with src/world/valley/models.ts */
-const TEXTURED = new Set(['brick', 'oldbrick', 'plaster', 'concrete', 'wood', 'tiles', 'paving', 'sign', 'road', 'render', 'stone', 'lattice'])
+const TEXTURED = new Set(['brick', 'oldbrick', 'plaster', 'concrete', 'wood', 'tiles', 'paving', 'sign', 'road', 'render', 'stone', 'lattice', 'tarmac'])
 
 await MeshoptEncoder.ready
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder })
@@ -48,12 +71,30 @@ async function compress(from, to) {
 }
 
 const OUT = 'public/models/valley'
-await rm(OUT, { recursive: true, force: true })
+if (!only) await rm(OUT, { recursive: true, force: true })
 const meta = JSON.parse(await readFile(`${raw}/meta.json`, 'utf8'))
 for (const entry of [...meta.tiles, ...meta.landmarks]) {
   entry.bytes = await compress(`${raw}/${entry.file}`, `${OUT}/${entry.file}`)
   console.log(entry.file, (entry.bytes / 1e6).toFixed(2), 'MB')
 }
-await writeFile(`${OUT}/manifest.json`, JSON.stringify(meta))
-// The far city leaves the monuments' ground bare.
-execFileSync('node', ['scripts/build-city.mjs'], { stdio: 'inherit' })
+if (!only) {
+  await writeFile(`${OUT}/manifest.json`, JSON.stringify(meta))
+  // The far city leaves the monuments' ground bare.
+  execFileSync('node', ['scripts/build-city.mjs'], { stdio: 'inherit' })
+} else {
+  // Each landmark remembers the trees and flocks it brought, so that it can be put in again.
+  const manifest = JSON.parse(await readFile(`${OUT}/manifest.json`, 'utf8'))
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
+  for (const entry of meta.landmarks) {
+    const old = manifest.landmarks.find((l) => l.file === entry.file)
+    for (const key of ['trees', 'shrubs', 'flocks']) {
+      const gone = old?.brings?.[key] ?? []
+      manifest[key] = manifest[key].filter((t) => !gone.some((g) => same(g, t))).concat(entry.brings?.[key] ?? [])
+    }
+    if (old) Object.assign(old, entry)
+    else manifest.landmarks.push(entry)
+  }
+  await writeFile(`${OUT}/manifest.json`, JSON.stringify(manifest))
+  // Takes the buildings under them out of the far city, without the 4.4 GB of height data.
+  execFileSync('node', ['scripts/clear-city.mjs'], { stdio: 'inherit' })
+}

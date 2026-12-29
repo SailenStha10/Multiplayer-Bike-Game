@@ -188,6 +188,7 @@ export function ValleyWorld() {
       covered: (x, z) => models?.covered(x, z) ?? false,
       newRoad: (x, z) => models?.newRoad(x, z) ?? false,
       paved: (x, z) => models?.paved(x, z) ?? false,
+      grounds: (x, z) => models?.grounds(x, z) ?? false,
       fronts: (x, z) => models?.fronts(x, z) ?? false,
     })
     const group = new Group()

@@ -29,7 +29,7 @@ const CARVED = ['#3a2416', '#4a2c18', '#5a3620']
 const FLAGS = ['#2a62b8', '#e8e8e4', '#c4302b', '#2f8f4e', '#e8c22c']
 
 /** What the Blender models change: ground a monument stands on, and New Road's fronts. */
-export interface Replaced { covered(x: number, z: number): boolean; newRoad(x: number, z: number): boolean; paved(x: number, z: number): boolean; fronts?(x: number, z: number): boolean }
+export interface Replaced { covered(x: number, z: number): boolean; newRoad(x: number, z: number): boolean; paved(x: number, z: number): boolean; /** Grounds with no street poles, wires or drains */ grounds?(x: number, z: number): boolean; fronts?(x: number, z: number): boolean }
 const NOTHING: Replaced = { covered: () => false, newRoad: () => false, paved: () => false }
 /** New Road as photographed in 2026: cream fronts, dark green windows. */
 const CREAM = ['#f3eee1', '#ece5d4', '#f7f3ea', '#e4dcc8']
@@ -446,8 +446,8 @@ export function buildBlock(net: Network, houses: House[], chains: number[], area
     const corner: [number, number][] = [[x, z + STEP], [x + STEP, z + STEP], [x + STEP, z], [x, z]]
     quad(tile, 'brick', corner.map(([a, b]) => [a, -0.02, b]) as [V, V, V, V], corner.map(([a, b]) => [a / SCALE.brick, -b / SCALE.brick]), corner.map(() => [k, k * 0.95, k * 0.9, 1]))
   }
-  // No drains, poles or wires where a monument stands or along New Road.
-  const bare = (x: number, z: number) => models.covered(x, z) || models.newRoad(x, z) || models.paved(x, z)
+  // No drains, poles or wires where a monument stands, in the grounds of public buildings or along New Road.
+  const bare = (x: number, z: number) => models.covered(x, z) || models.newRoad(x, z) || models.paved(x, z) || !!models.grounds?.(x, z)
   /** On the carriageway of any road, this one or one that joins it. */
   const onRoad = (x: number, z: number) => net.lowest(x, z, 0) < Infinity
   // Open drains down both sides of every road.

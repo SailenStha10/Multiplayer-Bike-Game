@@ -17,11 +17,14 @@ test('things in the square are put on open flagstones, clear of the roads', () =
     const spot = find(x, z, 1.2)
     if (!spot) continue
     found++
+    // The tightest road decides; one check a spot, since one for each of the valley's roads took minutes.
+    let spare = Infinity
     for (const [ax, az, bx, bz, half] of roads) {
       const dx = bx - ax, dz = bz - az
       const t = Math.max(0, Math.min(1, ((spot[0] - ax) * dx + (spot[1] - az) * dz) / (dx * dx + dz * dz || 1)))
-      expect(Math.hypot(spot[0] - ax - dx * t, spot[1] - az - dz * t)).toBeGreaterThan(half + 1.6)
+      spare = Math.min(spare, Math.hypot(spot[0] - ax - dx * t, spot[1] - az - dz * t) - half)
     }
+    expect(spare).toBeGreaterThan(1.6)
     expect(find.busy(spot[0], spot[1])).toBe(true)
   }
   expect(found).toBeGreaterThan(40)
