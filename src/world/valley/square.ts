@@ -9,11 +9,11 @@ import {
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
-import { CHARACTERS } from '../../config/characters'
-import { buildRider, walkingPose } from '../../game/rider'
+import { buildRider, sittingPose, walkingPose, type Pose } from '../../game/rider'
 import type { Valley } from '../../shared/valley'
 import { MAP } from '../map'
 import { grain } from './stone'
+import { townsfolk } from './townsfolk'
 
 type Ring = [number, number][]
 /** In metres from the valley middle */
@@ -42,6 +42,8 @@ const SCOOTERS: Ring = [[-5656, -1508], [-5656, -1511], [-5815, -1556], [-5816, 
 const GANESH: Ring = [[-5744, -1570], [-5672, -1666]]
 const CHAITYA: Ring = [[-5752, -1580], [-5678, -1610]]
 const SHRINE: Ring = [[-5796, -1538]]
+/** Where people stand talking */
+const TALKERS: Ring = [[-5676, -1515], [-5700, -1521], [-5729, -1508], [-5667, -1583], [-5757, -1570]]
 /** Rows of wooden posts that keep cars off the flags: from, to */
 const BOLLARDS: [number, number, number, number][] = [[-5658, -1492, -5658, -1526], [-5764, -1544, -5777, -1560], [-5722, -1520, -5750, -1526]]
 /** Strings of prayer flags: from, to, height at the ends */
@@ -226,7 +228,7 @@ export function furnishSquare(valley: Valley, data: SquareData, collide: Collide
       // The scalloped edge that hangs from the rim.
       shade.add(sheet(6, 1, (u, v) => { const [x, y, z] = rim(u, 1); return [x, y - v * (0.09 + 0.05 * Math.abs(Math.sin(u * Math.PI * 3))), z] }), at, k % 2 ? colour : pale)
       const a = (k * Math.PI) / 4
-      timber.add(new CylinderGeometry(0.008, 0.008, 0.78, 4), at, '#6a5038', Math.cos(a) * 0.34, 2.14, Math.sin(a) * 0.34 - 0.55, 0, -a, 1.12)
+      shade.add(new CylinderGeometry(0.008, 0.008, 0.78, 4), at, '#6a5038', Math.cos(a) * 0.34, 2.14, Math.sin(a) * 0.34 - 0.55, 0, -a, 1.12)
     }
     for (const x of [-0.62, 0.62]) for (const z of [-0.32, 0.32]) timber.box(at, '#6b4a30', 0.06, 0.74, 0.06, x, 0.37, z)
     timber.box(at, '#8a6240', 1.4, 0.05, 0.78, 0, 0.765, 0)
@@ -395,26 +397,63 @@ export function furnishSquare(valley: Valley, data: SquareData, collide: Collide
   const bhairav = data.statues?.bhairav
   if (bhairav) prop('bhairav', new Matrix4().makeRotationY(bhairav[3]).scale(new Vector3(1.35, 1.35, 1.35)).setPosition(valley.x + bhairav[0], valley.y + bhairav[1], valley.z + bhairav[2]))
 
+  // The people: sellers behind their things, and others stopped to talk.
+  const folk: { rider: ReturnType<typeof buildRider>; pose: (now: number) => void }[] = []
+  let count = 0
+  const person = (x: number, z: number, yaw: number, pose: (now: number, seed: number) => Pose) => {
+    const rider = buildRider(townsfolk(count)), seed = count++ * 1.9
+    rider.setHelmet(false)
+    rider.group.position.set(valley.x + x, floor(x, z), valley.z + z)
+    rider.group.rotation.y = yaw
+    const again = (now: number) => rider.pose(pose(now, seed))
+    again(0)
+    root.add(rider.group)
+    folk.push({ rider, pose: again })
+  }
+  /** Standing at ease: the head turns, and now and then a hand comes up to make a point. */
+  const standing = (now: number, seed: number) => {
+    const p = walkingPose(0, 0)
+    p.turn = Math.sin(now * 0.4 + seed) * 0.45
+    const up = Math.max(0, Math.sin(now * 0.7 + seed * 2) - 0.55) * 2.2
+    p.hands[1].y += up * 0.28
+    p.hands[1].z -= up * 0.2
+    return p
+  }
+  const seated = (now: number, seed: number) => {
+    const p = sittingPose(0, false)
+    // Hands resting on the knees; the pose is otherwise one for eating.
+    p.hands[0].set(-0.13, 0.62, -0.27)
+    p.hands[1].set(0.13, 0.62, -0.27)
+    p.turn = Math.sin(now * 0.3 + seed) * 0.5
+    return p
+  }
+  /** A spot in the frame of a stall or cloth: the rows all head the same way, near enough. */
+  const beside = (x: number, z: number, dx: number, dz: number): [number, number] => [x + dx * Math.cos(0.1) + dz * Math.sin(0.1), z - dx * Math.sin(0.1) + dz * Math.cos(0.1)]
+  // Those with cloths sit behind them on low stools; those with tables stand.
+  for (const [x, z] of cloths.slice(0, 7)) {
+    const [px, pz] = beside(x, z, 0.1, -1.02), at = place(px, pz, 0.1 + Math.PI)
+    timber.box(at, '#8a6240', 0.36, 0.05, 0.3, 0, 0.47, 0.04)
+    for (const lx of [-0.14, 0.14]) for (const lz of [-0.07, 0.15]) timber.box(at, '#6b4a30', 0.045, 0.46, 0.045, lx, 0.23, lz)
+    person(px, pz, 0.1 + Math.PI, seated)
+  }
+  for (const [x, z] of stalls.slice(0, 5)) person(...beside(x, z, 0.38, -0.78), 0.1 + Math.PI, standing)
+  TALKERS.forEach(([x, z], group) => {
+    const got = find(x, z, 0.9)
+    if (!got) return
+    const size = 2 + (group % 2)
+    for (let k = 0; k < size; k++) {
+      const a = (k / size) * Math.PI * 2 + group * 1.3
+      // Facing the middle of the group: the people's noses point along -z.
+      person(got[0] + Math.sin(a) * 0.55, got[1] + Math.cos(a) * 0.55, a, standing)
+    }
+  })
+
   const meshes = [hard.mesh(plain), soft.mesh(cloth), timber.mesh(wooden), brass.mesh(metal), shade.mesh(canopy), shine.mesh(glossy)]
   meshes.forEach((m) => m && root.add(m))
   const string = new LineBasicMaterial({ color: '#1a1a1a' })
   const lines = new BufferGeometry()
   lines.setAttribute('position', new Float32BufferAttribute(wires, 3))
   root.add(new LineSegments(lines, string))
-
-  // Sellers standing by their wares.
-  const sellers = [...stalls.slice(0, 5), ...cloths.slice(0, 5)].flatMap(([x, z], i) => {
-    const got = find(x, z, 0.4)
-    if (!got) return []
-    const c = CHARACTERS[(i * 3 + 1) % CHARACTERS.length]
-    const rider = buildRider({ ...c, outfit: 'real', backpack: false, gloves: c.skin, boots: '#3a2b20', jacket: ['#7a3b69', '#2f6b5a', '#8c5a2b', '#31507a'][i % 4], helmet: 'open' })
-    rider.setHelmet(false)
-    rider.group.position.set(valley.x + got[0], floor(got[0], got[1]), valley.z + got[1])
-    rider.group.rotation.y = Math.atan2(got[0] - x, got[1] - z) + (hash(x, z) - 0.5) * 0.7
-    rider.pose(walkingPose(0, 0))
-    root.add(rider.group)
-    return [rider]
-  })
 
   let gone = false, fetched = false
   const loader = new GLTFLoader()
@@ -448,7 +487,12 @@ export function furnishSquare(valley: Valley, data: SquareData, collide: Collide
       root.visible = away < 320
       if (!fetched && away < 400) fetchProps()
       // Too small a detail to draw from across the square.
-      for (const s of sellers) s.group.visible = Math.hypot(x - s.group.position.x, z - s.group.position.z) < 60
+      const now = performance.now() / 1000
+      for (const { rider, pose } of folk) {
+        const far = Math.hypot(x - rider.group.position.x, z - rider.group.position.z)
+        rider.group.visible = far < 60
+        if (far < 22) pose(now)
+      }
       if (!free && away < 240 && solidAt.length) free = collide(new Float32Array(solidAt), Uint32Array.from({ length: solidAt.length / 3 }, (_, i) => i))
       else if (free && away > 320) { free(); free = null }
     },

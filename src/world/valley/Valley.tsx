@@ -9,6 +9,7 @@ import {
 import { CHARACTERS } from '../../config/characters'
 import { QUALITY } from '../../config/quality'
 import { buildRider, strideRate, walkingPose, type Rider } from '../../game/rider'
+import { townsfolk } from './townsfolk'
 import { VALLEY_SUNK, type Nepal } from '../../shared/nepal'
 import { inValley, type Valley } from '../../shared/valley'
 import { gameMinutes } from '../../state/clock'
@@ -157,7 +158,8 @@ export function ValleyWorld() {
     if (city) holder.add(city.root)
     const walkers = Array.from({ length: (MAP as Nepal).valley ? RANGE[name].people + STROLLERS[name] : 0 }, (_, i) => {
       const c = CHARACTERS[i % CHARACTERS.length]
-      const rider = buildRider({ ...c, outfit: 'real', backpack: false, gloves: c.skin, boots: '#3a2b20', jacket: ['#7a3b69', '#2f6b5a', '#8c5a2b', '#31507a'][i % 4], helmet: 'open' })
+      // The strollers on the square's flagstones wear the square's wardrobe.
+      const rider = buildRider(i >= RANGE[name].people ? townsfolk(i + 4) : { ...c, outfit: 'real', backpack: false, gloves: c.skin, boots: '#3a2b20', jacket: ['#7a3b69', '#2f6b5a', '#8c5a2b', '#31507a'][i % 4], helmet: 'open' })
       rider.setHelmet(false)
       rider.group.visible = false
       holder.add(rider.group)
