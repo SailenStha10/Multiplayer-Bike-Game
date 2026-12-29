@@ -376,6 +376,8 @@ export function ValleyWorld() {
       if (sq) {
         const group = new Group()
         const blocks = farHouses(s.far, sq.houses, valley.ground, sh.newar)
+        // The plain blocks throw shade too, or the street's shadows would stop at the next square.
+        blocks.traverse((o) => { o.castShadow = o.receiveShadow = true })
         group.add(blocks, farRoads(s.far, nepal.net, sq.chains, sq.area, valley.ground))
         holder.add(group)
         s.plain.set(`${sq.i},${sq.j}`, { group, blocks })

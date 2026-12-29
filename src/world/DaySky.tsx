@@ -33,7 +33,7 @@ const skyMaterial = makeSky()
 
 const a = new Color(), b = new Color()
 const UP = new Vector3(0, 1, 0)
-const across = new Vector3(), along = new Vector3(), centre = new Vector3()
+const across = new Vector3(), along = new Vector3(), centre = new Vector3(), ahead = new Vector3()
 
 export function DaySky({ quality }: { quality: Quality }) {
   const scene = useThree((s) => s.scene)
@@ -54,17 +54,7 @@ export function DaySky({ quality }: { quality: Quality }) {
     scene.background = null
   }, [scene, hdr, fog])
 
-  useEffect(() => {
-    const light = sun.current!
-    light.target = target.current!
-    light.shadow.map?.dispose()
-    light.shadow.map = null
-    light.shadow.mapSize.setScalar(quality.shadow || 512)
-    const eye = light.shadow.camera, r = quality.shadowRange
-    eye.left = eye.bottom = -r
-    eye.right = eye.top = r
-    eye.updateProjectionMatrix()
-  }, [quality.shadow, quality.shadowRange])
+  useEffect(() => { sun.current!.target = target.current! }, [])
 
   useFrame((_, dt) => {
     const minutes = gameMinutes()
@@ -87,7 +77,11 @@ export function DaySky({ quality }: { quality: Quality }) {
     // The sun rises in the east (+x) at 6 and sets in the west at 18.5; the moon takes the night.
     const day = hour > 5.4 && hour < 19
     const arc = day ? ((hour - 5.4) / 13.6) * Math.PI : ((((hour - 19 + 24) % 24) / 10.4) * Math.PI)
-    direction.set(Math.cos(arc), Math.max(0.12, Math.sin(arc) * 0.9), 0.38).normalize()
+    const valley = (MAP as Nepal).valley
+    const deep = valley ? Math.min(valley.halfX - Math.abs(focus.x - valley.x), valley.halfZ - Math.abs(focus.z - valley.z)) : -1
+    const inside = Math.max(0, Math.min(1, deep / 300 + 0.5))
+    // In the valley the sun stands lower and further south, so that buildings throw real shadows.
+    direction.set(Math.cos(arc), Math.max(0.12, Math.sin(arc) * (0.9 - 0.25 * inside)), 0.38 + 0.17 * inside).normalize()
     u.sun.value.copy(direction)
     const night = Math.max(0, Math.min(1, hour < 12 ? (6.2 - hour) / 1.4 : (hour - 18.3) / 1.2))
     u.night.value = night
@@ -97,21 +91,34 @@ export function DaySky({ quality }: { quality: Quality }) {
     SUN.color.value.copy(u.glow.value).multiplyScalar(strength * (1 - night))
     SUN.direction.copy(direction)
     sun.current!.color.copy(u.glow.value)
-    sun.current!.intensity = strength * 1.3
+    sun.current!.intensity = strength * (1.3 + 0.15 * inside)
+    const city = inside > 0.5
+    const size = (city ? quality.cityShadow : quality.shadow) || 512, range = city ? quality.cityShadowRange : quality.shadowRange
+    const shadow = sun.current!.shadow, eye = shadow.camera
+    if (shadow.mapSize.x !== size || eye.right !== range) {
+      shadow.map?.dispose()
+      shadow.map = null
+      shadow.mapSize.setScalar(size)
+      eye.left = eye.bottom = -range
+      eye.right = eye.top = range
+      eye.updateProjectionMatrix()
+      shadow.radius = range > 40 ? 2.5 : 1.6
+    }
+    // Most of what is seen lies ahead: the shadowed square is set forward of the rider.
+    camera.getWorldDirection(ahead).setY(0).normalize()
+    ahead.multiplyScalar(range * 0.55).add(focus)
     // Move the shadow map in whole texels, or shadow edges shimmer as the bike rides.
-    const texel = (2 * quality.shadowRange) / sun.current!.shadow.mapSize.x
+    const texel = (2 * range) / size
     across.crossVectors(UP, direction).normalize()
     along.crossVectors(direction, across)
-    const u0 = focus.dot(across), v0 = focus.dot(along)
-    centre.copy(focus).addScaledVector(across, Math.round(u0 / texel) * texel - u0).addScaledVector(along, Math.round(v0 / texel) * texel - v0)
+    const u0 = ahead.dot(across), v0 = ahead.dot(along)
+    centre.copy(ahead).addScaledVector(across, Math.round(u0 / texel) * texel - u0).addScaledVector(along, Math.round(v0 / texel) * texel - v0)
     sun.current!.position.copy(centre).addScaledVector(direction, 120)
     target.current!.position.copy(centre)
-    ambient.current!.intensity = soft * 0.72
+    // Less fill from the sky in the valley, so that shade reads as shade.
+    ambient.current!.intensity = soft * 0.72 * (1 - 0.18 * inside)
     ambient.current!.color.copy(u.horizon.value).lerp(a.set('#e4ecf8'), 0.6 * (1 - night))
     // In the valley the distance is blue with air, as the hills in the sky are.
-    const valley = (MAP as Nepal).valley
-    const deep = valley ? Math.min(valley.halfX - Math.abs(focus.x - valley.x), valley.halfZ - Math.abs(focus.z - valley.z)) : -1
-    const inside = Math.max(0, Math.min(1, deep / 300 + 0.5))
     u.valley.value = inside
     // Clear air over the city, so that it can be seen right across.
     SUN.valley = inside
@@ -130,7 +137,7 @@ export function DaySky({ quality }: { quality: Quality }) {
         <sphereGeometry args={[6000, 32, 20]} />
       </mesh>
       <hemisphereLight ref={ambient} args={['#e4ecf8', '#857463', 0.9]} />
-      <directionalLight ref={sun} castShadow={quality.shadow > 0} shadow-bias={-0.0004} shadow-normalBias={0.04} shadow-radius={quality.shadowRange > 40 ? 2.5 : 1.6}
+      <directionalLight ref={sun} castShadow={quality.shadow > 0} shadow-bias={-0.0004} shadow-normalBias={0.04}
         shadow-camera-near={1} shadow-camera-far={260} />
       <group ref={target} />
     </>

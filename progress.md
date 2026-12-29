@@ -8,6 +8,14 @@ Stage E: Pashupatinath is approved. Patan Durbar Square is built and waiting for
 
 **On hold** (2026-12-29, your request) while you give another task. To resume: approve or comment on Patan, then start Bhaktapur.
 
+**Graphics pass** (2026-12-29), from the comparison with the reference shots in `references/compare/`. One step at a time, each waiting for your OK:
+
+| Step | What | Status |
+|---|---|---|
+| 1 | Valley shadows reach farther (Medium 35 to 70 m, High 60 to 100 m), lower sun, a little less fill light, plain blocks cast shade | Approved and committed. 60 fps on this Mac, Medium and High |
+| 2 | Haze in the valley | Not started |
+| 3 | Brick and white-wall colour | Not started |
+
 ## Target
 
 The finish of the clip from yatrakathmandu.com (recorded 2026-12-28), in our own game. Quality is the target: we do not take that site's code, models, artwork, name or screen design. We may use the same openly licensed originals from their own authors, credited in `CREDITS.md`.
