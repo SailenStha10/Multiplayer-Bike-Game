@@ -29,6 +29,18 @@ Checked at dawn, noon, dusk and night on the development Mac at 60 fps. With its
 
 Basantapur comes first: the other monuments and buildings get these colours only after the whole Basantapur section is approved.
 
+## Whole-valley pass (from 2026-12-29)
+
+Your request: finish stage E, give every building in the valley the Basantapur finish (matched to each area), and fix bumps, overlapping roads and drawing faults. Reported one stage at a time. Patan is not changed until you have checked it.
+
+| Stage | What | Status |
+|---|---|---|
+| 1 | Roads and drawing faults: a dip where highways enter (1.14 to 0.55 m), divided roads no longer overlap (50 places, 3.5 km, down to 16, 0.6 km), road surface no longer dips into crests (about 1% of road length down to 0.1% or less), shop awnings clear the camera, a new test rides every valley road | Approved, committed and pushed |
+| 2 | Ordinary buildings across the valley, matched to each area | Not started |
+| 3 | Monuments, and Bhaktapur | Not started (after your check of Patan) |
+
+Seen and not yet fixed: pop-in (a wider full-detail range cost 12 fps on a slowed processor at Medium and was mixed at High, so it was not kept); 111 sharp crests; a saw-toothed paving edge and an eating place on the square at Patan.
+
 ## Target
 
 The finish of the clip from yatrakathmandu.com (recorded 2026-12-28), in our own game. Quality is the target: we do not take that site's code, models, artwork, name or screen design. We may use the same openly licensed originals from their own authors, credited in `CREDITS.md`.

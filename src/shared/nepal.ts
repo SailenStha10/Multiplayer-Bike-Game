@@ -868,7 +868,7 @@ export function buildNepal(data: National): Nepal {
         // The highways in from outside are flat across, so the land is levelled beside them.
         else if (n.dist < n.half + 10) h += (n.y - VALLEY_SUNK - h) * (1 - smooth((n.dist - n.half - 6) / 4))
         // Where it meets a street at another tilt, the land goes under the lower of the two.
-        if (!net.chains[n.chain].valley && n.dist < n.half + 10) h = Math.min(h, net.lowest(x, z, 6) - VALLEY_SUNK)
+        if (!net.chains[n.chain].valley && n.dist < n.half + 10) h = Math.min(h, net.lowest(x, z, 1.5) - VALLEY_SUNK)
       }
       return h
     }

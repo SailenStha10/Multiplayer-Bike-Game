@@ -89,5 +89,50 @@ export function addValleyRoads(net: Network, data: ValleyData, valley: Valley): 
       }
     }
   }
+  part(net, made)
   return made
+}
+
+/**
+ * The two sides of a divided road are mapped as two one-way lines, often closer than the widths we
+ * give them, so their tarmac and lines ran across each other. Each is narrowed to meet the other.
+ */
+function part(net: Network, made: number[]) {
+  const CELL = 32
+  const cells = new Map<string, { chain: number; a: RoadPoint; b: RoadPoint }[]>()
+  const one = made.filter((id) => net.chains[id].oneway && !net.chains[id].over && !net.chains[id].under)
+  for (const chain of one) {
+    const p = net.chains[chain].points
+    for (let i = 1; i < p.length; i++) {
+      const key = `${Math.floor((p[i - 1][0] + p[i][0]) / 2 / CELL)},${Math.floor((p[i - 1][2] + p[i][2]) / 2 / CELL)}`
+      if (!cells.has(key)) cells.set(key, [])
+      cells.get(key)!.push({ chain, a: p[i - 1], b: p[i] })
+    }
+  }
+  const narrowed: [number, number][] = []
+  for (const id of one) {
+    const c = net.chains[id], gaps: number[] = []
+    let pieces = 0
+    for (let i = 1; i < c.points.length; i++) {
+      const p = c.points[i - 1], q = c.points[i], x = (p[0] + q[0]) / 2, z = (p[2] + q[2]) / 2, dx = q[0] - p[0], dz = q[2] - p[2]
+      pieces++
+      let gap = Infinity
+      for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const o of cells.get(`${Math.floor(x / CELL) + a},${Math.floor(z / CELL) + b}`) ?? []) {
+        if (o.chain === id) continue
+        const ex = o.b[0] - o.a[0], ez = o.b[2] - o.a[2]
+        if (Math.abs(dx * ex + dz * ez) < 0.9 * Math.hypot(dx, dz) * Math.hypot(ex, ez)) continue
+        const t = ((x - o.a[0]) * ex + (z - o.a[2]) * ez) / (ex * ex + ez * ez || 1)
+        // Alongside, not the next length of the same road.
+        if (t < 0 || t > 1) continue
+        const d = Math.hypot(x - o.a[0] - ex * t, z - o.a[2] - ez * t)
+        if (d > 1 && d < c.half + net.chains[o.chain].half) gap = Math.min(gap, d)
+      }
+      if (gap < Infinity) gaps.push(gap)
+    }
+    if (gaps.length * 2 < pieces) continue
+    gaps.sort((a, b) => a - b)
+    narrowed.push([id, Math.max(2.4, Math.min(c.half, gaps[gaps.length >> 1] / 2))])
+  }
+  // Only now, so that each is measured against the others as mapped.
+  for (const [id, half] of narrowed) net.chains[id].half = half
 }

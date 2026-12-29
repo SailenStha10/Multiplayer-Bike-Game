@@ -215,6 +215,10 @@ export function farRoads(far: Far, net: Network, chains: number[], area: [number
       const next = along + length
       const mx = (a[0] + b[0]) / 2, mz = (a[2] + b[2]) / 2
       if (mx >= x0 && mx < x1 && mz >= z0 && mz < z1) {
+        // Cut shorter where the land curves: a long flat piece sinks into a crest and hangs over a dip.
+        const at = (t: number) => ground(a[0] + (b[0] - a[0]) * t, a[2] + (b[2] - a[2]) * t)
+        const curved = [0.25, 0.5, 0.75].some((t) => Math.abs(at(0) + (at(1) - at(0)) * t - at(t)) > 0.025)
+        const cuts = curved ? Math.max(2, Math.ceil(length / 2.5)) : 1
         /** A strip from `l` to `r` metres right of the middle, between fractions f and g of this piece. */
         const strip = (out: typeof tar, l: number, r: number, f: number, g: number, up: number, color?: number[], upRight = up) => {
           if (out === paint) {
@@ -226,8 +230,12 @@ export function farRoads(far: Far, net: Network, chains: number[], area: [number
             const x = a[0] + (b[0] - a[0]) * t + (sa[0] + (sb[0] - sa[0]) * t) * o, z = a[2] + (b[2] - a[2]) * t + (sa[1] + (sb[1] - sa[1]) * t) * o
             return { at: [x, ground(x, z) + up, z], uv: [x / 4, z / 4], col: color ?? roadLook(chain.surface, x, z) }
           }
-          const q = [P(f, l, up), P(f, r, upRight), P(g, r, upRight), P(g, l, up)]
-          for (const k of [0, 1, 2, 0, 2, 3]) { out.pos.push(...q[k].at); out.uv.push(...q[k].uv); out.col.push(...q[k].col) }
+          for (let j = 0; j < cuts; j++) {
+            const from = Math.max(f, j / cuts), to = Math.min(g, (j + 1) / cuts)
+            if (to <= from) continue
+            const q = [P(from, l, up), P(from, r, upRight), P(to, r, upRight), P(to, l, up)]
+            for (const k of [0, 1, 2, 0, 2, 3]) { out.pos.push(...q[k].at); out.uv.push(...q[k].uv); out.col.push(...q[k].col) }
+          }
         }
         // Wide roads are cut across as well, so they lie on a cross slope.
         const parts = Math.max(1, Math.ceil(half / 3))

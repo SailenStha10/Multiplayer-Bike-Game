@@ -80,6 +80,13 @@ export function makeKit(maps: boolean) {
     return m
   }
   const signs = signAtlas()
+  const clear = (m: MeshStandardMaterial) => {
+    m.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n  if (length(vViewPosition) < 2.8) discard;')
+    }
+    m.customProgramCacheKey = () => 'clear'
+    return m
+  }
   const flat = (color: string, roughness = 0.8, extra: object = {}) => new MeshStandardMaterial({ color, roughness, ...extra })
   const glass = flat('#1d2a33', 0.08, { metalness: 0.65, envMapIntensity: 2.4 })
   const lit = flat('#2a3038', 0.15, { metalness: 0.4, emissive: new Color('#ffbf66'), emissiveIntensity: 0, envMapIntensity: 1.8 })
@@ -142,7 +149,8 @@ export function makeKit(maps: boolean) {
     pot: [new CylinderGeometry(0.17, 0.12, 0.3, 12).translate(0, 0.15, 0), flat('#9a5238', 0.9)],
     bush: [bush, flat('#3f6b2c', 1, { flatShading: true })],
     goods: [box(1, 1, 1), flat('#ffffff', 0.95)],
-    cloth: [cloth, flat('#ffffff', 0.9, { side: DoubleSide })],
+    // Awnings and hung cloth give way to the camera, or passing under one fills the lens.
+    cloth: [cloth, clear(flat('#ffffff', 0.9, { side: DoubleSide }))],
     flag: [flag, flat('#ffffff', 0.9, { side: DoubleSide })],
     coil: [new TorusGeometry(0.3, 0.035, 5, 14), flat('#131313', 0.7)],
     pole: [new CylinderGeometry(0.09, 0.14, 7.4, 8).translate(0, 3.7, 0), textured('concrete', { vertexColors: false })],
