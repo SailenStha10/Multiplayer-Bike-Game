@@ -4,7 +4,7 @@ Updated after every piece of work. Newest state first; history at the bottom.
 
 ## Now
 
-Stage B (sky, light, mountains) is built and waiting for your approval. You started it on 2026-12-29. Next: stage C (Basantapur to full finish). Branch `kathmandu-valley`.
+Stage C (Basantapur to full finish) is built and waiting for your approval. You started it on 2026-12-29. Next: stage D (whole-valley skyline). Branch `kathmandu-valley`.
 
 ## Target
 
@@ -42,7 +42,7 @@ One stage at a time. Each ends with a ride in the game, screenshots beside the r
 |---|---|---|---|
 | A | Roads and smoothness | An automated ride along every valley road finds no drops, walls in the road or flickering overlaps; no stutter while streets load | Built, not yet approved |
 | B | Sky, light, mountains | Cloud sky, Himalaya to the north, layered hills, colour and shadows matched to the clip | Built, not yet approved |
-| C | Basantapur to full finish (the quality bar) | Side by side with the clip: paving, brick, plinths, stalls, rickshaws, animals, people, wires, flags | Not started |
+| C | Basantapur to full finish (the quality bar) | Side by side with the clip: paving, brick, plinths, stalls, rickshaws, animals, people, wires, flags | Built, not yet approved |
 | D | Whole-valley skyline | Every building visible from high up, real heights, roof colours, water tanks, rivers, trees; 60 fps at Medium | Not started |
 | E | Landmarks, one at a time: Dharahara and Tundikhel, Boudha, Swayambhu, Pashupati, Patan, Bhaktapur | Each approved against photos | Not started |
 | F | Kalanki underpass | Both levels rideable, no falling through | Not started |
@@ -62,6 +62,25 @@ Limits, stated plainly: ordinary buildings are generated from map outlines, so t
 ## Open questions
 
 1. Which extras from the clip do you want: landmark name labels, "found" cards, the opening flight over the city?
+
+## Stage C: what was built (2026-12-29)
+
+| What | How |
+|---|---|
+| Market: umbrella stalls, curio mats, vegetable sellers, standing vendors | Code (`src/world/valley/square.ts`) |
+| Rickshaws, balloon sellers, bins, boards, wooden posts, prayer flags, wires | Code, same file |
+| Guardian lions, Kala Bhairava relief, Ganesh, two small shrines, dog, goats, scooters, vegetables | Nine openly licensed models (`npm run props`, credited in `CREDITS.md`) |
+| Carved lattice windows in place of black holes | A painted screen on every palace window |
+| Warm orange brick, worn stone paving | `models.ts`, `stone.ts` |
+| Walkers keep clear of the bike and the stalls | `Valley.tsx` |
+
+Where each stall, animal, statue and post stands is my estimate from the photos, not surveyed. Things are placed only on open flagstones clear of roads and monuments.
+
+Measured (development Mac): 60 fps at Medium and High at six places. `basantapur.glb` 5.6 MB (target 2.5 MB); props 1.6 MB, fetched only near the square. 148 tests pass. Rode four straight runs: no falls through the ground and no invisible walls seen.
+
+Differences from the clip: its temple plinths are taller and redder with more carving; its paving is greyer and more varied; its people are busier (some sit, some carry things); it has a cow and many more pigeons; labels and cards are stage H. Palace walls away from the sun look dark.
+
+Could not use: the rickshaw model (lost its shape when lightened; built in code instead), the sleeping dog (came with a patch of scanned ground), the sack. No openly licensed cow was downloadable.
 
 ## Stage B: what was built (2026-12-29)
 
@@ -116,3 +135,4 @@ Last measured (2026-12-28): 60 fps at Medium on the development Mac, standing st
 
 Known gaps at Basantapur: small shrines and the round brick structure before Gaddi Baithak, market stalls, props and flags by the temples, fine carving, crowds. Unverified: heights, three of the four palace towers, which wings are white or brick, which way some temples face (`references/README.md`).
 | 2026-12-29 | Stage B: real skyline, clouds, daylight and shadow colours | Built, not yet approved | |
+| 2026-12-29 | Stage C: market, rickshaws, statues, animals, flags, carved windows, brick and stone at Basantapur | Built, not yet approved | |

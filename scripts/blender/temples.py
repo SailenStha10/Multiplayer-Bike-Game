@@ -67,39 +67,39 @@ def pinnacle(b, at, size=1.0):
     lathe(b, 'gilt', at, [(r * size, h * size) for r, h in p])
 
 
+# Where the scanned models go (the game places them): guardians, and the great Bhairav relief.
+LIONS, STATUES = {}, {}
+
+
 def lion(b, spot, u, y, v, size=1.0):
-    """A seated guardian."""
-    grey = '#c9c6bd'
-    spot.box(b, 'stone', u, y + 0.15 * size, v, 0.75 * size, 0.3 * size, 1.0 * size, STONE_DARK)
-    b.blob('stone', spot.at(u, y + 0.62 * size, v - 0.15 * size), 0.42 * size, grey, seed=int(u * 7), squash=1.0)
-    b.blob('stone', spot.at(u, y + 0.95 * size, v + 0.12 * size), 0.34 * size, grey, seed=3, squash=1.25)
-    b.blob('stone', spot.at(u, y + 1.38 * size, v + 0.2 * size), 0.27 * size, grey, seed=5, squash=1.0)
-    for k in (-0.2, 0.2):
-        spot.box(b, 'stone', u + k * size, y + 0.55 * size, v + 0.33 * size, 0.14 * size, 0.55 * size, 0.16 * size, grey)
+    """A seated guardian on its block. The animal itself is a scanned model."""
+    spot.box(b, 'stone', u, y + 0.1 * size, v, 0.85 * size, 0.2 * size, 1.1 * size, STONE_DARK)
+    x, up, z = spot.at(u, y + 0.2 * size, v)
+    LIONS[(round(x, 1), round(z, 1))] = [round(x, 2), round(up, 2), round(z, 2), round(spot.yaw, 3), size]
+
+
+def lattice(b, spot, u, y, face, w, h):
+    """The carved screen in a window's opening: one flat face, painted by the game."""
+    b.face('lattice', [spot.at(u - w / 2, y, face), spot.at(u + w / 2, y, face), spot.at(u + w / 2, y + h, face), spot.at(u - w / 2, y + h, face)], WHITE, uv=[(0, 0), (1, 0), (1, 1), (0, 1)])
 
 
 def window(b, spot, u, y, face, w, h, detail, gilt=False):
-    """A carved Newar window: stepped frames, a shaded opening, lattice and long lintels."""
+    """A carved Newar window: stepped frames, a lattice screen and long lintels."""
     wood = GILT if gilt else TIMBER
     mat = 'gilt' if gilt else 'wood'
-    spot.box(b, 'dark', u, y + h / 2, face + 0.02, w, h, 0.04, SHADOW, skip=('back',))
     if detail == 2:
+        lattice(b, spot, u, y, face + 0.03, w + 0.1, h + 0.1)
         return
-    if detail == 1:  # from a little way off: a board and its long lintel
-        spot.box(b, mat, u, y + h / 2, face + 0.012, w + 0.26, h + 0.14, 0.02, wood, skip=('back', 'top', 'bottom', 'left', 'right'))
-        spot.box(b, 'dark', u, y + h / 2, face + 0.03, w, h, 0.01, SHADOW, skip=('back', 'top', 'bottom', 'left', 'right'))
+    lattice(b, spot, u, y, face + 0.045, w, h)
+    if detail == 1:  # from a little way off: the screen and its long lintel
         spot.box(b, mat, u, y + h + 0.11, face + 0.11, w + 0.62, 0.14, 0.22, wood, skip=('back', 'left', 'right'))
+        spot.box(b, mat, u, y - 0.09, face + 0.1, w + 0.5, 0.13, 0.2, wood, skip=('back', 'left', 'right', 'bottom'))
         return
     for side in (-1, 1):
         spot.box(b, mat, u + side * (w / 2 + 0.06), y + h / 2, face + 0.09, 0.13, h + 0.14, 0.18, wood, skip=('back', 'top', 'bottom'))
     spot.box(b, mat, u, y + h + 0.11, face + 0.11, w + 0.62, 0.14, 0.22, wood, skip=('back',))
     spot.box(b, mat, u, y - 0.09, face + 0.12, w + 0.5, 0.13, 0.24, wood, skip=('back',))
     spot.box(b, mat, u, y + h + 0.24, face + 0.08, w + 0.3, 0.1, 0.16, TIMBER_DARK, skip=('back',))
-    for k in range(1, max(2, int(w / 0.19))):
-        x = u - w / 2 + k * w / max(2, int(w / 0.19))
-        spot.box(b, 'wood', x, y + h / 2, face + 0.06, 0.03, h, 0.02, TIMBER_DARK, skip=('back', 'top', 'bottom', 'left', 'right'))
-    for k in (0.28, 0.56, 0.82):
-        spot.box(b, 'wood', u, y + h * k, face + 0.065, w, 0.03, 0.02, TIMBER_DARK, skip=('back', 'top', 'bottom', 'left', 'right'))
     for side in (-1, 1):  # the carved wings beside the frame
         spot.box(b, mat, u + side * (w / 2 + 0.22), y + h * 0.68, face + 0.05, 0.2, h * 0.42, 0.09, TIMBER_DARK, skip=('back', 'top', 'bottom'))
 
@@ -474,10 +474,9 @@ def wing(b, solid, ring, ground, white, detail):
                     panel(b, 'dark', s, u - 0.5, u + 0.5, 0.45, 2.35, 0.03, SHADOW)
                     s.box(b, 'wood', u, 2.45, 0.1, 1.35, 0.18, 0.2, TIMBER)
                 else:
-                    window(b, s, u, 1.1, 0, min(0.8, bay * 0.35), 0.9, max(detail, 1))
-                # Lattice only on the fronts people see; the courtyards are shut.
+                    window(b, s, u, 1.1, 0, min(0.8, bay * 0.35), 0.9, detail if white else max(detail, 1))
                 window(b, s, u, storey + 0.85, 0, min(1.05, bay * 0.45), 1.35, detail if white else max(detail, 1))
-                window(b, s, u, storey * 2 + 0.85, 0, min(1.05, bay * 0.45), 1.35, max(detail, 1))
+                window(b, s, u, storey * 2 + 0.85, 0, min(1.05, bay * 0.45), 1.35, detail if white else max(detail, 1))
             if white and detail < 2:  # the long black balcony
                 s.box(b, 'wood', 0, storey * 2 + 0.12, 0.5, length - 0.4, 0.14, 0.8, '#241811')
                 s.box(b, 'wood', 0, storey * 2 + 1.05, 0.86, length - 0.4, 0.1, 0.1, '#241811')
@@ -525,33 +524,15 @@ def column(b, solid, spot):
 def bhairav(b, solid, spot, detail):
     """Kal Bhairav: the great painted relief in its stone frame, under a red-fringed canopy with three
     pinnacles. Simplified from the photos: a dancing six-armed figure, not a copy of the carving."""
-    black, red, orange, blue = '#1a1a22', '#b7241f', '#e0742a', '#4f9fd0'
+    blue = '#4f9fd0'
     spot.box(b, 'stone', 0, 0.3, 0.3, 6.0, 0.6, 3.0, STONE_DARK, skip=('bottom',))
     spot.box(b, 'stone', 0, 3.2, -0.4, 4.6, 5.2, 0.7, '#3c3d44')
     arch(b, 'paint', spot, 0, 3.4, 1.85, 1.95, 0.0, blue)
     panel(b, 'paint', spot, -1.85, 1.85, 0.7, 3.4, 0.0, blue)
     for side in (-1, 1):
         spot.box(b, 'stone', side * 2.05, 2.9, 0.05, 0.42, 4.4, 0.4, '#2c2d33')
-    blob = lambda mat, u, y, v, r, c, sq=1.0: b.blob(mat, spot.at(u, y, v), r, c, seed=int((u + y) * 9), squash=sq)
-    blob('paint', 0, 2.5, 0.2, 0.75, black, 1.25)  # body
-    blob('paint', 0, 3.75, 0.35, 0.58, red)  # face
-    for x in (-0.22, 0.22):
-        blob('paint', x, 3.86, 0.82, 0.13, '#f4f0e4')
-        blob('paint', x, 3.86, 0.93, 0.06, black)
-    spot.box(b, 'paint', 0, 3.45, 0.84, 0.5, 0.16, 0.1, black)
-    for x in (-0.18, -0.06, 0.06, 0.18):
-        spot.box(b, 'paint', x, 3.51, 0.9, 0.07, 0.1, 0.05, '#f4f0e4')
-    for k in range(-2, 3):
-        blob('gilt', k * 0.27, 4.42 - abs(k) * 0.1, 0.4, 0.2, GILT, 1.5)
-    for side in (-1, 1):
-        for k, (du, dy) in enumerate(((1.45, 0.95), (1.55, 0.05), (1.2, -0.75))):
-            beam(b, 'paint', spot.at(side * 0.5, 2.9 - k * 0.2, 0.25), spot.at(side * du, 2.8 + dy, 0.35), 0.24, black)
-            blob('paint', side * du, 2.8 + dy, 0.38, 0.17, orange)
-        beam(b, 'paint', spot.at(side * 0.35, 1.8, 0.3), spot.at(side * 0.75, 0.85, 0.4), 0.34, black)
-    beam(b, 'gilt', spot.at(1.45, 3.8, 0.4), spot.at(0.6, 4.9, 0.4), 0.14, '#d9dde2')  # sword
-    for k in range(13):  # the garland of heads and marigolds
-        a = math.pi * (0.08 + k * 0.07)
-        blob('paint', -math.cos(a) * 0.9, 3.0 - math.sin(a) * 1.15, 0.85, 0.12, '#e8a42a' if k % 2 else '#f1ede2')
+    x, up, z = spot.at(0, 0.6, 0.45)
+    STATUES['bhairav'] = [round(x, 2), round(up, 2), round(z, 2), round(spot.yaw, 3)]
     spot.box(b, 'wood', 0, 5.95, -0.1, 5.4, 0.3, 1.7, TIMBER_DARK)
     roof(b, spot, 2.9, 1.25, 6.1, 2.2, 0.5, 0.5, detail)
     spot.box(b, 'stone', 0, 6.85, -0.1, 4.6, 0.5, 1.0, '#3c3d44')

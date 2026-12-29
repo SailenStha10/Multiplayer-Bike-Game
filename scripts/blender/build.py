@@ -50,6 +50,8 @@ def main(out):
     lods[1].bake(world.ground, rays=6)
     landmark('basantapur', lods, solid, [-5860, -1710, -5570, -1490], temples.footprints(data['shapes']))
 
+    meta['lions'] = list(temples.LIONS.values())
+    meta['statues'] = temples.STATUES
     json.dump(meta, open(f'{out}/meta.json', 'w'))
 
 

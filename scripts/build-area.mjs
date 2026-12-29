@@ -20,7 +20,7 @@ const log = execFileSync(blender, ['-b', '--factory-startup', '--python-exit-cod
 console.log(log.split('\n').filter((l) => l.startsWith('BUILT')).join('\n'))
 
 /** Surfaces with a texture, which need their coordinates. Kept in step with src/world/valley/models.ts */
-const TEXTURED = new Set(['brick', 'oldbrick', 'plaster', 'concrete', 'wood', 'tiles', 'paving', 'sign', 'road', 'render', 'stone'])
+const TEXTURED = new Set(['brick', 'oldbrick', 'plaster', 'concrete', 'wood', 'tiles', 'paving', 'sign', 'road', 'render', 'stone', 'lattice'])
 
 await MeshoptEncoder.ready
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder })

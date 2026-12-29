@@ -14,6 +14,8 @@ import { PLANTS } from '../plants'
 import { weathered } from '../shading'
 import { buildVehicle } from '../vehicles'
 import type { Kit, Surface } from './kit'
+import { furnishSquare, type SquareData } from './square'
+import { carved, flagstone } from './stone'
 
 /** x0, z0, x1, z1 */
 type Rect = [number, number, number, number]
@@ -31,6 +33,8 @@ interface Manifest {
   bikes: [number, number, number][]
   /** x, z, radius, how many */
   flocks: [number, number, number, number][]
+  lions?: SquareData['lions']
+  statues?: SquareData['statues']
 }
 
 type Collide = (vertices: Float32Array, indices: Uint32Array) => () => void
@@ -59,10 +63,25 @@ loader.setMeshoptDecoder(MeshoptDecoder)
 export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boolean) {
   const flat = (p: ConstructorParameters<typeof MeshStandardMaterial>[0]) => new MeshStandardMaterial({ vertexColors: true, ...p })
   const plaster = kit.surfaces.plaster as MeshStandardMaterial, concrete = kit.surfaces.concrete as MeshStandardMaterial
+  const worn = flagstone(), screen = carved()
+  /** The same brick as elsewhere, warmed to the orange the old palaces are. */
+  const warmed = (from: Material) => {
+    const m = from.clone() as MeshStandardMaterial
+    m.onBeforeCompile = from.onBeforeCompile
+    m.customProgramCacheKey = from.customProgramCacheKey
+    m.color.setRGB(2.5, 1.22, 0.74)
+    // Light thrown up from the paving, which the sky alone does not give a wall in shade.
+    m.emissiveMap = m.map
+    m.emissive.setRGB(1, 0.55, 0.38)
+    return m
+  }
   const own = {
     // Painted stucco and dressed stone: the grain of the textures, in their own colours.
     render: weathered(flat({ roughness: 0.62, normalMap: plaster.normalMap, aoMap: plaster.aoMap }), 0.16),
-    stone: weathered(flat({ roughness: 0.55, map: concrete.map, normalMap: concrete.normalMap }), 0.3),
+    stone: weathered(flat({ roughness: 0.72, map: worn, normalMap: concrete.normalMap, color: new Color('#cdc8c0') }), 0.38),
+    lattice: flat({ roughness: 0.7, map: screen }),
+    brick: warmed(kit.surfaces.brick),
+    oldbrick: warmed(kit.surfaces.oldbrick),
     paint: flat({ roughness: 0.55 }),
     gilt: flat({ roughness: 0.26, metalness: 0.9, envMapIntensity: 1.8, emissive: new Color('#3a2500'), emissiveIntensity: 0.25 }),
     metal: flat({ roughness: 0.38, metalness: 0.65 }),
@@ -80,6 +99,7 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boo
   const models: Model[] = []
   const flocks: Flock[] = []
   let manifest: Manifest | null = null
+  let square: ReturnType<typeof furnishSquare> | null = null
   let gone = false
   /** Goes up once the town the models replace is known */
   let version = 0
@@ -141,6 +161,8 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boo
     manifest = m
     for (const t of [...m.tiles, ...m.landmarks]) models.push({ file: t.file, rect: toWorld(t.rect), state: 'idle', lods: [], solid: null, free: null })
     furnish(m)
+    square = furnishSquare(valley, m, collide)
+    root.add(square.root)
     version++
   }).catch(() => {})
 
@@ -220,6 +242,8 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boo
     paved(x: number, z: number) {
       return manifest?.paved.some((ring) => within(ring, x - valley.x, z - valley.z)) ?? false
     },
+    /** A stall, a statue, a rickshaw or the like stands here. */
+    busy: (x: number, z: number) => square?.busy(x, z) ?? false,
     /** Along New Road: its painted fronts, and no overhead wires. */
     newRoad(x: number, z: number, reach = 17) {
       const px = x - valley.x, pz = z - valley.z
@@ -234,6 +258,8 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boo
       own.lit.emissiveIntensity = night * 1.2
       own.lamp.emissiveIntensity = 0.05 + night * 2.2
       own.string.emissiveIntensity = night * 2.4
+      for (const wall of [own.brick, own.oldbrick]) (wall as MeshStandardMaterial).emissiveIntensity = 0.2 * (1 - night)
+      square?.update(x, z)
       const [near, middle] = DETAIL[quality]
       for (const m of models) {
         const [x0, z0, x1, z1] = m.rect
@@ -250,6 +276,10 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boo
     fly,
     dispose() {
       gone = true
+      // Before the rest: its own shapes and materials go with it.
+      square?.dispose()
+      worn.dispose()
+      screen.dispose()
       for (const m of models) {
         m.free?.()
         for (const o of [m.group, m.solid]) o?.traverse((c) => { if (c instanceof Mesh) c.geometry.dispose() })

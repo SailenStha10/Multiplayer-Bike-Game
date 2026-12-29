@@ -237,3 +237,19 @@ Built by `scripts/blender/` (original shapes; no photo is used as a texture). Ne
 | square-survey/square-survey-15.jpg | [View from Maju Dega, Kathmandu.jpg](https://commons.wikimedia.org/wiki/File:View_from_Maju_Dega,_Kathmandu.jpg) | Immanuelle | CC BY 4.0 | 2024-10-04 |
 | square-survey/square-survey-16.jpg | [White House Basantapur.jpg](https://commons.wikimedia.org/wiki/File:White_House_Basantapur.jpg) | Dr Vijay Kumar Sah | CC BY-SA 4.0 | 2020-03-16 |
 <!-- /photos:square-survey -->
+
+## Scanned and modelled props (Basantapur)
+
+From Sketchfab, each made lighter (fewer triangles, smaller textures) and resized by `scripts/build-props.mjs` into `public/models/props/`.
+
+| Prop | Model | Author | Licence | Source |
+|---|---|---|---|---|
+| lion | Guardian Lion | CaptainObvious | CC Attribution | https://sketchfab.com/3d-models/none-e16e5d2caa7c4d82bc0dcc50e6f592da |
+| bhairav | Kala Bhairava w/ 2 LOD - Nepal Heritage | 3Dystopia | CC Attribution | https://sketchfab.com/3d-models/none-3975835d31634f1ca1027aa82836aba7 |
+| ganesh | Ganesh Statue | ashraybista | CC Attribution | https://sketchfab.com/3d-models/none-b3c5a0b6c1674e2cbae2d60832d9d4b8 |
+| dingo (street dog) | VR Dingo Standing | BeThere | CC Attribution | https://sketchfab.com/3d-models/none-35bd9d73e9384980ae7c748cb3909aff |
+| goat | Goat | hendrikReyneke | CC Attribution | https://sketchfab.com/3d-models/none-2624ac2ce2364930ba2d5f70eb7aa1ea |
+| produce | Game Ready Fruit & Vegetable Asset Pack | Meerschaum Digital | CC Attribution | https://sketchfab.com/3d-models/none-9846beef2c6b46caadc4a547a4dcd144 |
+| scooter | Old Scooter | Nadia Ribitis | CC Attribution | https://sketchfab.com/3d-models/none-5e9b5072b2224ba982366490ad5f31d9 |
+| shrine | Shrine (Temple) Low Poly Photogrammetry | Semantic Creation | CC Attribution | https://sketchfab.com/3d-models/none-1f5bf7002a1341d4aa7d417f54178b8d |
+| chaitya | Buddha Chaitya (Shrine) Photogrammetry | Semantic Creation | CC Attribution | https://sketchfab.com/3d-models/none-69d45b35d4c146dfad42d9bda6a7b5b8 |

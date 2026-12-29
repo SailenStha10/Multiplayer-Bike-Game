@@ -272,7 +272,8 @@ export function ValleyWorld() {
       if (g.visible && Math.hypot(g.position.x - focus.x, g.position.z - focus.z) > 70) g.visible = false
       if (w.stroll) {
         // Wandering from spot to spot over the flagstones.
-        const open = (x: number, z: number) => !!s.models?.paved(x, z) && !s.models.covered(x, z)
+        // Nor into the rider, nor through the sellers' things.
+        const open = (x: number, z: number) => !!s.models?.paved(x, z) && !s.models.covered(x, z) && !s.models.busy(x, z) && Math.hypot(x - focus.x, z - focus.z) > 2.2
         const spot = (x: number, z: number, reach: number) => {
           const a = Math.random() * Math.PI * 2, d = 6 + Math.random() * reach
           const p = [x + Math.cos(a) * d, z + Math.sin(a) * d]

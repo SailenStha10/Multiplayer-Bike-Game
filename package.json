@@ -19,7 +19,8 @@
     "play": "npm run build && tsx server/index.ts --serve",
     "start": "tsx server/index.ts",
     "fetch:models": "node scripts/fetch-models.mjs",
-    "horizon": "node scripts/build-horizon.mjs"
+    "horizon": "node scripts/build-horizon.mjs",
+    "props": "node scripts/build-props.mjs"
   },
   "dependencies": {
     "@colyseus/core": "^0.18.30",
