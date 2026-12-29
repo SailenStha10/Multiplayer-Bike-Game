@@ -6,6 +6,8 @@ Updated after every piece of work. Newest state first; history at the bottom.
 
 Stage E: Pashupatinath is approved. Patan Durbar Square is built and waiting for your approval. Next landmark: Bhaktapur Durbar Square.
 
+**On hold** (2026-12-29, your request) while you give another task. To resume: approve or comment on Patan, then start Bhaktapur.
+
 ## Target
 
 The finish of the clip from yatrakathmandu.com (recorded 2026-12-28), in our own game. Quality is the target: we do not take that site's code, models, artwork, name or screen design. We may use the same openly licensed originals from their own authors, credited in `CREDITS.md`.
