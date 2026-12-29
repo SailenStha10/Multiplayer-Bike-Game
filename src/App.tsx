@@ -3,6 +3,7 @@ import { TyreSmoke } from './world/TyreSmoke'
 import { Retire } from './world/retire'
 import { Marks } from './game/Marks'
 import { Snowfall } from './world/Snowfall'
+import { Showroom } from './world/Showroom'
 import { Canvas, useFrame } from '@react-three/fiber'
 import { PCFShadowMap } from 'three'
 import { Physics } from '@react-three/rapier'
@@ -16,7 +17,9 @@ import { usePerf } from './state/perf'
 import { Adaptive } from './world/Adaptive'
 import { useSettings, useUi } from './state/store'
 import { Hud } from './ui/Hud'
-import { Home, Setup } from './ui/Screens'
+import { Home } from './ui/Home'
+import { Setup } from './ui/Screens'
+import { Title } from './ui/Title'
 import { Crowd } from './world/Crowd'
 import { loadImported } from './world/imported'
 import { Street } from './world/Street'
@@ -57,8 +60,16 @@ export function App() {
 
   const from = useSettings((s) => s.from)
 
-  useEffect(() => { Promise.all([loadData(), loadPeople(), loadImported()]).then(() => setLoaded(true)) }, [])
-  if (!loaded) return <div className="banner">Loading the map of Nepal…</div>
+  const title = useUi((s) => s.title)
+  const [parts, setParts] = useState(0)
+
+  useEffect(() => {
+    const part = () => setParts((n) => n + 1)
+    Promise.all([loadData().then(part), loadPeople().then(part), loadImported().then(part)]).then(() => setLoaded(true))
+  }, [])
+  // Three downloads, then the streets round the first view.
+  const opening = title && <Title key="title" done={loaded && ready ? 1 : parts * 0.25} />
+  if (!loaded) return opening || <div className="banner">Loading the map of Nepal…</div>
   const region = activateRegion(from)
   const key = regionKey(from)
   const riding = screen === 'ride'
@@ -83,13 +94,15 @@ export function App() {
             {riding && region.kind === 'open' && <Marks />}
             {riding && <Splash />}
             {riding && <TyreSmoke />}
+            {screen === 'home' && <Showroom key={`home-${key}`} />}
             <Retire />
           </Physics>
-          {riding ? <Remotes /> : <Flyover />}
-          {riding && quality.effects && <Effects quality={quality} />}
+          {riding ? <Remotes /> : screen !== 'home' && <Flyover />}
+          {(riding || screen === 'home') && quality.effects && <Effects quality={quality} />}
         </Suspense>
       </Canvas>
-      {screen === 'home' && <Home />}
+      {screen === 'home' && !title && <Home />}
+      {opening}
       {screen === 'setup' && <Setup />}
       
       {riding && <Hud />}

@@ -354,3 +354,7 @@ Tribhuvan International Airport, Singha Durbar, the Federal Parliament, the Supr
 - [2009-03 Kathmandu 10.jpg](https://commons.wikimedia.org/wiki/File:2009-03_Kathmandu_10.jpg) by Ralf Lotys (Sicherlich), CC BY 3.0
 
 The Parliament's outside was also checked against a press photo in [The Kathmandu Post, 9 March 2026](https://kathmandupost.com/national/2026/03/09/parliament-building-still-under-construction-where-will-new-lawmakers-convene) (copyrighted; only looked at, no copy kept in the project).
+
+## Title and home screens
+
+Typeface: [Anek Devanagari](https://github.com/EkType/Anek) by the Anek Project Authors, SIL Open Font License 1.1 (`src/ui/fonts/OFL.txt`); the Nepali file is cut down to the letters of the game's name. The title pictures in `public/title/` are views of this game, with the contrast raised a little.

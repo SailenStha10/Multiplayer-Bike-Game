@@ -35,6 +35,7 @@ Browser-based 3D multiplayer motorcycle travel adventure set in Nepal. Relaxed a
 - Walking feet must not slide (`tests/gait.test.ts`).
 - Getting on, getting off and sitting are worked out from a clock in `src/game/moves.ts`, so friends see the same; planted feet stay put and legs never stretch (`tests/moves.test.ts`).
 - Room codes are six digits. `npm run play` serves the built game and rooms on one port.
+- The title screen (`src/ui/Title.tsx`) shows pictures taken in the game (`public/title/`) and moves by CSS alone, so it stays smooth while the map loads. The home screen (`src/ui/Home.tsx`) lies over a live scene, the player's own rider and bike on a hill road (`src/world/Showroom.tsx`, `SCENE`); its fixed light comes from `holdClock`. Their look, and that of the setup screens, is in `src/ui/home.css`.
 - Every control is also a button on screen (`src/ui/ControlBar.tsx`, and the prompts). The written controls help is shown only before the ride and in the menu.
 - Riders: 6 characters, each with a choice of clothes and colour. Each ride has a player-chosen budget in rupees for food and petrol.
 - The handlebar has ignition, auto or manual gears, indicators, headlight, wheelie, stoppie and gestures (`src/state/controls.ts`).

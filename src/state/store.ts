@@ -57,6 +57,8 @@ export const useSettings = create<Settings>()(
 )
 
 export const useUi = create(() => ({
+  /** The title screen, shown once when the game is opened */
+  title: true,
   screen: 'home' as 'home' | 'setup' | 'ride',
   solo: true,
   menu: false,

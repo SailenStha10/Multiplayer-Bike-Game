@@ -4,6 +4,8 @@ Updated after every piece of work. Newest state first; history at the bottom.
 
 ## Now
 
+**Title and home screens** (2026-12-30, your request): built and waiting for your approval. A title screen with pictures of Boudhanath, Basantapur and Swayambhunath from the game, loading progress and "Press any key"; a home screen over a live view of your rider and bike above the Kathmandu valley, where you can change bike and turn the camera; the rider, bike and journey screens in the same style. Measured on a Windows laptop with Intel Iris Xe at 1440 x 810: home screen 60 fps at Low, 29 at Medium, 14 at High. Not tried on a real phone.
+
 **Airport and public buildings** (2026-12-29, your request): Tribhuvan International Airport, Singha Durbar, Federal Parliament, Supreme Court and Shital Niwas are built and waiting for your approval. Details under "Airport and public buildings" below.
 
 Stage E: Pashupatinath is approved. Patan Durbar Square is built and waiting for your approval. Next landmark: Bhaktapur Durbar Square.

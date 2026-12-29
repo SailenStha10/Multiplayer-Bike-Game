@@ -16,7 +16,10 @@ export function setClock(minutes: number) {
   origin.minutes = minutes
   origin.at = performance.now()
 }
-export const gameMinutes = () => (origin.minutes + (performance.now() - origin.at) / 1000) % 1440
+/** The home screen keeps its own fixed light, without disturbing the ride's clock. */
+const held = { minutes: null as number | null }
+export const holdClock = (minutes: number | null) => void (held.minutes = minutes)
+export const gameMinutes = () => held.minutes ?? (origin.minutes + (performance.now() - origin.at) / 1000) % 1440
 
 export const useClock = create(() => ({ minutes: 8 * 60 }))
 
