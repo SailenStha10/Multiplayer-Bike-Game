@@ -66,12 +66,12 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boo
   const flat = (p: ConstructorParameters<typeof MeshStandardMaterial>[0]) => new MeshStandardMaterial({ vertexColors: true, ...p })
   const plaster = kit.surfaces.plaster as MeshStandardMaterial, concrete = kit.surfaces.concrete as MeshStandardMaterial
   const worn = flagstone(), screen = carved()
-  /** The same brick as elsewhere, warmed to the red of the old palaces. */
-  const warmed = (from: Material) => {
+  /** The same brick as elsewhere, warmed to the orange or red of the old palaces. */
+  const warmed = (from: Material, red: number, green: number, blue: number) => {
     const m = from.clone() as MeshStandardMaterial
     m.onBeforeCompile = from.onBeforeCompile
     m.customProgramCacheKey = from.customProgramCacheKey
-    m.color.setRGB(1.8, 1.2, 0.95)
+    m.color.setRGB(red, green, blue)
     // Light thrown up from the paving, which the sky alone does not give a wall in shade.
     m.emissiveMap = m.map
     m.emissive.setRGB(1, 0.55, 0.38)
@@ -86,14 +86,12 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boo
     return m
   }
   const own = {
-    paving: cooled(kit.surfaces.paving),
     // Painted stucco and dressed stone: the grain of the textures, in their own colours.
-    // The plaster picture is grey, so its colour is turned up to leave the walls limewash white.
-    render: stained(weathered(flat({ roughness: 0.8, map: plaster.map, color: new Color(2.3, 2.18, 1.98), normalMap: plaster.normalMap, aoMap: plaster.aoMap }), 0.16), 0.3),
+    render: weathered(flat({ roughness: 0.62, normalMap: plaster.normalMap, aoMap: plaster.aoMap }), 0.16),
     stone: weathered(flat({ roughness: 0.72, map: worn, normalMap: concrete.normalMap, color: new Color('#cdc8c0') }), 0.38),
     lattice: flat({ roughness: 0.7, map: screen }),
-    brick: warmed(kit.surfaces.brick),
-    oldbrick: warmed(kit.surfaces.oldbrick),
+    brick: warmed(kit.surfaces.brick, 2.5, 1.22, 0.74),
+    oldbrick: warmed(kit.surfaces.oldbrick, 2.5, 1.22, 0.74),
     paint: flat({ roughness: 0.55 }),
     gilt: flat({ roughness: 0.26, metalness: 0.9, envMapIntensity: 1.8, emissive: new Color('#3a2500'), emissiveIntensity: 0.25 }),
     metal: flat({ roughness: 0.38, metalness: 0.65 }),
@@ -104,7 +102,19 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boo
     lamp: flat({ roughness: 0.3, emissive: new Color('#ffdf9a'), emissiveIntensity: 0.05 }),
     string: flat({ roughness: 0.5, emissive: new Color('#ffc24d'), emissiveIntensity: 0 }),
   }
-  const look = (name: string): Material => (own as Record<string, Material>)[name] ?? kit.surfaces[name as Surface] ?? own.paint
+  /**
+   * The better colours, on Basantapur only until it is approved there; then they go to the rest.
+   * The plaster picture is grey, so its colour is turned up to leave the walls limewash white.
+   */
+  const redone = {
+    render: stained(weathered(flat({ roughness: 0.8, map: plaster.map, color: new Color(2.3, 2.18, 1.98), normalMap: plaster.normalMap, aoMap: plaster.aoMap }), 0.16), 0.3),
+    brick: warmed(kit.surfaces.brick, 1.8, 1.2, 0.95),
+    oldbrick: warmed(kit.surfaces.oldbrick, 1.8, 1.2, 0.95),
+    paving: cooled(kit.surfaces.paving),
+  }
+  const BASANTAPUR = /basantapur|tiles\/15_2[45]/
+  const look = (name: string, file: string): Material => (BASANTAPUR.test(file) ? (redone as Record<string, Material>)[name] : undefined)
+    ?? (own as Record<string, Material>)[name] ?? kit.surfaces[name as Surface] ?? own.paint
   const plants = materials(maps)
 
   const root = new Group()
@@ -199,7 +209,7 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boo
         if (!(o instanceof Mesh)) return
         const name = (o.material as Material).name
         ;(o.material as Material).dispose()
-        o.material = look(name)
+        o.material = look(name, model.file)
         o.castShadow = !FLAT.has(name)
         o.receiveShadow = name !== 'lamp' && name !== 'string'
       })
@@ -281,7 +291,8 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boo
       own.lit.emissiveIntensity = night * 1.2
       own.lamp.emissiveIntensity = 0.05 + night * 2.2
       own.string.emissiveIntensity = night * 2.4
-      for (const wall of [own.brick, own.oldbrick]) (wall as MeshStandardMaterial).emissiveIntensity = 0.06 * (1 - night)
+      for (const wall of [own.brick, own.oldbrick]) (wall as MeshStandardMaterial).emissiveIntensity = 0.2 * (1 - night)
+      for (const wall of [redone.brick, redone.oldbrick]) wall.emissiveIntensity = 0.06 * (1 - night)
       square?.update(x, z)
       // Beyond this the far city's own trees are enough.
       for (const wood of woods) for (const mesh of wood.meshes) mesh.visible = Math.hypot(wood.x - x, wood.z - z) < far * 0.7
@@ -313,7 +324,7 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boo
       root.traverse((o) => { if (o instanceof InstancedMesh) o.dispose() })
       pigeon.dispose()
       feathers.dispose()
-      for (const material of Object.values(own)) material.dispose()
+      for (const material of [...Object.values(own), ...Object.values(redone)]) material.dispose()
       root.removeFromParent()
     },
   }
