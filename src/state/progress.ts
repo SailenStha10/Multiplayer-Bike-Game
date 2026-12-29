@@ -23,7 +23,11 @@ interface Progress {
 }
 
 export const useProgress = create<Progress>()(
-  persist((): Progress => ({ xp: 0, coins: 0, stats: { ...NO_STATS }, earned: [], day: 0, week: 0, counted: {}, claimed: [], visited: [], bought: [], chapter: 0, best: {} }), { name: 'chunari-progress-v1' }),
+  persist((): Progress => ({ xp: 0, coins: 0, stats: { ...NO_STATS }, earned: [], day: 0, week: 0, counted: {}, claimed: [], visited: [], bought: [], chapter: 0, best: {} }), {
+    name: 'chunari-progress-v1',
+    // A record saved before a stat existed starts that stat from nothing.
+    merge: (saved, fresh) => { const s = (saved ?? {}) as Partial<Progress>; return { ...fresh, ...s, stats: { ...NO_STATS, ...s.stats } } },
+  }),
 )
 
 export function reward(xp: number, coins: number) {

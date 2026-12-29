@@ -108,7 +108,7 @@ function Remote({ player, color, owner, lent }: { player: PlayerInfo; color: str
     spring(Math.min(dt, 0.05), speed, 'asphalt', undefined, move.current.load)
     move.current.load = mode ? 0 : 1
     if (!sitting && !behind) model.setSteer(steer * (0.07 + 0.45 / (1 + Math.abs(speed) * 0.35)))
-    model.wheels.forEach((w) => (w.rotation.x -= (speed * dt) / 0.32))
+    model.wheels.forEach((w, i) => (w.rotation.x -= ((speed + (i && switches.spin ? 5 : 0)) * dt) / 0.32))
     rider.setHelmet(mode === 0 || mode === 4)
     // Their own bike is out with whoever borrowed it.
     model.group.visible = !(lent && mode !== 0)
@@ -116,7 +116,7 @@ function Remote({ player, color, owner, lent }: { player: PlayerInfo; color: str
     const near = Math.max(0, 1 - Math.hypot(x - myPose[0], z - myPose[2]) / 60)
     if (near > 0 || motor.current) {
       motor.current ??= engine(bikeId, 'bike', decodeCustom(style).exhaust)
-      motor.current.set(1300 + (Math.abs(speed) % 11) * 520, Math.abs(speed) > 1 ? 0.6 : 0, mode === 0 && switches.engine ? near * near * 0.7 : 0)
+      motor.current.set(switches.spin ? 6500 : 1300 + (Math.abs(speed) % 11) * 520, switches.spin ? 0.9 : Math.abs(speed) > 1 ? 0.6 : 0, mode === 0 && switches.engine ? near * near * 0.7 : 0)
     }
     if (mode === 0) {
       if (rider.group.parent !== avatar.group) avatar.group.add(rider.group)

@@ -38,6 +38,7 @@ Browser-based 3D multiplayer motorcycle travel adventure set in Nepal. Relaxed a
 - Every control is also a button on screen (`src/ui/ControlBar.tsx`, and the prompts). The written controls help is shown only before the ride and in the menu.
 - Riders: 6 characters, each with a choice of clothes and colour. Each ride has a player-chosen budget in rupees for food and petrol.
 - The handlebar has ignition, auto or manual gears, indicators, headlight, wheelie, stoppie and gestures (`src/state/controls.ts`).
+- Stunts are worked out from torque and gravity in `src/physics/bikeSim.ts` (`balance`, `pivot`): wheelie (B), stoppie and stoppie turn (V), elephant turn (K), burnout (U), bunny hop (N). The rider balances by themselves while the key is held; only a boost throws a wheelie over. Friends see the spinning wheel and smoke from a flag in the pose (`src/world/TyreSmoke.tsx`).
 - Ground lies `SUNK` (8 cm) under roads and plots, footpaths ramp down where they end, and junctions have tarmac under them, so there are no pits. No speed breakers or potholes: the user had them removed.
 - Water levels follow from the land in `src/shared/nepal.ts`: always downhill, under every bridge, inside its own banks (`shore`, `tests/world.test.ts`). It drags, carries and splashes (`bikeSim.ts`, `walkSim.ts`, `src/world/Splash.tsx`).
 - First person is an action camera: wide lens, bent in `Effects.tsx`, with a near plane that leaves out the rider's own chest. Mirrors face the rider's eye.

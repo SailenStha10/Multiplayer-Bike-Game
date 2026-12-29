@@ -8,6 +8,9 @@ export interface Stats {
   topKmh: number
   wheelie: number
   stoppie: number
+  /** Full circles of elephant turns */
+  spins: number
+  hops: number
   gestures: number
   horns: number
   deliveries: number
@@ -17,7 +20,7 @@ export interface Stats {
   towns: number
   snow: number
 }
-export const NO_STATS: Stats = { km: 0, topKmh: 0, wheelie: 0, stoppie: 0, gestures: 0, horns: 0, deliveries: 0, trials: 0, chapters: 0, nights: 0, towns: 0, snow: 0 }
+export const NO_STATS: Stats = { km: 0, topKmh: 0, wheelie: 0, stoppie: 0, spins: 0, hops: 0, gestures: 0, horns: 0, deliveries: 0, trials: 0, chapters: 0, nights: 0, towns: 0, snow: 0 }
 export type Stat = keyof Stats
 /** These keep the best ever; everything else adds up. */
 export const PEAKS: Stat[] = ['topKmh', 'towns']
@@ -28,6 +31,8 @@ export const ACHIEVEMENTS: { id: string; name: string; goal: string; stat: Stat;
   { id: 'quick', name: 'Wind in the face', goal: 'Reach 100 km/h', stat: 'topKmh', target: 100, xp: 100 },
   { id: 'wheelie', name: 'One wheel wonder', goal: 'Hold wheelies for 5 seconds in all', stat: 'wheelie', target: 5, xp: 150 },
   { id: 'stoppie', name: 'Nose down', goal: 'Hold stoppies for 2 seconds in all', stat: 'stoppie', target: 2, xp: 150 },
+  { id: 'elephant', name: 'Elephant turn', goal: 'Spin 5 full circles round the front wheel', stat: 'spins', target: 5, xp: 200 },
+  { id: 'hopper', name: 'Bunny hopper', goal: 'Hop the bike 10 times', stat: 'hops', target: 10, xp: 100 },
   { id: 'hello', name: 'Friendly rider', goal: 'Greet with 10 gestures', stat: 'gestures', target: 10, xp: 80 },
   { id: 'horn', name: 'Horn please', goal: 'Sound the horn 20 times', stat: 'horns', target: 20, xp: 50 },
   { id: 'courier', name: 'Courier', goal: 'Finish 5 deliveries', stat: 'deliveries', target: 5, xp: 250 },
@@ -49,6 +54,8 @@ const DAILY: Challenge[] = [
   { id: 'd-hello', name: 'Greet 3 times', stat: 'gestures', target: 3, xp: 40, coins: 30 },
   { id: 'd-trial', name: 'Finish 1 time trial', stat: 'trials', target: 1, xp: 90, coins: 70 },
   { id: 'd-stop', name: 'Stoppie for 1 second', stat: 'stoppie', target: 1, xp: 60, coins: 50 },
+  { id: 'd-spin', name: 'Elephant turn: 2 full circles', stat: 'spins', target: 2, xp: 60, coins: 50 },
+  { id: 'd-hop', name: 'Hop the bike 5 times', stat: 'hops', target: 5, xp: 50, coins: 40 },
 ]
 const WEEKLY: Challenge[] = [
   { id: 'w-km', name: 'Ride 30 km', stat: 'km', target: 30, xp: 400, coins: 300 },

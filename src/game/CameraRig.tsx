@@ -8,7 +8,7 @@ import type { Avatar } from './avatar'
 import { RUN, type WalkSim } from '../physics/walkSim'
 
 /** The bike as drawn this frame. */
-export interface View { heading: number; lean: number; pitch: number; slope: number; speed: number; boosting: boolean }
+export interface View { heading: number; lean: number; pitch: number; slope: number; speed: number; boosting: boolean; pivoting: boolean }
 interface Props { avatar: Avatar; view: RefObject<View>; root: RefObject<Group | null>; tilt: RefObject<Group | null>; foot: RefObject<WalkSim> }
 
 /** Classic chase, far sight, the rider's own eyes and a free 360° view; third person on foot. */
@@ -19,7 +19,7 @@ export function useCameraRig({ avatar, view, root, tilt, foot }: Props) {
   const crashed = useUi((s) => s.crashed)
   const mode = crashed ? 'classic' : chosen
   const { world, rapier } = useRapier()
-  const v = useRef({ pos: new Vector3(), want: new Vector3(), look: new Vector3(), offset: new Vector3(), shift: new Vector3(), heading: 0, roll: 0, down: 0, chasing: false, level: 0, state: '', last: new Vector3(), slip: new Vector3() })
+  const v = useRef({ pos: new Vector3(), want: new Vector3(), look: new Vector3(), offset: new Vector3(), shift: new Vector3(), heading: 0, roll: 0, down: 0, chasing: false, around: 0, seen: 0, level: 0, state: '', last: new Vector3(), slip: new Vector3() })
 
   useFrame((_, rawDt) => {
     const dt = Math.min(rawDt, 0.1)
@@ -27,7 +27,14 @@ export function useCameraRig({ avatar, view, root, tilt, foot }: Props) {
     if (!root.current || !tilt.current) return
     const { pos, want, look, offset } = v.current
     // The camera's own heading and roll follow the bike's a moment later, like a rider's head.
-    const turn = Math.atan2(Math.sin(s.heading - v.current.heading), Math.cos(s.heading - v.current.heading))
+    // A bike spinning on the spot is watched from where the camera stands, which then comes round behind.
+    const moved = s.heading - v.current.seen
+    v.current.seen = s.heading
+    if (s.pivoting) v.current.around -= moved
+    else v.current.around *= Math.exp(-3 * dt)
+    v.current.around = Math.atan2(Math.sin(v.current.around), Math.cos(v.current.around))
+    const facing = s.heading + v.current.around
+    const turn = Math.atan2(Math.sin(facing - v.current.heading), Math.cos(facing - v.current.heading))
     v.current.heading += turn * (1 - Math.exp(-10 * dt))
     v.current.roll += (s.lean * 0.38 - v.current.roll) * (1 - Math.exp(-9 * dt))
     root.current.getWorldPosition(pos)
@@ -91,13 +98,13 @@ export function useCameraRig({ avatar, view, root, tilt, foot }: Props) {
       camera.up.set(Math.cos(s.heading) * Math.sin(roll), Math.cos(roll), Math.sin(s.heading) * Math.sin(roll))
       near = 0.36 // leaves out the rider's own chest and shoulders, right under the lens
     } else if (mode === 'orbit') {
-      const a = s.heading + orbit.yaw
+      const a = facing + orbit.yaw
       const flat = Math.cos(orbit.pitch) * orbit.distance
       camera.position.set(pos.x - Math.sin(a) * flat, pos.y + 0.4 + Math.sin(orbit.pitch) * orbit.distance, pos.z + Math.cos(a) * flat)
       look.set(pos.x, pos.y + 0.3, pos.z)
     } else {
       const far = mode === 'far'
-      const fx = Math.sin(s.heading), fz = -Math.cos(s.heading)
+      const fx = Math.sin(facing), fz = -Math.cos(facing)
       // Drops back with speed. Easing the offset, not the position, keeps the bike steady on
       // screen however uneven the frame rate is.
       const back = (far ? 17 : 4.4) + Math.abs(s.speed) * 0.035 + Math.min(far ? 6 : 2.5, Math.abs(s.speed) / 7) + down * 1.3

@@ -181,6 +181,112 @@ describe('gears, ignition and stunts', () => {
   })
 })
 
+describe('stunts under gravity', () => {
+  it.each(BIKES.map((b) => [b.id]))('%s spins round its front wheel in an elephant turn', (id) => {
+    const { run, body, sim } = rig(id)
+    const half = bikeById(id).wheelbase / 2
+    const wheel = () => { const p = body.translation(), h = sim.state.heading; return [p.x + Math.sin(h) * half, p.z - Math.cos(h) * half] }
+    const from = wheel()
+    let last = sim.state.heading, turned = 0, away = 0, fastest = 0
+    for (let i = 0; i < 240; i++) {
+      const s = run(DT / 2, { elephant: true, steer: 1 })
+      const d = Math.atan2(Math.sin(s.heading - last), Math.cos(s.heading - last))
+      turned += d
+      fastest = Math.max(fastest, d / DT)
+      last = s.heading
+      const at = wheel()
+      away = Math.max(away, Math.hypot(at[0] - from[0], at[1] - from[1]))
+    }
+    // Most of a circle or more in four seconds, never a whirl, with the front wheel planted.
+    expect(turned).toBeGreaterThan(Math.PI * 1.5)
+    expect(fastest).toBeLessThan(4)
+    expect(away).toBeLessThan(0.3)
+    expect(sim.state.lean).toBeGreaterThan(0.25)
+    // Let go, and it stands up and stays put.
+    const after = run(1.5, {})
+    expect(Math.abs(after.lean)).toBeLessThan(0.02)
+    expect(Math.abs(after.speed)).toBeLessThan(0.1)
+    expect(after.pivoting).toBe(false)
+  })
+
+  it('turns either way, faster with throttle, and brakes to a stand first', () => {
+    const left = rig('duke390')
+    left.run(1, { elephant: true, steer: -1 })
+    expect(left.sim.state.lean).toBeLessThan(-0.2)
+    const rate = (throttle: number) => { const r = rig('duke390'); r.run(2, { elephant: true, steer: 1, throttle }); return -r.body.angvel().y }
+    expect(rate(1)).toBeGreaterThan(rate(0) * 1.2)
+    const moving = rig('duke390')
+    moving.run(3, { throttle: 1 })
+    expect(moving.run(0.2, { elephant: true }).pivoting).toBe(false)
+    expect(moving.run(3, { elephant: true }).pivoting).toBe(true)
+    expect(rig('duke390').run(2, { elephant: true, engine: false }).pivoting).toBe(false)
+  })
+
+  it('stays put in a burnout', () => {
+    const { run, body } = rig('duke390')
+    const s = run(3, { burnout: true, throttle: 1 })
+    expect(s.spin).toBeGreaterThan(5)
+    expect(Math.hypot(body.translation().x, body.translation().z)).toBeLessThan(0.1)
+    expect(Math.abs(s.heading)).toBeLessThan(0.02)
+  })
+
+  it.each(BIKES.map((b) => [b.id]))('%s hops and falls back at 9.81 m/s²', (id) => {
+    const { run, body, sim } = rig(id)
+    run(0.5, { hop: true })
+    const ground = body.translation().y, up: number[] = []
+    run(DT / 2, {})
+    expect(sim.state.flying).toBe(true)
+    const speed = body.linvel().y
+    for (let i = 0; i < 120 && sim.state.flying; i++) { up.push(body.translation().y - ground); run(DT / 2, {}) }
+    const top = Math.max(...up)
+    expect(top).toBeGreaterThan(0.25)
+    expect(top).toBeLessThan(0.75)
+    // Height and time in the air both follow from the speed it left with.
+    expect(top).toBeCloseTo((speed * speed) / (2 * 9.81), 1)
+    expect(Math.abs(up.length * DT - (2 * speed) / 9.81)).toBeLessThan(0.08)
+    const squash = Math.max(...Array.from({ length: 20 }, () => run(DT / 2, {}).bounce))
+    expect(squash).toBeGreaterThan(0.03)
+    const settled = run(2, {})
+    expect(Math.abs(settled.bounce)).toBeLessThan(0.003)
+    expect(body.translation().y).toBeCloseTo(RIDE_HEIGHT, 1)
+  })
+
+  it.each(BIKES.map((b) => [b.id]))('%s holds a wheelie at the balance point, and gravity brings it down', (id) => {
+    const { run } = rig(id)
+    run(2, { throttle: 1 })
+    let highest = 0
+    for (let i = 0; i < 180; i++) highest = Math.max(highest, run(DT / 2, { throttle: 1, wheelie: true }).stunt)
+    const s = run(DT / 2, { throttle: 1, wheelie: true })
+    expect(s.tipped).toBe(false)
+    expect(highest).toBeLessThan(0.85)
+    expect(s.stunt).toBeGreaterThan(0.45)
+    expect(run(1.5, {}).stunt).toBe(0)
+  })
+
+  it('holds a stoppie without going over, and the tail can be swung round', () => {
+    const { run, sim } = rig('duke390')
+    run(4, { throttle: 1 })
+    let lowest = 0, swung = 0
+    for (let i = 0; i < 300; i++) {
+      const before = sim.state.heading, s = run(DT / 2, { brake: 1, stoppie: true, steer: sim.state.stunt < -0.3 ? 1 : 0 })
+      lowest = Math.min(lowest, s.stunt)
+      if (s.stunt < -0.12) swung += Math.atan2(Math.sin(s.heading - before), Math.cos(s.heading - before))
+      expect(s.tipped).toBe(false)
+    }
+    expect(lowest).toBeLessThan(-0.35)
+    expect(swung).toBeGreaterThan(1)
+    expect(sim.state.stunt).toBe(0)
+  })
+
+  it('a boost is too strong to balance: the bike goes over backwards', () => {
+    const { run } = rig('hayabusa')
+    run(1.5, { throttle: 1 })
+    let fell = false
+    for (let i = 0; i < 180; i++) fell ||= run(DT / 2, { throttle: 1, wheelie: true, boost: true }).tipped
+    expect(fell).toBe(true)
+  })
+})
+
 describe('smooth braking and suspension', () => {
   it('brakes build up, ease off before the stop and do not snap into reverse', () => {
     const { run } = rig('xpulse200')

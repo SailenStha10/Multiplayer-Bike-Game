@@ -246,3 +246,4 @@ Known gaps at Basantapur: small shrines and the round brick structure before Gad
 | 2026-12-29 | Stage B: real skyline, clouds, daylight and shadow colours | Built, not yet approved | |
 | 2026-12-29 | Stage C: market, rickshaws, statues, animals, flags, carved windows, brick and stone at Basantapur | Built, not yet approved | c533816 |
 | 2026-12-29 | Stage D: real heights, the whole city to the horizon, trees, quality-change freeze fixed | Approved | 4ef254a |
+| 2026-12-29 | Stunts: elephant turn (K), burnout (U), bunny hop (N), stoppie turn; wheelie and stoppie now a real balance of torque and gravity | Built, not yet approved | |

@@ -24,9 +24,9 @@ export const gesturing = () => {
   return g && performance.now() - gestureAt < 2600 ? g : 0
 }
 
-/** Packed into one number for friends: lamp, indicators and whether the engine runs. */
-export function packFlags(brake = false) {
+/** Packed into one number for friends: lamp, indicators and whether the engine runs, the brake light, and the back wheel spinning on the spot. */
+export function packFlags(brake = false, spin = false) {
   const { engine, lamp, indicator } = useControls.getState()
-  return lamp + (indicator < 0 ? 4 : 0) + (indicator > 0 ? 8 : 0) + (engine ? 0 : 16) + (brake ? 32 : 0)
+  return lamp + (indicator < 0 ? 4 : 0) + (indicator > 0 ? 8 : 0) + (engine ? 0 : 16) + (brake ? 32 : 0) + (spin ? 64 : 0)
 }
-export const unpackFlags = (f: number) => ({ lamp: (f & 3) as Lamp, left: !!(f & 4), right: !!(f & 8), engine: !(f & 16), brake: !!(f & 32) })
+export const unpackFlags = (f: number) => ({ lamp: (f & 3) as Lamp, left: !!(f & 4), right: !!(f & 8), engine: !(f & 16), brake: !!(f & 32), spin: !!(f & 64) })

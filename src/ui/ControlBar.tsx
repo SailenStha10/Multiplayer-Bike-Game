@@ -53,7 +53,7 @@ export function ControlBar() {
   const [, tick] = useState(0)
   useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 500); return () => clearInterval(t) }, [])
   // A button that goes away while held must not stay held.
-  useEffect(() => () => { press('KeyB', false); press('KeyV', false) }, [more, riding])
+  useEffect(() => () => { for (const code of ['KeyB', 'KeyV', 'KeyK', 'KeyU', 'KeyN']) press(code, false) }, [more, riding])
   return (
     <div className="controlbar">
       {Date.now() - warnedAt < 4000 && <div className="roadwarning">{warning}</div>}
@@ -62,6 +62,9 @@ export function ControlBar() {
         <div className="tray">
           {riding && <Control code="KeyB" hint="B" icon="wheel" label="Hold: wheelie" />}
           {riding && <Control code="KeyV" hint="V" icon="wheel" label="Hold: stoppie" />}
+          {riding && <Control code="KeyK" hint="K" icon="reset" label="Hold: elephant turn" />}
+          {riding && <Control code="KeyU" hint="U" icon="wheel" label="Hold: burnout" />}
+          {riding && <Control code="KeyN" hint="N" icon="up" label="Hold, let go: hop" />}
           <Control code="Digit5" hint="5" icon="wave" label="Wave" />
           <Control code="Digit6" hint="6" icon="wave" label="Namaste" />
           <Control code="Digit7" hint="7" icon="wave" label="Thumbs up" />

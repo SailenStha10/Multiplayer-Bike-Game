@@ -26,6 +26,12 @@ export interface RideInput {
   wheelie?: boolean
   /** Trying to lift the back wheel under braking */
   stoppie?: boolean
+  /** Elephant turn: front brake held, bars on full lock, the spinning back wheel swings the bike round */
+  elephant?: boolean
+  /** Burnout: front brake held, bars straight, back wheel spinning */
+  burnout?: boolean
+  /** Bunny hop: crouch while held, spring up on letting go */
+  hop?: boolean
 }
 
 export interface BikeState {
@@ -62,6 +68,14 @@ export interface BikeState {
   tipped: boolean
   /** Metres of water the wheels stand in */
   depth: number
+  /** How fast the back tyre slips over the ground while the front brake holds the bike, m/s */
+  spin: number
+  /** Turning on the spot about the planted front wheel */
+  pivoting: boolean
+  /** Both springs squashed by a crouch or a landing, metres; the whole bike sinks by this much */
+  bounce: number
+  /** Off the ground after a hop, until it lands */
+  flying: boolean
 }
 
 export const G = 9.81
@@ -90,6 +104,37 @@ const SQUAT = 0.004
 const DROOP = -0.08
 const FORK_TRAVEL = 0.12
 const SHOCK_TRAVEL = 0.08
+/** Height of the centre of mass of bike and rider, metres */
+const MASS_HEIGHT = 0.62
+/** Squared radius of gyration of bike and rider about that centre, m² */
+const GYRATION = 0.25
+/** What a dumped clutch and a pull on the bars add to a wheelie, and leaning forward to a stoppie, m/s² */
+const CLUTCH_POP = 10
+const LEAN_FORWARD = 3
+/** Angles the rider balances at, short of the 0.85 or so where gravity takes over */
+const WHEELIE_POISE = 0.62
+const STOPPIE_POISE = 0.5
+/** Share of the weight left on the back wheel when leaning over the bars, and grip of a sliding tyre */
+const REAR_SHARE = 0.3
+const SLIDING = 0.75
+/** Inertia of the back wheel and what turns with it, as kilograms at the tread */
+const WHEEL_KG = 40
+/** Tyre slip fed in by the clutch alone, and with the throttle wide open, m/s */
+const SPIN_EASY = 5.5
+const SPIN_FULL = 8
+/** Bars on the stop, radians, and how far a burnout can be steered */
+const FULL_LOCK = 0.61
+const BURNOUT_LOCK = 0.2
+/** Twisting the planted front tyre on the spot, newton metres */
+const SCRUB = 40
+/** Leaned on to the inside foot for an elephant turn, radians */
+const PIVOT_LEAN = 0.36
+/** Work done by legs and springs in a full hop, joules: a light bike goes higher than a heavy one */
+const HOP_WORK = 1200
+const HOP_CROUCH = 0.35
+/** The springs taking a landing: natural frequency (rad/s) and damping ratio */
+const LANDING = 15
+const LANDING_DAMPING = 0.45
 export const BOOST_SECONDS = 4
 export const BOOST_RECHARGE = 15
 
@@ -121,9 +166,16 @@ const CURRENT = 0.55
  * Call step() once before every physics step.
  */
 export class BikeSim {
-  readonly state: BikeState = { speed: 0, lean: 0, pitch: 0, slope: 0, fork: 0, shock: 0, heading: 0, gear: 1, gearLabel: 'N', rpm: 1200, boostLeft: 0, boostWait: 0, grounded: false, surface: 'asphalt', steer: 0, impact: 0, stunt: 0, tipped: false, depth: 0 }
+  readonly state: BikeState = { speed: 0, lean: 0, pitch: 0, slope: 0, fork: 0, shock: 0, heading: 0, gear: 1, gearLabel: 'N', rpm: 1200, boostLeft: 0, boostWait: 0, grounded: false, surface: 'asphalt', steer: 0, impact: 0, stunt: 0, tipped: false, depth: 0, spin: 0, pivoting: false, bounce: 0, flying: false }
   private selected = 1
   private lift = 0
+  /** Thrust or braking the rider allows themselves while balancing on one wheel, m/s² */
+  private feathered = Infinity
+  /** Which way the last elephant turn went */
+  private side = 1
+  /** 0..1 crouched for a hop */
+  private crouch = 0
+  private bounceRate = 0
   private steer = 0
   private steerRate = 0
   private yawRate = 0
@@ -155,9 +207,10 @@ export class BikeSim {
     this.body.setRotation({ x: 0, y: Math.sin(-heading / 2), z: 0, w: Math.cos(-heading / 2) }, true)
     this.steer = this.steerRate = this.yawRate = this.pitchRate = 0
     this.throttle = this.pedal = this.rearPedal = this.held = 0
-    Object.assign(this.state, { speed: 0, lean: 0, pitch: 0, slope: 0, fork: 0, shock: 0, heading, gear: 1, boostLeft: 0, impact: 0, stunt: 0, tipped: false })
+    Object.assign(this.state, { speed: 0, lean: 0, pitch: 0, slope: 0, fork: 0, shock: 0, heading, gear: 1, boostLeft: 0, impact: 0, stunt: 0, tipped: false, spin: 0, pivoting: false, bounce: 0, flying: false })
     this.selected = 1
-    this.lift = this.driftX = this.driftZ = 0
+    this.lift = this.driftX = this.driftZ = this.crouch = this.bounceRate = 0
+    this.feathered = Infinity
   }
 
   step(dt: number, input: RideInput) {
@@ -173,7 +226,9 @@ export class BikeSim {
     const reach = state.grounded ? HOLD_REACH : SPRING_REACH
     const front = this.wheelRay(pos.x + fx * half, pos.y, pos.z + fz * half, reach)
     const rear = this.wheelRay(pos.x - fx * half, pos.y, pos.z - fz * half, reach)
-    const grounded = front !== null || rear !== null
+    // After a hop only gravity acts, until the wheels are back down to their ride height.
+    if (state.flying && vel.y <= 0 && Math.min(front ?? Infinity, rear ?? Infinity) <= RIDE_HEIGHT + 0.02) state.flying = false
+    const grounded = !state.flying && (front !== null || rear !== null)
     const running = input.engine !== false
     if (input.manual && input.shift) this.selected = clamp(this.selected + Math.sign(input.shift), 0, bike.gears)
     else if (!input.manual) this.selected = this.gearFor(Math.abs(state.speed))
@@ -207,18 +262,24 @@ export class BikeSim {
     let side = vx * -fz + vz * fx // positive = sliding right
     let vy = vel.y
     state.impact *= Math.exp(-6 * dt)
-    this.turnBars(clamp(input.steer, -1, 1), Math.abs(forward), dt)
+    /** Front brake held and clutch slipping, to spin the back wheel */
+    const trick = grounded && running && (!!input.elephant || !!input.burnout) && state.stunt === 0 && depth < 0.3 && !(input.manual && this.selected === 0)
+    if (Math.abs(input.steer) > 0.2) this.side = Math.sign(input.steer)
+    this.turnBars(trick && input.elephant ? this.side : clamp(input.steer, -1, 1), Math.abs(forward), dt)
 
     // The levers are squeezed, not switched: braking builds over a moment and lets go quicker.
     const squeeze = (now: number, want: number) => now + (want - now) * ease(want > now ? 4.2 : 12, dt)
-    this.pedal = squeeze(this.pedal, Math.max(forward > 0.3 ? input.brake : 0, input.stop ? 1 : 0))
+    this.pedal = squeeze(this.pedal, Math.max(forward > 0.3 ? input.brake : 0, input.stop ? 1 : 0, trick ? 0.8 : 0))
     this.rearPedal = squeeze(this.rearPedal, input.rearBrake ? 1 : 0)
 
     // Extra bite as the speed rises, or fast bends become impossible to make.
     const bite = 1 + 0.6 * clamp((Math.abs(forward) - 8) / 18, 0, 1)
 
+    let thrust = 0, braking = 0, spinning = false
     if (grounded) {
       const mass = bike.weight + RIDER_KG
+      // Coming down: the springs take the speed of the fall.
+      if (!state.grounded) this.bounceRate += clamp(-vel.y, 0, 5) * 0.8
 
       // Suspension. The vertical speed is set afresh from the road each step rather than pushed
       // against, so a lip or a bump cannot store up and throw the bike into the air.
@@ -234,7 +295,7 @@ export class BikeSim {
       // Engine, hill, air and rolling resistance.
       // Braking shuts the throttle, so the two never fight.
       // Feet down and brakes on, the throttle only revs the engine.
-      const declutched = !!input.stop || (input.manual && this.selected === 0)
+      const declutched = !!input.stop || trick || (input.manual && this.selected === 0)
       let drive = Math.min(driveForce(bike, Math.abs(forward)), grip * mass * G * 0.95) * (1 - wading * 0.35) * this.throttle * (declutched || (input.brake > 0.05 && forward > 0.3) ? 0 : 1)
       if (input.manual && this.selected > 0) {
         // Each gear runs out at its own speed, and a tall one is sluggish from low down.
@@ -245,13 +306,17 @@ export class BikeSim {
       }
       const rollDrag = props.drag * (surface === 'asphalt' ? 1 : lerp(1, 0.45, bike.offroadGrip))
       const kick = boosting && forward > -0.1 && forward < (bike.speed / 3.6) * 1.15 ? grip * (3 + (drive / mass) * 0.4) : 0
-      forward += (drive / mass + kick - G * Math.sin(slope)) * dt
+      thrust = drive / mass + kick
+      if (state.stunt > 0) thrust = Math.min(thrust, this.feathered)
+      forward += (thrust - G * Math.sin(slope)) * dt
 
       // Ease off over the last few km/h, as a rider does, so it settles instead of stopping dead.
       const rolling = Math.abs(forward)
       const feather = rolling < 0.4 ? 1 : lerp(0.5, 1, clamp(rolling / 5, 0, 1))
-      const brakeForce = (this.pedal * BRAKING + this.rearPedal * 0.45) * feather * grip * G
-      push = drive / mass + kick - (rolling > 0.4 ? Math.sign(forward) * brakeForce : 0)
+      braking = this.pedal * BRAKING * feather * grip * G
+      if (state.stunt < 0) braking = Math.min(braking, this.feathered)
+      const brakeForce = braking + this.rearPedal * 0.45 * feather * grip * G
+      push = thrust - (rolling > 0.4 ? Math.sign(forward) * brakeForce : 0)
       const resist = brakeForce + rollDrag * G + (dragFactor(bike) * forward * forward) / mass
       forward -= Math.sign(forward) * Math.min(Math.abs(forward), resist * dt)
 
@@ -270,9 +335,34 @@ export class BikeSim {
       // Turning: tight at walking pace, limited by lean angle and grip at speed.
       const v = Math.abs(forward)
       const maxLat = G * Math.min(Math.tan((bike.maxLean * Math.PI) / 180), grip * 0.95) * bite
-      const limit = Math.min(v / (MIN_TURN_RADIUS * (bike.wheelbase / 1.4)), maxLat / Math.max(v, 0.1))
-      // Eased, so running from tarmac on to gravel does not snatch at the bars.
-      this.yawRate += (this.steer * limit * Math.sign(forward) - this.yawRate) * ease(25, dt)
+      // With the front wheel in the air the bars do nothing; only leaning turns it.
+      const light = 1 - 0.7 * clamp(state.stunt / 0.3, 0, 1)
+      const limit = light * Math.min(v / (MIN_TURN_RADIUS * (bike.wheelbase / 1.4)), maxLat / Math.max(v, 0.1))
+      if (trick && Math.abs(forward) < 1.2) {
+        spinning = true
+        forward *= 1 - ease(12, dt)
+        side = this.pivot(input, mass * G * REAR_SHARE * SLIDING * grip, mass, dt)
+      } else if (state.stunt < -0.12) {
+        // Stoppie turn: a twist of the hips swings the raised tail round the front wheel.
+        // At speed the front tyre has only so much grip to change direction with.
+        const swing = Math.min(2.4 * Math.min(1, -state.stunt / 0.4), (grip * G * 0.7) / Math.max(v, 0.1))
+        this.yawRate += (this.steer * swing - this.yawRate) * ease(5, dt)
+        side = -half * this.yawRate
+        if (v > 0.5) forward += half * this.yawRate * this.yawRate * dt
+      } else {
+        // Eased, so running from tarmac on to gravel does not snatch at the bars.
+        this.yawRate += (this.steer * limit * Math.sign(forward) - this.yawRate) * ease(25, dt)
+      }
+
+      // Bunny hop: crouch into the springs, then legs and springs throw the bike up.
+      if (input.hop && !trick && state.stunt === 0 && depth < 0.3) this.crouch = Math.min(1, this.crouch + dt / HOP_CROUCH)
+      else if (this.crouch > 0) {
+        if (!input.hop && !trick && state.stunt === 0) {
+          vy = climb + Math.sqrt((2 * HOP_WORK * Math.max(0.3, this.crouch)) / mass)
+          state.flying = true
+        }
+        this.crouch = 0
+      }
 
       // Walls stop the bike. Without this, holding the throttle grinds it into them.
       const way = Math.sign(forward)
@@ -284,8 +374,11 @@ export class BikeSim {
         state.impact += before - Math.abs(forward)
       }
     } else {
-      this.throttle *= 0.98
+      this.crouch = 0
       this.yawRate *= 1 - ease(1.5, dt)
+      // A wheel that gains speed in the air turns the bike the other way: throttle lifts the nose, brakes drop it.
+      this.pitchRate += (this.throttle - this.pedal) * 2.5 * dt
+      this.throttle *= 0.98
     }
 
     // Water is heavy: it drags harder the deeper and the faster, breaks a fall and carries things along.
@@ -302,29 +395,17 @@ export class BikeSim {
     // Over a crest it keeps its lean rather than snapping upright.
     // The extra bite is not leaned for, which keeps the roll from side to side even and in bounds.
     const lean = Math.atan((forward * this.yawRate) / (G * bite))
-    state.lean += (lean - state.lean) * ease(16, dt)
+    state.lean += ((spinning && input.elephant ? this.steer * PIVOT_LEAN : lean) - state.lean) * ease(spinning || Math.abs(forward) < 1 ? 7 : 16, dt)
+    state.pivoting = spinning
+    if (!spinning) state.spin *= 1 - ease(9, dt)
+    // A crouch and a landing both squash the springs, which then settle.
+    this.bounceRate += (LANDING * LANDING * (this.crouch * 0.07 - state.bounce) - 2 * LANDING_DAMPING * LANDING * this.bounceRate) * dt
+    state.bounce = clamp(state.bounce + this.bounceRate * dt, -0.03, 0.12)
     this.suspend(front, rear, slope, push, dt)
 
     body.setLinvel({ x: fx * forward - fz * side + this.driftX, y: vy, z: fz * forward + fx * side + this.driftZ }, true)
     body.setAngvel({ x: 0, y: -this.yawRate, z: 0 }, true)
-
-    // Stunts. The throttle lifts the front and gravity brings it back; hold it at the balance
-    // point, or go past it and fall. The back brake drops a wheelie at once.
-    const pace = Math.abs(forward)
-    const up = grounded && !!input.wheelie && running && pace > 3 && pace < 32 && this.throttle > 0.5
-    const tip = grounded && !!input.stoppie && input.brake > 0.5 && pace > 5
-    if (up || state.stunt > 0) {
-      const push = up ? this.throttle * (5.2 - state.stunt * 1.6) : 0
-      this.lift += (push - (state.stunt < 1.05 ? 3.6 * Math.cos(state.stunt * 1.35) : -2) - (input.rearBrake ? 9 : 0) - this.lift * 2.2) * dt
-    } else if (tip || state.stunt < 0) {
-      const push = tip ? input.brake * (4.4 + state.stunt * 1.6) : 0
-      this.lift += (-push + (state.stunt > -0.8 ? 3.2 * Math.cos(state.stunt * 1.7) : -2) - this.lift * 2.4) * dt
-    } else this.lift = 0
-    const before = state.stunt
-    let stunt = before + this.lift * dt
-    if ((before > 0 && stunt <= 0) || (before < 0 && stunt >= 0)) { stunt = 0; this.lift = 0 }
-    state.tipped = stunt > 1.15 || stunt < -0.95
-    state.stunt = clamp(stunt, -0.95, 1.15)
+    this.balance(input, grounded, running, Math.abs(forward), thrust, braking, slope, dt)
 
     state.speed = forward
     state.steer = this.steer
@@ -337,8 +418,75 @@ export class BikeSim {
     const low = state.gear === 1 ? 0 : this.shiftSpeed(state.gear - 1)
     const through = clamp((Math.abs(forward) - low) / (this.shiftSpeed(state.gear) - low), 0, 1)
     const free = state.gearLabel === 'N' || !!input.stop && Math.abs(forward) < 1
-    const revs = !running ? 0 : free ? 1200 + this.throttle * 7800 : 2500 + through * 6500 + (state.gear === 1 ? 0 : 500)
+    const revs = !running ? 0 : spinning ? 3200 + (state.spin / SPIN_FULL) * 5000 : free ? 1200 + this.throttle * 7800 : 2500 + through * 6500 + (state.gear === 1 ? 0 : 500)
     state.rpm += (revs - state.rpm) * ease(12, dt)
+  }
+
+  /**
+   * The front brake holds the front wheel to one spot while the back wheel spins. Friction on a
+   * sliding tyre points against its slip, so a faster spin also swings round faster. Returns the
+   * sideways speed of the middle of the bike, which circles the front wheel.
+   */
+  private pivot(input: RideInput, friction: number, mass: number, dt: number): number {
+    const { bike, body, state } = this
+    // Something in the way of the tail has already slowed the turn.
+    const turned = -body.angvel().y
+    if (state.pivoting && Math.abs(turned) < Math.abs(this.yawRate)) this.yawRate = turned
+    // First gear multiplies the engine's pull well beyond what the bike is given for riding off.
+    const engine = driveForce(bike, state.spin) * 2, open = this.throttle
+    const pull = lerp(Math.min(engine, friction * 1.6), engine, open)
+    state.spin = clamp(state.spin + ((pull - friction) / WHEEL_KG) * dt, 0, lerp(SPIN_EASY, SPIN_FULL, open))
+    const lock = this.steer * (input.elephant ? FULL_LOCK : BURNOUT_LOCK)
+    const across = this.yawRate * bike.wheelbase
+    const slip = Math.max(0.5, Math.hypot(state.spin, across))
+    const grab = friction * Math.min(1, slip / 1.5)
+    const torque = grab * bike.wheelbase * ((Math.sin(lock) * state.spin) / slip - across / slip)
+    const inertia = mass * (GYRATION + (bike.wheelbase / 2) ** 2)
+    this.yawRate += (torque / inertia) * dt
+    this.yawRate -= Math.sign(this.yawRate) * Math.min(Math.abs(this.yawRate), (SCRUB / inertia) * dt)
+    return (-bike.wheelbase / 2) * this.yawRate
+  }
+
+  /**
+   * Wheelies and stoppies: bike and rider turn about the wheel still on the ground. Thrust or
+   * braking acts through the height of their centre of mass and gravity through its distance from
+   * that wheel, so past the balance point gravity pulls the bike over instead of back. (Seen from
+   * the bike, a hill's pull along the road cancels out.) While the key is held the rider feathers
+   * throttle or brake to stay short of that; a boost is too strong to feather.
+   */
+  private balance(input: RideInput, grounded: boolean, running: boolean, pace: number, thrust: number, braking: number, slope: number, dt: number) {
+    const { state } = this
+    const half = this.bike.wheelbase / 2, arm = Math.hypot(half, MASS_HEIGHT), rest = Math.atan2(MASS_HEIGHT, half)
+    const weight = G * Math.cos(slope)
+    const nose = state.stunt < 0
+    const up = grounded && !!input.wheelie && running && !nose && this.throttle > 0.5 && pace > 3 && pace < 32
+    const tip = grounded && !!input.stoppie && state.stunt <= 0 && !up && input.brake > 0.5 && pace > (nose ? 0.5 : 5)
+    this.feathered = Infinity
+    if (!up && !tip && state.stunt === 0) { this.lift = 0; state.tipped = false; return }
+
+    const way = nose || (tip && state.stunt === 0) ? -1 : 1
+    const angle = Math.abs(state.stunt), at = rest + angle
+    let rate = this.lift * way
+    let push = up ? thrust + this.throttle * CLUTCH_POP : tip ? braking + LEAN_FORWARD : 0
+    if ((up && state.boostLeft <= 0) || tip) {
+      const level = weight / Math.tan(at)
+      const most = level + ((tip ? STOPPIE_POISE : WHEELIE_POISE) - angle) * 14 - rate * 7
+      push = Math.min(push, Math.max(up ? -0.45 * G : 0, most))
+      if (angle > 0.1) this.feathered = Math.max(0, push)
+    }
+    // Off the ground there is no wheel to turn about, and no torque.
+    if (grounded) rate += (((push - (way > 0 ? this.rearPedal * 0.45 * G : 0)) * Math.sin(at) - weight * Math.cos(at)) * arm * dt) / (arm * arm + GYRATION)
+    rate -= rate * 0.6 * dt
+    let next = angle + rate * dt
+    if (next <= 0) {
+      // The wheel comes down, and its springs take the knock.
+      if (angle > 0) this.pitchRate += way * rate * 0.3
+      next = rate = 0
+    }
+    const limit = way > 0 ? 1.15 : 0.95
+    state.tipped = next > limit
+    state.stunt = way * Math.min(next, limit) || 0
+    this.lift = way * rate
   }
 
   /**
@@ -374,7 +522,7 @@ export class BikeSim {
     } else this.pitchRate *= 1 - ease(3, dt)
     state.pitch = clamp(state.pitch + this.pitchRate * dt, -0.9, 0.9)
     const nose = half * Math.tan(state.pitch)
-    const travel = (gap: number | null, end: number, most: number) => (gap === null ? DROOP : clamp(RIDE_HEIGHT - gap - end, DROOP, most))
+    const travel = (gap: number | null, end: number, most: number) => (gap === null ? DROOP : clamp(RIDE_HEIGHT - gap - end + state.bounce, DROOP, most))
     state.fork += (travel(front, nose, FORK_TRAVEL) - state.fork) * ease(40, dt)
     state.shock += (travel(rear, -nose, SHOCK_TRAVEL) - state.shock) * ease(40, dt)
   }

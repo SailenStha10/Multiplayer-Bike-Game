@@ -110,6 +110,9 @@ export function readRideInput(): RideInput {
     rearBrake: held.has('KeyX') || (pad?.buttons[4]?.pressed ?? false),
     wheelie: held.has('KeyB'),
     stoppie: held.has('KeyV'),
+    elephant: held.has('KeyK'),
+    burnout: held.has('KeyU'),
+    hop: held.has('KeyN'),
   }
 }
 

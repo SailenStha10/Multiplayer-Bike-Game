@@ -486,6 +486,8 @@ export interface Motion {
   rough: number
   /** Road slope, positive uphill */
   pitch: number
+  /** 0..1, up on the pegs in the air */
+  hop: number
 }
 
 /** On a tall saddle a foot may not reach the ground flat: up on the toes, instead of a stretched leg. */
@@ -504,24 +506,26 @@ export function tiptoe(p: Pose): Pose {
 
 /** `steer` -1..1 turns the head into the corner; `stopped` 0..1 puts the left foot down. */
 export function ridingPose(model: Seat, steer = 0, stopped = 0, motion: Partial<Motion> = {}): Pose {
-  const { speed = 0, lean: roll = 0, brake = 0, drive = 0, rough = 0, pitch = 0 } = motion
+  const { speed = 0, lean: roll = 0, brake = 0, drive = 0, rough = 0, pitch = 0, hop = 0 } = motion
   const moving = 1 - stopped
   const now = performance.now() / 1000
   const tuck = smooth((Math.abs(speed) - 12) / 26) // crouch behind the screen at speed
-  const stand = rough * moving * smooth((Math.abs(speed) - 2) / 6) // up on the pegs over bad ground
+  const stand = Math.max(hop, rough * moving * smooth((Math.abs(speed) - 2) / 6)) // up on the pegs over bad ground, or for a hop
   const into = Math.max(-1, Math.min(1, roll / 0.6)) * moving // shift the body into the corner
   const jolt = stand * Math.sin(now * 17) * 0.012
   const crouch = model.crouch * (1 - stopped * 0.35) + tuck * 0.2 + drive * 0.06 - brake * 0.12 + pitch * 0.7 * moving + stand * 0.14
   const lean = Math.max(-0.05, Math.min(1.15, crouch))
   const hip = model.hip.clone().add(v(into * 0.075, stand * 0.1 + jolt, -brake * 0.05 + tuck * 0.03))
   const chest = v(into * 0.13, hip.y + Math.cos(lean) * 0.5 + Math.sin(now * 1.6) * 0.003, hip.z - Math.sin(lean) * 0.5)
-  const foot = model.pegs[0].clone().lerp(v(-0.38, 0.05, model.pegs[0].z + 0.02), stopped)
+  // The foot goes down on the side the bike leans to, as high up the bike as the ground is there.
+  const right = smooth((roll - 0.04) / 0.12), ground = 0.05 + 0.38 * Math.tan(Math.min(0.6, Math.abs(roll)))
+  const down = (i: 0 | 1, much: number) => model.pegs[i].clone().lerp(v(i ? 0.38 : -0.38, ground, model.pegs[i].z + 0.02), much)
   return tiptoe({
     hip,
     chest,
     head: v(chest.x * 0.9, chest.y + 0.21 - tuck * 0.02, chest.z - 0.04 - lean * 0.05),
     hands: [model.grips[0].clone().add(v(0, 0.022, 0.012)), model.grips[1].clone().add(v(0, 0.022, 0.012))],
-    feet: [foot, model.pegs[1].clone()],
+    feet: [down(0, stopped * (1 - right)), down(1, stopped * right)],
     // Elbows bend out further when braced under braking or tucked in.
     elbows: v(0.8 + brake * 0.3 - tuck * 0.3, -0.6, 0.2),
     // The inside knee opens out through a corner; knees hug the tank otherwise.

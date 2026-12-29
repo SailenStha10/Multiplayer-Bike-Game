@@ -213,13 +213,13 @@ interface Loops { road: ReturnType<typeof loop>; skid: ReturnType<typeof loop>; 
 let loops: Loops | null = null
 
 /** The rider's own ride and surroundings, all kept quiet. Call every frame. */
-export function ambience(a: { speed: number; surface: string; braking: boolean; town: boolean; water: number; quiet: boolean }) {
+export function ambience(a: { speed: number; surface: string; braking: boolean; spin: number; town: boolean; water: number; quiet: boolean }) {
   if (!context || context.state !== 'running') return
   loops ??= { road: loop(noise, 'bandpass', 900), skid: loop(noise, 'bandpass', 2400), water: loop(noise, 'bandpass', 620), town: loop(noise, 'lowpass', 260) }
   const k = a.quiet ? 0 : 1
   const rough = a.surface !== 'asphalt'
   loops.road.set(k * Math.min(rough ? 0.06 : 0.015, a.speed * (rough ? 0.004 : 0.0007)), rough ? 420 : 1100)
-  loops.skid.set(k * (a.braking && a.speed > 8 ? 0.035 : 0))
+  loops.skid.set(k * (a.spin > 1 && a.surface === 'asphalt' ? 0.045 : a.braking && a.speed > 8 ? 0.035 : 0))
   loops.water.set(k * a.water * 0.025)
   loops.town.set(k * (a.town ? 0.015 : 0))
 }

@@ -1,4 +1,5 @@
 import { Splash } from './world/Splash'
+import { TyreSmoke } from './world/TyreSmoke'
 import { Retire } from './world/retire'
 import { Marks } from './game/Marks'
 import { Snowfall } from './world/Snowfall'
@@ -81,6 +82,7 @@ export function App() {
             {riding && <Bike key={`bike-${key}`} />}
             {riding && region.kind === 'open' && <Marks />}
             {riding && <Splash />}
+            {riding && <TyreSmoke />}
             <Retire />
           </Physics>
           {riding ? <Remotes /> : <Flyover />}

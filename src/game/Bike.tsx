@@ -128,10 +128,12 @@ export function Bike() {
   }, [])
   const stopped = useRef(1)
   // What is drawn: the simulation's 60 steps a second, smoothed to however fast the screen refreshes.
-  const view = useRef<View>({ heading: 0, lean: 0, pitch: 0, slope: 0, speed: 0, boosting: false })
+  const view = useRef<View>({ heading: 0, lean: 0, pitch: 0, slope: 0, speed: 0, boosting: false, pivoting: false })
   const turned = useRef(new Quaternion())
   const used = useRef({ km: 0, fuel: 0, energy: 0 })
-  const motion = useRef({ speed: 0, brake: 0, drive: 0, rough: 0, lean: 0, pitch: 0 })
+  const motion = useRef({ speed: 0, brake: 0, drive: 0, rough: 0, lean: 0, pitch: 0, hop: 0 })
+  /** For counting stunts: whether a hop is under way, and the heading a frame ago */
+  const stunts = useRef({ flying: false, heading: 0 })
   const crash = useRef({ t: 0, side: 1 })
   /** Seconds into getting on or off */
   const moving = useRef(0)
@@ -226,11 +228,12 @@ export function Bike() {
     if (mode !== 'riding' || crash.current.t > 0 || (hold.current.on && Math.abs(sim.current.state.speed) < 2) || panel === 'arrived' || panel === 'asleep' || panel === 'dawn') input = { throttle: 0, brake: 0, steer: 0, rearBrake: false, stop: true }
     else if (useTrip.getState().fuel <= 0) {
       // Out of petrol: push it, slowly.
-      input = { ...input, boost: false, throttle: sim.current.state.speed > 2 ? 0 : input.throttle * 0.25 }
+      input = { ...input, boost: false, elephant: false, burnout: false, throttle: sim.current.state.speed > 2 ? 0 : input.throttle * 0.25 }
     }
     // A battered bike pulls less until it has been repaired.
     input = { ...input, throttle: input.throttle * (1 - useTrip.getState().damage * 0.45) }
-    throttle.current = input.throttle
+    // The clutch is fed in by itself for these, so the engine is heard working.
+    throttle.current = sim.current.state.pivoting ? Math.max(0.7, input.throttle) : input.throttle
     if (bump.keep < 1) {
       const v = body.current.linvel()
       body.current.setLinvel({ x: v.x * bump.keep, y: v.y, z: v.z * bump.keep }, true)
@@ -275,13 +278,14 @@ export function Bike() {
     drawn.slope += (s.slope - drawn.slope) * k
     drawn.speed = s.speed
     drawn.boosting = s.boostLeft > 0
+    drawn.pivoting = s.pivoting
     if (riding) standing.current = { lean: 0, stand: 0, load: standing.current.load }
     else if (ui.mode === 'walking' || ui.mode === 'eating') standing.current = { lean: -PARKED, stand: 1, load: 0 }
     model.setStand(standing.current.stand)
     tilt.current.rotation.set(drawn.pitch + s.stunt, 0, -drawn.lean - standing.current.lean, 'YXZ')
     // A wheelie turns about the back wheel, a stoppie about the front one.
     const pivot = (s.stunt > 0 ? 1 : -1) * (bike.wheelbase / 2)
-    tilt.current.position.set(0, Math.sin(s.stunt) * pivot, (1 - Math.cos(s.stunt)) * pivot)
+    tilt.current.position.set(0, Math.sin(s.stunt) * pivot - s.bounce, (1 - Math.cos(s.stunt)) * pivot)
     const switches = useControls.getState()
     if (flash.group.parent !== avatar.group) avatar.group.add(flash.group)
     flash.set({ lamp: switches.lamp, left: switches.indicator < 0, right: switches.indicator > 0, brake: braking.current && riding0() })
@@ -292,7 +296,7 @@ export function Bike() {
     } else signalled.current = 0
     // The bars turn a lot at walking pace and only slightly at speed.
     model.setSteer(s.steer * (0.07 + 0.45 / (1 + speed * 0.35)))
-    model.wheels.forEach((w) => (w.rotation.x -= (s.speed * dt) / 0.32))
+    model.wheels.forEach((w, i) => (w.rotation.x -= ((s.speed + (i ? s.spin : 0)) * dt) / 0.32))
     spring(dt, s.speed, s.surface, s, standing.current.load)
     const trip = useTrip.getState()
     model.drawDash({ kmh: speed * 3.6, gear: s.gearLabel, rpm: s.rpm, fuel: trip.fuel, km: trip.km, range: trip.fuel * bike.fuel * bike.mileage, clock: clockText(gameMinutes()), turn: nav.turn })
@@ -302,6 +306,10 @@ export function Bike() {
       record('topKmh', speed * 3.6 > useProgress.getState().stats.topKmh + 1 ? speed * 3.6 : 0)
       if (s.stunt > 0.15) record('wheelie', dt)
       if (s.stunt < -0.15) record('stoppie', dt)
+      const turned = s.heading - stunts.current.heading
+      if (s.pivoting && readRideInput().elephant) record('spins', Math.abs(Math.atan2(Math.sin(turned), Math.cos(turned))) / (Math.PI * 2))
+      if (s.flying && !stunts.current.flying) record('hops', 1)
+      stunts.current = { flying: s.flying, heading: s.heading }
       if (s.surface === 'snow') record('snow', (speed * dt) / METRES_PER_KM)
       // Mileage in km per litre, worse when boosting or revving hard.
       const km = (speed * dt) / METRES_PER_KM
@@ -329,7 +337,7 @@ export function Bike() {
       h.nearWater = Math.max(0, 1 - d / 80)
     }
     const town = 'paved' in MAP ? (MAP as import('../shared/nepal').Nepal).paved(focus.x, focus.z) : false
-    ambience({ speed: riding ? speed : 0, surface: s.surface, braking: riding && throttle.current === 0 && s.speed > 8 && readRideInput().brake > 0.5, town, water: h.nearWater, quiet: ui.menu })
+    ambience({ speed: riding ? speed : 0, surface: s.surface, braking: riding && throttle.current === 0 && s.speed > 8 && readRideInput().brake > 0.5, spin: riding ? s.spin : 0, town, water: h.nearWater, quiet: ui.menu })
     const female = !!characterById(look).female
 
     // ---- getting off, walking, eating, refuelling ----
@@ -399,7 +407,8 @@ export function Bike() {
     const byBike = (x: number, z: number) => ({ x: bikeGround.x + Math.cos(s.heading) * x - Math.sin(s.heading) * z, z: bikeGround.z + Math.sin(s.heading) * x + Math.cos(s.heading) * z })
     /** The rider shifts with what the bike is doing. */
     const saddle = () => {
-      stopped.current += ((speed < 0.6 ? 1 : 0) - stopped.current) * Math.min(1, dt * 6)
+      // The foot comes up on to its peg for a hop.
+      stopped.current += ((speed < 0.6 && !s.flying ? 1 : 0) - stopped.current) * Math.min(1, dt * (s.flying ? 22 : 6))
       const m = motion.current
       const gain = (speed - m.speed) / Math.max(dt, 1e-3)
       const ease = Math.min(1, dt * 5)
@@ -409,6 +418,7 @@ export function Bike() {
       m.speed = speed
       m.lean = s.lean
       m.pitch = s.slope
+      m.hop += ((s.flying ? 1 : 0) - m.hop) * Math.min(1, dt * 12)
       return ridingPose(model, s.steer, stopped.current, m)
     }
     if (ui.mode === 'pillion') {
@@ -750,7 +760,7 @@ export function Bike() {
     const doing = riding ? 0 : ui.mode === 'pillion' ? { walk: 1, on: 9, seated: 4, fallen: 4, off: 10 }[back.phase] : ui.mode === 'mounting' ? 5 : ui.mode === 'dismounting' ? 6 : sitting ? (q.up >= 0 ? 8 : settling ? 7 : 2) : me.grounded ? 1 : 3
     const since = [crash.current.t * crash.current.side, 0, 0, 0, 0, moving.current, moving.current, clock.current.eating, q.up, back.worn ? -back.t : back.t, back.t][doing]
     myPose.splice(0, 16, pos.x, pos.y - RIDE_HEIGHT, pos.z, s.heading, s.lean, s.slope + s.stunt, s.speed, sitting ? q.swivel : s.steer,
-      doing, me.position.x, me.position.y, me.position.z, me.heading, since, packFlags(braking.current && riding), gesturing())
+      doing, me.position.x, me.position.y, me.position.z, me.heading, since, packFlags(braking.current && riding, riding && s.spin > 1), gesturing())
     // Not on the very frame a move ends, when place and pose belong to different moments.
     if (connected() && (c.send += dt) >= 1 / 15 && useUi.getState().mode === ui.mode) {
       c.send = 0
