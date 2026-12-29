@@ -70,6 +70,26 @@ export function weathered(material: MeshStandardMaterial, amount = 0.35) {
 }
 
 /**
+ * Old limewash: dark runs down the wall where rain has carried dirt, and broad patches gone dull.
+ * Goes on top of `weathered`, whose position and noise it uses.
+ */
+export function stained(material: MeshStandardMaterial, amount = 0.25) {
+  return also(material, `stain${amount}`, (shader) => {
+    shader.uniforms.uStain = { value: amount }
+    shader.fragmentShader = shader.fragmentShader
+      .replace('void main() {', 'uniform float uStain;\nvoid main() {')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+{
+  float along = vWorn.x + vWorn.z;
+  float run = smoothstep(0.45, 0.85, patchy(vec2(along * 2.3, vWorn.y * 0.25))) * patchy(vec2(along * 0.4, vWorn.y * 0.6 + 7.0));
+  float patches = smoothstep(0.4, 0.8, patchy(vec2(along * 0.45, vWorn.y * 0.55)) * 0.7 + patchy(vec2(along * 1.9, vWorn.y * 2.1)) * 0.3);
+  // Dirt is brown, so blue goes first.
+  diffuseColor.rgb *= 1.0 - uStain * clamp(run * 1.3 + patches * 0.55, 0.0, 1.0) * vec3(0.8, 0.95, 1.15);
+}`)
+  })
+}
+
+/**
  * Relief without more triangles: the picture is shifted by how deep each spot sits, taking the dark
  * mortar as low, so bricks and paving stones hide their joints when seen at a slant.
  */

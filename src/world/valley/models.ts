@@ -11,7 +11,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import type { Valley } from '../../shared/valley'
 import { materials } from '../materials'
 import { PLANTS } from '../plants'
-import { weathered } from '../shading'
+import { stained, weathered } from '../shading'
 import { buildVehicle } from '../vehicles'
 import type { Kit, Surface } from './kit'
 import { furnishSquare, type SquareData } from './square'
@@ -66,20 +66,30 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boo
   const flat = (p: ConstructorParameters<typeof MeshStandardMaterial>[0]) => new MeshStandardMaterial({ vertexColors: true, ...p })
   const plaster = kit.surfaces.plaster as MeshStandardMaterial, concrete = kit.surfaces.concrete as MeshStandardMaterial
   const worn = flagstone(), screen = carved()
-  /** The same brick as elsewhere, warmed to the orange the old palaces are. */
+  /** The same brick as elsewhere, warmed to the red of the old palaces. */
   const warmed = (from: Material) => {
     const m = from.clone() as MeshStandardMaterial
     m.onBeforeCompile = from.onBeforeCompile
     m.customProgramCacheKey = from.customProgramCacheKey
-    m.color.setRGB(2.5, 1.22, 0.74)
+    m.color.setRGB(1.8, 1.2, 0.95)
     // Light thrown up from the paving, which the sky alone does not give a wall in shade.
     m.emissiveMap = m.map
     m.emissive.setRGB(1, 0.55, 0.38)
     return m
   }
+  /** The flagstones with their orange taken down: under the scripts' pink tints they read as red. */
+  const cooled = (from: Material) => {
+    const m = from.clone() as MeshStandardMaterial
+    m.onBeforeCompile = from.onBeforeCompile
+    m.customProgramCacheKey = from.customProgramCacheKey
+    m.color.setRGB(0.72, 1.08, 1.42)
+    return m
+  }
   const own = {
+    paving: cooled(kit.surfaces.paving),
     // Painted stucco and dressed stone: the grain of the textures, in their own colours.
-    render: weathered(flat({ roughness: 0.62, normalMap: plaster.normalMap, aoMap: plaster.aoMap }), 0.16),
+    // The plaster picture is grey, so its colour is turned up to leave the walls limewash white.
+    render: stained(weathered(flat({ roughness: 0.8, map: plaster.map, color: new Color(2.3, 2.18, 1.98), normalMap: plaster.normalMap, aoMap: plaster.aoMap }), 0.16), 0.3),
     stone: weathered(flat({ roughness: 0.72, map: worn, normalMap: concrete.normalMap, color: new Color('#cdc8c0') }), 0.38),
     lattice: flat({ roughness: 0.7, map: screen }),
     brick: warmed(kit.surfaces.brick),
@@ -271,7 +281,7 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boo
       own.lit.emissiveIntensity = night * 1.2
       own.lamp.emissiveIntensity = 0.05 + night * 2.2
       own.string.emissiveIntensity = night * 2.4
-      for (const wall of [own.brick, own.oldbrick]) (wall as MeshStandardMaterial).emissiveIntensity = 0.2 * (1 - night)
+      for (const wall of [own.brick, own.oldbrick]) (wall as MeshStandardMaterial).emissiveIntensity = 0.06 * (1 - night)
       square?.update(x, z)
       // Beyond this the far city's own trees are enough.
       for (const wood of woods) for (const mesh of wood.meshes) mesh.visible = Math.hypot(wood.x - x, wood.z - z) < far * 0.7
