@@ -13,7 +13,13 @@ SQUARE = 21498033  # the relation "Basantapur Durbar Square"
 # The monuments and palace wings, by their way or relation: their real outlines and angles.
 SHAPES = {183562980, 1414600808, 1414593331, 169429518, 169429514, 169429525, 111984927, 185882281, 183558418, 183563646, 196261745,
           907080047, 2688997, 247501389, 1029965548, 1415152800, 907080042, 1374620542, 12339739, 910121098,
-          906786371, 908861401, 1117943799, 910121099, 1029965549, 420797415, 906935471, 906985354, 12339740, 12314010}
+          906786371, 908861401, 1117943799, 910121099, 1029965549, 420797415, 906935471, 906985354, 12339740, 12314010,
+          # Dharahara's foot, platform, stump and curved walls; the stands of the pavilion on Tundikhel.
+          1413193271, 1414854505, 257438046, 1408802021, 1408802022, 194732121, 906091980, 194732123, 906091979, 194732122}
+# Dharahara park, the three grounds of Tundikhel, the Shahid Gate's circle; and the walls round the stump.
+GROUNDS = {1363556903, 81148059, 81148060, 184884797, 193705373}
+WALLS = {258623758, 258623760, 258623761, 258623763, 258623764, 258623765, 258623766, 258623767, 258623768, 258623769,
+         258623770, 258623771, 258623772, 258623773, 258623774, 258623775, 258623776, 258623777, 258623779, 258623780}
 
 
 def local(lat, lon):
@@ -28,6 +34,7 @@ class Cut(osmium.SimpleHandler):
     def __init__(self):
         super().__init__()
         self.trees, self.new_road, self.square, self.shapes = [], [], [], {}
+        self.grounds, self.walls = {}, {}
 
     def node(self, n):
         if n.tags.get('natural') == 'tree':
@@ -36,6 +43,10 @@ class Cut(osmium.SimpleHandler):
                 self.trees.append(p)
 
     def way(self, w):
+        if w.id in GROUNDS:
+            self.grounds[str(w.id)] = [local(n.lat, n.lon) for n in w.nodes]
+        if w.id in WALLS:
+            self.walls[str(w.id)] = [local(n.lat, n.lon) for n in w.nodes]
         if 'highway' in w.tags and w.tags.get('name:en') == 'New Road':
             line = [local(n.location.lat, n.location.lon) for n in w.nodes]
             if any(inside(p) for p in line):
@@ -58,6 +69,7 @@ cut = Cut()
 cut.apply_file(PBF, locations=True)
 os.makedirs(DATA, exist_ok=True)
 with open(f'{DATA}/central.json', 'w') as out:
-    json.dump({'source': '© OpenStreetMap contributors (ODbL), Geofabrik Nepal extract', 'newRoad': cut.new_road, 'square': cut.square, 'shapes': dict(sorted(cut.shapes.items())), 'trees': sorted(cut.trees)}, out, separators=(',', ':'))
+    json.dump({'source': '© OpenStreetMap contributors (ODbL), Geofabrik Nepal extract', 'newRoad': cut.new_road, 'square': cut.square, 'shapes': dict(sorted(cut.shapes.items())), 'trees': sorted(cut.trees), 'grounds': dict(sorted(cut.grounds.items())), 'walls': [v for _, v in sorted(cut.walls.items())]}, out, separators=(',', ':'))
 assert len(cut.shapes) == len(SHAPES), f'missing outlines {SHAPES - {int(k) for k in cut.shapes}}'
+assert len(cut.grounds) == len(GROUNDS), f'missing grounds {GROUNDS - {int(k) for k in cut.grounds}}'
 print(len(cut.new_road), 'New Road ways,', len(cut.square), 'corners of the square,', len(cut.trees), 'trees')

@@ -4,9 +4,9 @@
 import importlib, json, os, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import common, gate, temples, tile
+import common, gate, parks, temples, tile
 # A live Blender keeps modules between runs.
-for module in (common, gate, temples, tile):
+for module in (common, gate, parks, temples, tile):
     importlib.reload(module)
 from common import DATA, GATE, TILES, Build, Map, export, tile_rect
 
@@ -49,6 +49,19 @@ def main(out):
     lods[0].bake(world.ground, rays=10)
     lods[1].bake(world.ground, rays=6)
     landmark('basantapur', lods, solid, [-5860, -1710, -5570, -1490], temples.footprints(data['shapes']))
+
+    # Dharahara is seen from all over the city, so it is drawn from far off (`tall`).
+    for name, make, rect, clears, tall in (
+            ('dharahara', parks.dharahara, [-5268, -1246, -5092, -1122], [data['shapes'][str(k)] for k in (parks.TOWER, parks.PLATFORM, parks.STUMP) + parks.ARCS], True),
+            ('tundikhel', parks.tundikhel, [-5070, -1750, -4780, -1040], [data['shapes'][str(k)] for k in parks.STANDS] + [data['grounds'][str(parks.MEMORIAL)]], False)):
+        solid, lists = Build(), {'trees': []}
+        lods = [make(k, world.ground, solid, data, world, lists) for k in (0, 1, 2)]
+        lods[0].subdivide(3.5)
+        lods[0].bake(world.ground, rays=8)
+        landmark(name, lods, solid, rect, clears)
+        meta['landmarks'][-1]['tall'] = tall
+        meta['trees'] += lists['trees']
+    meta['paved'].append(data['grounds'][str(parks.PARK)])
 
     meta['lions'] = list(temples.LIONS.values())
     meta['statues'] = temples.STATUES

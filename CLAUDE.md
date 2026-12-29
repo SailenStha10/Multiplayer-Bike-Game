@@ -81,7 +81,7 @@ The earlier work (valley terrain, major roads, minimap, locality names) is built
 - **Output.** `public/models/valley/tiles/<i>_<j>.glb` (250 m, anchored at the valley's north-west corner) and one `.glb` per landmark, meshopt-compressed with WebP textures, three levels of detail.
 - **Game.** Tiles load and unload round the rider. A built tile or landmark footprint replaces the generated buildings there; elsewhere they stay. Simple separate collision meshes. Falls back to the generated street if a file is missing.
 - **Budgets.** Tile target 1.5 MB, landmark up to 2.5 MB (Basantapur, with the whole palace, is over, at 5.8 MB), 60 fps at Medium.
-- **Built so far.** `npm run blender` rebuilds everything: tiles `15_24`, `15_25`, `16_25`, `17_25` (ground, road, footpaths, furniture) and the landmarks New Road Gate and Basantapur (`scripts/blender/temples.py`).
+- **Built so far.** `npm run blender` rebuilds everything: tiles `15_24`, `15_25`, `16_25`, `17_25` (ground, road, footpaths, furniture) and the landmarks New Road Gate, Basantapur (`scripts/blender/temples.py`), Dharahara and Tundikhel (`scripts/blender/parks.py`). A `tall` landmark is drawn from across the city.
 - **Placing landmarks.** Take each outline and its angle from the map (`SHAPES` in `scripts/extract-osm.py`), never an upright box, and check which way it faces against geotagged photos before modelling. The user caught a wrong layout from photos: compare from the same viewpoints before reporting.
 - **Who draws what.** Ordinary buildings stay with the game's street generator (`src/world/valley/build.ts`), so they have the same textures, carved windows, signs and clutter as Thamel; along New Road it paints them cream with green frames and leaves off wires. Blender makes monuments and ground. The user found flat-coloured Blender buildings cartoonish: give new models the game's textured materials.
 - **Models.** Files carry shapes, colours and material names; `src/world/valley/models.ts` gives the look, adds collision, and places trees, parked bikes and pigeons from the manifest. Never let the compressor merge materials, and keep node names `lod0..2` and `collision` (`tests/models.test.ts`, which also checks no monument blocks a road).
@@ -111,11 +111,11 @@ Keep working
 Landmarks (all mandatory; for each: footprint, height, tiers, colours, materials, courtyards, steps, paths, surrounding buildings)
 - [~] Basantapur (footprints from the map; heights, roofs and carvings estimated)
 - [~] New Road Gate (plan from the map; heights and carvings estimated)
-- [ ] Dharahara (rebuilt tower)
+- [~] Dharahara (rebuilt tower; foot and platform from the map, heights estimated)
 - [ ] Swayambhu Stupa, on its hill with its stairway
 - [ ] Pashupatinath, with the Bagmati, bridges and ghats
 - [ ] Boudhanath
-- [ ] Tundikhel
+- [~] Tundikhel (grounds and pavilion from the map; fences and trees estimated)
 - [~] Patan Durbar Square (map outlines, generic temples)
 - [~] Bhaktapur Durbar Square (map outlines, generic temples)
 - [ ] Kalanki underpass: both levels, ramps, retaining walls, junction, service roads, signs, lights, all rideable with no clipping or falling through

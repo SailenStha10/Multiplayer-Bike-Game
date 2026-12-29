@@ -22,7 +22,7 @@ type Rect = [number, number, number, number]
 /** Everything in metres from the valley middle */
 interface Manifest {
   tiles: { file: string; rect: Rect }[]
-  landmarks: { file: string; rect: Rect; clears: [number, number][][] }[]
+  landmarks: { file: string; rect: Rect; clears: [number, number][][]; tall?: boolean }[]
   newRoad: [number, number][][]
   /** Outlines of the flagged ground of Basantapur Durbar Square */
   paved: [number, number][][]
@@ -43,6 +43,8 @@ interface Model {
   file: string
   /** In world coordinates */
   rect: Rect
+  /** Seen from across the city */
+  tall?: boolean
   state: 'idle' | 'loading' | 'ready' | 'failed'
   group?: Group
   lods: Object3D[]
@@ -98,6 +100,8 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boo
   const root = new Group()
   const models: Model[] = []
   const flocks: Flock[] = []
+  /** Trees and shrubs, a block of the town to a mesh, so that only those near are drawn. */
+  const woods: { x: number; z: number; meshes: InstancedMesh[] }[] = []
   let manifest: Manifest | null = null
   let square: ReturnType<typeof furnishSquare> | null = null
   let gone = false
@@ -117,20 +121,29 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boo
 
   function furnish(m: Manifest) {
     const size = new Vector3(), at = new Vector3(), turn = new Quaternion(), up = new Vector3(0, 1, 0), matrix = new Matrix4()
-    const plant = (list: [number, number, number][], kind: 'tree' | 'shrub', y: number) => {
+    const plant = (all: [number, number, number][], kind: 'tree' | 'shrub', y: number) => {
       const model = PLANTS[kind]
-      const meshes = [new InstancedMesh(model.leaves, kind === 'shrub' ? plants.shrub : plants.leaf, list.length)]
-      if (model.wood) meshes.push(new InstancedMesh(model.wood, plants.bark, list.length))
-      list.forEach(([x, z, s], i) => {
-        const wx = valley.x + x, wz = valley.z + z
-        matrix.compose(at.set(wx, groundAt(wx, wz) + y, wz), turn.setFromAxisAngle(up, i * 2.4), size.setScalar(s))
-        meshes.forEach((mesh) => mesh.setMatrixAt(i, matrix))
-      })
-      for (const mesh of meshes) {
-        mesh.computeBoundingSphere()
-        mesh.castShadow = mesh.receiveShadow = true
-        mesh.userData.shared = true
-        root.add(mesh)
+      const blocks = new Map<string, [number, number, number][]>()
+      for (const t of all) {
+        const key = `${Math.floor(t[0] / 150)},${Math.floor(t[1] / 150)}`
+        blocks.set(key, [...(blocks.get(key) ?? []), t])
+      }
+      for (const [key, list] of blocks) {
+        const meshes = [new InstancedMesh(model.leaves, kind === 'shrub' ? plants.shrub : plants.leaf, list.length)]
+        if (model.wood) meshes.push(new InstancedMesh(model.wood, plants.bark, list.length))
+        list.forEach(([x, z, s], i) => {
+          const wx = valley.x + x, wz = valley.z + z
+          matrix.compose(at.set(wx, groundAt(wx, wz) + y, wz), turn.setFromAxisAngle(up, i * 2.4), size.setScalar(s))
+          meshes.forEach((mesh) => mesh.setMatrixAt(i, matrix))
+        })
+        for (const mesh of meshes) {
+          mesh.computeBoundingSphere()
+          mesh.castShadow = mesh.receiveShadow = true
+          mesh.userData.shared = true
+          root.add(mesh)
+        }
+        const [i, j] = key.split(',').map(Number)
+        woods.push({ x: valley.x + (i + 0.5) * 150, z: valley.z + (j + 0.5) * 150, meshes })
       }
     }
     plant(m.trees, 'tree', 0)
@@ -159,7 +172,7 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boo
   void fetch('/models/valley/manifest.json').then((r) => (r.ok ? r.json() : null)).then((m: Manifest | null) => {
     if (!m || gone) return
     manifest = m
-    for (const t of [...m.tiles, ...m.landmarks]) models.push({ file: t.file, rect: toWorld(t.rect), state: 'idle', lods: [], solid: null, free: null })
+    for (const t of [...m.tiles, ...m.landmarks]) models.push({ file: t.file, rect: toWorld(t.rect), tall: 'tall' in t && !!t.tall, state: 'idle', lods: [], solid: null, free: null })
     furnish(m)
     square = furnishSquare(valley, m, collide)
     root.add(square.root)
@@ -260,13 +273,16 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boo
       own.string.emissiveIntensity = night * 2.4
       for (const wall of [own.brick, own.oldbrick]) (wall as MeshStandardMaterial).emissiveIntensity = 0.2 * (1 - night)
       square?.update(x, z)
+      // Beyond this the far city's own trees are enough.
+      for (const wood of woods) for (const mesh of wood.meshes) mesh.visible = Math.hypot(wood.x - x, wood.z - z) < far * 0.7
       const [near, middle] = DETAIL[quality]
       for (const m of models) {
         const [x0, z0, x1, z1] = m.rect
         const d = Math.hypot(Math.max(0, x0 - x, x - x1), Math.max(0, z0 - z, z - z1))
-        if (m.state === 'idle' && d < far) load(m)
+        const reach = m.tall ? 6000 : far
+        if (m.state === 'idle' && d < reach) load(m)
         if (m.state !== 'ready') continue
-        m.group!.visible = d < far + 120
+        m.group!.visible = d < reach + 120
         const level = d < near ? 0 : d < middle ? 1 : 2
         m.lods.forEach((o, i) => { o.visible = i === level })
         if (m.solid && !m.free && d < 150) m.free = harden(m.solid)

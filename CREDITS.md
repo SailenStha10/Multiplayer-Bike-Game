@@ -254,3 +254,17 @@ From Sketchfab, each made lighter (fewer triangles, smaller textures) and resize
 | scooter | Old Scooter | Nadia Ribitis | CC Attribution | https://sketchfab.com/3d-models/none-5e9b5072b2224ba982366490ad5f31d9 |
 | shrine | Shrine (Temple) Low Poly Photogrammetry | Semantic Creation | CC Attribution | https://sketchfab.com/3d-models/none-1f5bf7002a1341d4aa7d417f54178b8d |
 | chaitya | Buddha Chaitya (Shrine) Photogrammetry | Semantic Creation | CC Attribution | https://sketchfab.com/3d-models/none-69d45b35d4c146dfad42d9bda6a7b5b8 |
+
+## Dharahara and Tundikhel
+
+Built by `scripts/blender/parks.py` from OpenStreetMap outlines (ODbL); original shapes. Photos looked at, never used as textures or shipped, all from Wikimedia Commons:
+
+- [DHARAHARA TOWER.jpg](https://commons.wikimedia.org/wiki/File:DHARAHARA_TOWER.jpg) by SUMIR SHRESTHA, CC BY-SA 4.0
+- [Dharahara after renovation.jpeg](https://commons.wikimedia.org/wiki/File:Dharahara_after_renovation.jpeg) by Nirjal stha, CC BY-SA 4.0
+- [SHAHID GATE WITH DHARAHARA IN THE BACKGROUND.jpg](https://commons.wikimedia.org/wiki/File:SHAHID_GATE_WITH_DHARAHARA_IN_THE_BACKGROUND.jpg) by SUMIR SHRESTHA, CC BY-SA 4.0
+- [Tundikhel, Kathmandu-6356.jpg](https://commons.wikimedia.org/wiki/File:Tundikhel,_Kathmandu-6356.jpg) by Bijay Chaurasia, CC BY-SA 4.0
+- [Sainik Manch Tudikhel, Kathmandu-6388.jpg](https://commons.wikimedia.org/wiki/File:Sainik_Manch_Tudikhel,_Kathmandu-6388.jpg) by Bijay Chaurasia, CC BY-SA 4.0
+- [Sainik Manch Tudikhel, Kathmandu-6386.jpg](https://commons.wikimedia.org/wiki/File:Sainik_Manch_Tudikhel,_Kathmandu-6386.jpg) by Bijay Chaurasia, CC BY-SA 4.0
+- [Tundikhel in 2014.jpg](https://commons.wikimedia.org/wiki/File:Tundikhel_in_2014.jpg) by Solundir, CC BY-SA 4.0
+- [Sainik Manch Tudikhel, Kathmandu-6359.jpg](https://commons.wikimedia.org/wiki/File:Sainik_Manch_Tudikhel,_Kathmandu-6359.jpg) by Bijay Chaurasia, CC BY-SA 4.0
+- [Tundikhel - Kathmandu, Nepal - panoramio.jpg](https://commons.wikimedia.org/wiki/File:Tundikhel_-_Kathmandu,_Nepal_-_panoramio.jpg) by Sergey Ashmarin, CC BY-SA 3.0

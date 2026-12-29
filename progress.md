@@ -4,7 +4,7 @@ Updated after every piece of work. Newest state first; history at the bottom.
 
 ## Now
 
-Stage D (whole-valley skyline) is built on `main` and waiting for your approval. Stages A to C were merged into `main` first (not yet pushed to GitHub). Next: stage E (landmarks, starting with Dharahara and Tundikhel).
+Stage E has started: Dharahara and Tundikhel are built and waiting for your approval. Stage D is approved. Next landmark: Boudhanath.
 
 ## Target
 
@@ -43,8 +43,8 @@ One stage at a time. Each ends with a ride in the game, screenshots beside the r
 | A | Roads and smoothness | An automated ride along every valley road finds no drops, walls in the road or flickering overlaps; no stutter while streets load | Built, not yet approved |
 | B | Sky, light, mountains | Cloud sky, Himalaya to the north, layered hills, colour and shadows matched to the clip | Built, not yet approved |
 | C | Basantapur to full finish (the quality bar) | Side by side with the clip: paving, brick, plinths, stalls, rickshaws, animals, people, wires, flags | Built, not yet approved |
-| D | Whole-valley skyline | Every building visible from high up, real heights, roof colours, water tanks, rivers, trees; 60 fps at Medium | Built, waiting for approval |
-| E | Landmarks, one at a time: Dharahara and Tundikhel, Boudha, Swayambhu, Pashupati, Patan, Bhaktapur | Each approved against photos | Not started |
+| D | Whole-valley skyline | Every building visible from high up, real heights, roof colours, water tanks, rivers, trees; 60 fps at Medium | Approved 2026-12-29 |
+| E | Landmarks, one at a time: Dharahara and Tundikhel, Boudha, Swayambhu, Pashupati, Patan, Bhaktapur | Each approved against photos | Dharahara and Tundikhel built, waiting for approval |
 | F | Kalanki underpass | Both levels rideable, no falling through | Not started |
 | G | Streets between: New Road lanes, Tripureshwor to Lalitpur, Ring Road, highways | Each feels distinct and rides cleanly | Not started |
 | H | Extras: landmark labels and found cards, opening flight, more sounds | As you choose | Not started |
@@ -62,6 +62,22 @@ Limits, stated plainly: ordinary buildings are generated from map outlines, so t
 ## Open questions
 
 1. Which extras from the clip do you want: landmark name labels, "found" cards, the opening flight over the city?
+
+## Stage E1: Dharahara and Tundikhel (2026-12-29)
+
+- Dharahara: the rebuilt white tower with its ring mouldings, round windows, railed gallery with flags, dome and gilt spire, on its platform; the old tower's stump and the walls round it; a paved park with trees and lamps. Seen from across the city. 0.37 MB.
+- Tundikhel: the army pavilion's five roofs where the map has them, a low white rail round the three grounds, worn paths, trees round the edges, and the Shahid Gate. 1.24 MB.
+- Built by `scripts/blender/parks.py`. No road, home, petrol pump or eating place is built over (`tests/models.test.ts`).
+
+From the map: the tower's 15 m foot and 27 m platform, the stump and its walls, the park, the grounds, the pavilion's five outlines, the memorial's circle.
+
+Estimated from photos: every height and colour. The tower is 84 m (sources say 72 to 84 m; 84 fits a 2021 photo against the mapped foot).
+
+Not seen in any photo, so please send one if you can: the old stump, the park's ground and furniture, the line and gates of the fences, where the trees stand, the two curved walls east of the tower, and the ticket office (left out, as I could not place it).
+
+Differences from the photos: the park is plainer than a real one; the pavilion has no people, chairs or railings behind; the field is flatter and duller; the Shahid Gate is simpler, without the small statues' detail.
+
+Frame rate: 46 to 57 fps on a day when the Mac was heavily loaded by another program, the same at a spot with nothing new. Not yet re-measured on a quiet machine.
 
 ## Stage D: what was built (2026-12-29)
 
@@ -150,4 +166,4 @@ Last measured (2026-12-28): 60 fps at Medium on the development Mac, standing st
 Known gaps at Basantapur: small shrines and the round brick structure before Gaddi Baithak, market stalls, props and flags by the temples, fine carving, crowds. Unverified: heights, three of the four palace towers, which wings are white or brick, which way some temples face (`references/README.md`).
 | 2026-12-29 | Stage B: real skyline, clouds, daylight and shadow colours | Built, not yet approved | |
 | 2026-12-29 | Stage C: market, rickshaws, statues, animals, flags, carved windows, brick and stone at Basantapur | Built, not yet approved | c533816 |
-| 2026-12-29 | Stage D: real heights, the whole city to the horizon, trees, quality-change freeze fixed | Built, not yet approved | |
+| 2026-12-29 | Stage D: real heights, the whole city to the horizon, trees, quality-change freeze fixed | Approved | 4ef254a |

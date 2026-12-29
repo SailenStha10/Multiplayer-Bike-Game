@@ -4,6 +4,7 @@ import { NodeIO, type Node } from '@gltf-transform/core'
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
 import { MeshoptDecoder } from 'meshoptimizer'
 import { describe, expect, it } from 'vitest'
+import { buildNepal } from '../src/shared/nepal'
 
 const OUT = 'public/models/valley'
 const manifest: { tiles: { file: string; bytes: number }[]; landmarks: { file: string; bytes: number }[] } = JSON.parse(readFileSync(`${OUT}/manifest.json`, 'utf8'))
@@ -54,8 +55,8 @@ describe('valley models', () => {
     expect(low.some((p) => Math.abs(p[0] - gateX) < 5 && Math.abs(p[2] - (gateZ + 1.3)) < 1.2)).toBe(true)
   })
 
-  it('leaves every road past the monuments of Basantapur open', async () => {
-    const root = (await read('landmarks/basantapur.glb')).getRoot()
+  it.each(['basantapur', 'dharahara', 'tundikhel'])('leaves every road past %s open', async (name) => {
+    const root = (await read(`landmarks/${name}.glb`)).getRoot()
     const solid = root.getDefaultScene()!.listChildren().find((n) => n.getName() === 'collision')!
     const points = corners(solid)
     const xs = points.map((p) => p[0]), zs = points.map((p) => p[2])
@@ -96,11 +97,30 @@ describe('valley models', () => {
       }
       for (let t = 0; t < index.getCount(); t += 3) {
         const tri = [at(t), at(t + 1), at(t + 2)]
+        const [ax, az, bx, bz] = [Math.min(tri[0][0], tri[1][0], tri[2][0]) - 1, Math.min(tri[0][1], tri[1][1], tri[2][1]) - 1, Math.max(tri[0][0], tri[1][0], tri[2][0]) + 1, Math.max(tri[0][1], tri[1][1], tri[2][1]) + 1]
         for (const [x, z] of spots) {
+          if (x < ax || x > bx || z < az || z > bz) continue
           if (covers(x, z, tri) || Math.min(toEdge(x, z, tri[0], tri[1]), toEdge(x, z, tri[1], tri[2]), toEdge(x, z, tri[2], tri[0])) < 0.6) hit.add(`${x.toFixed(0)},${z.toFixed(0)}`)
         }
       }
     }
     expect([...hit]).toEqual([])
-  })
+  }, 90_000)
+
+  it('builds nothing over a home, a petrol pump or a place to eat', async () => {
+    const world = buildNepal(JSON.parse(readFileSync('public/world/nepal.json', 'utf8')))
+    const valley = world.valley!
+    for (const entry of manifest.landmarks) {
+      const solid = (await read(entry.file)).getRoot().getDefaultScene()!.listChildren().find((n) => n.getName() === 'collision')!
+      const points = corners(solid)
+      const xs = points.map((p) => p[0]), zs = points.map((p) => p[2])
+      const [ax, bx, az, bz] = [Math.min(...xs) - 6, Math.max(...xs) + 6, Math.min(...zs) - 6, Math.max(...zs) + 6]
+      for (const stop of world.stops) {
+        const x = stop.x - valley.x, z = stop.z - valley.z
+        if (x < ax || x > bx || z < az || z > bz) continue
+        const near = points.filter((p) => Math.abs(p[0] - x) < 6 && Math.abs(p[2] - z) < 6)
+        expect(near.length, `${entry.file} at ${stop.kind} ${x.toFixed(0)}, ${z.toFixed(0)}`).toBe(0)
+      }
+    }
+  }, 90_000)
 })
