@@ -4,7 +4,7 @@
 // moved to the nearest open flagstones clear of roads and monuments, the same on every computer.
 import {
   BoxGeometry, BufferAttribute, BufferGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide, Euler, Float32BufferAttribute, Group, InstancedMesh,
-  LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshStandardMaterial, Quaternion, SphereGeometry, TorusGeometry, Vector3,
+  LatheGeometry, LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshStandardMaterial, Quaternion, SphereGeometry, TorusGeometry, Vector2, Vector3,
 } from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
@@ -13,6 +13,7 @@ import { CHARACTERS } from '../../config/characters'
 import { buildRider, walkingPose } from '../../game/rider'
 import type { Valley } from '../../shared/valley'
 import { MAP } from '../map'
+import { grain } from './stone'
 
 type Ring = [number, number][]
 /** In metres from the valley middle */
@@ -26,8 +27,10 @@ export interface SquareData {
 type Collide = (vertices: Float32Array, indices: Uint32Array) => () => void
 
 /** Spots wanted, x and z. Things are moved to the nearest free ground round them. */
-const UMBRELLAS: Ring = [[-5668, -1500], [-5676, -1497], [-5684, -1502], [-5697, -1498], [-5706, -1504], [-5722, -1508], [-5664, -1600], [-5672, -1590], [-5748, -1560], [-5760, -1598], [-5805, -1560], [-5668, -1652], [-5671, -1513], [-5694, -1512], [-5715, -1496], [-5662, -1508], [-5688, -1497]]
-const MATS: Ring = [[-5672, -1508], [-5678, -1510], [-5686, -1510], [-5692, -1505], [-5700, -1508], [-5712, -1500], [-5718, -1502], [-5728, -1512], [-5680, -1494], [-5668, -1492], [-5690, -1493], [-5658, -1598], [-5674, -1503], [-5682, -1504], [-5704, -1496], [-5710, -1511], [-5664, -1502], [-5696, -1512], [-5722, -1497], [-5666, -1514]]
+const UMBRELLAS: Ring = [[-5668, -1500], [-5675, -1500], [-5682, -1500], [-5697, -1498], [-5705, -1503], [-5722, -1508], [-5664, -1600], [-5672, -1592], [-5748, -1560], [-5760, -1598], [-5805, -1560], [-5668, -1652]]
+const MATS: Ring = [[-5672, -1508], [-5675.5, -1508.5], [-5679, -1509], [-5686, -1510], [-5689.5, -1510.5], [-5712, -1500], [-5716, -1501], [-5720, -1502], [-5680, -1493], [-5684, -1493], [-5688, -1493], [-5658, -1598], [-5704, -1496], [-5664, -1502]]
+/** The benches stand in the Blender tile (scripts/blender/tile.py), so nothing is laid under them. */
+const BENCHES: Ring = [[-5731, -1517], [-5724, -1516], [-5704, -1512], [-5697, -1511]]
 const VEGETABLES: Ring = [[-5796, -1566], [-5800, -1554], [-5668, -1640]]
 const RICKSHAWS: Ring = [[-5757, -1548], [-5761, -1549], [-5765, -1550], [-5656, -1520], [-5660, -1578]]
 const BALLOONS: Ring = [[-5690, -1516], [-5752, -1566], [-5668, -1618]]
@@ -82,17 +85,51 @@ export function openGround(data: Pick<SquareData, 'paved' | 'landmarks'>, roads:
   return Object.assign(find, { busy })
 }
 
+/** A sheet of points, `across` by `along`, joined into one surface. */
+function sheet(across: number, along: number, at: (u: number, v: number) => [number, number, number]) {
+  const points: number[] = [], faces: number[] = []
+  for (let j = 0; j <= along; j++) for (let i = 0; i <= across; i++) points.push(...at(i / across, j / along))
+  for (let j = 0; j < along; j++) for (let i = 0; i < across; i++) {
+    const a = j * (across + 1) + i, b = a + across + 1
+    faces.push(a, a + 1, b, a + 1, b + 1, b)
+  }
+  const g = new BufferGeometry()
+  g.setAttribute('position', new Float32BufferAttribute(points, 3))
+  g.setAttribute('uv', new Float32BufferAttribute(new Float32Array((points.length / 3) * 2), 2))
+  g.setIndex(faces)
+  g.computeVertexNormals()
+  return g
+}
+
+/** Turned goods and baskets: radius and height from the foot up. */
+const turned = (profile: [number, number][], sides = 12) => new LatheGeometry(profile.map(([r, y]) => new Vector2(r, y)), sides)
+const WARES: [number, number][][] = [
+  // bowl, butter lamp, water pot, hand bell, small stupa
+  [[0, 0], [0.05, 0], [0.095, 0.035], [0.105, 0.075], [0.095, 0.075], [0.065, 0.03], [0, 0.022]],
+  [[0, 0], [0.06, 0], [0.02, 0.02], [0.014, 0.085], [0.05, 0.11], [0.056, 0.135], [0, 0.125]],
+  [[0, 0], [0.04, 0], [0.082, 0.05], [0.07, 0.115], [0.028, 0.15], [0.03, 0.19], [0.046, 0.205], [0, 0.2]],
+  [[0, 0.004], [0.066, 0], [0.052, 0.03], [0.042, 0.085], [0.012, 0.105], [0.016, 0.16], [0, 0.168]],
+  [[0, 0], [0.065, 0], [0.066, 0.025], [0.044, 0.03], [0.055, 0.075], [0.03, 0.11], [0.02, 0.12], [0.022, 0.14], [0.004, 0.2], [0, 0.2]],
+]
+const BRASS = ['#b8913c', '#8f6a2c', '#c9a557', '#7a5a34', '#9a7a52']
+
 /** Many coloured shapes as one mesh. */
 function shapes() {
   const parts: BufferGeometry[] = [], at = new Matrix4(), turn = new Quaternion(), euler = new Euler(0, 0, 0, 'YXZ'), color = new Color(), one = new Vector3(1, 1, 1), spot = new Vector3()
   /** `base` places a whole thing; x, y, z are within it. */
   const add = (g: BufferGeometry, base: Matrix4, colour: string, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => {
-    g.applyMatrix4(at.compose(spot.set(x, y, z), turn.setFromEuler(euler.set(rx, ry, rz)), one)).applyMatrix4(base)
-    g.deleteAttribute('uv')
+    g.applyMatrix4(at.compose(spot.set(x, y, z), turn.setFromEuler(euler.set(rx, ry, rz)), one))
+    // Laid flat along whichever way the face looks, at one repeat in 0.7 m.
+    const p = g.getAttribute('position'), n3 = g.getAttribute('normal'), uv = g.getAttribute('uv')
+    for (let i = 0; i < p.count; i++) {
+      const flat = Math.abs(n3.getY(i)) > 0.7, side = Math.abs(n3.getX(i)) > Math.abs(n3.getZ(i))
+      uv.setXY(i, (flat || !side ? p.getX(i) : p.getZ(i)) / 0.7, (flat ? p.getZ(i) : p.getY(i)) / 0.7)
+    }
     color.set(colour)
     const n = g.getAttribute('position').count, c = new Float32Array(n * 3)
     for (let i = 0; i < n; i++) c.set([color.r, color.g, color.b], i * 3)
     g.setAttribute('color', new BufferAttribute(c, 3))
+    g.applyMatrix4(base)
     parts.push(g)
   }
   return {
@@ -111,6 +148,8 @@ function shapes() {
 }
 
 const CLOTH = ['#b3202a', '#1e5aa8', '#1f7a4a', '#e0a21c', '#7a2e86', '#d85a1a']
+/** Cloth that has stood in the sun: what the sellers spread and shade themselves with. */
+const FADED = ['#8e2f2c', '#2f4a68', '#55603a', '#a97c33', '#6d3f4e', '#a35a34']
 
 export function furnishSquare(valley: Valley, data: SquareData, collide: Collide) {
   const root = new Group()
@@ -124,6 +163,7 @@ export function furnishSquare(valley: Valley, data: SquareData, collide: Collide
     }
   }
   const find = openGround(data, roads)
+  for (const [x, z] of BENCHES) find(x, z, 1.1)
   const solidAt: number[] = []
   const floor = (x: number, z: number) => valley.ground(valley.x + x, valley.z + z) + 0.06
   const place = (x: number, z: number, yaw: number, y = floor(x, z)) => new Matrix4().makeRotationY(yaw).setPosition(valley.x + x, y, valley.z + z)
@@ -136,41 +176,91 @@ export function furnishSquare(valley: Valley, data: SquareData, collide: Collide
   /** Each wanted spot that found room, with a heading that differs from spot to spot. */
   const each = (spots: Ring, room: number, make: (base: Matrix4, i: number, x: number, z: number) => void, yaw?: number) => spots.forEach(([wx, wz], i) => {
     const got = find(wx, wz, room)
-    if (got) make(place(got[0], got[1], yaw ?? hash(wx, wz) * Math.PI * 2), i, got[0], got[1])
+    if (got) make(place(got[0], got[1], yaw === undefined ? hash(wx, wz) * Math.PI * 2 : yaw ? yaw + (hash(wx, wz) - 0.5) * 0.16 : 0), i, got[0], got[1])
   })
 
-  const hard = shapes(), soft = shapes()
+  const hard = shapes(), soft = shapes(), timber = shapes(), brass = shapes(), shade = shapes()
+  const weave = grain('weave'), wood = grain('wood')
   const plain = new MeshStandardMaterial({ vertexColors: true, roughness: 0.7 })
-  const cloth = new MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: DoubleSide })
+  const cloth = new MeshStandardMaterial({ vertexColors: true, roughness: 0.95, map: weave, side: DoubleSide })
+  // Umbrella cloth, which is left out where it would fill the lens of the camera passing under it.
+  const canopy = cloth.clone()
+  canopy.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n  if (length(vViewPosition) < 2.8) discard;')
+  }
+  const wooden = new MeshStandardMaterial({ vertexColors: true, roughness: 0.75, map: wood })
+  const metal = new MeshStandardMaterial({ vertexColors: true, roughness: 0.34, metalness: 0.75, envMapIntensity: 1.4, side: DoubleSide })
+  const ware = (at: Matrix4, kind: number, tone: number, x: number, y: number, z: number, s = 1) => brass.add(turned(WARES[kind % WARES.length]).scale(s, s, s), at, BRASS[tone % BRASS.length], x, y, z)
+  /** A round basket heaped with marigolds, fruit or beads. */
+  const basket = (at: Matrix4, x: number, y: number, z: number, r: number, goods: string[]) => {
+    soft.add(turned([[0, 0], [r * 0.7, 0], [r, r * 0.55], [r * 1.06, r * 0.6], [r * 0.93, r * 0.6], [r * 0.66, r * 0.12], [0, r * 0.12]], 16), at, '#b08a52', x, y, z)
+    for (let k = 0; k < 26; k++) {
+      const a = k * 2.39996, out = r * 0.82 * Math.sqrt((k + 0.5) / 26)
+      hard.add(new SphereGeometry(r * 0.2, 7, 5), at, goods[k % goods.length], x + Math.cos(a) * out, y + r * (0.68 - out / r * 0.3), z + Math.sin(a) * out)
+    }
+  }
   const props = new Map<string, Matrix4[]>()
   const prop = (name: string, base: Matrix4) => (props.get(name) ?? props.set(name, []).get(name)!).push(base)
   const lift = (base: Matrix4, x: number, y: number, z: number, s = 1, ry = 0) => base.clone().multiply(new Matrix4().makeRotationY(ry).scale(new Vector3(s, s, s)).setPosition(x, y, z))
 
-  // A seller under an umbrella: the pole, eight striped panels and a table of wares.
+  // A seller under an umbrella: a sagging canopy on ribs, and a draped table of wares.
   each(UMBRELLAS, 1.3, (at, i) => {
-    hard.rod(at, '#3a3a3a', 0.025, 2.3, 0, 1.15, -0.45)
-    const stripes = [CLOTH[i % CLOTH.length], '#f1ede0']
-    for (let k = 0; k < 8; k++) soft.add(new ConeGeometry(1.15, 0.42, 1, 1, true, (k * Math.PI) / 4, Math.PI / 4), at, stripes[k % 2], 0, 2.3, -0.45)
-    hard.box(at, '#6b4a30', 1.3, 0.06, 0.75, 0, 0.74, 0)
-    soft.box(at, CLOTH[(i + 2) % CLOTH.length], 1.32, 0.5, 0.77, 0, 0.47, 0)
-    for (let k = 0; k < 14; k++) hard.add(new CylinderGeometry(0.035, 0.05, 0.08 + hash(i, k) * 0.14, 6), at, k % 3 ? '#c9a24a' : CLOTH[k % CLOTH.length], -0.52 + (k % 7) * 0.17, 0.86, k < 7 ? -0.18 : 0.14)
-    block(at, 1.3, 1, 0.8)
-  })
-  // Wares laid out on a cloth on the ground, the way the square's curio sellers do.
-  each(MATS, 1.2, (at, i) => {
-    soft.box(at, i % 3 ? '#8f2a26' : '#2c4a70', 1.8, 0.03, 1.3, 0, 0.015, 0)
-    for (let k = 0; k < 34; k++) {
-      const x = -0.75 + (k % 7) * 0.25 + (hash(i, k) - 0.5) * 0.08, z = -0.5 + Math.floor(k / 7) * 0.25, h = 0.06 + hash(k, i) * 0.2
-      if (k % 4 === 0) hard.add(new SphereGeometry(0.07, 8, 5), at, '#b98a2e', x, 0.09, z)
-      else if (k % 4 === 1) hard.box(at, CLOTH[(k + i) % CLOTH.length], 0.16, 0.05, 0.2, x, 0.055, z, hash(k, 3))
-      else hard.add(new ConeGeometry(0.055, h, 7), at, k % 2 ? '#c9a24a' : '#8a6a44', x, 0.03 + h / 2, z)
+    const colour = FADED[i % FADED.length], pale = i % 3 ? colour : '#d8cfb8'
+    timber.rod(at, '#7a5a3c', 0.028, 2.45, 0, 1.22, -0.55)
+    hard.rod(at, '#4a4a48', 0.16, 0.08, 0, 0.04, -0.55)
+    hard.add(new SphereGeometry(0.05, 8, 6), at, '#3a2a20', 0, 2.5, -0.55)
+    const R = 1.2
+    for (let k = 0; k < 8; k++) {
+      const rim = (u: number, out: number): [number, number, number] => {
+        const a = ((k + u) * Math.PI) / 4
+        // Ribs straight out; the cloth bellies down between them.
+        const r = R * out * (1 - 0.05 * Math.sin(u * Math.PI) * out)
+        return [Math.cos(a) * r, 2.47 - 0.42 * out ** 1.6 - 0.07 * Math.sin(u * Math.PI) * out, Math.sin(a) * r - 0.55]
+      }
+      shade.add(sheet(4, 4, (u, v) => rim(u, v)), at, k % 2 ? pale : colour)
+      // The scalloped edge that hangs from the rim.
+      shade.add(sheet(6, 1, (u, v) => { const [x, y, z] = rim(u, 1); return [x, y - v * (0.09 + 0.05 * Math.abs(Math.sin(u * Math.PI * 3))), z] }), at, k % 2 ? colour : pale)
+      const a = (k * Math.PI) / 4
+      timber.add(new CylinderGeometry(0.008, 0.008, 0.78, 4), at, '#6a5038', Math.cos(a) * 0.34, 2.14, Math.sin(a) * 0.34 - 0.55, 0, -a, 1.12)
     }
-  })
-  each(VEGETABLES, 1.2, (at, i) => {
-    soft.box(at, '#77603f', 1.9, 0.03, 1.4, 0, 0.015, 0)
+    for (const x of [-0.62, 0.62]) for (const z of [-0.32, 0.32]) timber.box(at, '#6b4a30', 0.06, 0.74, 0.06, x, 0.37, z)
+    timber.box(at, '#8a6240', 1.4, 0.05, 0.78, 0, 0.765, 0)
+    // The cloth hangs in folds round the front and sides.
+    const skirt = FADED[(i + 2) % FADED.length]
+    const hang = (ax: number, az: number, bx: number, bz: number) => soft.add(sheet(24, 3, (u, v) => {
+      const fold = 0.035 * v * Math.sin(u * Math.PI * 14 + i)
+      const nx = bz - az, nz = ax - bx, len = Math.hypot(nx, nz)
+      return [ax + (bx - ax) * u + (nx / len) * fold, 0.79 - v * 0.46, az + (bz - az) * u + (nz / len) * fold]
+    }), at, skirt)
+    hang(-0.71, 0.4, 0.71, 0.4)
+    hang(0.71, 0.4, 0.71, -0.4)
+    hang(-0.71, -0.4, -0.71, 0.4)
+    // Brass at one end, a basket at the other, small boxes between.
+    for (let k = 0; k < 8; k++) ware(at, k + i, k + i * 3, -0.56 + (k % 4) * 0.19, 0.79, k < 4 ? -0.18 : 0.16, 0.85 + hash(i, k) * 0.25)
+    basket(at, 0.42, 0.79, 0.04, 0.22, i % 2 ? ['#d88a1c', '#e0a52a', '#c96f14'] : ['#9c2f26', '#b8862f', '#5f7a35'])
+    for (let k = 0; k < 3; k++) timber.box(at, ['#7a4a2a', '#8a2f24', '#5a3a24'][k], 0.14, 0.07, 0.1, 0.18, 0.825 + k * 0.001, -0.26 + k * 0.2, (hash(i, k + 9) - 0.5) * 0.5)
+    block(at, 1.4, 1, 0.8)
+  }, 0.1)
+  // Wares laid out in rows on a bordered cloth on the ground, the way the square's curio sellers do.
+  each(MATS, 1.2, (base, i) => {
+    // Proud of the paving, which is not quite level under a whole cloth.
+    const at = lift(base, 0, 0.05, 0)
+    const colour = FADED[(i * 5) % FADED.length]
+    soft.box(at, '#c9a86a', 1.8, 0.016, 1.3, 0, 0.008, 0)
+    soft.box(at, colour, 1.68, 0.024, 1.18, 0, 0.012, 0)
+    for (const x of [-0.92, 0.92]) for (let k = 0; k < 22; k++) soft.box(at, '#c9a86a', 0.07, 0.008, 0.016, x, 0.006, -0.62 + k * 0.059, (hash(k, i) - 0.5) * 0.5)
+    // Brass in two neat ranks, then folded shawls, coils of beads and boxes.
+    for (let k = 0; k < 14; k++) ware(at, (k % 7) % WARES.length + (i % 2), k + i, -0.68 + (k % 7) * 0.226, 0.024, k < 7 ? -0.4 : -0.14, 0.9 + hash(k, i) * 0.2)
+    for (let k = 0; k < 3; k++) for (let n = 0; n < 3; n++) soft.box(at, FADED[(i + k * 2 + n) % FADED.length], 0.3, 0.028, 0.22, -0.56 + k * 0.34, 0.038 + n * 0.029, 0.25, (hash(k, n + i) - 0.5) * 0.12)
+    for (let k = 0; k < 6; k++) hard.add(new TorusGeometry(0.075, 0.012, 5, 22), at, ['#7a2620', '#2f6a66', '#c7b58a', '#4a2e1c'][(k + i) % 4], 0.42 + (k % 3) * 0.17, 0.035, 0.16 + Math.floor(k / 3) * 0.19, Math.PI / 2)
+    for (let k = 0; k < 3; k++) timber.box(at, '#6e4426', 0.16, 0.09, 0.12, 0.46 + k * 0.16, 0.07, 0.49)
+  }, 0.1)
+  each(VEGETABLES, 1.2, (base, i) => {
+    const at = lift(base, 0, 0.05, 0)
+    soft.box(at, '#8a7350', 1.9, 0.02, 1.4, 0, 0.01, 0)
     for (let k = 0; k < 4; k++) {
       const x = k % 2 ? 0.45 : -0.45, z = k < 2 ? -0.32 : 0.32
-      hard.rod(at, '#a8834e', 0.34, 0.16, x, 0.11, z, 0, 0, 0.4)
+      soft.add(turned([[0, 0], [0.26, 0], [0.38, 0.17], [0.42, 0.19], [0.35, 0.19], [0.24, 0.05], [0, 0.05]], 18), at, '#b08a52', x, 0.02, z)
       prop('produce', lift(at, x, 0.14, z, 0.52, k * 1.7 + i))
     }
     block(at, 1.8, 0.4, 1.3)
@@ -289,7 +379,7 @@ export function furnishSquare(valley: Valley, data: SquareData, collide: Collide
   const bhairav = data.statues?.bhairav
   if (bhairav) prop('bhairav', new Matrix4().makeRotationY(bhairav[3]).scale(new Vector3(1.35, 1.35, 1.35)).setPosition(valley.x + bhairav[0], valley.y + bhairav[1], valley.z + bhairav[2]))
 
-  const meshes = [hard.mesh(plain), soft.mesh(cloth)]
+  const meshes = [hard.mesh(plain), soft.mesh(cloth), timber.mesh(wooden), brass.mesh(metal), shade.mesh(canopy)]
   meshes.forEach((m) => m && root.add(m))
   const string = new LineBasicMaterial({ color: '#1a1a1a' })
   const lines = new BufferGeometry()
@@ -353,7 +443,9 @@ export function furnishSquare(valley: Valley, data: SquareData, collide: Collide
         if (o instanceof InstancedMesh) o.dispose()
         if (o instanceof Mesh || o instanceof LineSegments) o.geometry.dispose()
       })
-      for (const m of [plain, cloth, string]) m.dispose()
+      for (const m of [plain, cloth, canopy, wooden, metal, string]) m.dispose()
+      weave.dispose()
+      wood.dispose()
       root.removeFromParent()
     },
   }

@@ -45,6 +45,94 @@ export function flagstone(size = 512) {
   return t
 }
 
+/**
+ * Brick paving laid in courses, each brick its own shade, worn and chipped, with sanded joints
+ * between. Drawn here; the second picture leans the edges of each brick so that they catch light.
+ */
+export function courses(size = 1024) {
+  const COLS = 8, ROWS = 16, w = size / COLS, h = size / ROWS
+  const rand = (i: number, k: number) => { const s = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return s - Math.floor(s) }
+  const canvas = () => { const c = document.createElement('canvas'); c.width = c.height = size; return [c, c.getContext('2d')!] as const }
+  const [colour, g] = canvas(), [lean, n] = canvas()
+  g.fillStyle = '#8d8176'
+  g.fillRect(0, 0, size, size)
+  n.fillStyle = '#8080ff'
+  n.fillRect(0, 0, size, size)
+  for (let row = 0; row < ROWS; row++) for (let col = -1; col < COLS; col++) {
+    // Wrapped, so that the brick running off one edge comes back on the other.
+    const id = row * 31 + ((col + COLS) % COLS)
+    const x = col * w + (row % 2) * (w / 2) + 3 + (rand(id, 1) - 0.5) * 3, y = row * h + 3 + (rand(id, 2) - 0.5) * 3
+    const bw = w - 6, bh = h - 6
+    const warm = rand(id, 3), light = 0.84 + rand(id, 4) * 0.28
+    const base = warm < 0.2 ? [196, 186, 176] : warm < 0.75 ? [214, 190, 174] : [222, 178, 156]
+    g.fillStyle = `rgb(${base.map((v) => Math.min(255, Math.round(v * light))).join(',')})`
+    g.fillRect(x, y, bw, bh)
+    // Grain, stains and a chipped corner or two.
+    for (let i = 0; i < 70; i++) {
+      g.fillStyle = rand(id, 10 + i) < 0.55 ? 'rgba(60,44,34,0.22)' : 'rgba(255,246,232,0.25)'
+      g.fillRect(x + rand(id, 90 + i) * (bw - 3), y + rand(id, 170 + i) * (bh - 3), 1 + rand(id, i) * 3, 1 + rand(id, i + 40) * 3)
+    }
+    if (rand(id, 5) < 0.3) { g.fillStyle = 'rgba(70,56,46,0.2)'; g.fillRect(x, y, bw * (0.3 + rand(id, 6) * 0.7), bh) }
+    if (rand(id, 7) < 0.35) {
+      g.fillStyle = '#8d8176'
+      g.beginPath()
+      const cx = x + (rand(id, 8) < 0.5 ? 0 : bw), cy = y + (rand(id, 9) < 0.5 ? 0 : bh)
+      g.arc(cx, cy, 4 + rand(id, 11) * 9, 0, Math.PI * 2)
+      g.fill()
+    }
+    // The four bevels, as a normal map: red leans right and left, green up and down.
+    for (const [ex, ey, ew, eh, tint] of [[x, y, 5, bh, '#5080f0'], [x + bw - 5, y, 5, bh, '#b080f0'], [x, y, bw, 5, '#80b0f0'], [x, y + bh - 5, bw, 5, '#8050f0']] as const) {
+      n.fillStyle = tint
+      n.fillRect(ex, ey, ew, eh)
+    }
+  }
+  const make = (c: HTMLCanvasElement, srgb: boolean) => {
+    const t = new CanvasTexture(c)
+    t.wrapS = t.wrapT = RepeatWrapping
+    if (srgb) t.colorSpace = SRGBColorSpace
+    t.anisotropy = 16
+    return t
+  }
+  return { map: make(colour, true), normalMap: make(lean, false) }
+}
+
+/** Pale pictures that the colour of each thing is laid over: woven cloth and grained wood. */
+export function grain(kind: 'weave' | 'wood', size = 256) {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = size
+  const g = canvas.getContext('2d')!
+  const rand = (i: number, k: number) => { const s = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return s - Math.floor(s) }
+  g.fillStyle = '#e4e0da'
+  g.fillRect(0, 0, size, size)
+  if (kind === 'weave') {
+    for (let i = 0; i < size; i += 4) {
+      g.fillStyle = `rgba(60,50,40,${0.1 + rand(i, 1) * 0.16})`
+      g.fillRect(i, 0, 2, size)
+      g.fillStyle = `rgba(255,252,244,${0.1 + rand(i, 2) * 0.2})`
+      g.fillRect(0, i, size, 2)
+    }
+  } else {
+    for (let i = 0; i < 190; i++) {
+      g.fillStyle = rand(i, 3) < 0.65 ? `rgba(70,45,28,${0.12 + rand(i, 4) * 0.3})` : 'rgba(255,244,225,0.3)'
+      g.fillRect(rand(i, 5) * size - 60, rand(i, 6) * size, 60 + rand(i, 7) * size, 1 + rand(i, 8) * 3)
+    }
+  }
+  // Fading and dirt.
+  for (let i = 0; i < 60; i++) {
+    const x = rand(i, 9) * size, y = rand(i, 10) * size, r = 12 + rand(i, 11) * 40
+    const fade = g.createRadialGradient(x, y, 0, x, y, r)
+    fade.addColorStop(0, rand(i, 12) < 0.5 ? 'rgba(90,76,62,0.14)' : 'rgba(255,250,240,0.14)')
+    fade.addColorStop(1, 'rgba(0,0,0,0)')
+    g.fillStyle = fade
+    g.fillRect(x - r, y - r, r * 2, r * 2)
+  }
+  const t = new CanvasTexture(canvas)
+  t.wrapS = t.wrapT = RepeatWrapping
+  t.colorSpace = SRGBColorSpace
+  t.anisotropy = 8
+  return t
+}
+
 /** A carved window screen: a heavy inner frame, a diagonal lattice and the dark behind it. */
 export function carved() {
   const canvas = document.createElement('canvas')

@@ -51,10 +51,15 @@ def square_lamps(b, solid, rect, ground, detail):
         if not in_rect((x, z), rect) or detail == 2:
             continue
         y = ground(x, z)
-        b.box('metal', (x, y + 0.45, z), (1.8, 0.07, 0.5), '#3a2a20', 0.2)
-        b.box('metal', (x, y + 0.82, z + 0.26), (1.8, 0.42, 0.05), '#3a2a20', 0.2)
-        for side in (-0.8, 0.8):
-            b.box('metal', (x + side, y + 0.22, z - side * 0.2), (0.08, 0.45, 0.45), '#1c1d20', 0.2)
+        for k in range(4):
+            b.box('wood', (x, y + 0.45, z - 0.18 + k * 0.12), (1.8, 0.04, 0.095), ('#b07a4a', '#a06c40')[k % 2], 0.5)
+        for k in range(3):
+            b.box('wood', (x, y + 0.66 + k * 0.13, z + 0.25 + k * 0.025), (1.8, 0.095, 0.035), ('#a87244', '#b58050')[k % 2], 0.5)
+        for side in (-0.82, 0, 0.82):
+            for leg in (-0.19, 0.2):
+                b.box('metal', (x + side, y + 0.215, z + leg), (0.055, 0.43, 0.055), '#26282b', 0.2)
+            b.box('metal', (x + side, y + 0.42, z + 0.03), (0.055, 0.04, 0.54), '#26282b', 0.2)
+            b.box('metal', (x + side, y + 0.68, z + 0.29), (0.055, 0.56, 0.035), '#26282b', 0.2)
         if detail == 0:
             solid.box('collision', (x, y + 0.45, z), (1.8, 0.9, 0.6))
     for x, z in LAMPS:

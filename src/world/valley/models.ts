@@ -15,7 +15,7 @@ import { stained, weathered } from '../shading'
 import { buildVehicle } from '../vehicles'
 import type { Kit, Surface } from './kit'
 import { furnishSquare, type SquareData } from './square'
-import { carved, flagstone } from './stone'
+import { carved, courses, flagstone } from './stone'
 
 /** x0, z0, x1, z1 */
 type Rect = [number, number, number, number]
@@ -65,7 +65,9 @@ loader.setMeshoptDecoder(MeshoptDecoder)
 export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boolean) {
   const flat = (p: ConstructorParameters<typeof MeshStandardMaterial>[0]) => new MeshStandardMaterial({ vertexColors: true, ...p })
   const plaster = kit.surfaces.plaster as MeshStandardMaterial, concrete = kit.surfaces.concrete as MeshStandardMaterial
-  const worn = flagstone(), screen = carved()
+  const worn = flagstone(), screen = carved(), brickway = courses()
+  // The scripts give these a repeat of 1.6 m; twice that before the pattern comes round again.
+  for (const t of [brickway.map, brickway.normalMap]) t.repeat.set(0.5, 0.5)
   /** The same brick as elsewhere, warmed to the orange or red of the old palaces. */
   const warmed = (from: Material, red: number, green: number, blue: number) => {
     const m = from.clone() as MeshStandardMaterial
@@ -75,14 +77,6 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boo
     // Light thrown up from the paving, which the sky alone does not give a wall in shade.
     m.emissiveMap = m.map
     m.emissive.setRGB(1, 0.55, 0.38)
-    return m
-  }
-  /** The flagstones with their orange taken down: under the scripts' pink tints they read as red. */
-  const cooled = (from: Material) => {
-    const m = from.clone() as MeshStandardMaterial
-    m.onBeforeCompile = from.onBeforeCompile
-    m.customProgramCacheKey = from.customProgramCacheKey
-    m.color.setRGB(0.72, 1.08, 1.42)
     return m
   }
   const own = {
@@ -110,7 +104,7 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boo
     render: stained(weathered(flat({ roughness: 0.8, map: plaster.map, color: new Color(2.3, 2.18, 1.98), normalMap: plaster.normalMap, aoMap: plaster.aoMap }), 0.16), 0.3),
     brick: warmed(kit.surfaces.brick, 1.8, 1.2, 0.95),
     oldbrick: warmed(kit.surfaces.oldbrick, 1.8, 1.2, 0.95),
-    paving: cooled(kit.surfaces.paving),
+    paving: weathered(flat({ roughness: 0.88, color: new Color().setRGB(0.42, 0.58, 0.68), map: brickway.map, normalMap: maps ? brickway.normalMap : null }), 0.34),
   }
   const BASANTAPUR = /basantapur|tiles\/15_2[45]/
   const look = (name: string, file: string): Material => (BASANTAPUR.test(file) ? (redone as Record<string, Material>)[name] : undefined)
@@ -322,6 +316,8 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boo
       square?.dispose()
       worn.dispose()
       screen.dispose()
+      brickway.map.dispose()
+      brickway.normalMap.dispose()
       for (const m of models) {
         m.free?.()
         for (const o of [m.group, m.solid]) o?.traverse((c) => { if (c instanceof Mesh) c.geometry.dispose() })
