@@ -20,6 +20,7 @@ Stage E: Pashupatinath is approved. Patan Durbar Square is built and waiting for
 | 6 | Basantapur's brick ground: irregular stones replaced by laid brick courses with joints, chips and worn bricks, drawn in code | Approved and committed. 60 fps on this Mac |
 | 7 | Basantapur's props: canopy umbrellas, draped tables, brass wares, shawls and baskets, bordered cloths laid in rows, slatted benches, nothing laid under benches | Approved and committed. 60 fps on this Mac |
 | 8 | The palace's brick ranges, after references/basantapur/basantapur-36.jpg: long lintels and sills, three arched windows together on top, plank doors, small windows below, calmer brick and roofs, no red fringe; eaves closed underneath | Approved and committed. File 5.6 to 6.8 MB. 60 fps at Medium and High on this Mac |
+| 9 | Lighter weathered woodwork with carved bands and posts; glossy balloons with strings; lidded litter drums; stone lamp feet; sellers face their goods; palace walls given a back face | Approved and committed. 60 fps on this Mac. Basantapur file 7.2 MB (target 2.5) |
 
 Basantapur comes first: the other monuments and buildings get these colours only after the whole Basantapur section is approved.
 

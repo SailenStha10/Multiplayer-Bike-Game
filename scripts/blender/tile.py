@@ -40,7 +40,9 @@ def square_lamps(b, solid, rect, ground, detail):
         if not in_rect((x, z), rect):
             continue
         y = ground(x, z)
-        b.tube('paint', (x, y, z), 0.34, 0.3, 0.9, 12, '#a8522e')
+        b.tube('stone', (x, y, z), 0.42, 0.4, 0.16, 8, '#8d8880')
+        b.tube('stone', (x, y + 0.16, z), 0.31, 0.27, 0.68, 8, '#b4705a')
+        b.tube('stone', (x, y + 0.84, z), 0.35, 0.33, 0.09, 8, '#8d8880')
         b.tube('metal', (x, y + 0.9, z), 0.13, 0.08, 7.6, 10, '#9aa0a6')
         for side in (-1, 1):
             beam(b, 'metal', (x, y + 8.4, z), (x + side * 1.9, y + 9.0, z), 0.09, '#9aa0a6')

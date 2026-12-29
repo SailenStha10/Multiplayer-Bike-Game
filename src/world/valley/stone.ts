@@ -170,6 +170,7 @@ export function carved() {
     g.fill()
   }
   const t = new CanvasTexture(canvas)
+  t.wrapS = t.wrapT = RepeatWrapping
   t.colorSpace = SRGBColorSpace
   t.anisotropy = 8
   return t

@@ -453,26 +453,32 @@ def gaddi_baithak(b, solid, ring, ground, detail):
 def screen(b, s, u, y, w, h, detail, arched=False):
     """The dark carved screen of a window on the brick ranges, with a round head where asked."""
     b.face('lattice', [s.at(u - w / 2, y, 0.045), s.at(u + w / 2, y, 0.045), s.at(u + w / 2, y + h, 0.045), s.at(u - w / 2, y + h, 0.045)],
-           '#9c8a80', uv=[(0, 0), (1, 0), (1, 1), (0, 1)])
+           '#d6c4b6', uv=[(0, 0), (1, 0), (1, 1), (0, 1)])
     if arched and detail == 0:
         r = w / 2
         for k in range(8):
             x0, x1 = -r + k * w / 8, -r + (k + 1) * w / 8
             y0, y1 = (y + h - r * 0.8 * (1 - math.sqrt(max(0, 1 - (x / r) ** 2))) for x in (x0, x1))
-            b.face('wood', [s.at(u + x0, y0, 0.07), s.at(u + x1, y1, 0.07), s.at(u + x1, y + h, 0.07), s.at(u + x0, y + h, 0.07)], '#2a1a12')
+            b.face('wood', [s.at(u + x0, y0, 0.07), s.at(u + x1, y1, 0.07), s.at(u + x1, y + h, 0.07), s.at(u + x0, y + h, 0.07)], '#8a5c3e')
     if detail < 2:
         for side in (-1, 1):
-            s.box(b, 'wood', u + side * (w / 2 + 0.08), y + h / 2, 0.09, 0.16, h, 0.18, '#3a2418', skip=('back', 'top', 'bottom'))
+            s.box(b, 'wood', u + side * (w / 2 + 0.08), y + h / 2, 0.09, 0.16, h, 0.18, '#8a5c3e', skip=('back', 'top', 'bottom'))
+            if detail == 0:  # a slim turned post within the jamb
+                s.box(b, 'wood', u + side * (w / 2 - 0.05), y + h / 2, 0.11, 0.07, h, 0.08, '#a97a54', skip=('back', 'top', 'bottom'))
 
 
 def boards(b, s, u, y, w, h, detail):
     """The long lintel and sill that run out past a window on each side, stepped at the ends."""
     for edge, up in ((y - 0.09, -1), (y + h + 0.09, 1)):
-        s.box(b, 'wood', u, edge, 0.11, w + 0.85, 0.17, 0.22, '#341f15', skip=('back',))
+        s.box(b, 'wood', u, edge, 0.11, w + 0.85, 0.17, 0.22, '#7c5238', skip=('back',))
         if detail == 0:
-            s.box(b, 'wood', u, edge + up * 0.13, 0.07, w + 0.55, 0.09, 0.14, '#24160f', skip=('back',))
+            # The carved band along the board: a strip of the lattice and its rosettes, repeated.
+            run, out = (w + 0.75) / 2, 0.225
+            b.face('lattice', [s.at(u - run, edge - 0.055, out), s.at(u + run, edge - 0.055, out), s.at(u + run, edge + 0.055, out), s.at(u - run, edge + 0.055, out)],
+                   '#ffe8d4', uv=[(0, 0.42), (run * 4, 0.42), (run * 4, 0.58), (0, 0.58)])
+            s.box(b, 'wood', u, edge + up * 0.13, 0.07, w + 0.55, 0.09, 0.14, '#5a3a28', skip=('back',))
             for side in (-1, 1):
-                s.box(b, 'wood', u + side * (w / 2 + 0.3), edge - up * 0.17, 0.06, 0.18, 0.17, 0.11, '#2c1a11', skip=('back',))
+                s.box(b, 'wood', u + side * (w / 2 + 0.3), edge - up * 0.17, 0.06, 0.18, 0.17, 0.11, '#6a442e', skip=('back',))
 
 
 def plank_door(b, s, u, detail):
@@ -535,10 +541,13 @@ def wing(b, solid, ring, ground, white, detail):
             m = max(1, int(length / 3.5))
             for i in range(m):
                 u0, u1 = -half + i * length / m, -half + (i + 1) * length / m
-                tone = ('#d9e2e4', '#ccd4d6', '#e2e8e6', '#c6cfd2')[(i * 3 + int(abs(s.x))) % 4]
+                tone = ('#eef6f8', '#e0e8ea', '#f7fcfa', '#d9e3e5')[(i * 3 + int(abs(s.x))) % 4]
                 panel(b, mat, s, u0, u1, -0.3, 1.0, 0, '#aeb2b2')
                 panel(b, mat, s, u0, u1, 1.0, height, 0, tone)
             s.box(b, 'brick', 0, 0.14, 0.34, length, 0.3, 0.34, '#cdbfb8', skip=('back', 'bottom'))
+        # The wall's other side, plain: without it the window frames hang in the air seen from behind.
+        b.face(mat, [s.at(half, -0.3, -0.05), s.at(-half, -0.3, -0.05), s.at(-half, height, -0.05), s.at(half, height, -0.05)], colour,
+               uv=[(0, 0), (length / 2, 0), (length / 2, height / 2), (0, height / 2)])
         if solid is not None:
             solid.face('collision', [s.at(-half, -0.3, 0), s.at(half, -0.3, 0), s.at(half, 5, 0), s.at(-half, 5, 0)])
         s.box(b, 'paving', 0, 0.25, 0.1, length, 0.5, 0.2, '#b9bcc0')
