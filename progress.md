@@ -310,3 +310,46 @@ Your prompt: Kathmandu houses that look like Kathmandu houses and not boxes. Mon
 **Estimated, not surveyed:** which house is which kind, its colours, balconies and roof things; district edges; the edges of old Kirtipur, Thimi and Asan. The photos do not cover each district you named.
 
 **Not done or still weak:** empty plots are bare earth; the farthest city is still plain blocks; big old-town courtyard houses keep a hollow roof; no doors open; not measured on a mid-range laptop.
+
+## Performance update (2026-12-30)
+
+Your prompt: find what causes the lag by measuring, fix it, keep the looks. Approved and pushed (1441514).
+
+**How it was measured:** the game running on the development MacBook Air (M5, no fan), window 1470 x 830 at Retina sharpness, dev server, old code and new code taken in turn, same spots and clock. Earlier "60 fps" figures were taken in a small, unsharp window and hid the lag. The graphics chip's own time could not be read in this browser, so its share was found by shrinking the picture. The laptop slows down as it warms, so compare numbers only within one row.
+
+**What caused the lag**
+
+| Cause | Fix |
+|---|---|
+| High drew 4.9 million pixels a frame with full surface shading | High now draws a little over half as many (1.5 a point) with the same models, shadows and effects; the old High is the new **Ultra**, never chosen by itself |
+| Shaders checked and prepared in mid-ride | Prepared while the ride loads (`specks` in `Valley.tsx`), checks off |
+| A finished street square sent to the graphics card in one frame | Sent in pieces while hidden, then swapped with the plain blocks at once (`arrive`) |
+| About 9,400 places worked out every frame, 5,100 of them bones of hidden people | Still things are worked out once, hidden people not at all (`src/world/still.ts`) |
+| Every traffic vehicle built from nothing and thrown away | Shapes made once, vehicles reused; 15 draws a bike became 2 or 3 (`vehicles.ts`) |
+| Each new engine sound worked out again, and several left running | Made once each; only the nearest vehicle has one |
+| Stone lion of 15,600 triangles drawn 34 times, twice over | Far versions of eight scanned props (`npm run props`), used past 18 m |
+| Loose triangles and large numbers in street shapes | Shared corners, smaller colours and directions (`pack.ts`) |
+| Pots, crates, grills and the like drawn 200 m off | Shrink away between 52 and 70 m; cement balusters go simpler past 26 m (`thin.ts`) |
+| Weathering pattern worked out for each pixel | Looked up from a small picture, same pattern (`shading.ts`) |
+
+Also fixed: a faint dark line across the picture when its height was an odd number of pixels.
+
+**Before and after**
+
+| Test | Before | After |
+|---|---|---|
+| High, riding through Gongabu, two turns each | 36.7 and 35.3 fps; slowest 1%: 11 and 10 fps | 59.1 and 55.0 fps; slowest 1%: 26 and 22 fps |
+| Same: draw calls, triangles, data sent | 1,251; 3.8 million; 207 MB | 809; 3.0 million; 123 MB |
+| High, Basantapur, standing, no frame limit, first turn | 50.7 fps; 5.8 million triangles | 59.4 fps; 4.3 million |
+| High, Thamel, standing, no frame limit, first turn | 51.1 fps | 70.2 fps |
+| Medium, riding, processor slowed four times | 36.8 fps; slowest 1%: 9 fps | 49.8 fps; slowest 1%: 13 fps |
+| Low, riding, processor slowed four times | not measured | 58 fps |
+| Ultra (the old High's sharpness), riding, laptop warm | (35 to 37 fps as High) | 37 fps, limited by the graphics chip |
+| Memory after a one and a two minute ride | 657 MB after 14 s | 547 MB, then 546 MB: no growth |
+
+**Already there, kept:** view culling, streaming by square, near, plain and far buildings, compressed models and textures, half-size glow, seeds instead of chance. **Left out on purpose:** hiding what stands behind buildings (Apple's chip already skips hidden pixels, and the rest was not among the biggest costs), baked light (the sun moves through a 24-minute day), flat pictures for trees (few trees in the city, already light ones far off), one shared texture sheet (textures repeat along walls).
+
+**Still slow or unknown:** Ultra needs a stronger chip than this laptop; Medium does not reach 60 with the processor slowed four times; far city blocks and trees are about 600 separate pieces; not measured on a real mid-range laptop; friends riding together was tested by the automatic tests, not timed. One unused picture (`field_nor.webp`, 499 KB) is never downloaded, so it was left.
+
+**Tests:** 223 pass in all; the road test was changed to read shared corners, with the same checks.
+

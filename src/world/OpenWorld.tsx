@@ -9,6 +9,7 @@ import { QUALITY } from '../config/quality'
 import { Builder, std } from '../game/builder'
 import { buildRider, walkingPose } from '../game/rider'
 import { inValley } from '../shared/valley'
+import { still } from './still'
 import { OLD_TOWNS } from './valley/tones'
 import { noise, UNDER, type Building, type Nepal } from '../shared/nepal'
 import type { Stop } from '../shared/region'
@@ -84,8 +85,7 @@ const TINT: [number, number, number][] = [[0.72, 1.04, 0.52], [0.66, 0.98, 0.5],
 
 /** Nothing in a chunk moves, so work out its place once rather than every frame. */
 function freeze(o: Object3D) {
-  o.updateMatrixWorld(true)
-  o.traverse((c) => { c.matrixAutoUpdate = false })
+  still(o)
 }
 
 /**

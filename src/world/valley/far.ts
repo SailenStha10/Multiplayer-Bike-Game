@@ -1,5 +1,6 @@
 // The valley farther off: every building as a plain block with painted windows, and the roads.
 // Cheap enough to draw thousands of.
+import { pack } from './pack'
 import { VALLEY_SUNK } from '../../shared/nepal'
 import {
   BufferGeometry, CanvasTexture, Color, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial, RepeatWrapping, ShapeUtils, SRGBColorSpace, Vector2,
@@ -363,12 +364,7 @@ export function riverMesh(lines: number[][], x: number, z: number, ground: (x: n
 
 function mesh(pos: number[], uv: number[], col: number[], material: MeshStandardMaterial): Mesh | Group {
   if (!pos.length) return new Group()
-  const g = new BufferGeometry()
-  g.setAttribute('position', new Float32BufferAttribute(pos, 3))
-  g.setAttribute('uv', new Float32BufferAttribute(uv, 2))
-  g.setAttribute('color', new Float32BufferAttribute(col, 3))
-  g.computeVertexNormals()
-  const m = new Mesh(g, material)
+  const m = new Mesh(pack(pos, uv, col, 3), material)
   m.receiveShadow = true
   return m
 }

@@ -3,7 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import { Group, Raycaster, Vector3, type Object3D } from 'three'
 import { characterById } from '../config/characters'
-import { PASSERS } from '../game/people'
+import { passerBy, PASSERS } from '../game/people'
 import { buildRider, strideRate, walkingPose, type Rider } from '../game/rider'
 import type { Nepal } from '../shared/nepal'
 import { focus, nearby } from '../state/live'
@@ -21,6 +21,7 @@ export function Crowd() {
   const walkers = useMemo<Walker[]>(() => Array.from({ length: COUNT }, (_, n) => {
     const rider = buildRider(characterById(`${PASSERS[n % PASSERS.length]}|real`))
     rider.setHelmet(false)
+    passerBy(rider)
     rider.group.visible = false
     return { rider, held: 0, lift: 0, check: n * 0.05, female: WOMEN.has(PASSERS[n % PASSERS.length]), chain: -1, i: 0, t: 0, way: 1, side: n % 2 ? 1 : -1, pace: 0.9 + (n % 4) * 0.18, phase: n * 1.7 }
   }), [])

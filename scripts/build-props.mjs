@@ -31,6 +31,9 @@ const { readdirSync } = await import('node:fs')
 const folders = readdirSync('data/raw/models').filter((f) => !f.endsWith('.zip'))
 mkdirSync('public/models/props', { recursive: true })
 
+/** Triangles in the version drawn from further off (<name>.far.glb): shape only, the picture comes from the full one. */
+const FAR = 1400
+
 const triangles = (doc) => doc.getRoot().listMeshes().flatMap((m) => m.listPrimitives()).reduce((s, p) => s + (p.getIndices() ?? p.getAttribute('POSITION')).getCount() / 3, 0)
 
 for (const [name, [id, height, most, size]] of Object.entries(PROPS)) {
@@ -57,4 +60,18 @@ for (const [name, [id, height, most, size]] of Object.entries(PROPS)) {
   const out = `public/models/props/${name}.glb`
   await io.write(out, doc)
   console.log(name, Math.round(before), '->', Math.round(triangles(doc)), 'triangles', (statSync(out).size / 1e3).toFixed(0), 'KB', 'size m', [0, 2].map((i) => ((max[i] - min[i]) * k).toFixed(1)).join(' x '))
+  if (triangles(doc) <= FAR * 1.5) continue
+  const far = await io.read(out)
+  await far.transform(weld(), simplify({ simplifier: MeshoptSimplifier, ratio: FAR / triangles(far), error: 0.08, lockBorder: false }))
+  // A scan with many seams will not go lower that way: let shapes merge across them.
+  if (triangles(far) > FAR * 1.6) for (const mesh of far.getRoot().listMeshes()) for (const p of mesh.listPrimitives()) {
+    const index = new Uint32Array(p.getIndices().getArray()), at = p.getAttribute('POSITION'), points = new Float32Array(at.getCount() * 3), v = []
+    for (let k = 0; k < at.getCount(); k++) points.set(at.getElement(k, v), k * 3)
+    const [less] = MeshoptSimplifier.simplifySloppy(index, points, 3, null, Math.floor((index.length * FAR) / triangles(far) / 3) * 3, 0.1)
+    p.setIndices(far.createAccessor().setType('SCALAR').setArray(less))
+  }
+  for (const material of far.getRoot().listMaterials()) material.setBaseColorTexture(null)
+  await far.transform(prune({ keepAttributes: true }), meshopt({ encoder: MeshoptEncoder }))
+  await io.write(out.replace('.glb', '.far.glb'), far)
+  console.log('  from afar', Math.round(triangles(far)), 'triangles', (statSync(out.replace('.glb', '.far.glb')).size / 1e3).toFixed(0), 'KB')
 }

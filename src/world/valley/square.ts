@@ -10,9 +10,11 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { buildRider, sittingPose, walkingPose, type Pose } from '../../game/rider'
+import { passerBy } from '../../game/people'
 import type { Valley } from '../../shared/valley'
 import { MAP } from '../map'
 import { grain } from './stone'
+import { thin, type Thin } from './thin'
 import { townsfolk } from './townsfolk'
 
 type Ring = [number, number][]
@@ -403,6 +405,7 @@ export function furnishSquare(valley: Valley, data: SquareData, collide: Collide
   const person = (x: number, z: number, yaw: number, pose: (now: number, seed: number) => Pose) => {
     const rider = buildRider(townsfolk(count)), seed = count++ * 1.9
     rider.setHelmet(false)
+    passerBy(rider)
     rider.group.position.set(valley.x + x, floor(x, z), valley.z + z)
     rider.group.rotation.y = yaw
     const again = (now: number) => rider.pose(pose(now, seed))
@@ -456,6 +459,21 @@ export function furnishSquare(valley: Valley, data: SquareData, collide: Collide
   lines.setAttribute('position', new Float32BufferAttribute(wires, 3))
   root.add(new LineSegments(lines, string))
 
+  const thins: Thin[] = []
+  /** A copy whose numbers are ordinary ones, not squeezed into small whole numbers. */
+  const loose = (g: BufferGeometry) => {
+    const out = new BufferGeometry()
+    for (const name of ['position', 'normal', 'uv']) {
+      const a = g.getAttribute(name)
+      if (!a) continue
+      const list = new Float32Array(a.count * a.itemSize)
+      for (let i = 0; i < a.count; i++) for (let k = 0; k < a.itemSize; k++) list[i * a.itemSize + k] = a.getComponent(i, k)
+      out.setAttribute(name, new BufferAttribute(list, a.itemSize))
+    }
+    out.setIndex(g.getIndex())
+    return out
+  }
+
   let gone = false, fetched = false
   const loader = new GLTFLoader()
   loader.setMeshoptDecoder(MeshoptDecoder)
@@ -463,19 +481,34 @@ export function furnishSquare(valley: Valley, data: SquareData, collide: Collide
   const fetchProps = () => {
     fetched = true
     for (const [name, at] of props) {
-      loader.load(`/models/props/${name}.glb`, (gltf) => {
+      // The lighter shape for further off; the smallest props have none.
+      const light = loader.loadAsync(`/models/props/${name}.far.glb`).catch(() => null)
+      void loader.loadAsync(`/models/props/${name}.glb`).then(async (gltf) => {
+        const afar: Mesh[] = []
+        ;(await light)?.scene.traverse((o) => { if (o instanceof Mesh) afar.push(o) })
         if (gone) return
+        let part = 0
         gltf.scene.updateMatrixWorld(true)
         const matrix = new Matrix4()
         gltf.scene.traverse((o) => {
           if (!(o instanceof Mesh)) return
           const mesh = new InstancedMesh(o.geometry, o.material, at.length)
           at.forEach((base, i) => mesh.setMatrixAt(i, matrix.multiplyMatrices(base, o.matrixWorld)))
+          const simple = afar[part++]
           mesh.computeBoundingSphere()
           mesh.castShadow = mesh.receiveShadow = true
           root.add(mesh)
+          if (!simple) return
+          // Packed on its own scale, so it stands by its own measure: bake that into the shape.
+          simple.updateWorldMatrix(true, false)
+          const shape = loose(simple.geometry).applyMatrix4(simple.matrixWorld).applyMatrix4(matrix.copy(o.matrixWorld).invert())
+          const far = new InstancedMesh(shape, o.material, at.length)
+          far.boundingSphere = mesh.boundingSphere
+          far.castShadow = far.receiveShadow = true
+          root.add(far)
+          thins.push(thin(mesh, Infinity, far, 18))
         })
-      })
+      }).catch(() => {})
     }
   }
 
@@ -487,6 +520,7 @@ export function furnishSquare(valley: Valley, data: SquareData, collide: Collide
       const away = Math.hypot(x - middle.x, z - middle.z)
       root.visible = away < 320
       if (!fetched && away < 400) fetchProps()
+      if (root.visible) for (const t of thins) t.update(x, z)
       // Too small a detail to draw from across the square.
       const now = performance.now() / 1000
       for (const { rider, pose } of folk) {

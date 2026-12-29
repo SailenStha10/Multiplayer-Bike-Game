@@ -12,10 +12,12 @@ import type { Valley } from '../../shared/valley'
 import { materials } from '../materials'
 import { PLANTS } from '../plants'
 import { stained, mottled, weathered } from '../shading'
-import { buildVehicle } from '../vehicles'
+import { still } from '../still'
+import { parkedVehicle } from '../vehicles'
 import type { Kit, Surface } from './kit'
 import { furnishSquare, type SquareData } from './square'
 import { carved, courses, flagstone } from './stone'
+import { thin, type Thin } from './thin'
 
 /** x0, z0, x1, z1 */
 type Rect = [number, number, number, number]
@@ -55,7 +57,7 @@ interface Model {
 interface Flock { x: number; z: number; r: number; mesh: InstancedMesh; birds: { a: number; d: number; turn: number; rate: number }[]; aloft: number }
 
 /** How near a tile must be for each level of detail */
-const DETAIL = { low: [40, 170], medium: [85, 260], high: [160, 420] }
+const DETAIL = { low: [40, 170], medium: [85, 260], high: [160, 420], ultra: [160, 420] }
 /** Ground surfaces and thin things throw no shadow worth drawing */
 const FLAT = new Set(['concrete', 'paving', 'road', 'sign', 'glass', 'lit', 'string', 'lamp', 'tarmac', 'marking', 'lawn'])
 
@@ -153,6 +155,7 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boo
 
   const root = new Group()
   const models: Model[] = []
+  const parked: Thin[] = []
   const flocks: Flock[] = []
   /** Trees and shrubs, a block of the town to a mesh, so that only those near are drawn. */
   const woods: { x: number; z: number; meshes: InstancedMesh[] }[] = []
@@ -202,13 +205,21 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boo
     }
     plant(m.trees, 'tree', 0)
     plant(m.shrubs, 'shrub', 0.55)
+    // Parked bikes of one colour are drawn together, and none from further off than they can be made out.
+    const sorts = new Map<number, Matrix4[]>()
     m.bikes.forEach(([x, z, heading], i) => {
-      const bike = buildVehicle('motorbike', i * 7 + 3)
-      const wx = valley.x + x, wz = valley.z + z
-      bike.group.position.set(wx, groundAt(wx, wz), wz)
-      bike.group.rotation.y = heading
-      root.add(bike.group)
+      const wx = valley.x + x, wz = valley.z + z, sort = (i * 7 + 3) % 6
+      ;(sorts.get(sort) ?? sorts.set(sort, []).get(sort)!).push(new Matrix4().makeRotationY(heading).setPosition(wx, groundAt(wx, wz), wz))
     })
+    for (const [sort, places] of sorts) for (const part of parkedVehicle('motorbike', sort).children as Mesh[]) {
+      const mesh = new InstancedMesh(part.geometry, part.material, places.length)
+      places.forEach((at, i) => mesh.setMatrixAt(i, at))
+      mesh.computeBoundingSphere()
+      mesh.castShadow = true
+      mesh.userData.shared = true
+      root.add(mesh)
+      parked.push(thin(mesh, 220))
+    }
     for (const [x, z, r, n] of m.flocks) {
       const mesh = new InstancedMesh(pigeon, feathers, n)
       const shade = new Color()
@@ -253,7 +264,7 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boo
       model.solid?.position.add(group.position)
       model.solid?.updateMatrixWorld(true)
       model.group = group
-      root.add(group)
+      root.add(still(group))
       model.state = 'ready'
     }, undefined, () => { model.state = 'failed' })
   }
@@ -335,6 +346,7 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boo
       for (const wall of [own.brick, own.oldbrick]) (wall as MeshStandardMaterial).emissiveIntensity = 0.2 * (1 - night)
       for (const wall of [redone.brick, redone.oldbrick]) wall.emissiveIntensity = 0.06 * (1 - night)
       square?.update(x, z)
+      for (const bikes of parked) bikes.update(x, z)
       // Beyond this the far city's own trees are enough.
       for (const wood of woods) for (const mesh of wood.meshes) mesh.visible = Math.hypot(wood.x - x, wood.z - z) < far * 0.7
       const [near, middle] = DETAIL[quality]

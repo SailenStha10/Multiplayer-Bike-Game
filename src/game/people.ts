@@ -1,7 +1,7 @@
 import { helmetFor } from './helmet'
 // Scanned-quality people (Microsoft Rocketbox, MIT). Their skeletons follow the same poses as the
 // built-in riders, so one set of riding, walking and eating poses drives both.
-import { Color, Group, Mesh, MeshStandardMaterial, Quaternion, Vector3, type Bone, type Object3D, Box3, SkinnedMesh } from 'three'
+import { Color, Group, Mesh, MeshStandardMaterial, Quaternion, Vector3, type Bone, type Object3D, Box3, SkinnedMesh, Sphere } from 'three'
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import type { Character } from '../config/characters'
 import { gltfLoader } from '../world/geometry'
@@ -9,6 +9,7 @@ import { accessories, dress, tailor } from './outfits'
 import { bend, UP_Y, type Pose, type Rider } from './rider'
 
 import { translucent } from '../world/shading'
+import { whileShown } from '../world/still'
 const RIGHT_X = new Vector3(1, 0, 0)
 
 export const PASSERS = ['didi', 'bahini', 'dai', 'suman', 'tenzing', 'aasha', 'bikash']
@@ -281,3 +282,20 @@ export function buildPerson(who: Character): Rider {
     },
   }
 }
+
+/** For people met in the street: not drawn when out of view, and their bones left alone while hidden. */
+export function passerBy(rider: Rider): Rider {
+  rider.group.updateWorldMatrix(true, true)
+  const middle = rider.group.getWorldPosition(new Vector3()).add(new Vector3(0, 0.95, 0))
+  rider.group.traverse((o) => {
+    if (!(o instanceof SkinnedMesh)) return
+    // Room for any stride, as seen from the mesh, which moves with the person.
+    o.boundingSphere = new Sphere(middle.clone(), 1.5).applyMatrix4(o.matrixWorld.clone().invert())
+    o.frustumCulled = true
+  })
+  whileShown(rider.group)
+  return rider
+}
+
+/** Is it this person's turn to move their limbs? Every frame close by, less often further off. */
+export const turnToMove = (away: number, frame: number, n: number) => away < 14 || (frame + n) % (away < 32 ? 2 : 3) === 0

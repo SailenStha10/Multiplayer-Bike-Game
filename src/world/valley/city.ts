@@ -10,6 +10,7 @@ import type { Valley } from '../../shared/valley'
 import { materials } from '../materials'
 import { FAR_PLANTS } from '../plants'
 import { TILE } from './build'
+import { still } from '../still'
 import { heightOf, roofTone, wallTone } from './tones'
 
 const CELL = 1000, BYTES = 10
@@ -20,6 +21,7 @@ const SHARE = {
   low: [[1200, 0.6], [2500, 0.25], [4500, 0.1]],
   medium: [[1500, 1], [3000, 0.55], [6000, 0.28], [99999, 0.12]],
   high: [[2000, 1], [3500, 0.55], [6000, 0.3], [99999, 0.15]],
+  ultra: [[2000, 1], [3500, 0.55], [6000, 0.3], [99999, 0.15]],
 }
 
 /** Haze for things kilometres off: it thickens with distance but never swallows them. */
@@ -101,14 +103,18 @@ totalEmissiveRadiance += vec3(1.0, 0.62, 0.25) * uNight * (1.0 - step(0.5, vTop)
   walls.customProgramCacheKey = () => 'city'
 
   // A box standing on its base, with no floor, and a mark on its top.
-  const block = new BoxGeometry(2, 1, 2).translate(0, 0.5, 0).toNonIndexed()
+  const block = new BoxGeometry(2, 1, 2).translate(0, 0.5, 0)
   const corners = block.getAttribute('position'), normals = block.getAttribute('normal')
-  const kept: number[] = [], normal: number[] = [], top: number[] = []
-  for (let i = 0; i < corners.count; i++) {
+  const kept: number[] = [], normal: number[] = [], top: number[] = [], sides: number[] = []
+  for (let i = 0; i < corners.count; i += 4) {
     if (normals.getY(i) < -0.5) continue
-    kept.push(corners.getX(i), corners.getY(i), corners.getZ(i))
-    normal.push(normals.getX(i), normals.getY(i), normals.getZ(i))
-    top.push(normals.getY(i) > 0.5 ? 1 : 0)
+    const n = kept.length / 3
+    sides.push(n, n + 2, n + 1, n + 2, n + 3, n + 1)
+    for (let k = i; k < i + 4; k++) {
+      kept.push(corners.getX(k), corners.getY(k), corners.getZ(k))
+      normal.push(normals.getX(k), normals.getY(k), normals.getZ(k))
+      top.push(normals.getY(k) > 0.5 ? 1 : 0)
+    }
   }
   block.dispose()
   const tree = new IcosahedronGeometry(1, 0).scale(1, 1.25, 1).translate(0, 1.1, 0)
@@ -144,6 +150,7 @@ totalEmissiveRadiance += vec3(1.0, 0.62, 0.25) * uNight * (1.0 - step(0.5, vTop)
       g.setAttribute('position', new Float32BufferAttribute(kept, 3))
       g.setAttribute('normal', new Float32BufferAttribute(normal, 3))
       g.setAttribute('aTop', new Float32BufferAttribute(top, 1))
+      g.setIndex(sides)
       const roofs = new Float32Array(n * 3)
       g.setAttribute('aRoof', new InstancedBufferAttribute(roofs, 3))
       const mesh = new InstancedMesh(g, walls, n)
@@ -163,7 +170,7 @@ totalEmissiveRadiance += vec3(1.0, 0.62, 0.25) * uNight * (1.0 - step(0.5, vTop)
       }
       mesh.computeBoundingSphere()
       cell.houses = mesh
-      root.add(mesh)
+      root.add(still(mesh))
     }
     // Trees: thick on the hills, where nothing is built; a few among the houses.
     const spots: number[] = []
@@ -186,7 +193,7 @@ totalEmissiveRadiance += vec3(1.0, 0.62, 0.25) * uNight * (1.0 - step(0.5, vTop)
       }
       mesh.computeBoundingSphere()
       cell.trees = mesh
-      root.add(mesh)
+      root.add(still(mesh))
     }
   }
 
@@ -231,7 +238,7 @@ totalEmissiveRadiance += vec3(1.0, 0.62, 0.25) * uNight * (1.0 - step(0.5, vTop)
     g.setIndex(new BufferAttribute(index, 1))
     g.computeVertexNormals()
     const mesh = new Mesh(g, soil)
-    root.add(mesh)
+    root.add(still(mesh))
   }
 
   /** Fields and woods, then the roofs, roads and rivers over them. A piece at a time. */

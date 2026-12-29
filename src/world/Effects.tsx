@@ -62,7 +62,9 @@ float depthAt(vec2 uv) { float z = texture2D(tDepth, uv).r; return near * far / 
 // Always from the middle of a full-size pixel, or flat ground shades itself in stripes.
 vec3 viewAt(vec2 uv) { uv = (floor(uv / texel + 0.25) + 0.5) * texel; float d = depthAt(uv); return vec3((uv * 2.0 - 1.0) * lens * d, -d); }
 void main() {
-  vec3 p = viewAt(vUv);
+  // Counted in whole pixels: with an odd number of them, halves drift and leave a dark line across the picture.
+  vec2 here = (floor(gl_FragCoord.xy) * 2.0 + 1.0) * texel;
+  vec3 p = viewAt(here);
   float d = -p.z;
   // A four by four pattern of turns, which the blur afterwards averages out exactly.
   vec2 q4 = mod(floor(gl_FragCoord.xy), 4.0);
@@ -71,14 +73,14 @@ void main() {
   float shaded = 0.0;
   if (d < 90.0) {
     // The surface's slope, from whichever neighbours lie on the same surface.
-    vec3 r = viewAt(vUv + vec2(texel.x, 0.0)) - p, l = p - viewAt(vUv - vec2(texel.x, 0.0));
-    vec3 u = viewAt(vUv + vec2(0.0, texel.y)) - p, b = p - viewAt(vUv - vec2(0.0, texel.y));
+    vec3 r = viewAt(here + vec2(texel.x, 0.0)) - p, l = p - viewAt(here - vec2(texel.x, 0.0));
+    vec3 u = viewAt(here + vec2(0.0, texel.y)) - p, b = p - viewAt(here - vec2(0.0, texel.y));
     vec3 n = normalize(cross(abs(r.z) < abs(l.z) ? r : l, abs(u.z) < abs(b.z) ? u : b));
     float radius = 1.1, shade = 0.0;
     vec2 reach = min(vec2(radius) / (lens * d * 2.0), vec2(0.12));
     for (int i = 0; i < AO_SAMPLES; i++) {
       float k = (float(i) + 0.5) / float(AO_SAMPLES), a = jitter * 6.2832 + float(i) * 2.39996;
-      vec3 q = viewAt(vUv + vec2(cos(a), sin(a)) * k * reach) - p;
+      vec3 q = viewAt(here + vec2(cos(a), sin(a)) * k * reach) - p;
       float len = length(q);
       shade += max(0.0, dot(n, q) / (len + 0.001) - 0.06) * smoothstep(radius * 1.8, radius * 0.6, len);
     }
@@ -88,9 +90,9 @@ void main() {
   // Shafts: light reaching the eye from open sky in the sun's direction, broken by what stands there.
   float open = 0.0;
   if (shafts > 0.0) {
-    vec2 step = (sunAt - vUv) / 16.0;
+    vec2 step = (sunAt - here) / 16.0;
     step *= min(1.0, 0.04 / (length(step) + 1e-5));
-    vec2 uv = vUv + step * jitter;
+    vec2 uv = here + step * jitter;
     float weight = 1.0;
     for (int i = 0; i < 16; i++) {
       uv += step;
@@ -233,7 +235,7 @@ export function Effects({ quality }: { quality: Quality }) {
     target.depthTexture = new DepthTexture(1, 1, UnsignedIntType)
     const composer = new EffectComposer(gl, target)
     composer.addPass(new RenderPass(scene, camera))
-    composer.addPass(new Depth(camera as PerspectiveCamera, quality.occlusion ? 16 : 7))
+    composer.addPass(new Depth(camera as PerspectiveCamera, quality.shade))
     const bloom = new UnrealBloomPass(new Vector2(256, 256), quality.occlusion ? 0.2 : 0.1, 0.4, 1.6)
     // Glow is soft anyway: work it out at half size.
     const resize = bloom.setSize.bind(bloom)
@@ -249,11 +251,12 @@ export function Effects({ quality }: { quality: Quality }) {
     }
     composer.addPass(grade)
     return composer
-  }, [gl, scene, camera, quality.samples, quality.occlusion])
+  }, [gl, scene, camera, quality.samples, quality.occlusion, quality.shade])
 
   useEffect(() => {
-    composer.setPixelRatio(gl.getPixelRatio())
-    composer.setSize(size.width, size.height)
+    // Whole pixels, as the canvas itself has.
+    composer.setPixelRatio(1)
+    composer.setSize(Math.floor(size.width * gl.getPixelRatio()), Math.floor(size.height * gl.getPixelRatio()))
     const grade = composer.passes[composer.passes.length - 1] as ShaderPass
     grade.uniforms.texel.value.set(1 / (size.width * gl.getPixelRatio()), 1 / (size.height * gl.getPixelRatio()))
   }, [composer, gl, size, viewport.dpr])
