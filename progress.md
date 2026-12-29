@@ -44,7 +44,7 @@ One stage at a time. Each ends with a ride in the game, screenshots beside the r
 | B | Sky, light, mountains | Cloud sky, Himalaya to the north, layered hills, colour and shadows matched to the clip | Built, not yet approved |
 | C | Basantapur to full finish (the quality bar) | Side by side with the clip: paving, brick, plinths, stalls, rickshaws, animals, people, wires, flags | Built, not yet approved |
 | D | Whole-valley skyline | Every building visible from high up, real heights, roof colours, water tanks, rivers, trees; 60 fps at Medium | Approved 2026-12-29 |
-| E | Landmarks, one at a time: Dharahara and Tundikhel, Boudha, Swayambhu, Pashupati, Patan, Bhaktapur | Each approved against photos | Dharahara and Tundikhel approved; Boudha approved; Swayambhu built, waiting for approval |
+| E | Landmarks, one at a time: Dharahara and Tundikhel, Boudha, Swayambhu, Pashupati, Patan, Bhaktapur | Each approved against photos | Dharahara and Tundikhel approved; Boudha and Swayambhu approved; Pashupati in progress |
 | F | Kalanki underpass | Both levels rideable, no falling through | Not started |
 | G | Streets between: New Road lanes, Tripureshwor to Lalitpur, Ring Road, highways | Each feels distinct and rides cleanly | Not started |
 | H | Extras: landmark labels and found cards, opening flight, more sounds | As you choose | Not started |
