@@ -247,7 +247,7 @@ def raise_piece(b, solid, piece, ground, roads, detail):
         if detail == 0 and mat in ('brick', 'render') and size > 4.5 and head - low > 2.2:
             openings(b, ring, y + low, y + head, detail)
     # A rest house's roof is mapped as a flat slab in the air: give it its tiles and pitch.
-    if not pointed and low > 1.5 and high - low < 1.6 and piece['area'] > 6 and not krishna:
+    if not pointed and mat != 'stone' and low > 1.5 and high - low < 1.6 and piece['area'] > 6 and not krishna:
         roof(b, 'hipped', 'tiles', TILE, ring, y + high, y + high + min(1.4, size * 0.22), detail)
     if pointed and rise > 0:
         rmat, rcolour = look(tags, krishna, 'roof:colour', True)
