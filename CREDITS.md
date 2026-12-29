@@ -304,3 +304,16 @@ Built by `scripts/blender/pashupati.py` from OpenStreetMap outlines (ODbL); orig
 - [Bagmati River and Pashupatinath.jpg](https://commons.wikimedia.org/wiki/File:Bagmati_River_and_Pashupatinath.jpg) by Gaurav Dhwaj Khadka, CC BY-SA 4.0
 - [Bhasmeshwar Ghat Pashupatinath Kathmandu Nepal Rajesh Dhungana.jpg](https://commons.wikimedia.org/wiki/File:Bhasmeshwar_Ghat_Pashupatinath_Kathmandu_Nepal_Rajesh_Dhungana.jpg) by Rajesh Dhungana, CC BY-SA 4.0
 - [Pashupatinath-Surya Ghats-80-Rajarajeshvari-2014-gje.jpg](https://commons.wikimedia.org/wiki/File:Pashupatinath-Surya_Ghats-80-Rajarajeshvari-2014-gje.jpg) by Gerd Eichmann, CC BY-SA 4.0
+
+## Patan Durbar Square
+
+Built by `scripts/blender/patan.py` from OpenStreetMap building pieces (ODbL); original details. Photos looked at, never used as textures or shipped, all from Wikimedia Commons:
+
+- [Big Bell, Patan Durbar Square in the evening.jpg](https://commons.wikimedia.org/wiki/File:Big_Bell,_Patan_Durbar_Square_in_the_evening.jpg) by Shadow Ayush, CC BY-SA 4.0
+- [Old Nepali Newar Peoples wearing traditional hat- Dhaka Topi-Patan Durbar Square](https://commons.wikimedia.org/wiki/File:Old_Nepali_Newar_Peoples_wearing_traditional_hat-_Dhaka_Topi-Patan_Durbar_Square-2061.jpg) by Bijay Chaurasia, CC BY-SA 4.0
+- [Entrance Wall of Patan museum-Patan Durbar Square-2053.jpg](https://commons.wikimedia.org/wiki/File:Entrance_Wall_of_Patan_museum-Patan_Durbar_Square-2053.jpg) by Bijay Chaurasia, CC BY-SA 4.0
+- [Nepal Patan Durbar Square 10 (full res).jpg](https://commons.wikimedia.org/wiki/File:Nepal_Patan_Durbar_Square_10_(full_res).jpg) by Alexander Shafir, CC BY-SA 4.0
+- [Lalitpur Patan Durbar Square 2023 02.jpg](https://commons.wikimedia.org/wiki/File:Lalitpur_Patan_Durbar_Square_2023_02.jpg) by Chainwit., CC BY-SA 4.0
+- [Krishna Mandir at Patan Durbar Square in Black and White.jpg](https://commons.wikimedia.org/wiki/File:Krishna_Mandir_at_Patan_Durbar_Square_in_Black_and_White.jpg) by Sauhard04, CC BY-SA 4.0
+- [Krishna Mandir @Patan Durbar Square.JPG](https://commons.wikimedia.org/wiki/File:Krishna_Mandir_@Patan_Durbar_Square.JPG) by Abhishake Appy, CC BY-SA 4.0
+- [Krishna Mandir, Patan, Lalitpur.jpg](https://commons.wikimedia.org/wiki/File:Krishna_Mandir,_Patan,_Lalitpur.jpg) by Dore94, CC BY-SA 4.0

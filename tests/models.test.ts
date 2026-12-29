@@ -55,7 +55,7 @@ describe('valley models', () => {
     expect(low.some((p) => Math.abs(p[0] - gateX) < 5 && Math.abs(p[2] - (gateZ + 1.3)) < 1.2)).toBe(true)
   })
 
-  it.each(['basantapur', 'dharahara', 'tundikhel', 'boudha', 'swayambhu', 'pashupati'])('leaves every road past %s open', async (name) => {
+  it.each(['basantapur', 'dharahara', 'tundikhel', 'boudha', 'swayambhu', 'pashupati', 'patan'])('leaves every road past %s open', async (name) => {
     const root = (await read(`landmarks/${name}.glb`)).getRoot()
     const solid = root.getDefaultScene()!.listChildren().find((n) => n.getName() === 'collision')!
     const points = corners(solid)

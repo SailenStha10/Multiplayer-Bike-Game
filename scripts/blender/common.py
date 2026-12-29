@@ -107,10 +107,20 @@ class Build:
         p['v'].extend(points)
         p['f'].append(tuple(range(n, n + len(points))))
         c = linear(colour)
+        if uv is None:
+            # Textures lie on the face as it stands: walls are mapped along and up, floors from above.
+            a, b, d = points[0], points[1], points[2]
+            u, v = [b[i] - a[i] for i in range(3)], [d[i] - a[i] for i in range(3)]
+            n = (u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0])
+            if abs(n[1]) >= max(abs(n[0]), abs(n[2])):
+                uv = [(q[0] / 3, q[2] / 3) for q in points]
+            else:
+                along = 0 if abs(n[2]) > abs(n[0]) else 2
+                uv = [(q[along] / 3, q[1] / 3) for q in points]
         for i in range(len(points)):
             k = shade[i] if shade else 1
             p['c'].append((c[0] * k, c[1] * k, c[2] * k, 1))
-            p['uv'].append(uv[i] if uv else (points[i][0] / 3, points[i][2] / 3))
+            p['uv'].append(uv[i])
 
     def box(self, material, centre, size, colour='#ffffff', yaw=0, skip=()):
         """A box by its middle. `yaw` turns it about the upright; `skip` names faces to leave off."""

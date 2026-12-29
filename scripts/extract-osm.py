@@ -27,6 +27,12 @@ WALLS = {258623758, 258623760, 258623761, 258623763, 258623764, 258623765, 25862
          258623770, 258623771, 258623772, 258623773, 258623774, 258623775, 258623776, 258623777, 258623779, 258623780}
 
 
+# Patan Durbar Square is mapped piece by piece: every building and part of one in this box, with the
+# tags that give its shape. Shops round the edge stay with the game's street generator.
+PATAN = (-3990, 1775, -3860, 1945)
+PIECE_TAGS = ('building', 'building:part', 'building:levels', 'height', 'min_height', 'roof:shape', 'roof:height', 'building:colour', 'roof:colour')
+
+
 def local(lat, lon):
     return [round((lon - LON) * EAST, 2), round(-(lat - LAT) * SOUTH, 2)]
 
@@ -39,7 +45,7 @@ class Cut(osmium.SimpleHandler):
     def __init__(self):
         super().__init__()
         self.trees, self.new_road, self.square, self.shapes = [], [], [], {}
-        self.grounds, self.walls = {}, {}
+        self.grounds, self.walls, self.patan = {}, {}, []
 
     def node(self, n):
         if n.tags.get('natural') == 'tree':
@@ -48,6 +54,11 @@ class Cut(osmium.SimpleHandler):
                 self.trees.append(p)
 
     def way(self, w):
+        if w.is_closed() and ('building' in w.tags or 'building:part' in w.tags) and w.tags.get('building') not in ('retail', 'commercial'):
+            ring = [local(n.location.lat, n.location.lon) for n in w.nodes]
+            x, z = sum(p[0] for p in ring) / len(ring), sum(p[1] for p in ring) / len(ring)
+            if PATAN[0] < x < PATAN[2] and PATAN[1] < z < PATAN[3]:
+                self.patan.append({'id': w.id, 'ring': ring, 'tags': {k: w.tags[k] for k in PIECE_TAGS if k in w.tags}})
         if w.id in GROUNDS:
             self.grounds[str(w.id)] = [local(n.lat, n.lon) for n in w.nodes]
         if w.id in WALLS:
@@ -74,7 +85,7 @@ cut = Cut()
 cut.apply_file(PBF, locations=True)
 os.makedirs(DATA, exist_ok=True)
 with open(f'{DATA}/central.json', 'w') as out:
-    json.dump({'source': '© OpenStreetMap contributors (ODbL), Geofabrik Nepal extract', 'newRoad': cut.new_road, 'square': cut.square, 'shapes': dict(sorted(cut.shapes.items())), 'trees': sorted(cut.trees), 'grounds': dict(sorted(cut.grounds.items())), 'walls': [v for _, v in sorted(cut.walls.items())]}, out, separators=(',', ':'))
+    json.dump({'source': '© OpenStreetMap contributors (ODbL), Geofabrik Nepal extract', 'newRoad': cut.new_road, 'square': cut.square, 'shapes': dict(sorted(cut.shapes.items())), 'trees': sorted(cut.trees), 'grounds': dict(sorted(cut.grounds.items())), 'walls': [v for _, v in sorted(cut.walls.items())], 'patan': sorted(cut.patan, key=lambda i: i['id'])}, out, separators=(',', ':'))
 assert len(cut.shapes) == len(SHAPES), f'missing outlines {SHAPES - {int(k) for k in cut.shapes}}'
 assert len(cut.grounds) == len(GROUNDS), f'missing grounds {GROUNDS - {int(k) for k in cut.grounds}}'
 print(len(cut.new_road), 'New Road ways,', len(cut.square), 'corners of the square,', len(cut.trees), 'trees')

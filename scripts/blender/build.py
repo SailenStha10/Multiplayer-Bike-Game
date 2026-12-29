@@ -4,9 +4,9 @@
 import importlib, json, os, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import boudha, common, gate, parks, pashupati, swayambhu, temples, tile
+import boudha, common, gate, parks, pashupati, patan, swayambhu, temples, tile
 # A live Blender keeps modules between runs.
-for module in (common, gate, parks, boudha, swayambhu, pashupati, temples, tile):
+for module in (common, gate, parks, boudha, swayambhu, pashupati, patan, temples, tile):
     importlib.reload(module)
 from common import DATA, GATE, TILES, Build, Map, export, tile_rect
 
@@ -91,6 +91,14 @@ def main(out):
     meta['paved'].append(pashupati.compound(data))
     meta['flocks'] = meta['flocks'] + lists['flocks']
     meta['trees'] += lists['trees']
+
+    solid, lists = Build(), {'flocks': []}
+    lods = [patan.patan(k, world.ground, solid, data, world, lists) for k in (0, 1, 2)]
+    lods[0].subdivide(3.5)
+    lods[0].bake(world.ground, rays=8)
+    landmark('patan', lods, solid, [-3990, 1775, -3860, 1945], patan.clears(data))
+    meta['paved'].append(patan.PAVED)
+    meta['flocks'] = meta['flocks'] + lists['flocks']
 
     meta['lions'] = list(temples.LIONS.values())
     meta['statues'] = temples.STATUES

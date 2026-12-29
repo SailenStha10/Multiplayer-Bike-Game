@@ -4,7 +4,7 @@ Updated after every piece of work. Newest state first; history at the bottom.
 
 ## Now
 
-Stage E: Swayambhunath is approved. Pashupatinath is built and waiting for your approval. Next landmark: Patan Durbar Square.
+Stage E: Pashupatinath is approved. Patan Durbar Square is built and waiting for your approval. Next landmark: Bhaktapur Durbar Square.
 
 ## Target
 
@@ -44,7 +44,7 @@ One stage at a time. Each ends with a ride in the game, screenshots beside the r
 | B | Sky, light, mountains | Cloud sky, Himalaya to the north, layered hills, colour and shadows matched to the clip | Built, not yet approved |
 | C | Basantapur to full finish (the quality bar) | Side by side with the clip: paving, brick, plinths, stalls, rickshaws, animals, people, wires, flags | Built, not yet approved |
 | D | Whole-valley skyline | Every building visible from high up, real heights, roof colours, water tanks, rivers, trees; 60 fps at Medium | Approved 2026-12-29 |
-| E | Landmarks, one at a time: Dharahara and Tundikhel, Boudha, Swayambhu, Pashupati, Patan, Bhaktapur | Each approved against photos | Dharahara and Tundikhel approved; Boudha and Swayambhu approved; Pashupati built, waiting for approval |
+| E | Landmarks, one at a time: Dharahara and Tundikhel, Boudha, Swayambhu, Pashupati, Patan, Bhaktapur | Each approved against photos | Dharahara and Tundikhel approved; Boudha, Swayambhu and Pashupati approved; Patan built, waiting for approval |
 | F | Kalanki underpass | Both levels rideable, no falling through | Not started |
 | G | Streets between: New Road lanes, Tripureshwor to Lalitpur, Ring Road, highways | Each feels distinct and rides cleanly | Not started |
 | H | Extras: landmark labels and found cards, opening flight, more sounds | As you choose | Not started |
@@ -62,6 +62,19 @@ Limits, stated plainly: ordinary buildings are generated from map outlines, so t
 ## Open questions
 
 1. Which extras from the clip do you want: landmark name labels, "found" cards, the opening flight over the city?
+
+## Stage E5: Patan Durbar Square (2026-12-29)
+
+- The square raised piece by piece from the map: temples with their roof tiers, the palace, rest houses, carved windows, struts, finials; Krishna Mandir with its columns, spire and small pavilions; Chyasin Dewal; the Garuda pillar, the great bell, paving, pigeons. 1.92 MB.
+- Fixed in the shared builder: textures on upright walls were smeared into streaks. All models were rebuilt.
+
+From the map: footprints, most heights, roof shapes and colours.
+
+Estimated: missing heights, windows, struts, finials, Krishna Mandir's stone and everything above its third storey, the pillar and bell and where they stand.
+
+Still to do: carving, the gilded palace doorway, the fountains, the palace courtyards' detail.
+
+Frame rate on the development Mac: 60 fps at Medium.
 
 ## Stage E4: Pashupatinath (2026-12-29)
 
