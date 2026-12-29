@@ -6,7 +6,7 @@ import {
 } from 'three'
 import type { Network } from '../../shared/network'
 import { tex } from '../materials'
-import { weathered } from '../shading'
+import { stained, weathered } from '../shading'
 import type { House } from './build'
 import { guessFloors, heightOf, roofTone, wallTone } from './tones'
 
@@ -52,6 +52,7 @@ export function makeFar(maps: boolean) {
   const houses = new MeshStandardMaterial({ map: day, emissiveMap: night, emissive: new Color('#ffffff'), emissiveIntensity: 0, vertexColors: true, roughness: 0.85 })
   const road = new MeshStandardMaterial({ map: tex('th_road_diff', true), normalMap: maps ? tex('th_road_nor', false) : null, vertexColors: true, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -1 })
   weathered(houses, 0.3)
+  stained(houses, 0.22)
   weathered(road, 0.45)
   const paint = new MeshStandardMaterial({ vertexColors: true, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2 })
   return { houses, road, paint, dispose() { houses.dispose(); road.dispose(); paint.dispose(); day.dispose(); night.dispose() } }

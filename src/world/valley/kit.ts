@@ -5,7 +5,7 @@ import {
 } from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { tex } from '../materials'
-import { raised, weathered } from '../shading'
+import { mottled, raised, stained, weathered } from '../shading'
 
 /** Invented shop names, so that no real business is shown. */
 const SIGNS: [string, string][] = [
@@ -161,10 +161,32 @@ export function makeKit(maps: boolean) {
       .map((g) => (g.index ? g.toNonIndexed() : g))), flat('#d9a828', 0.25, { metalness: 0.9 })],
   }
 
+  /**
+   * The walls and roofs of ordinary houses, aged: patches and rain runs on brick, dull mossy tiles,
+   * streaked paint and concrete. Copies, so that the monuments keep their own.
+   */
+  const old = (name: Surface, stain: number, mottle: number, moss: string, tone?: string) => {
+    const from = surfaces[name] as MeshStandardMaterial, m = from.clone()
+    m.onBeforeCompile = from.onBeforeCompile
+    m.customProgramCacheKey = from.customProgramCacheKey
+    if (tone) m.color.set(tone)
+    if (!m.customProgramCacheKey().includes('worn')) weathered(m, 0.2)
+    if (stain) stained(m, stain)
+    return mottled(m, mottle, moss)
+  }
+  const houses: Record<Surface, Material> = {
+    ...surfaces,
+    brick: old('brick', 0.32, 0.3, '#4a3b30'),
+    oldbrick: old('oldbrick', 0.32, 0.3, '#4a3b30'),
+    plaster: old('plaster', 0.26, 0.14, '#5a5244'),
+    concrete: old('concrete', 0.28, 0.2, '#4c4a40'),
+    tiles: old('tiles', 0, 0.45, '#3f3a22', '#bba79c'),
+  }
+
   return {
-    surfaces, parts, glow: { lit, signs: signMaterial },
+    surfaces, houses, parts, glow: { lit, signs: signMaterial },
     dispose() {
-      for (const m of Object.values(surfaces)) m.dispose()
+      for (const m of new Set([...Object.values(surfaces), ...Object.values(houses)])) m.dispose()
       for (const [g, m] of Object.values(parts)) { g.dispose(); m.dispose() }
       signs.dispose()
     },

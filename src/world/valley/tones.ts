@@ -8,8 +8,8 @@ const colours = (list: string[]) => list.map((c) => new Color(c))
 const WALLS = colours(['#955844', '#85503f', '#a36c54', '#7a4c3e', '#c4baa6', '#b0a088', '#a8845c', '#98807a', '#b0aca2', '#85928e', '#9d8784', '#858d99'])
 const OLD = colours(['#94503c', '#834534', '#a5624a', '#7a4132'])
 /** Flat concrete roofs, brick terraces, red tin and tiles, and here and there blue or green sheet. */
-const ROOFS = colours(['#8a857b', '#77726a', '#989185', '#625e58', '#7e6b5e', '#85503f', '#76392c', '#9c968a', '#55687c', '#5a6b58'])
-const TILES = colours(['#8e3f2c', '#7d3626', '#9c4a32', '#6e3224'])
+const ROOFS = colours(['#8a857b', '#77726a', '#989185', '#625e58', '#7e6b5e', '#7a5040', '#6a3c32', '#9c968a', '#55687c', '#5a6b58'])
+const TILES = colours(['#7a4535', '#6b3c30', '#84533f', '#5e3a2d', '#6d4a35'])
 
 const pick = (list: Color[], x: number, z: number, k: number) => list[Math.floor(hash(x * k, z) * list.length)]
 

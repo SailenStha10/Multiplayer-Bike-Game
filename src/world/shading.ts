@@ -83,8 +83,10 @@ export function stained(material: MeshStandardMaterial, amount = 0.25) {
   float along = vWorn.x + vWorn.z;
   float run = smoothstep(0.45, 0.85, patchy(vec2(along * 2.3, vWorn.y * 0.25))) * patchy(vec2(along * 0.4, vWorn.y * 0.6 + 7.0));
   float patches = smoothstep(0.4, 0.8, patchy(vec2(along * 0.45, vWorn.y * 0.55)) * 0.7 + patchy(vec2(along * 1.9, vWorn.y * 2.1)) * 0.3);
+  // Runs belong to walls: on flat roofs the same pattern comes out as stripes.
+  float upright = 1.0 - smoothstep(0.5, 0.8, abs(normalize(cross(dFdx(vWorn), dFdy(vWorn))).y));
   // Dirt is brown, so blue goes first.
-  diffuseColor.rgb *= 1.0 - uStain * clamp(run * 1.3 + patches * 0.55, 0.0, 1.0) * vec3(0.8, 0.95, 1.15);
+  diffuseColor.rgb *= 1.0 - uStain * upright * clamp(run * 1.3 + patches * 0.55, 0.0, 1.0) * vec3(0.8, 0.95, 1.15);
 }`)
   })
 }

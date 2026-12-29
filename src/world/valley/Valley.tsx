@@ -190,8 +190,6 @@ export function ValleyWorld() {
       newRoad: (x, z) => models?.newRoad(x, z) ?? false,
       paved: (x, z) => models?.paved(x, z) ?? false,
       fronts: (x, z) => models?.fronts(x, z) ?? false,
-      // By distance from Basantapur, so the same whether or not its models have arrived.
-      weathered: (x, z) => Math.hypot(x - (valley.x - 5715), z - (valley.z - 1565)) < 260,
     })
     const group = new Group()
     const matrix = new Matrix4(), turn = new Quaternion(), euler = new Euler(0, 0, 0, 'YXZ'), at = new Vector3(), size = new Vector3(), color = new Color()
@@ -202,7 +200,7 @@ export function ValleyWorld() {
       // Shading carries its strength in the fourth number; solid surfaces do without it.
       g.setAttribute('color', new Float32BufferAttribute(surface === 'shade' ? data.col : data.col.filter((_, i) => i % 4 !== 3), surface === 'shade' ? 4 : 3))
       g.computeVertexNormals()
-      const mesh = new Mesh(g, kit.surfaces[surface as Surface])
+      const mesh = new Mesh(g, kit.houses[surface as Surface])
       mesh.receiveShadow = surface !== 'shade'
       mesh.castShadow = surface !== 'shade' && surface !== 'paving' && surface !== 'dark'
       group.add(mesh)
