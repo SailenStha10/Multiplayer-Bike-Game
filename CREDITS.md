@@ -291,3 +291,16 @@ Built by `scripts/blender/swayambhu.py` from OpenStreetMap outlines (ODbL); orig
 - [Statue by the stairs to Swayambhunath (17828566075).jpg](https://commons.wikimedia.org/wiki/File:Statue_by_the_stairs_to_Swayambhunath_(17828566075).jpg) by Jorge Láscar from Melbourne, Australia, CC BY 2.0
 - [Kathmandu, view from Swayambhu hill.jpg](https://commons.wikimedia.org/wiki/File:Kathmandu,_view_from_Swayambhu_hill.jpg) by Vadim Tolbatov, CC BY-SA 4.0
 - [Descent from swayambhu hill (7).JPG](https://commons.wikimedia.org/wiki/File:Descent_from_swayambhu_hill_(7).JPG) by Prabin, CC BY-SA 3.0
+
+## Pashupatinath
+
+Built by `scripts/blender/pashupati.py` from OpenStreetMap outlines (ODbL); original shapes. Photos looked at, never used as textures or shipped, all from Wikimedia Commons:
+
+- [The Pashupatinath Temple 27.jpg](https://commons.wikimedia.org/wiki/File:The_Pashupatinath_Temple_27.jpg) by Nabin K. Sapkota, CC BY-SA 4.0
+- [Sadhu during Maha Shivaratri Celebrations at Pashupatinath Temple, Kathmandu, Ne](https://commons.wikimedia.org/wiki/File:Sadhu_during_Maha_Shivaratri_Celebrations_at_Pashupatinath_Temple,_Kathmandu,_Nepal-070A6901.jpg) by Bijay Chaurasia, CC BY-SA 4.0
+- [2023 January night aarti at Pashupatinath Temple, Kathmandu 02.jpg](https://commons.wikimedia.org/wiki/File:2023_January_night_aarti_at_Pashupatinath_Temple,_Kathmandu_02.jpg) by Chainwit., CC BY-SA 4.0
+- [Pashupatinath Temple cremations on the Bagmati River.jpg](https://commons.wikimedia.org/wiki/File:Pashupatinath_Temple_cremations_on_the_Bagmati_River.jpg) by Bijay Chaurasia, CC BY-SA 4.0
+- [Cremation at Bagmati River Bank, Pashupatinath Temple.jpg](https://commons.wikimedia.org/wiki/File:Cremation_at_Bagmati_River_Bank,_Pashupatinath_Temple.jpg) by Bijay Chaurasia, CC BY-SA 4.0
+- [Bagmati River and Pashupatinath.jpg](https://commons.wikimedia.org/wiki/File:Bagmati_River_and_Pashupatinath.jpg) by Gaurav Dhwaj Khadka, CC BY-SA 4.0
+- [Bhasmeshwar Ghat Pashupatinath Kathmandu Nepal Rajesh Dhungana.jpg](https://commons.wikimedia.org/wiki/File:Bhasmeshwar_Ghat_Pashupatinath_Kathmandu_Nepal_Rajesh_Dhungana.jpg) by Rajesh Dhungana, CC BY-SA 4.0
+- [Pashupatinath-Surya Ghats-80-Rajarajeshvari-2014-gje.jpg](https://commons.wikimedia.org/wiki/File:Pashupatinath-Surya_Ghats-80-Rajarajeshvari-2014-gje.jpg) by Gerd Eichmann, CC BY-SA 4.0

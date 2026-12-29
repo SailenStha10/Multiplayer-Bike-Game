@@ -4,9 +4,9 @@
 import importlib, json, os, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import boudha, common, gate, parks, swayambhu, temples, tile
+import boudha, common, gate, parks, pashupati, swayambhu, temples, tile
 # A live Blender keeps modules between runs.
-for module in (common, gate, parks, boudha, swayambhu, temples, tile):
+for module in (common, gate, parks, boudha, swayambhu, pashupati, temples, tile):
     importlib.reload(module)
 from common import DATA, GATE, TILES, Build, Map, export, tile_rect
 
@@ -79,6 +79,16 @@ def main(out):
     lods[0].bake(world.ground, rays=8)
     landmark('swayambhu', lods, solid, [-7420, -2870, -7060, -2690], swayambhu.clears(data))
     meta['landmarks'][-1]['tall'] = True
+    meta['flocks'] = meta['flocks'] + lists['flocks']
+    meta['trees'] += lists['trees']
+
+    solid, lists = Build(), {'flocks': [], 'trees': []}
+    lods = [pashupati.pashupati(k, world.ground, solid, data, world, lists) for k in (0, 1, 2)]
+    lods[0].subdivide(3.5)
+    lods[0].bake(world.ground, rays=8)
+    landmark('pashupati', lods, solid, [-1800, -2380, -1420, -2030], pashupati.clears(data))
+    meta['landmarks'][-1]['tall'] = True
+    meta['paved'].append(pashupati.compound(data))
     meta['flocks'] = meta['flocks'] + lists['flocks']
     meta['trees'] += lists['trees']
 

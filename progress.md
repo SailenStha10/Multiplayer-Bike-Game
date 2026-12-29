@@ -4,7 +4,7 @@ Updated after every piece of work. Newest state first; history at the bottom.
 
 ## Now
 
-Stage E: Boudhanath is approved. Swayambhunath is built and waiting for your approval. Next landmark: Pashupatinath.
+Stage E: Swayambhunath is approved. Pashupatinath is built and waiting for your approval. Next landmark: Patan Durbar Square.
 
 ## Target
 
@@ -44,7 +44,7 @@ One stage at a time. Each ends with a ride in the game, screenshots beside the r
 | B | Sky, light, mountains | Cloud sky, Himalaya to the north, layered hills, colour and shadows matched to the clip | Built, not yet approved |
 | C | Basantapur to full finish (the quality bar) | Side by side with the clip: paving, brick, plinths, stalls, rickshaws, animals, people, wires, flags | Built, not yet approved |
 | D | Whole-valley skyline | Every building visible from high up, real heights, roof colours, water tanks, rivers, trees; 60 fps at Medium | Approved 2026-12-29 |
-| E | Landmarks, one at a time: Dharahara and Tundikhel, Boudha, Swayambhu, Pashupati, Patan, Bhaktapur | Each approved against photos | Dharahara and Tundikhel approved; Boudha and Swayambhu approved; Pashupati in progress |
+| E | Landmarks, one at a time: Dharahara and Tundikhel, Boudha, Swayambhu, Pashupati, Patan, Bhaktapur | Each approved against photos | Dharahara and Tundikhel approved; Boudha and Swayambhu approved; Pashupati built, waiting for approval |
 | F | Kalanki underpass | Both levels rideable, no falling through | Not started |
 | G | Streets between: New Road lanes, Tripureshwor to Lalitpur, Ring Road, highways | Each feels distinct and rides cleanly | Not started |
 | H | Extras: landmark labels and found cards, opening flight, more sounds | As you choose | Not started |
@@ -62,6 +62,20 @@ Limits, stated plainly: ordinary buildings are generated from map outlines, so t
 ## Open questions
 
 1. Which extras from the clip do you want: landmark name labels, "found" cards, the opening flight over the city?
+
+## Stage E4: Pashupatinath (2026-12-29)
+
+- The temple with its two gilded roofs, silver doors, struts and finial; the great gilt bull; 31 buildings of the compound and ghats; 23 white shrines in their rows across the river; six small ones; stone ghats and platforms along the Bagmati; two footbridges you can walk; the wooded hill. 1.64 MB.
+
+From the map: all outlines, the temple's size, angle and roof heights, the shrines' positions and heights, the river, the bridges.
+
+Estimated: colours, windows, other roofs, the bull, the steps and platforms.
+
+On purpose: no cremations. The platforms have stacked wood only.
+
+Still to do: carved woodwork, the western part of the religious ground, smoke. No rule stops bikes here.
+
+Frame rate on the development Mac: 60 fps at Medium.
 
 ## Stage E3: Swayambhunath (2026-12-29)
 
