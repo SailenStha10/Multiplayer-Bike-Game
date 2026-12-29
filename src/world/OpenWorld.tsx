@@ -522,6 +522,9 @@ export function OpenWorld() {
     const s = state.current
     if (!s) return
     s.far.position.set(focus.x, focus.y, focus.z)
+    // In the Kathmandu valley the sky carries the real skyline; the made-up peaks would hide it.
+    const valley = (MAP as Nepal).valley
+    s.far.visible = !valley || !inValley(valley, focus.x, focus.z)
     const w = warm.current
     if (w?.specks.visible && useUi.getState().screen === 'ride' && useUi.getState().worldReady && (w.time += dt) > 3) w.specks.visible = false
     work(s)

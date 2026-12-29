@@ -3,6 +3,7 @@
 ## Map and elevation data
 
 - Elevation: Copernicus DEM GLO-30. © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA; all rights reserved.
+- The skyline in the valley's sky (`public/world/valley/horizon.png`): Copernicus DEM GLO-90, same terms, built by `scripts/build-horizon.mjs`.
 - Kathmandu valley ground: the same Copernicus DEM GLO-30 (tile N27 E085), cleaned and graded by `scripts/build-valley.mjs`.
 - Reference photos (looked at while building, not shipped): Wikimedia Commons; each photo's author and licence are in `references/SOURCES.md`.
 - Roads, rivers, buildings and place names: © OpenStreetMap contributors, [ODbL](https://www.openstreetmap.org/copyright).
@@ -60,3 +61,195 @@ Bikes, instruments, the other outfits, plants, water, sky, houses, temples and o
 | geotiff.js | MIT |
 
 Bike model names are used for a private game among friends. The makers are not affiliated with it.
+
+<!-- photos:new-road-gate -->
+### Reference photos: new-road-gate (looked at only, not shipped)
+
+| File | Photo | Author | Licence | Taken |
+|---|---|---|---|---|
+| new-road-gate/new-road-gate-1.jpg | [Naya Sadak 1979.jpg](https://commons.wikimedia.org/wiki/File:Naya_Sadak_1979.jpg) | Till Niermann | CC BY-SA 3.0 | 1979-04-01 |
+| new-road-gate/new-road-gate-2.jpg | [New road bhintuna gate.jpg](https://commons.wikimedia.org/wiki/File:New_road_bhintuna_gate.jpg) | Kamal Ratna Tuladhar | CC BY-SA 3.0 | 2012-11-14 |
+| new-road-gate/new-road-gate-3.jpg | [New Road Gate.jpg](https://commons.wikimedia.org/wiki/File:New_Road_Gate.jpg) | Prakashphuyal30 | CC0 | 4 October  |
+| new-road-gate/new-road-gate-4.jpg | [New Road-kathmandu-02.jpg](https://commons.wikimedia.org/wiki/File:New_Road-kathmandu-02.jpg) | S Pakhrin from DC, USA | CC BY 2.0 | 2009-07-24 |
+| new-road-gate/new-road-gate-5.jpg | [New Road-kathmandu-06.jpg](https://commons.wikimedia.org/wiki/File:New_Road-kathmandu-06.jpg) | S Pakhrin from DC, USA | CC BY 2.0 | 2009-07-24 |
+| new-road-gate/new-road-gate-6.jpg | [New Road-kathmandu-16.jpg](https://commons.wikimedia.org/wiki/File:New_Road-kathmandu-16.jpg) | S Pakhrin from DC, USA | CC BY 2.0 | 2009-07-24 |
+| new-road-gate/new-road-gate-7.jpg | [The Center Of Kathmandu (222385625).jpeg](https://commons.wikimedia.org/wiki/File:The_Center_Of_Kathmandu_(222385625).jpeg) | Francisco Anzola | CC BY 3.0 | 20 Februar |
+| new-road-gate/new-road-gate-8.jpg | [Wooden struts from Bhaktapur at New Road Gate, Kathmandu.jpg](https://commons.wikimedia.org/wiki/File:Wooden_struts_from_Bhaktapur_at_New_Road_Gate,_Kathmandu.jpg) | Nyeta | CC BY-SA 4.0 | 2023-11-05 |
+<!-- /photos:new-road-gate -->
+
+<!-- photos:new-road -->
+### Reference photos: new-road (looked at only, not shipped)
+
+| File | Photo | Author | Licence | Taken |
+|---|---|---|---|---|
+| new-road/new-road-1.jpg | [Mahalaxmi Mata Bandir Bishal Bazaar Kathmandu Nepal Rajesh dhungana1.jpg](https://commons.wikimedia.org/wiki/File:Mahalaxmi_Mata_Bandir_Bishal_Bazaar_Kathmandu_Nepal_Rajesh_dhungana1.jpg) | Rajesh Dhungana | CC BY-SA 4.0 | 2021-07-23 |
+| new-road/new-road-2.jpg | [Nepal sbi bank .jpeg](https://commons.wikimedia.org/wiki/File:Nepal_sbi_bank_.jpeg) | Vandana Agrawal Goyal | CC BY-SA 4.0 | 2020-01-21 |
+| new-road/new-road-3.jpg | [New Road of Kathmandu, Nepal (1).jpg](https://commons.wikimedia.org/wiki/File:New_Road_of_Kathmandu,_Nepal_(1).jpg) | Saddam Hussain Ansari | CC BY 4.0 | 2026-08-25 |
+| new-road/new-road-4.jpg | [New Road of Kathmandu, Nepal (2).jpg](https://commons.wikimedia.org/wiki/File:New_Road_of_Kathmandu,_Nepal_(2).jpg) | Saddam Hussain Ansari | CC BY 4.0 | 2026-08-25 |
+| new-road/new-road-5.jpg | [New Road of Kathmandu, Nepal (3).jpg](https://commons.wikimedia.org/wiki/File:New_Road_of_Kathmandu,_Nepal_(3).jpg) | Saddam Hussain Ansari | CC BY 4.0 | 2026-08-25 |
+| new-road/new-road-6.jpg | [New Road of Kathmandu, Nepal (4).jpg](https://commons.wikimedia.org/wiki/File:New_Road_of_Kathmandu,_Nepal_(4).jpg) | Saddam Hussain Ansari | CC BY 4.0 | 2026-08-25 |
+| new-road/new-road-7.jpg | [New Road of Kathmandu, Nepal (5).jpg](https://commons.wikimedia.org/wiki/File:New_Road_of_Kathmandu,_Nepal_(5).jpg) | Saddam Hussain Ansari | CC BY 4.0 | 2026-08-25 |
+| new-road/new-road-8.jpg | [New Road of Kathmandu, Nepal (6).jpg](https://commons.wikimedia.org/wiki/File:New_Road_of_Kathmandu,_Nepal_(6).jpg) | Saddam Hussain Ansari | CC BY 4.0 | 2026-08-25 |
+| new-road/new-road-9.jpg | [New Road-cornelii-01.jpg](https://commons.wikimedia.org/wiki/File:New_Road-cornelii-01.jpg) | Michael Cornelius from Lincoln, Nebraska, USA | CC BY-SA 2.0 | 2013-01-08 |
+| new-road/new-road-10.jpg | [New Road-kathmandu-01.jpg](https://commons.wikimedia.org/wiki/File:New_Road-kathmandu-01.jpg) | S Pakhrin from DC, USA | CC BY 2.0 | 2009-07-24 |
+| new-road/new-road-11.jpg | [New Road-kathmandu-04.jpg](https://commons.wikimedia.org/wiki/File:New_Road-kathmandu-04.jpg) | S Pakhrin from DC, USA | CC BY 2.0 | 2009-07-24 |
+| new-road/new-road-12.jpg | [New Road-kathmandu-09.jpg](https://commons.wikimedia.org/wiki/File:New_Road-kathmandu-09.jpg) | S Pakhrin from DC, USA | CC BY 2.0 | 2009-07-24 |
+| new-road/new-road-13.jpg | [New Road-kathmandu-14.jpg](https://commons.wikimedia.org/wiki/File:New_Road-kathmandu-14.jpg) | S Pakhrin from DC, USA | CC BY 2.0 | 2009-07-24 |
+<!-- /photos:new-road -->
+
+### Kathmandu Valley models (`public/models/valley/`)
+
+Built by `scripts/blender/` (original shapes; no photo is used as a texture). New Road's line, the outline of Basantapur Durbar Square, the monuments' footprints, the gate's plan and trees © OpenStreetMap contributors, ODbL, from the [Geofabrik Nepal extract](https://download.geofabrik.de/asia/nepal.html). Ground from Copernicus GLO-30 as elsewhere. Shop names on the signs are invented. Further photos looked at are listed in `references/SOURCES.md`.
+
+<!-- photos:gaddi-baithak -->
+### Reference photos: gaddi-baithak (looked at only, not shipped)
+
+| File | Photo | Author | Licence | Taken |
+|---|---|---|---|---|
+| gaddi-baithak/gaddi-baithak-1.jpg | [02. Gaddi Baithak.jpg](https://commons.wikimedia.org/wiki/File:02._Gaddi_Baithak.jpg) | Kuber Bahadur Singh | CC BY-SA 4.0 | 2019-09-23 |
+| gaddi-baithak/gaddi-baithak-2.jpg | [A view of gaddi baithak at basantapur durbar square.jpg](https://commons.wikimedia.org/wiki/File:A_view_of_gaddi_baithak_at_basantapur_durbar_square.jpg) | Megh shakya | CC BY-SA 4.0 | 2016-09-22 |
+| gaddi-baithak/gaddi-baithak-3.jpg | [Albumblad met vier fotos. Linksboven steen met inscriptie op het Darbar Square, Bestanddeelnr 37 029](https://commons.wikimedia.org/wiki/File:Albumblad_met_vier_fotos._Linksboven_steen_met_inscriptie_op_het_Darbar_Square,_Bestanddeelnr_37_029.jpg) | Nationaal Archief | CC0 | 1932 |
+| gaddi-baithak/gaddi-baithak-4.jpg | [An evening view of Hanumandhoka Palace"Gaddi Baithak" 01.jpg](https://commons.wikimedia.org/wiki/File:An_evening_view_of_Hanumandhoka_Palace%22Gaddi_Baithak%22_01.jpg) | Sunil Sharma | CC BY-SA 3.0 | 2013-09-28 |
+| gaddi-baithak/gaddi-baithak-5.jpg | [Basabtapur duebar Square.jpg](https://commons.wikimedia.org/wiki/File:Basabtapur_duebar_Square.jpg) | Pemba08 | CC BY-SA 3.0 | 2012-12-22 |
+| gaddi-baithak/gaddi-baithak-6.jpg | [Basanatpur Durbar Square after renovation.jpg](https://commons.wikimedia.org/wiki/File:Basanatpur_Durbar_Square_after_renovation.jpg) | Pranishan Rajbhandari | CC BY-SA 4.0 | 2019-09-18 |
+| gaddi-baithak/gaddi-baithak-7.jpg | [Basantapur At.jpg](https://commons.wikimedia.org/wiki/File:Basantapur_At.jpg) | SomenShres | CC BY-SA 4.0 | 2013-11-25 |
+| gaddi-baithak/gaddi-baithak-8.jpg | [Basantapur Darbar Square.jpg](https://commons.wikimedia.org/wiki/File:Basantapur_Darbar_Square.jpg) | Nabin845 | CC BY-SA 4.0 | 2016-05-05 |
+| gaddi-baithak/gaddi-baithak-9.jpg | [Basantapur Durbar Hanumandhoka Durbar Basantapur Kathmandu Nepal Rajesh Dhungana (1).jpg](https://commons.wikimedia.org/wiki/File:Basantapur_Durbar_Hanumandhoka_Durbar_Basantapur_Kathmandu_Nepal_Rajesh_Dhungana_(1).jpg) | Rajesh Dhungana | CC BY-SA 4.0 | 2021-09-23 |
+| gaddi-baithak/gaddi-baithak-10.jpg | [Basantapur Durbar Hanumandhoka Durbar Basantapur Kathmandu Nepal Rajesh Dhungana (10).jpg](https://commons.wikimedia.org/wiki/File:Basantapur_Durbar_Hanumandhoka_Durbar_Basantapur_Kathmandu_Nepal_Rajesh_Dhungana_(10).jpg) | Rajesh Dhungana | CC BY-SA 4.0 | 2021-09-23 |
+| gaddi-baithak/gaddi-baithak-11.jpg | [Basantapur Durbar Hanumandhoka Durbar Basantapur Kathmandu Nepal Rajesh Dhungana (11).jpg](https://commons.wikimedia.org/wiki/File:Basantapur_Durbar_Hanumandhoka_Durbar_Basantapur_Kathmandu_Nepal_Rajesh_Dhungana_(11).jpg) | Rajesh Dhungana | CC BY-SA 4.0 | 2021-09-23 |
+| gaddi-baithak/gaddi-baithak-12.jpg | [Basantapur Durbar Hanumandhoka Durbar Basantapur Kathmandu Nepal Rajesh Dhungana (7).jpg](https://commons.wikimedia.org/wiki/File:Basantapur_Durbar_Hanumandhoka_Durbar_Basantapur_Kathmandu_Nepal_Rajesh_Dhungana_(7).jpg) | Rajesh Dhungana | CC BY-SA 4.0 | 2021-09-23 |
+| gaddi-baithak/gaddi-baithak-13.jpg | [Basantapur Durbar Hanumandhoka Durbar Basantapur Kathmandu Nepal Rajesh Dhungana (8).jpg](https://commons.wikimedia.org/wiki/File:Basantapur_Durbar_Hanumandhoka_Durbar_Basantapur_Kathmandu_Nepal_Rajesh_Dhungana_(8).jpg) | Rajesh Dhungana | CC BY-SA 4.0 | 2021-09-23 |
+| gaddi-baithak/gaddi-baithak-14.jpg | [Basantapur Durbar Palace.JPG](https://commons.wikimedia.org/wiki/File:Basantapur_Durbar_Palace.JPG) | Samit | CC BY-SA 3.0 | 2014-06-19 |
+| gaddi-baithak/gaddi-baithak-15.jpg | [Basantapur Durbar Square .jpg](https://commons.wikimedia.org/wiki/File:Basantapur_Durbar_Square_.jpg) | NikitaSingh1998 | CC BY-SA 4.0 | 23 Decembe |
+| gaddi-baithak/gaddi-baithak-16.jpg | [Basantapur Durbar Square 01.jpg](https://commons.wikimedia.org/wiki/File:Basantapur_Durbar_Square_01.jpg) | SusantBasnet14 | CC BY-SA 4.0 | 2015-04-20 |
+| gaddi-baithak/gaddi-baithak-17.jpg | [Basantapur Durbar Square before earthquake.jpg](https://commons.wikimedia.org/wiki/File:Basantapur_Durbar_Square_before_earthquake.jpg) | Kiran1994 | CC BY-SA 3.0 | 2015-02-20 |
+| gaddi-baithak/gaddi-baithak-18.jpg | [Basantapur Durbar Square Museum.jpg](https://commons.wikimedia.org/wiki/File:Basantapur_Durbar_Square_Museum.jpg) | Suman Bhattarai | CC BY-SA 4.0 | 2018-07-20 |
+| gaddi-baithak/gaddi-baithak-19.jpg | [Basantapur Durbar Square Palace.jpg](https://commons.wikimedia.org/wiki/File:Basantapur_Durbar_Square_Palace.jpg) | Dipu Sampang Rai | CC BY-SA 4.0 | 2017-09-29 |
+| gaddi-baithak/gaddi-baithak-20.jpg | [Basantapur Durbar Square Premise 2026 06.jpg](https://commons.wikimedia.org/wiki/File:Basantapur_Durbar_Square_Premise_2026_06.jpg) | Dipa Pandey | CC BY-SA 4.0 | 2021-09-11 |
+| gaddi-baithak/gaddi-baithak-21.jpg | [Basantapur Durbar Square Premise 2026 07.jpg](https://commons.wikimedia.org/wiki/File:Basantapur_Durbar_Square_Premise_2026_07.jpg) | Dipa Pandey | CC BY-SA 4.0 | 2021-09-11 |
+| gaddi-baithak/gaddi-baithak-22.jpg | [Basantapur Durbar Square Premise 2026 08.jpg](https://commons.wikimedia.org/wiki/File:Basantapur_Durbar_Square_Premise_2026_08.jpg) | Dipa Pandey | CC BY-SA 4.0 | 2021-09-11 |
+| gaddi-baithak/gaddi-baithak-23.jpg | [Basantapur Durbar Square Premise 2026 09.jpg](https://commons.wikimedia.org/wiki/File:Basantapur_Durbar_Square_Premise_2026_09.jpg) | Dipa Pandey | CC BY-SA 4.0 | 2021-09-11 |
+| gaddi-baithak/gaddi-baithak-24.jpg | [Basantapur Durbar Square Premise 2026 10.jpg](https://commons.wikimedia.org/wiki/File:Basantapur_Durbar_Square_Premise_2026_10.jpg) | Dipa Pandey | CC BY-SA 4.0 | 2021-09-11 |
+| gaddi-baithak/gaddi-baithak-25.jpg | [Basantapur Durbar Square Premise 2026 11.jpg](https://commons.wikimedia.org/wiki/File:Basantapur_Durbar_Square_Premise_2026_11.jpg) | Dipa Pandey | CC BY-SA 4.0 | 2021-09-11 |
+| gaddi-baithak/gaddi-baithak-26.jpg | [Basantapur Durbar Square Premise 2026 12.jpg](https://commons.wikimedia.org/wiki/File:Basantapur_Durbar_Square_Premise_2026_12.jpg) | Dipa Pandey | CC BY-SA 4.0 | 2021-09-11 |
+| gaddi-baithak/gaddi-baithak-27.jpg | [Basantapur Durbar Square Premise 2026 13.jpg](https://commons.wikimedia.org/wiki/File:Basantapur_Durbar_Square_Premise_2026_13.jpg) | Dipa Pandey | CC BY-SA 4.0 | 2021-09-11 |
+| gaddi-baithak/gaddi-baithak-28.jpg | [Basantapur Durbar Square Premise 2026 34.jpg](https://commons.wikimedia.org/wiki/File:Basantapur_Durbar_Square_Premise_2026_34.jpg) | Dipa Pandey | CC BY-SA 4.0 | 2021-09-11 |
+| gaddi-baithak/gaddi-baithak-29.jpg | [Basantapur Durbar Square Premise 2026 35.jpg](https://commons.wikimedia.org/wiki/File:Basantapur_Durbar_Square_Premise_2026_35.jpg) | Dipa Pandey | CC BY-SA 4.0 | 2021-09-11 |
+| gaddi-baithak/gaddi-baithak-30.jpg | [Basantapur Durbar Square Premise 2026 36.jpg](https://commons.wikimedia.org/wiki/File:Basantapur_Durbar_Square_Premise_2026_36.jpg) | Dipa Pandey | CC BY-SA 4.0 | 2021-09-11 |
+| gaddi-baithak/gaddi-baithak-31.jpg | [Basantapur Durbar Square Premise 2026 37.jpg](https://commons.wikimedia.org/wiki/File:Basantapur_Durbar_Square_Premise_2026_37.jpg) | Dipa Pandey | CC BY-SA 4.0 | 2021-09-11 |
+| gaddi-baithak/gaddi-baithak-32.jpg | [Basantapur Durbar Square Premise 2026 38.jpg](https://commons.wikimedia.org/wiki/File:Basantapur_Durbar_Square_Premise_2026_38.jpg) | Dipa Pandey | CC BY-SA 4.0 | 2021-09-11 |
+| gaddi-baithak/gaddi-baithak-33.jpg | [Basantapur Durbar Square Premise 2026 39.jpg](https://commons.wikimedia.org/wiki/File:Basantapur_Durbar_Square_Premise_2026_39.jpg) | Dipa Pandey | CC BY-SA 4.0 | 2021-09-11 |
+| gaddi-baithak/gaddi-baithak-34.jpg | [Basantapur Durbar Square Premise 2026 40.jpg](https://commons.wikimedia.org/wiki/File:Basantapur_Durbar_Square_Premise_2026_40.jpg) | Dipa Pandey | CC BY-SA 4.0 | 2021-09-11 |
+| gaddi-baithak/gaddi-baithak-35.jpg | [Basantapur Durbar Square Premise 2026 41.jpg](https://commons.wikimedia.org/wiki/File:Basantapur_Durbar_Square_Premise_2026_41.jpg) | Dipa Pandey | CC BY-SA 4.0 | 2021-09-11 |
+| gaddi-baithak/gaddi-baithak-36.jpg | [Basantapur Durbar Square Premise 2026 42.jpg](https://commons.wikimedia.org/wiki/File:Basantapur_Durbar_Square_Premise_2026_42.jpg) | Dipa Pandey | CC BY-SA 4.0 | 2021-09-11 |
+| gaddi-baithak/gaddi-baithak-37.jpg | [Basantapur Durbar Square Premise 2026 44.jpg](https://commons.wikimedia.org/wiki/File:Basantapur_Durbar_Square_Premise_2026_44.jpg) | Dipa Pandey | CC BY-SA 4.0 | 2021-09-11 |
+| gaddi-baithak/gaddi-baithak-38.jpg | [Basantapur Durbar Square Premise 2026 45.jpg](https://commons.wikimedia.org/wiki/File:Basantapur_Durbar_Square_Premise_2026_45.jpg) | Dipa Pandey | CC BY-SA 4.0 | 2021-09-11 |
+| gaddi-baithak/gaddi-baithak-39.jpg | [Basantapur Durbar Square Premise 2026 46.jpg](https://commons.wikimedia.org/wiki/File:Basantapur_Durbar_Square_Premise_2026_46.jpg) | Dipa Pandey | CC BY-SA 4.0 | 2021-09-11 |
+| gaddi-baithak/gaddi-baithak-40.jpg | [Basantapur Durbar Square, Kathmandu 1.jpg](https://commons.wikimedia.org/wiki/File:Basantapur_Durbar_Square,_Kathmandu_1.jpg) | Bharatadhikarimb | CC BY-SA 4.0 | 2016-05-28 |
+| gaddi-baithak/gaddi-baithak-41.jpg | [Basantapur Durbar Square, Kathmandu 7.jpg](https://commons.wikimedia.org/wiki/File:Basantapur_Durbar_Square,_Kathmandu_7.jpg) | Bharatadhikarimb | CC BY-SA 4.0 | 2016-05-28 |
+| gaddi-baithak/gaddi-baithak-42.jpg | [Basantapur Durbar Square.jpg](https://commons.wikimedia.org/wiki/File:Basantapur_Durbar_Square.jpg) | Shaswat Narendra (talk · contribs) | CC BY-SA 3.0 | 2011-06-20 |
+| gaddi-baithak/gaddi-baithak-43.jpg | [Basantapur Durbar Square2013.jpg](https://commons.wikimedia.org/wiki/File:Basantapur_Durbar_Square2013.jpg) | Stha.manish | CC BY-SA 3.0 | 2013-09-29 |
+| gaddi-baithak/gaddi-baithak-44.jpg | [Basantapur Durbar.jpg](https://commons.wikimedia.org/wiki/File:Basantapur_Durbar.jpg) | Shaswat Narendra (talk · contribs) | CC BY-SA 3.0 | 2011-06-20 |
+| gaddi-baithak/gaddi-baithak-45.jpg | [Basantapur Durbar1.jpg](https://commons.wikimedia.org/wiki/File:Basantapur_Durbar1.jpg) | Shaswat Narendra (talk · contribs) | CC BY-SA 3.0 | 2011-06-20 |
+| gaddi-baithak/gaddi-baithak-46.jpg | [Basantapur Hanumandhoka Durbar Square Kathmandu Nepal Rajesh Dhungana (7).jpg](https://commons.wikimedia.org/wiki/File:Basantapur_Hanumandhoka_Durbar_Square_Kathmandu_Nepal_Rajesh_Dhungana_(7).jpg) | Rajesh Dhungana | CC BY-SA 4.0 | 2021-09-21 |
+| gaddi-baithak/gaddi-baithak-47.jpg | [Basantapur Kathmandu Nepal (5118958591).jpg](https://commons.wikimedia.org/wiki/File:Basantapur_Kathmandu_Nepal_(5118958591).jpg) | S Pakhrin from DC, USA | CC BY 2.0 | 2009-07-24 |
+| gaddi-baithak/gaddi-baithak-48.jpg | [Basantapur Kathmandu22 41 22 310000.jpeg](https://commons.wikimedia.org/wiki/File:Basantapur_Kathmandu22_41_22_310000.jpeg) | Vandana Agrawal Goyal | CC BY-SA 4.0 | 2020-01-23 |
+| gaddi-baithak/gaddi-baithak-49.jpg | [Basantapur Kathmandu22 41 35 333000.jpeg](https://commons.wikimedia.org/wiki/File:Basantapur_Kathmandu22_41_35_333000.jpeg) | Vandana Agrawal Goyal | CC BY-SA 4.0 | 2020-01-23 |
+| gaddi-baithak/gaddi-baithak-50.jpg | [Basantapur, Kathmandu, Nepal.jpg](https://commons.wikimedia.org/wiki/File:Basantapur,_Kathmandu,_Nepal.jpg) | NabinRakas | CC BY-SA 4.0 | 2020-03-07 |
+<!-- /photos:gaddi-baithak -->
+
+<!-- photos:basantapur-views -->
+### Reference photos: basantapur-views (looked at only, not shipped)
+
+| File | Photo | Author | Licence | Taken |
+|---|---|---|---|---|
+| basantapur-views/basantapur-views-1.jpg | [Basantapur Durbar Hanumandhoka Durbar Basantapur Kathmandu Nepal Rajesh Dhungana (10).jpg](https://commons.wikimedia.org/wiki/File:Basantapur_Durbar_Hanumandhoka_Durbar_Basantapur_Kathmandu_Nepal_Rajesh_Dhungana_(10).jpg) | Rajesh Dhungana | CC BY-SA 4.0 | 2021-09-23 |
+| basantapur-views/basantapur-views-2.jpg | [Basantapur Durbar Hanumandhoka Durbar Basantapur Kathmandu Nepal Rajesh Dhungana (11).jpg](https://commons.wikimedia.org/wiki/File:Basantapur_Durbar_Hanumandhoka_Durbar_Basantapur_Kathmandu_Nepal_Rajesh_Dhungana_(11).jpg) | Rajesh Dhungana | CC BY-SA 4.0 | 2021-09-23 |
+| basantapur-views/basantapur-views-3.jpg | [Basantapur Durbar Hanumandhoka Durbar Basantapur Kathmandu Nepal Rajesh Dhungana (12).jpg](https://commons.wikimedia.org/wiki/File:Basantapur_Durbar_Hanumandhoka_Durbar_Basantapur_Kathmandu_Nepal_Rajesh_Dhungana_(12).jpg) | Rajesh Dhungana | CC BY-SA 4.0 | 2021-09-23 |
+| basantapur-views/basantapur-views-4.jpg | [Basantapur Durbar Hanumandhoka Durbar Basantapur Kathmandu Nepal Rajesh Dhungana (13).jpg](https://commons.wikimedia.org/wiki/File:Basantapur_Durbar_Hanumandhoka_Durbar_Basantapur_Kathmandu_Nepal_Rajesh_Dhungana_(13).jpg) | Rajesh Dhungana | CC BY-SA 4.0 | 2021-09-23 |
+| basantapur-views/basantapur-views-5.jpg | [Basantapur Durbar Hanumandhoka Durbar Basantapur Kathmandu Nepal Rajesh Dhungana (14).jpg](https://commons.wikimedia.org/wiki/File:Basantapur_Durbar_Hanumandhoka_Durbar_Basantapur_Kathmandu_Nepal_Rajesh_Dhungana_(14).jpg) | Rajesh Dhungana | CC BY-SA 4.0 | 2021-09-23 |
+| basantapur-views/basantapur-views-6.jpg | [Basantapur Durbar Hanumandhoka Durbar Basantapur Kathmandu Nepal Rajesh Dhungana (2).jpg](https://commons.wikimedia.org/wiki/File:Basantapur_Durbar_Hanumandhoka_Durbar_Basantapur_Kathmandu_Nepal_Rajesh_Dhungana_(2).jpg) | Rajesh Dhungana | CC BY-SA 4.0 | 2021-09-23 |
+| basantapur-views/basantapur-views-7.jpg | [Basantapur Durbar Hanumandhoka Durbar Basantapur Kathmandu Nepal Rajesh Dhungana (3).jpg](https://commons.wikimedia.org/wiki/File:Basantapur_Durbar_Hanumandhoka_Durbar_Basantapur_Kathmandu_Nepal_Rajesh_Dhungana_(3).jpg) | Rajesh Dhungana | CC BY-SA 4.0 | 2021-09-23 |
+| basantapur-views/basantapur-views-8.jpg | [Basantapur Durbar Hanumandhoka Durbar Basantapur Kathmandu Nepal Rajesh Dhungana (4).jpg](https://commons.wikimedia.org/wiki/File:Basantapur_Durbar_Hanumandhoka_Durbar_Basantapur_Kathmandu_Nepal_Rajesh_Dhungana_(4).jpg) | Rajesh Dhungana | CC BY-SA 4.0 | 2021-09-23 |
+| basantapur-views/basantapur-views-9.jpg | [Basantapur Durbar Hanumandhoka Durbar Basantapur Kathmandu Nepal Rajesh Dhungana (5).jpg](https://commons.wikimedia.org/wiki/File:Basantapur_Durbar_Hanumandhoka_Durbar_Basantapur_Kathmandu_Nepal_Rajesh_Dhungana_(5).jpg) | Rajesh Dhungana | CC BY-SA 4.0 | 2021-09-23 |
+| basantapur-views/basantapur-views-10.jpg | [Basantapur Durbar Hanumandhoka Durbar Basantapur Kathmandu Nepal Rajesh Dhungana (6).jpg](https://commons.wikimedia.org/wiki/File:Basantapur_Durbar_Hanumandhoka_Durbar_Basantapur_Kathmandu_Nepal_Rajesh_Dhungana_(6).jpg) | Rajesh Dhungana | CC BY-SA 4.0 | 2021-09-23 |
+| basantapur-views/basantapur-views-11.jpg | [Basantapur Durbar Hanumandhoka Durbar Basantapur Kathmandu Nepal Rajesh Dhungana (7).jpg](https://commons.wikimedia.org/wiki/File:Basantapur_Durbar_Hanumandhoka_Durbar_Basantapur_Kathmandu_Nepal_Rajesh_Dhungana_(7).jpg) | Rajesh Dhungana | CC BY-SA 4.0 | 2021-09-23 |
+| basantapur-views/basantapur-views-12.jpg | [Basantapur Durbar Hanumandhoka Durbar Basantapur Kathmandu Nepal Rajesh Dhungana (8).jpg](https://commons.wikimedia.org/wiki/File:Basantapur_Durbar_Hanumandhoka_Durbar_Basantapur_Kathmandu_Nepal_Rajesh_Dhungana_(8).jpg) | Rajesh Dhungana | CC BY-SA 4.0 | 2021-09-23 |
+| basantapur-views/basantapur-views-13.jpg | [Basantapur Durbar Hanumandhoka Durbar Basantapur Kathmandu Nepal Rajesh Dhungana (9).jpg](https://commons.wikimedia.org/wiki/File:Basantapur_Durbar_Hanumandhoka_Durbar_Basantapur_Kathmandu_Nepal_Rajesh_Dhungana_(9).jpg) | Rajesh Dhungana | CC BY-SA 4.0 | 2021-09-23 |
+| basantapur-views/basantapur-views-14.jpg | [Basantapur Durbar Square 01.jpg](https://commons.wikimedia.org/wiki/File:Basantapur_Durbar_Square_01.jpg) | SusantBasnet14 | CC BY-SA 4.0 | 2015-04-20 |
+| basantapur-views/basantapur-views-15.jpg | [Basantapur Hanumandhoka Durbar Square Kathmandu Nepal Rajesh Dhungana (1).jpg](https://commons.wikimedia.org/wiki/File:Basantapur_Hanumandhoka_Durbar_Square_Kathmandu_Nepal_Rajesh_Dhungana_(1).jpg) | Rajesh Dhungana | CC BY-SA 4.0 | 2021-09-21 |
+| basantapur-views/basantapur-views-16.jpg | [Basantapur Hanumandhoka Durbar Square Kathmandu Nepal Rajesh Dhungana (10).jpg](https://commons.wikimedia.org/wiki/File:Basantapur_Hanumandhoka_Durbar_Square_Kathmandu_Nepal_Rajesh_Dhungana_(10).jpg) | Rajesh Dhungana | CC BY-SA 4.0 | 2021-09-21 |
+| basantapur-views/basantapur-views-17.jpg | [Basantapur Hanumandhoka Durbar Square Kathmandu Nepal Rajesh Dhungana (11).jpg](https://commons.wikimedia.org/wiki/File:Basantapur_Hanumandhoka_Durbar_Square_Kathmandu_Nepal_Rajesh_Dhungana_(11).jpg) | Rajesh Dhungana | CC BY-SA 4.0 | 2021-09-21 |
+| basantapur-views/basantapur-views-18.jpg | [Basantapur Hanumandhoka Durbar Square Kathmandu Nepal Rajesh Dhungana (12).jpg](https://commons.wikimedia.org/wiki/File:Basantapur_Hanumandhoka_Durbar_Square_Kathmandu_Nepal_Rajesh_Dhungana_(12).jpg) | Rajesh Dhungana | CC BY-SA 4.0 | 2021-09-21 |
+| basantapur-views/basantapur-views-19.jpg | [Basantapur Hanumandhoka Durbar Square Kathmandu Nepal Rajesh Dhungana (13).jpg](https://commons.wikimedia.org/wiki/File:Basantapur_Hanumandhoka_Durbar_Square_Kathmandu_Nepal_Rajesh_Dhungana_(13).jpg) | Rajesh Dhungana | CC BY-SA 4.0 | 2021-09-21 |
+| basantapur-views/basantapur-views-20.jpg | [Basantapur Hanumandhoka Durbar Square Kathmandu Nepal Rajesh Dhungana (2).jpg](https://commons.wikimedia.org/wiki/File:Basantapur_Hanumandhoka_Durbar_Square_Kathmandu_Nepal_Rajesh_Dhungana_(2).jpg) | Rajesh Dhungana | CC BY-SA 4.0 | 2021-09-21 |
+| basantapur-views/basantapur-views-21.jpg | [Basantapur Hanumandhoka Durbar Square Kathmandu Nepal Rajesh Dhungana (3).jpg](https://commons.wikimedia.org/wiki/File:Basantapur_Hanumandhoka_Durbar_Square_Kathmandu_Nepal_Rajesh_Dhungana_(3).jpg) | Rajesh Dhungana | CC BY-SA 4.0 | 2021-09-21 |
+| basantapur-views/basantapur-views-22.jpg | [Basantapur Hanumandhoka Durbar Square Kathmandu Nepal Rajesh Dhungana (4).jpg](https://commons.wikimedia.org/wiki/File:Basantapur_Hanumandhoka_Durbar_Square_Kathmandu_Nepal_Rajesh_Dhungana_(4).jpg) | Rajesh Dhungana | CC BY-SA 4.0 | 2021-09-21 |
+| basantapur-views/basantapur-views-23.jpg | [Basantapur Hanumandhoka Durbar Square Kathmandu Nepal Rajesh Dhungana (5).jpg](https://commons.wikimedia.org/wiki/File:Basantapur_Hanumandhoka_Durbar_Square_Kathmandu_Nepal_Rajesh_Dhungana_(5).jpg) | Rajesh Dhungana | CC BY-SA 4.0 | 2021-09-21 |
+| basantapur-views/basantapur-views-24.jpg | [Basantapur Hanumandhoka Durbar Square Kathmandu Nepal Rajesh Dhungana (6).jpg](https://commons.wikimedia.org/wiki/File:Basantapur_Hanumandhoka_Durbar_Square_Kathmandu_Nepal_Rajesh_Dhungana_(6).jpg) | Rajesh Dhungana | CC BY-SA 4.0 | 2021-09-21 |
+| basantapur-views/basantapur-views-25.jpg | [Basantapur Hanumandhoka Durbar Square Kathmandu Nepal Rajesh Dhungana (8).jpg](https://commons.wikimedia.org/wiki/File:Basantapur_Hanumandhoka_Durbar_Square_Kathmandu_Nepal_Rajesh_Dhungana_(8).jpg) | Rajesh Dhungana | CC BY-SA 4.0 | 2021-09-21 |
+| basantapur-views/basantapur-views-26.jpg | [Basantapur Hanumandhoka Durbar Square Kathmandu Nepal Rajesh Dhungana (9).jpg](https://commons.wikimedia.org/wiki/File:Basantapur_Hanumandhoka_Durbar_Square_Kathmandu_Nepal_Rajesh_Dhungana_(9).jpg) | Rajesh Dhungana | CC BY-SA 4.0 | 2021-09-21 |
+| basantapur-views/basantapur-views-27.jpg | [Durbar Square Entrance and Toll fence-01.jpg](https://commons.wikimedia.org/wiki/File:Durbar_Square_Entrance_and_Toll_fence-01.jpg) | Immanuelle | CC BY 4.0 | 2024-10-03 |
+| basantapur-views/basantapur-views-28.jpg | [Durbar Square Entrance and Toll fence-02.jpg](https://commons.wikimedia.org/wiki/File:Durbar_Square_Entrance_and_Toll_fence-02.jpg) | Immanuelle | CC BY 4.0 | 2024-10-03 |
+| basantapur-views/basantapur-views-29.jpg | [Durbar Square Entrance and Toll fence-03.jpg](https://commons.wikimedia.org/wiki/File:Durbar_Square_Entrance_and_Toll_fence-03.jpg) | Immanuelle | CC BY 4.0 | 2024-10-03 |
+| basantapur-views/basantapur-views-30.jpg | [Durbar Square, Kathmandu-06.jpg](https://commons.wikimedia.org/wiki/File:Durbar_Square,_Kathmandu-06.jpg) | Immanuelle | CC BY 4.0 | 2024-10-03 |
+| basantapur-views/basantapur-views-31.jpg | [Durbar Square, Kathmandu-07.jpg](https://commons.wikimedia.org/wiki/File:Durbar_Square,_Kathmandu-07.jpg) | Immanuelle | CC BY 4.0 | 2024-10-03 |
+| basantapur-views/basantapur-views-32.jpg | [Durbar Square, Kathmandu-08.jpg](https://commons.wikimedia.org/wiki/File:Durbar_Square,_Kathmandu-08.jpg) | Immanuelle | CC BY 4.0 | 2024-10-03 |
+| basantapur-views/basantapur-views-33.jpg | [Durbar Square, Kathmandu-09.jpg](https://commons.wikimedia.org/wiki/File:Durbar_Square,_Kathmandu-09.jpg) | Immanuelle | CC BY 4.0 | 2024-10-03 |
+| basantapur-views/basantapur-views-34.jpg | [Durbar Square, Kathmandu-10.jpg](https://commons.wikimedia.org/wiki/File:Durbar_Square,_Kathmandu-10.jpg) | Immanuelle | CC BY 4.0 | 2024-10-03 |
+| basantapur-views/basantapur-views-35.jpg | [Durbar Square, Kathmandu-11.jpg](https://commons.wikimedia.org/wiki/File:Durbar_Square,_Kathmandu-11.jpg) | Immanuelle | CC BY 4.0 | 2024-10-03 |
+| basantapur-views/basantapur-views-36.jpg | [Durbar Square, Kathmandu-16.jpg](https://commons.wikimedia.org/wiki/File:Durbar_Square,_Kathmandu-16.jpg) | Immanuelle | CC BY 4.0 | 2024-10-03 |
+| basantapur-views/basantapur-views-37.jpg | [Durbar Square, Kathmandu-17.jpg](https://commons.wikimedia.org/wiki/File:Durbar_Square,_Kathmandu-17.jpg) | Immanuelle | CC BY 4.0 | 2024-10-03 |
+| basantapur-views/basantapur-views-38.jpg | [Durbar Square, Kathmandu-18.jpg](https://commons.wikimedia.org/wiki/File:Durbar_Square,_Kathmandu-18.jpg) | Immanuelle | CC BY 4.0 | 2024-10-03 |
+| basantapur-views/basantapur-views-39.jpg | [Durbar Square, Kathmandu-19.jpg](https://commons.wikimedia.org/wiki/File:Durbar_Square,_Kathmandu-19.jpg) | Immanuelle | CC BY 4.0 | 2024-10-03 |
+| basantapur-views/basantapur-views-40.jpg | [Durbar Square, Kathmandu-20.jpg](https://commons.wikimedia.org/wiki/File:Durbar_Square,_Kathmandu-20.jpg) | Immanuelle | CC BY 4.0 | 2024-10-03 |
+| basantapur-views/basantapur-views-41.jpg | [Durbar Square, Kathmandu-21.jpg](https://commons.wikimedia.org/wiki/File:Durbar_Square,_Kathmandu-21.jpg) | Immanuelle | CC BY 4.0 | 2024-10-03 |
+| basantapur-views/basantapur-views-42.jpg | [Kathmandu-Durbar Square-12-Mini-Vishnu-Pratapamalla-Jagannath-2013-gje.jpg](https://commons.wikimedia.org/wiki/File:Kathmandu-Durbar_Square-12-Mini-Vishnu-Pratapamalla-Jagannath-2013-gje.jpg) | Gerd Eichmann | CC BY-SA 4.0 | 2013-03-18 |
+| basantapur-views/basantapur-views-43.jpg | [Kathmandu-Durbar Square-16-Mahavishnu-Tauben-Vishnu-Pratapamalla-Jagannath-2013-gje.jpg](https://commons.wikimedia.org/wiki/File:Kathmandu-Durbar_Square-16-Mahavishnu-Tauben-Vishnu-Pratapamalla-Jagannath-2013-gje.jpg) | Gerd Eichmann | CC BY-SA 4.0 | 2013-04-05 |
+| basantapur-views/basantapur-views-44.jpg | [Kathmandu-Durbar Square-18-Mini vor-Vishnu-Pratapamalla-Jagannath-2013-gje.jpg](https://commons.wikimedia.org/wiki/File:Kathmandu-Durbar_Square-18-Mini_vor-Vishnu-Pratapamalla-Jagannath-2013-gje.jpg) | Gerd Eichmann | CC BY-SA 4.0 | 2013-04-05 |
+| basantapur-views/basantapur-views-45.jpg | [Kathmandu-Durbar Square-20-Mini vor Vishnu-Pratapamalla-Jagannath-2013-gje.jpg](https://commons.wikimedia.org/wiki/File:Kathmandu-Durbar_Square-20-Mini_vor_Vishnu-Pratapamalla-Jagannath-2013-gje.jpg) | Gerd Eichmann | CC BY-SA 4.0 | 2013-04-05 |
+| basantapur-views/basantapur-views-46.jpg | [Kathmandu-Durbar Square-22-Kotilingeshwor-Mahavishnu-Kal Bhairav-Mini-Vishnu-Pratapamalla-Jagannath-](https://commons.wikimedia.org/wiki/File:Kathmandu-Durbar_Square-22-Kotilingeshwor-Mahavishnu-Kal_Bhairav-Mini-Vishnu-Pratapamalla-Jagannath-Agmchhen-2015-gje.jpg) | Gerd Eichmann | CC BY-SA 4.0 | 2015-09-24 |
+| basantapur-views/basantapur-views-47.jpg | [Kathmandu-Durbar Square-23-Kotilingeshwor-Mahavishnu-Kal Bhairav-Mini vor Vishnu-Pratapamalla-Jagann](https://commons.wikimedia.org/wiki/File:Kathmandu-Durbar_Square-23-Kotilingeshwor-Mahavishnu-Kal_Bhairav-Mini_vor_Vishnu-Pratapamalla-Jagannath-2015-gje.jpg) | Gerd Eichmann | CC BY-SA 4.0 | 2015-09-24 |
+| basantapur-views/basantapur-views-48.jpg | [Kathmandu-Durbar Square-24-Kageshwor-Taleju-Palast-Indrapur-2015-gje.jpg](https://commons.wikimedia.org/wiki/File:Kathmandu-Durbar_Square-24-Kageshwor-Taleju-Palast-Indrapur-2015-gje.jpg) | Gerd Eichmann | CC BY-SA 4.0 | 2015-09-24 |
+| basantapur-views/basantapur-views-49.jpg | [Kathmandu-Durbar Square-25-Kageshwor-Taleju-Indrapur-Kala Bhairav-Jagannath-2015-gje.jpg](https://commons.wikimedia.org/wiki/File:Kathmandu-Durbar_Square-25-Kageshwor-Taleju-Indrapur-Kala_Bhairav-Jagannath-2015-gje.jpg) | Gerd Eichmann | CC BY-SA 4.0 | 2015-09-24 |
+| basantapur-views/basantapur-views-50.jpg | [Kathmandu-Durbar Square-27-Mini vor Vishnu-Taleju-Pratapamalla-Jagannath-Agmchhen-2015-gje.jpg](https://commons.wikimedia.org/wiki/File:Kathmandu-Durbar_Square-27-Mini_vor_Vishnu-Taleju-Pratapamalla-Jagannath-Agmchhen-2015-gje.jpg) | Gerd Eichmann | CC BY-SA 4.0 | 2015-09-24 |
+<!-- /photos:basantapur-views -->
+
+<!-- photos:square-survey -->
+### Reference photos: square-survey (looked at only, not shipped)
+
+| File | Photo | Author | Licence | Taken |
+|---|---|---|---|---|
+| square-survey/square-survey-1.jpg | [Basantapur Tower, Kathmandu.jpg](https://commons.wikimedia.org/wiki/File:Basantapur_Tower,_Kathmandu.jpg) | Radosław Botev | CC BY 3.0 pl | 2023-07-04 |
+| square-survey/square-survey-2.jpg | [Gaddi Baithak, Kathmandu (2023) - img 01.jpg](https://commons.wikimedia.org/wiki/File:Gaddi_Baithak,_Kathmandu_(2023)_-_img_01.jpg) | Chainwit. | CC BY 4.0 | 2023-01-28 |
+| square-survey/square-survey-3.jpg | [Gaddi Baithak, Kathmandu (2023) - img 03.jpg](https://commons.wikimedia.org/wiki/File:Gaddi_Baithak,_Kathmandu_(2023)_-_img_03.jpg) | Chainwit. | CC BY 4.0 | 2023-01-28 |
+| square-survey/square-survey-4.jpg | [Gaddi Baithak, Kathmandu Durbar Square5.jpg](https://commons.wikimedia.org/wiki/File:Gaddi_Baithak,_Kathmandu_Durbar_Square5.jpg) | Shadow Ayush | CC BY-SA 4.0 | 2018-09-24 |
+| square-survey/square-survey-5.jpg | [Hanuman Dhoka 2020.jpg](https://commons.wikimedia.org/wiki/File:Hanuman_Dhoka_2020.jpg) | Janak Bhatta | CC BY-SA 4.0 | 2020-09-28 |
+| square-survey/square-survey-6.jpg | [Jagannath Temple, Kathmandu 17 May 2019.jpg](https://commons.wikimedia.org/wiki/File:Jagannath_Temple,_Kathmandu_17_May_2019.jpg) | Alexey Komarov | CC BY-SA 4.0 | Taken on 1 |
+| square-survey/square-survey-7.jpg | [KAL BHAIRAB 03.jpg](https://commons.wikimedia.org/wiki/File:KAL_BHAIRAB_03.jpg) | Arnav shk | CC BY-SA 4.0 | 2026-10-14 |
+| square-survey/square-survey-8.jpg | [Kaal Bhairav,Kathmandu.jpg](https://commons.wikimedia.org/wiki/File:Kaal_Bhairav,Kathmandu.jpg) | Sanish shr | CC BY-SA 4.0 | 2019-11-21 |
+| square-survey/square-survey-9.jpg | [Kathmandu Durbar Square - view to Vishnu Temple, Indrapur Temple and Kal Bhairav.jpg](https://commons.wikimedia.org/wiki/File:Kathmandu_Durbar_Square_-_view_to_Vishnu_Temple,_Indrapur_Temple_and_Kal_Bhairav.jpg) | Radosław Botev | CC BY 3.0 pl | 2023-07-04 |
+| square-survey/square-survey-10.jpg | [Nepali architecture (palace) (12653517113).jpg](https://commons.wikimedia.org/wiki/File:Nepali_architecture_(palace)_(12653517113).jpg) | Francisco Anzola | CC BY 2.0 | 2014-02-19 |
+| square-survey/square-survey-11.jpg | [Pratap Malla's Column and Jagannath Temple, Kathmandu.jpg](https://commons.wikimedia.org/wiki/File:Pratap_Malla%27s_Column_and_Jagannath_Temple,_Kathmandu.jpg) | Radosław Botev | CC BY 3.0 pl | 2023-07-04 |
+| square-survey/square-survey-12.jpg | [Rooftop lunch in Durbar Square, Kathmandu, Nepal (24775078459).jpg](https://commons.wikimedia.org/wiki/File:Rooftop_lunch_in_Durbar_Square,_Kathmandu,_Nepal_(24775078459).jpg) | Matt Zimmerman | CC BY 2.0 | 2012-11-16 |
+| square-survey/square-survey-13.jpg | [Taleju Temple Krish 01.jpg](https://commons.wikimedia.org/wiki/File:Taleju_Temple_Krish_01.jpg) | Krish Dulal | CC BY-SA 3.0 | 2013-09-29 |
+| square-survey/square-survey-14.jpg | [Trailokya Mohan, and Maju Dega, Kathmandu-1.jpg](https://commons.wikimedia.org/wiki/File:Trailokya_Mohan,_and_Maju_Dega,_Kathmandu-1.jpg) | Immanuelle | CC BY 4.0 | 2024-10-04 |
+| square-survey/square-survey-15.jpg | [View from Maju Dega, Kathmandu.jpg](https://commons.wikimedia.org/wiki/File:View_from_Maju_Dega,_Kathmandu.jpg) | Immanuelle | CC BY 4.0 | 2024-10-04 |
+| square-survey/square-survey-16.jpg | [White House Basantapur.jpg](https://commons.wikimedia.org/wiki/File:White_House_Basantapur.jpg) | Dr Vijay Kumar Sah | CC BY-SA 4.0 | 2020-03-16 |
+<!-- /photos:square-survey -->
+
+## Scanned and modelled props (Basantapur)
+
+From Sketchfab, each made lighter (fewer triangles, smaller textures) and resized by `scripts/build-props.mjs` into `public/models/props/`.
+
+| Prop | Model | Author | Licence | Source |
+|---|---|---|---|---|
+| lion | Guardian Lion | CaptainObvious | CC Attribution | https://sketchfab.com/3d-models/none-e16e5d2caa7c4d82bc0dcc50e6f592da |
+| bhairav | Kala Bhairava w/ 2 LOD - Nepal Heritage | 3Dystopia | CC Attribution | https://sketchfab.com/3d-models/none-3975835d31634f1ca1027aa82836aba7 |
+| ganesh | Ganesh Statue | ashraybista | CC Attribution | https://sketchfab.com/3d-models/none-b3c5a0b6c1674e2cbae2d60832d9d4b8 |
+| dingo (street dog) | VR Dingo Standing | BeThere | CC Attribution | https://sketchfab.com/3d-models/none-35bd9d73e9384980ae7c748cb3909aff |
+| goat | Goat | hendrikReyneke | CC Attribution | https://sketchfab.com/3d-models/none-2624ac2ce2364930ba2d5f70eb7aa1ea |
+| produce | Game Ready Fruit & Vegetable Asset Pack | Meerschaum Digital | CC Attribution | https://sketchfab.com/3d-models/none-9846beef2c6b46caadc4a547a4dcd144 |
+| scooter | Old Scooter | Nadia Ribitis | CC Attribution | https://sketchfab.com/3d-models/none-5e9b5072b2224ba982366490ad5f31d9 |
+| shrine | Shrine (Temple) Low Poly Photogrammetry | Semantic Creation | CC Attribution | https://sketchfab.com/3d-models/none-1f5bf7002a1341d4aa7d417f54178b8d |
+| chaitya | Buddha Chaitya (Shrine) Photogrammetry | Semantic Creation | CC Attribution | https://sketchfab.com/3d-models/none-69d45b35d4c146dfad42d9bda6a7b5b8 |

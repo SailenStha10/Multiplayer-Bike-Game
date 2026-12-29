@@ -1,0 +1,1023 @@
+{
+ "checked": "2026-12-28",
+ "note": "Openly licensed originals the game may use. Checked at the source; nothing downloaded yet. Recheck the licence on download and credit in CREDITS.md.",
+ "models": [
+  {
+   "author": "3Dystopia",
+   "asked": "Kala Bhairava",
+   "found": "Kala Bhairava w/ 2 LOD - Nepal Heritage",
+   "url": "https://sketchfab.com/3d-models/none-3975835d31634f1ca1027aa82836aba7",
+   "licence": "CC Attribution",
+   "downloadable": true,
+   "faces": 7482
+  },
+  {
+   "author": "3Dystopia",
+   "asked": "Golden Ox",
+   "found": "150th model - Golden Ox w/3 LOD - Nepal Heritage",
+   "url": "https://sketchfab.com/3d-models/none-7d84c5a0e4d04eba904d49a4c55a978f",
+   "licence": "CC Attribution",
+   "downloadable": true,
+   "faces": 150586
+  },
+  {
+   "author": "3Dystopia",
+   "asked": "Tibetan Prayer Wheel",
+   "found": "Tibetan Prayer Wheel w/ 2 LOD - Nepal heritage",
+   "url": "https://sketchfab.com/3d-models/none-5374b8d044b34bf6b9bdc2f3d70e8820",
+   "licence": "CC Attribution",
+   "downloadable": true,
+   "faces": 34949
+  },
+  {
+   "author": "abhiaimer",
+   "asked": "indian woman in traditional saree outfit",
+   "found": "indian woman in traditional saree outfit",
+   "url": "https://sketchfab.com/3d-models/none-895a6682c82245058f408da36a80cb75",
+   "licence": "CC Attribution",
+   "downloadable": true,
+   "faces": 170946
+  },
+  {
+   "author": "Anna Zuber",
+   "asked": "Nepali singing bowl",
+   "found": "singing nepali bowl - animation",
+   "url": "https://sketchfab.com/3d-models/none-68d135abd71f400fa47f55a85ac3db19",
+   "licence": null,
+   "downloadable": false,
+   "faces": 14258
+  },
+  {
+   "author": "ashimshakya",
+   "asked": "Bodhi Tree",
+   "found": "Bodhi Tree",
+   "url": "https://sketchfab.com/3d-models/none-943594369dc84239bc140e6e7d07a005",
+   "licence": "CC Attribution",
+   "downloadable": true,
+   "faces": 161908
+  },
+  {
+   "author": "ashraybista",
+   "asked": "Ganesh Statue",
+   "found": "Ganesh Statue",
+   "url": "https://sketchfab.com/3d-models/none-b3c5a0b6c1674e2cbae2d60832d9d4b8",
+   "licence": "CC Attribution",
+   "downloadable": true,
+   "faces": 36280
+  },
+  {
+   "author": "Austin Beaulier",
+   "asked": "Corinthian Pillar Pedestal",
+   "found": "Corinthian Pillar Pedestal",
+   "url": "https://sketchfab.com/3d-models/none-3f5afc34f74c40b28a072a46281b6321",
+   "licence": "Standard",
+   "downloadable": false,
+   "faces": 76248
+  },
+  {
+   "author": "BeThere",
+   "asked": "VR Dingo Standing",
+   "found": "VR Dingo Standing",
+   "url": "https://sketchfab.com/3d-models/none-35bd9d73e9384980ae7c748cb3909aff",
+   "licence": "CC Attribution",
+   "downloadable": true,
+   "faces": 5100
+  },
+  {
+   "author": "BlendTek",
+   "asked": "Rigged Human Character",
+   "found": null,
+   "error": null
+  },
+  {
+   "author": "CaptainObvious",
+   "asked": "Guardian Lion",
+   "found": "Guardian Lion",
+   "url": "https://sketchfab.com/3d-models/none-e16e5d2caa7c4d82bc0dcc50e6f592da",
+   "licence": "CC Attribution",
+   "downloadable": true,
+   "faces": 243834
+  },
+  {
+   "author": "Cleveland Museum of Art",
+   "asked": "Vishnu with Eight Arms",
+   "found": "Ka.1639 Vishnu with Eight Arms",
+   "url": "https://sketchfab.com/3d-models/none-fcb8105839064999bd5efb44de4a1817",
+   "licence": "CC Attribution",
+   "downloadable": true,
+   "faces": 74999
+  },
+  {
+   "author": "Daniel Zhabotinsky",
+   "asked": "Modern Hatchback Low Poly",
+   "found": null,
+   "error": null
+  },
+  {
+   "author": "Daniel Zhabotinsky",
+   "asked": "Jeep CJ6 Extended",
+   "found": null,
+   "error": null
+  },
+  {
+   "author": "danieljorge435",
+   "asked": "TATA 2515",
+   "found": "TATA 2515",
+   "url": "https://sketchfab.com/3d-models/none-be4e08a68a0441f8a41619c3abd73a3a",
+   "licence": "CC Attribution",
+   "downloadable": true,
+   "faces": 29518
+  },
+  {
+   "author": "Diego G.",
+   "asked": "125cc Scooter",
+   "found": "125cc Scooter - Motorcycle",
+   "url": "https://sketchfab.com/3d-models/none-efe90392b2154e4e9d7dfe7e39952c68",
+   "licence": null,
+   "downloadable": false,
+   "faces": 3212824
+  },
+  {
+   "author": "djengala",
+   "asked": "motorcycle HELMET",
+   "found": "motorcycle HELMET",
+   "url": "https://sketchfab.com/3d-models/none-1d489db9cdc24161a7537926a20bb17b",
+   "licence": "CC Attribution",
+   "downloadable": true,
+   "faces": 27416
+  },
+  {
+   "author": "e-restrepo1114",
+   "asked": "pulsar 135 ls",
+   "found": "pulsar 135 ls",
+   "url": "https://sketchfab.com/3d-models/none-36d04d99171e4d59b540c25d8650dbd5",
+   "licence": "CC Attribution",
+   "downloadable": true,
+   "faces": 24382
+  },
+  {
+   "author": "Francesco Coldesina",
+   "asked": "Enfield001",
+   "found": "Enfield001",
+   "url": "https://sketchfab.com/3d-models/none-838079d7d4bc46efb9b73cbf6b92702b",
+   "licence": "CC Attribution",
+   "downloadable": true,
+   "faces": 628748
+  },
+  {
+   "author": "Francesco Coldesina",
+   "asked": "Guru Lingam",
+   "found": "Guru Lingam",
+   "url": "https://sketchfab.com/3d-models/none-bcae57a91d5e448ba041e3d98554143e",
+   "licence": "CC Attribution",
+   "downloadable": true,
+   "faces": 44752
+  },
+  {
+   "author": "Geoffrey Marchal",
+   "asked": "The Goddess Parvati",
+   "found": "The Goddess Parvati",
+   "url": "https://sketchfab.com/3d-models/none-f24dc2620b9d4e0f9bb63a98d5a3e96a",
+   "licence": "Standard",
+   "downloadable": false,
+   "faces": 400558
+  },
+  {
+   "author": "Gouravsuthar",
+   "asked": "Maruti 800",
+   "found": "Maruti 800",
+   "url": "https://sketchfab.com/3d-models/none-f9cf3f22dcbb49be946974df5bd94856",
+   "licence": "CC Attribution",
+   "downloadable": true,
+   "faces": 1248782
+  },
+  {
+   "author": "hendrikReyneke",
+   "asked": "Goat",
+   "found": "Goat",
+   "url": "https://sketchfab.com/3d-models/none-2624ac2ce2364930ba2d5f70eb7aa1ea",
+   "licence": "CC Attribution",
+   "downloadable": true,
+   "faces": 5278
+  },
+  {
+   "author": "Huargenn",
+   "asked": "Deer",
+   "found": "Deer",
+   "url": "https://sketchfab.com/3d-models/none-5d6c6d1918b64f75b76f321e8bc7a0ee",
+   "licence": "CC Attribution",
+   "downloadable": true,
+   "faces": 125280
+  },
+  {
+   "author": "Larry",
+   "asked": "Dragon Head",
+   "found": "Dragon Head",
+   "url": "https://sketchfab.com/3d-models/none-1a7590a171904e089a1c236d20ede8dd",
+   "licence": "CC Attribution",
+   "downloadable": true,
+   "faces": 106912
+  },
+  {
+   "author": "mdtanvirulhaq",
+   "asked": "Rickshaw",
+   "found": "Rickshaw",
+   "url": "https://sketchfab.com/3d-models/none-8ffe8bae79d645aaaf83e46ce7791e49",
+   "licence": "CC Attribution",
+   "downloadable": true,
+   "faces": 205920
+  },
+  {
+   "author": "Meerschaum Digital",
+   "asked": "Fruit Vegetable Asset Pack",
+   "found": "Game Ready Fruit & Vegetable Asset Pack",
+   "url": "https://sketchfab.com/3d-models/none-9846beef2c6b46caadc4a547a4dcd144",
+   "licence": "CC Attribution",
+   "downloadable": true,
+   "faces": 29288
+  },
+  {
+   "author": "MissLumos",
+   "asked": "Burlap sack",
+   "found": "Burlap sack 2",
+   "url": "https://sketchfab.com/3d-models/none-68f62af4c787445583f995f8e46cd2f5",
+   "licence": "CC Attribution",
+   "downloadable": true,
+   "faces": 202
+  },
+  {
+   "author": "Nadia Ribitis",
+   "asked": "Old Scooter",
+   "found": "Old Scooter",
+   "url": "https://sketchfab.com/3d-models/none-5e9b5072b2224ba982366490ad5f31d9",
+   "licence": "CC Attribution",
+   "downloadable": true,
+   "faces": 1793
+  },
+  {
+   "author": "Nyilonelycompany",
+   "asked": "Cow brown",
+   "found": null,
+   "error": null
+  },
+  {
+   "author": "Perspectiv",
+   "asked": "Hoysaleshwara temple Wall",
+   "found": "Hoysaleshwara temple Wall, Makara -  Belur",
+   "url": "https://sketchfab.com/3d-models/none-473f5964e4264821b2cae2041f605de9",
+   "licence": "CC Attribution",
+   "downloadable": true,
+   "faces": 130599
+  },
+  {
+   "author": "ProPolyModels",
+   "asked": "Suzuki Carry Minivan",
+   "found": "Suzuki Carry Minivan",
+   "url": "https://sketchfab.com/3d-models/none-5c0007c0c6ed4d298b8c80646efa09d2",
+   "licence": "CC Attribution",
+   "downloadable": true,
+   "faces": 152924
+  },
+  {
+   "author": "Rafael Maya-Torcelly",
+   "asked": "Shiva and Parvati",
+   "found": "Shiva and Parvati",
+   "url": "https://sketchfab.com/3d-models/none-638eeecf5d564c27a34dc1e51d929d46",
+   "licence": "CC Attribution",
+   "downloadable": true,
+   "faces": 529609
+  },
+  {
+   "author": "Rigsters",
+   "asked": "Nepalese tribal mask",
+   "found": "Nepalese tribal mask",
+   "url": "https://sketchfab.com/3d-models/none-916f5ac8df4849ed910d8b3f5ec455ef",
+   "licence": "CC Attribution",
+   "downloadable": true,
+   "faces": 123384
+  },
+  {
+   "author": "Semantic Creation",
+   "asked": "Shrine Temple Low Poly Photogrammetry",
+   "found": "Shrine (Temple) Low Poly Photogrammetry",
+   "url": "https://sketchfab.com/3d-models/none-1f5bf7002a1341d4aa7d417f54178b8d",
+   "licence": "CC Attribution",
+   "downloadable": true,
+   "faces": 1904
+  },
+  {
+   "author": "Semantic Creation",
+   "asked": "Buddha Chaitya Photogrammetry",
+   "found": "Buddha Chaitya (Shrine) Photogrammetry",
+   "url": "https://sketchfab.com/3d-models/none-69d45b35d4c146dfad42d9bda6a7b5b8",
+   "licence": "CC Attribution",
+   "downloadable": true,
+   "faces": 4626
+  },
+  {
+   "author": "Semantic Creation",
+   "asked": "Buddhist Stupa Shrine Realistic Low Poly",
+   "found": "Buddhist Stupa Shrine Realistic Low Poly",
+   "url": "https://sketchfab.com/3d-models/none-bf73366362cb42bba9d10fd96568741a",
+   "licence": "CC Attribution",
+   "downloadable": true,
+   "faces": 6195
+  },
+  {
+   "author": "skaliarius",
+   "asked": "Old electricity meter",
+   "found": "Old electricity meter",
+   "url": "https://sketchfab.com/3d-models/none-20759b3787494063b77754fbbfd5b283",
+   "licence": "CC Attribution",
+   "downloadable": true,
+   "faces": 2366
+  },
+  {
+   "author": "STUDIO DUCKBILL",
+   "asked": "cauliflower",
+   "found": "cauliflower (カリフラワー)",
+   "url": "https://sketchfab.com/3d-models/none-f36c65438c5043dd9e42d76faaa50c22",
+   "licence": "CC Attribution",
+   "downloadable": true,
+   "faces": 432996
+  },
+  {
+   "author": "sudeepsingh",
+   "asked": "Nepali Tempo",
+   "found": "Nepali Tempo | Low poly Vehicle",
+   "url": "https://sketchfab.com/3d-models/none-80d669da41324678a70f1bb8a69dc0d1",
+   "licence": null,
+   "downloadable": false,
+   "faces": 18724
+  },
+  {
+   "author": "TdoubleU8",
+   "asked": "Realsitic Monkey",
+   "found": "Realsitic Monkey",
+   "url": "https://sketchfab.com/3d-models/none-50e4b1da03494429b1265fc095f2c530",
+   "licence": "CC Attribution",
+   "downloadable": true,
+   "faces": 35248
+  },
+  {
+   "author": "thuberchs",
+   "asked": "Sleeping dog 03",
+   "found": "Sleeping dog 03",
+   "url": "https://sketchfab.com/3d-models/none-1397ee2c90444243bebbd695cc3e5f3c",
+   "licence": "CC Attribution-ShareAlike",
+   "downloadable": true,
+   "faces": 101653
+  },
+  {
+   "author": "tomkranis",
+   "asked": "Pigeon 3",
+   "found": "Pigeon 3",
+   "url": "https://sketchfab.com/3d-models/none-4383b3f88d9646c7b2f336266eaad947",
+   "licence": "CC Attribution",
+   "downloadable": true,
+   "faces": 1366
+  },
+  {
+   "author": "Virtuon",
+   "asked": "Elephant statue",
+   "found": "Elephant statue",
+   "url": "https://sketchfab.com/3d-models/none-700fbe02ddd6454889276bf85a673a77",
+   "licence": "CC Attribution",
+   "downloadable": true,
+   "faces": 9362
+  },
+  {
+   "author": "Warkarma",
+   "asked": "Kettle",
+   "found": null,
+   "error": null
+  },
+  {
+   "author": "wilsonghm99",
+   "asked": "Geranium",
+   "found": "Geranium Game Asset",
+   "url": "https://sketchfab.com/3d-models/none-8dd8f987f9d64dc3a6f17d9e880d0563",
+   "licence": "CC Attribution",
+   "downloadable": true,
+   "faces": 996
+  },
+  {
+   "author": "YoungNorris2010",
+   "asked": "Buddhist Nun",
+   "found": "Character Model Buddhist Nun",
+   "url": "https://sketchfab.com/3d-models/none-b874783342f1445587cc58542c427ea6",
+   "licence": "CC Attribution",
+   "downloadable": true,
+   "faces": 216497
+  },
+  {
+   "author": "evolveduk",
+   "asked": "bamboo",
+   "found": "bamboo",
+   "url": "https://sketchfab.com/3d-models/none-a02bf0e3ffe44617ad49daf3cd94fe59",
+   "licence": "CC Attribution",
+   "downloadable": true,
+   "faces": 2180
+  }
+ ],
+ "photos": [
+  {
+   "asked": "Boudhanath No Drone Zone 02",
+   "title": "File:Boudhanath No Drone Zone 02.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Boudhanath_No_Drone_Zone_02.jpg",
+   "licence": "CC BY-SA 4.0",
+   "size": [
+    2560,
+    1536
+   ]
+  },
+  {
+   "asked": "Bhakatpur 03",
+   "title": "File:Bhakatpur 03.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Bhakatpur_03.jpg",
+   "licence": "CC BY-SA 4.0",
+   "size": [
+    2560,
+    1536
+   ]
+  },
+  {
+   "asked": "Tapur 02",
+   "title": "File:Tapur 02.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Tapur_02.jpg",
+   "licence": "CC BY-SA 4.0",
+   "size": [
+    1536,
+    2560
+   ]
+  },
+  {
+   "asked": "Abt to return 14",
+   "title": "File:Abt to return 14.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Abt_to_return_14.jpg",
+   "licence": "CC BY-SA 4.0",
+   "size": [
+    2560,
+    1536
+   ]
+  },
+  {
+   "asked": "Pachali Bhairab 25",
+   "title": "File:Pachali Bhairab 25.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Pachali_Bhairab_25.jpg",
+   "licence": "CC BY-SA 4.0",
+   "size": [
+    3368,
+    6000
+   ]
+  },
+  {
+   "asked": "A shop selling Nepali craftwork",
+   "title": "File:A shop selling Nepali craftwork.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:A_shop_selling_Nepali_craftwork.jpg",
+   "licence": "CC BY-SA 4.0",
+   "size": [
+    3633,
+    2322
+   ]
+  },
+  {
+   "asked": "Bhadrakali Temple",
+   "title": "File:Bhadrakali Temple (66997).jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Bhadrakali_Temple_(66997).jpg",
+   "licence": "CC BY-SA 3.0",
+   "size": [
+    3472,
+    4624
+   ]
+  },
+  {
+   "asked": "Ashok Binayak Temple",
+   "title": "File:Woman at Ashok Binayak Temple, Kathmandu (3784224373).jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Woman_at_Ashok_Binayak_Temple,_Kathmandu_(3784224373).jpg",
+   "licence": "CC BY 2.0",
+   "size": [
+    3648,
+    2048
+   ]
+  },
+  {
+   "asked": "Glimpse of bhaktapur 3",
+   "title": "File:Glimpse of bhaktapur 3.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Glimpse_of_bhaktapur_3.jpg",
+   "licence": "CC BY-SA 4.0",
+   "size": [
+    2938,
+    3917
+   ]
+  },
+  {
+   "asked": "Hiranya Varna Mahavihar (Golden Temple) 01",
+   "title": "File:Hiranya Varna Mahavihar (Golden Temple) 01.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Hiranya_Varna_Mahavihar_(Golden_Temple)_01.jpg",
+   "licence": "CC BY-SA 4.0",
+   "size": [
+    1356,
+    2048
+   ]
+  },
+  {
+   "asked": "Ghanta Ghar-Trichandra College-Kathmandu-1591",
+   "title": "File:Ghanta Ghar-Trichandra College-Kathmandu-1591.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Ghanta_Ghar-Trichandra_College-Kathmandu-1591.jpg",
+   "licence": "CC BY-SA 4.0",
+   "size": [
+    5978,
+    3363
+   ]
+  },
+  {
+   "asked": "Fruit Store at Kathmandu Durbar Square-070A1243",
+   "title": null
+  },
+  {
+   "asked": "Felt Dolls in Thamel, Kathmandu Nepal-8312",
+   "title": "File:Felt Dolls in Thamel, Kathmandu Nepal-8312.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Felt_Dolls_in_Thamel,_Kathmandu_Nepal-8312.jpg",
+   "licence": "CC BY-SA 4.0",
+   "size": [
+    4761,
+    3174
+   ]
+  },
+  {
+   "asked": "Pashmina Shop in Thamel, Kathmandu-8255",
+   "title": "File:Pashmina Shop in Thamel, Kathmandu-8255.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Pashmina_Shop_in_Thamel,_Kathmandu-8255.jpg",
+   "licence": "CC BY-SA 4.0",
+   "size": [
+    5570,
+    4456
+   ]
+  },
+  {
+   "asked": "Seto Machhindranath Temple-IMG 2950",
+   "title": "File:Seto Machhindranath Temple-IMG 2950.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Seto_Machhindranath_Temple-IMG_2950.jpg",
+   "licence": "CC BY-SA 4.0",
+   "size": [
+    5472,
+    3648
+   ]
+  },
+  {
+   "asked": "Kasthamandap Kathmandu (2023)",
+   "title": "File:Kasthamandap Kathmandu (2023).jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Kasthamandap_Kathmandu_(2023).jpg",
+   "licence": "CC BY 4.0",
+   "size": [
+    4032,
+    3024
+   ]
+  },
+  {
+   "asked": "Changu-Narayan-Nepal-masks (3011986713)",
+   "title": "File:Changu-Narayan-Nepal-masks (3011986713).jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Changu-Narayan-Nepal-masks_(3011986713).jpg",
+   "licence": "CC BY 2.0",
+   "size": [
+    1024,
+    768
+   ]
+  },
+  {
+   "asked": "Dhando (Chabahil) Stupa 01",
+   "title": "File:Dhando (Chabahil) Stupa 01.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Dhando_(Chabahil)_Stupa_01.jpg",
+   "licence": "CC BY-SA 4.0",
+   "size": [
+    7360,
+    4912
+   ]
+  },
+  {
+   "asked": "Red shoes, Chabahil",
+   "title": "File:Red shoes, Chabahil.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Red_shoes,_Chabahil.jpg",
+   "licence": "CC BY-SA 4.0",
+   "size": [
+    8256,
+    5504
+   ]
+  },
+  {
+   "asked": "All Things Electrical (160727157)",
+   "title": "File:All Things Electrical (160727157).jpeg",
+   "url": "https://commons.wikimedia.org/wiki/File:All_Things_Electrical_(160727157).jpeg",
+   "licence": "CC BY 3.0",
+   "size": [
+    2048,
+    1365
+   ]
+  },
+  {
+   "asked": "Paani Puri Stall at Butwal, Nepal",
+   "title": "File:Paani Puri Stall at Butwal, Nepal.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Paani_Puri_Stall_at_Butwal,_Nepal.jpg",
+   "licence": "CC BY-SA 4.0",
+   "size": [
+    3456,
+    4608
+   ]
+  },
+  {
+   "asked": "Chatpate 13",
+   "title": "File:Chatpate 13.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Chatpate_13.jpg",
+   "licence": "CC BY-SA 4.0",
+   "size": [
+    3024,
+    4032
+   ]
+  },
+  {
+   "asked": "Singha Durbar",
+   "title": "File:Singha Durbar.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Singha_Durbar.jpg",
+   "licence": "CC BY-SA 4.0",
+   "size": [
+    4032,
+    3024
+   ]
+  },
+  {
+   "asked": "Pashupatinath Temple 4",
+   "title": "File:Pashupatinath Temple 4.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Pashupatinath_Temple_4.jpg",
+   "licence": "CC BY-SA 4.0",
+   "size": [
+    3024,
+    4032
+   ]
+  },
+  {
+   "asked": "Chura 2",
+   "title": "File:Chura 2.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Chura_2.jpg",
+   "licence": "CC BY-SA 4.0",
+   "size": [
+    3024,
+    4032
+   ]
+  },
+  {
+   "asked": "Kathmandu-Taleju-12-Palast-2014-gje",
+   "title": "File:Kathmandu-Taleju-12-Palast-2014-gje.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Kathmandu-Taleju-12-Palast-2014-gje.jpg",
+   "licence": "CC BY-SA 4.0",
+   "size": [
+    3229,
+    4438
+   ]
+  },
+  {
+   "asked": "Kathmandu-Indra Chowk-20-2013-gje",
+   "title": "File:Kathmandu-Indra Chowk-20-2013-gje.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Kathmandu-Indra_Chowk-20-2013-gje.jpg",
+   "licence": "CC BY-SA 4.0",
+   "size": [
+    5184,
+    3072
+   ]
+  },
+  {
+   "asked": "Kathmandu-Kathesimbu-12-2013-gje",
+   "title": "File:Kathmandu-Kathesimbu-12-2013-gje.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Kathmandu-Kathesimbu-12-2013-gje.jpg",
+   "licence": "CC BY-SA 4.0",
+   "size": [
+    3267,
+    4272
+   ]
+  },
+  {
+   "asked": "Hanuman Dhoka Durbar Square Kathmandu 77",
+   "title": "File:Hanuman Dhoka Durbar Square Kathmandu 77.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Hanuman_Dhoka_Durbar_Square_Kathmandu_77.jpg",
+   "licence": "CC BY-SA 4.0",
+   "size": [
+    4000,
+    3000
+   ]
+  },
+  {
+   "asked": "Nepal 2018-03-24 (41674593891)",
+   "title": "File:Nepal 2018-03-24 (41674593891).jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Nepal_2018-03-24_(41674593891).jpg",
+   "licence": "CC BY-SA 2.0",
+   "size": [
+    3905,
+    5164
+   ]
+  },
+  {
+   "asked": "Freak street",
+   "title": "File:Freak-Street-lavenderstreak-3.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Freak-Street-lavenderstreak-3.jpg",
+   "licence": "CC BY 2.0",
+   "size": [
+    1024,
+    768
+   ]
+  },
+  {
+   "asked": "Freak street trade",
+   "title": "File:Freak street trade.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Freak_street_trade.jpg",
+   "licence": "CC BY-SA 3.0",
+   "size": [
+    1536,
+    2048
+   ]
+  },
+  {
+   "asked": "Three monumental Statues at Amideva Buddha Park at Swayambhunath-126",
+   "title": "File:Three monumental Statues at Amideva Buddha Park at Swayambhunath-126.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Three_monumental_Statues_at_Amideva_Buddha_Park_at_Swayambhunath-126.jpg",
+   "licence": "CC BY 4.0",
+   "size": [
+    4032,
+    3024
+   ]
+  },
+  {
+   "asked": "Rani Pokhari KTM3",
+   "title": null
+  },
+  {
+   "asked": "Kumbheshwar Temple (65459)",
+   "title": "File:Kumbheshwar Temple (65459).jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Kumbheshwar_Temple_(65459).jpg",
+   "licence": "CC BY 4.0",
+   "size": [
+    3472,
+    4624
+   ]
+  },
+  {
+   "asked": "Street in Kathmandu (17209324994)",
+   "title": "File:Street in Kathmandu (17209324994).jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Street_in_Kathmandu_(17209324994).jpg",
+   "licence": "CC BY 2.0",
+   "size": [
+    5520,
+    3680
+   ]
+  },
+  {
+   "asked": "Market in Kathmandu (17204232704)",
+   "title": "File:Market in Kathmandu (17204232704).jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Market_in_Kathmandu_(17204232704).jpg",
+   "licence": "CC BY 2.0",
+   "size": [
+    5520,
+    3680
+   ]
+  },
+  {
+   "asked": "Bhaktapur, Nepal (23326529139)",
+   "title": "File:Bhaktapur, Nepal (23326529139).jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Bhaktapur,_Nepal_(23326529139).jpg",
+   "licence": "CC BY 2.0",
+   "size": [
+    5472,
+    3648
+   ]
+  },
+  {
+   "asked": "Sahid gate (Martyrs Gate)",
+   "title": "File:Sahid gate (Martyrs Gate).JPG",
+   "url": "https://commons.wikimedia.org/wiki/File:Sahid_gate_(Martyrs_Gate).JPG",
+   "licence": "CC BY-SA 3.0",
+   "size": [
+    3872,
+    2592
+   ]
+  },
+  {
+   "asked": "Kumari Ghar, Kathmandu, Nepal (24157356790)",
+   "title": "File:Kumari Ghar, Kathmandu, Nepal (24157356790).jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Kumari_Ghar,_Kathmandu,_Nepal_(24157356790).jpg",
+   "licence": "CC BY 2.0",
+   "size": [
+    3456,
+    5184
+   ]
+  },
+  {
+   "asked": "Asan bazaar in Kathmandu, Nepal (24342552331)",
+   "title": "File:Asan bazaar in Kathmandu, Nepal (24342552331).jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Asan_bazaar_in_Kathmandu,_Nepal_(24342552331).jpg",
+   "licence": "CC BY 2.0",
+   "size": [
+    5184,
+    3456
+   ]
+  },
+  {
+   "asked": "Nepal - Kathmandu - 028 - 3 Seated Buddhas",
+   "title": "File:Nepal - Kathmandu - 028 - 3 Seated Buddhas (588666598).jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Nepal_-_Kathmandu_-_028_-_3_Seated_Buddhas_(588666598).jpg",
+   "licence": "CC BY 2.0",
+   "size": [
+    2592,
+    1944
+   ]
+  },
+  {
+   "asked": "Nine-storied durbar",
+   "title": "File:Nine-storied durbar.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Nine-storied_durbar.jpg",
+   "licence": "CC BY-SA 4.0",
+   "size": [
+    4096,
+    3072
+   ]
+  },
+  {
+   "asked": "Patan Durbar Square Premises 2016 19",
+   "title": "File:Patan Durbar Square Premises 2016 19.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Patan_Durbar_Square_Premises_2016_19.jpg",
+   "licence": "CC BY-SA 4.0",
+   "size": [
+    5184,
+    3456
+   ]
+  },
+  {
+   "asked": "Boudha Stupa 2018 04",
+   "title": "File:Boudha Stupa 2018 04.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Boudha_Stupa_2018_04.jpg",
+   "licence": "CC BY-SA 4.0",
+   "size": [
+    6000,
+    4000
+   ]
+  },
+  {
+   "asked": "Durbar Square Kathmandu, Nepal (3919882799)",
+   "title": "File:Durbar Square Kathmandu, Nepal (3919882799).jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Durbar_Square_Kathmandu,_Nepal_(3919882799).jpg",
+   "licence": "CC BY 2.0",
+   "size": [
+    3960,
+    2632
+   ]
+  },
+  {
+   "asked": "Dharahara after renovation",
+   "title": "File:Dharahara after renovation.jpeg",
+   "url": "https://commons.wikimedia.org/wiki/File:Dharahara_after_renovation.jpeg",
+   "licence": "CC BY-SA 4.0",
+   "size": [
+    3024,
+    4032
+   ]
+  },
+  {
+   "asked": "Swayambhunath temple - an ancient religious architecture of Nepal",
+   "title": "File:Swayambhunath temple - an ancient religious architecture of Nepal.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Swayambhunath_temple_-_an_ancient_religious_architecture_of_Nepal.jpg",
+   "licence": "CC BY-SA 4.0",
+   "size": [
+    6000,
+    4000
+   ]
+  },
+  {
+   "asked": "Jaisi Deval Temple, Kathmandu",
+   "title": "File:Jaisi Deval Temple, Kathmandu.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Jaisi_Deval_Temple,_Kathmandu.jpg",
+   "licence": "CC BY 3.0 pl",
+   "size": [
+    3000,
+    4000
+   ]
+  },
+  {
+   "asked": "Patan Dhoka Gate Patan Lalitpur Kathmandu, Nepal Rajesh Dhungana",
+   "title": "File:Patan Dhoka Gate Patan Lalitpur Kathmandu, Nepal Rajesh Dhungana.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Patan_Dhoka_Gate_Patan_Lalitpur_Kathmandu,_Nepal_Rajesh_Dhungana.jpg",
+   "licence": "CC BY-SA 4.0",
+   "size": [
+    7360,
+    4912
+   ]
+  },
+  {
+   "asked": "Bhaktapur, Nepal 2016 (31789253956)",
+   "title": "File:Bhaktapur, Nepal 2016 (31789253956).jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Bhaktapur,_Nepal_2016_(31789253956).jpg",
+   "licence": "CC BY 2.0",
+   "size": [
+    6000,
+    4000
+   ]
+  },
+  {
+   "asked": "Buddha statue of Buddha park Kathmandu",
+   "title": "File:Buddha statue of Buddha park Kathmandu.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Buddha_statue_of_Buddha_park_Kathmandu.jpg",
+   "licence": "CC BY 4.0",
+   "size": [
+    1919,
+    1080
+   ]
+  },
+  {
+   "asked": "Rato Machhindranath Temple, Patan",
+   "title": "File:Rato Machhindranath Temple, Patan.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Rato_Machhindranath_Temple,_Patan.jpg",
+   "licence": "CC BY-SA 4.0",
+   "size": [
+    4000,
+    3000
+   ]
+  },
+  {
+   "asked": "Mountain peace shopping centre lower pangboche",
+   "title": "File:Mountain peace shopping centre lower pangboche.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Mountain_peace_shopping_centre_lower_pangboche.jpg",
+   "licence": "CC BY-SA 4.0",
+   "size": [
+    2592,
+    1944
+   ]
+  },
+  {
+   "asked": "Shechen Monastery, Boudhanath (25692092941)",
+   "title": "File:Shechen Monastery, Boudhanath (25692092941).jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Shechen_Monastery,_Boudhanath_(25692092941).jpg",
+   "licence": "CC BY 2.0",
+   "size": [
+    4288,
+    2848
+   ]
+  },
+  {
+   "asked": "Narayanhiti Palace Museum, crop",
+   "title": "File:Narayanhiti Palace Museum, crop.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Narayanhiti_Palace_Museum,_crop.jpg",
+   "licence": "CC BY-SA 4.0",
+   "size": [
+    3647,
+    2290
+   ]
+  },
+  {
+   "asked": "Southern Ashoka Stupa of Patan city, Nepal 07",
+   "title": "File:Southern Ashoka Stupa of Patan city, Nepal 07.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Southern_Ashoka_Stupa_of_Patan_city,_Nepal_07.jpg",
+   "licence": "CC BY-SA 4.0",
+   "size": [
+    6016,
+    4000
+   ]
+  },
+  {
+   "asked": "Mahabuddha temple, Patan IMG 2878 (17956861023)",
+   "title": "File:Mahabuddha temple, Patan IMG 2878 (17956861023).jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Mahabuddha_temple,_Patan_IMG_2878_(17956861023).jpg",
+   "licence": "CC BY-SA 2.0",
+   "size": [
+    2592,
+    3888
+   ]
+  },
+  {
+   "asked": "Poo105-Kathmandu-Pathan",
+   "title": "File:Poo105-Kathmandu-Pathan.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Poo105-Kathmandu-Pathan.jpg",
+   "licence": "CC BY-SA 4.0",
+   "size": [
+    4470,
+    2972
+   ]
+  },
+  {
+   "asked": "Jai Daiya Bhagwati Kirana Stores",
+   "title": "File:Jai Daiya Bhagwati Kirana Stores.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Jai_Daiya_Bhagwati_Kirana_Stores.jpg",
+   "licence": "CC BY-SA 4.0",
+   "size": [
+    1920,
+    1080
+   ]
+  },
+  {
+   "asked": "2015-3 Budhanilkantha,Nepal-DSCF5187",
+   "title": "File:2015-3 Budhanilkantha,Nepal-DSCF5187.JPG",
+   "url": "https://commons.wikimedia.org/wiki/File:2015-3_Budhanilkantha,Nepal-DSCF5187.JPG",
+   "licence": "CC BY-SA 4.0",
+   "size": [
+    2304,
+    1536
+   ]
+  }
+ ]
+}

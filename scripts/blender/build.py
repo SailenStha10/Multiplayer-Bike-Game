@@ -1,0 +1,59 @@
+# Builds every tile and landmark as .glb files, and meta.json saying where they belong.
+#   blender -b -P scripts/blender/build.py -- <output folder>
+# Run it through `npm run blender`, which also compresses them and writes the manifest.
+import importlib, json, os, sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import common, gate, temples, tile
+# A live Blender keeps modules between runs.
+for module in (common, gate, temples, tile):
+    importlib.reload(module)
+from common import DATA, GATE, TILES, Build, Map, export, tile_rect
+
+# Where pigeons gather: x, z in local metres, radius, how many (placed from the 2024 photos, roughly)
+FLOCKS = [[-5668, -1606, 6, 70], [-5728, -1592, 7, 60], [-5802, -1537, 5, 40]]
+
+
+def box(x0, z0, x1, z1):
+    return [[x0, z0], [x1, z0], [x1, z1], [x0, z1]]
+
+
+def main(out):
+    world = Map()
+    data = json.load(open(f'{DATA}/central.json'))
+    meta = {'tiles': [], 'landmarks': [], 'newRoad': data['newRoad'], 'paved': [data['square'], tile.PAVED], 'trees': [], 'shrubs': [], 'bikes': [], 'flocks': FLOCKS}
+    for i, j in TILES:
+        rect = tile_rect(i, j)
+        lods, solid, lists = tile.tile(rect, data, world)
+        name = f'tiles/{i}_{j}.glb'
+        export(f'{out}/{name}', {**{f'lod{k}': b for k, b in enumerate(lods)}, 'collision': solid})
+        meta['tiles'].append({'file': name, 'rect': rect})
+        for key, items in lists.items():
+            meta[key] += items
+        print(f'BUILT {name}: triangles {[b.triangles() for b in lods]}')
+
+    def landmark(name, lods, solid, rect, clears):
+        export(f'{out}/landmarks/{name}.glb', {**{f'lod{k}': b for k, b in enumerate(lods)}, 'collision': solid})
+        meta['landmarks'].append({'file': f'landmarks/{name}.glb', 'rect': rect, 'clears': clears})
+        print(f'BUILT {name}: triangles {[b.triangles() for b in lods]}')
+
+    lods = [gate.gate(k, world.ground, *GATE) for k in (0, 1, 2)]
+    lods[0].subdivide(0.7)
+    lods[0].bake(world.ground)
+    landmark('new-road-gate', lods, gate.gate_collision(world.ground, *GATE), [GATE[0] - 6, GATE[1] - 5, GATE[0] + 4, GATE[1] + 18],
+             [box(GATE[0] - 6, GATE[1] - 5, GATE[0] + 4, GATE[1] + 18), box(*tile.TEMPLE_GROUND)])
+
+    solid = Build()
+    lods = [temples.square(k, world.ground, solid, data['shapes']) for k in (0, 1, 2)]
+    lods[0].subdivide(2.6)
+    lods[0].bake(world.ground, rays=10)
+    lods[1].bake(world.ground, rays=6)
+    landmark('basantapur', lods, solid, [-5860, -1710, -5570, -1490], temples.footprints(data['shapes']))
+
+    meta['lions'] = list(temples.LIONS.values())
+    meta['statues'] = temples.STATUES
+    json.dump(meta, open(f'{out}/meta.json', 'w'))
+
+
+if __name__ == '__main__':
+    main(sys.argv[sys.argv.index('--') + 1])

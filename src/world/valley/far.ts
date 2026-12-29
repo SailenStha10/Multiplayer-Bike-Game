@@ -1,5 +1,6 @@
 // The valley farther off: every building as a plain block with painted windows, and the roads.
 // Cheap enough to draw thousands of.
+import { VALLEY_SUNK } from '../../shared/nepal'
 import {
   BufferGeometry, CanvasTexture, Color, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial, RepeatWrapping, ShapeUtils, SRGBColorSpace, Vector2,
 } from 'three'
@@ -123,27 +124,80 @@ export function farHouses(far: Far, houses: House[], groundAt: (x: number, z: nu
 /** Paint along a ribbon: two metres of line, two of gap, or unbroken. */
 const DASH = 4
 
+/** The verge: how far it runs out from the road's edge, how far down it goes, and its dusty colour. */
+const VERGE = 0.5, DOWN = -VALLEY_SUNK - 0.02, DUST = [0.62, 0.55, 0.45]
+/** Tarmac lies a little over brick and dirt, so where they cross one is plainly on top. */
+const lift = (surface?: number) => (surface === 2 || surface === 3 ? 0.012 : 0.017)
+/**
+ * Colour and texture follow from the spot, not the road, so where two pieces of road lie over each
+ * other they look the same and cannot flicker.
+ */
+function roadLook(surface: number | undefined, x: number, z: number) {
+  const tone = surface === 3 ? [1.05, 0.66, 0.52] : surface === 2 ? [1.2, 0.98, 0.72] : [1, 0.98, 0.95]
+  const shade = 0.965 + 0.035 * Math.sin(x * 0.11) * Math.sin(z * 0.13)
+  return tone.map((v) => v * shade)
+}
+
+/**
+ * Half the width of the road through a junction: the second widest meeting there, so that a wide
+ * road ending on narrow lanes does not spill past its end. 0 where a road just stops.
+ */
+export function joinRadius(net: Network, node: number) {
+  const halves = net.nodes[node].links.map((l) => net.chains[l]).filter((c) => c.valley).map((c) => c.half).sort((a, b) => b - a)
+  return halves[1] ?? 0
+}
+
 /**
  * The roads of one square, draped on the ground: each chain's stretches whose middles fall inside
  * it. Brick and dirt roads are coloured as such, and the major ones have their lines painted.
+ * Junctions, turns and sharp bends are rounded off, so no ground shows between the pieces.
  */
 export function farRoads(far: Far, net: Network, chains: number[], area: [number, number, number, number], ground: (x: number, z: number) => number) {
   const tar = { pos: [] as number[], uv: [] as number[], col: [] as number[] }, paint = { pos: [] as number[], uv: [] as number[], col: [] as number[] }
   const [x0, z0, x1, z1] = area
+  const inArea = (x: number, z: number) => x >= x0 && x < x1 && z >= z0 && z < z1
+  /** A round patch of road, filling whatever notch the ribbons leave. */
+  const patch = (x: number, z: number, radius: number, surface?: number) => {
+    const P = (px: number, pz: number) => ({ at: [px, ground(px, pz) + lift(surface), pz], uv: [px / 4, pz / 4], col: roadLook(surface, px, pz) })
+    const SIDES = 16
+    const at = (s: number, r: number, up: number) => {
+      const px = x + Math.cos(s) * r, pz = z + Math.sin(s) * r
+      return { at: [px, ground(px, pz) + up, pz], uv: [px / 4, pz / 4], col: DUST }
+    }
+    for (let k = 0; k < SIDES; k++) {
+      const s = (k / SIDES) * Math.PI * 2, t = ((k + 1) / SIDES) * Math.PI * 2
+      // Wound so that it faces up.
+      // The verge lies just under the tarmac, so where another road crosses it, it is hidden.
+      const top = lift(surface) - 0.006
+      const a = at(s, radius, top), b = at(t, radius, top), c = at(t, radius + VERGE, DOWN), d = at(s, radius + VERGE, DOWN)
+      for (const v of [P(x, z), P(x + Math.cos(t) * radius, z + Math.sin(t) * radius), P(x + Math.cos(s) * radius, z + Math.sin(s) * radius), a, b, c, a, c, d]) {
+        tar.pos.push(...v.at); tar.uv.push(...v.uv); tar.col.push(...v.col)
+      }
+    }
+  }
+  const joined = new Set<number>()
   for (const c of chains) {
     const chain = net.chains[c]
     const { points, half } = chain
-    // Slightly different heights, so crossing ribbons do not flicker; bigger roads lie on top.
-    const lift = 0.012 + (chain.cls ?? 0) * 0.002 + (c % 7) * 0.0003
+    for (const node of [chain.a, chain.b]) {
+      const n = net.nodes[node], radius = joinRadius(net, node)
+      if (radius && !joined.has(node) && inArea(n.x, n.z)) patch(n.x, n.z, radius, chain.surface)
+      joined.add(node)
+    }
     const side = points.map((q, i) => {
       const a = points[Math.max(0, i - 1)], b = points[Math.min(points.length - 1, i + 1)]
+      const before = Math.atan2(q[2] - a[2], q[0] - a[0]), after = Math.atan2(b[2] - q[2], b[0] - q[0])
+      const bend = i > 0 && i < points.length - 1 ? Math.abs(Math.atan2(Math.sin(after - before), Math.cos(after - before))) : 0
+      if (bend > 0.35 && inArea(q[0], q[2])) patch(q[0], q[2], half, chain.surface)
       const d = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1
-      return [-(b[2] - a[2]) / d, (b[0] - a[0]) / d]
+      // Widened at a bend by as much as the slant would narrow it.
+      const wide = Math.min(1.3, 1 / Math.cos(bend / 2))
+      return [(-(b[2] - a[2]) / d) * wide, ((b[0] - a[0]) / d) * wide]
     })
-    const tone = chain.surface === 3 ? [1.05, 0.66, 0.52] : chain.surface === 2 ? [1.2, 0.98, 0.72] : [1, 0.98, 0.95]
-    // No lines through the junctions at either end.
+    // No lines through a junction, but straight on where the road only changes its name or kind.
+    const clear = (node: number) => (net.nodes[node].links.length > 2 ? joinRadius(net, node) + 1.5 : 0)
+    const from = clear(chain.a), to = clear(chain.b)
     const total = points.reduce((s, q, i) => (i ? s + Math.hypot(q[0] - points[i - 1][0], q[2] - points[i - 1][2]) : 0), 0)
-    const CLEAR = 6
     let along = 0
     for (let i = 1; i < points.length; i++) {
       const a = points[i - 1], b = points[i], sa = side[i - 1], sb = side[i]
@@ -152,26 +206,27 @@ export function farRoads(far: Far, net: Network, chains: number[], area: [number
       const mx = (a[0] + b[0]) / 2, mz = (a[2] + b[2]) / 2
       if (mx >= x0 && mx < x1 && mz >= z0 && mz < z1) {
         /** A strip from `l` to `r` metres right of the middle, between fractions f and g of this piece. */
-        const strip = (out: typeof tar, l: number, r: number, f: number, g: number, up: number, color: number[]) => {
+        const strip = (out: typeof tar, l: number, r: number, f: number, g: number, up: number, color?: number[], upRight = up) => {
           if (out === paint) {
-            f = Math.max(f, (CLEAR - along) / length)
-            g = Math.min(g, (total - CLEAR - along) / length)
+            f = Math.max(f, (from - along) / length)
+            g = Math.min(g, (total - to - along) / length)
             if (g <= f) return
           }
-          const P = (t: number, o: number) => {
+          const P = (t: number, o: number, up: number) => {
             const x = a[0] + (b[0] - a[0]) * t + (sa[0] + (sb[0] - sa[0]) * t) * o, z = a[2] + (b[2] - a[2]) * t + (sa[1] + (sb[1] - sa[1]) * t) * o
-            return { at: [x, ground(x, z) + up, z], uv: [(o + half) / 4, (along + length * t) / 4] }
+            return { at: [x, ground(x, z) + up, z], uv: [x / 4, z / 4], col: color ?? roadLook(chain.surface, x, z) }
           }
-          const q = [P(f, l), P(f, r), P(g, r), P(g, l)]
-          for (const k of [0, 1, 2, 0, 2, 3]) { out.pos.push(...q[k].at); out.uv.push(...q[k].uv); out.col.push(...color) }
+          const q = [P(f, l, up), P(f, r, upRight), P(g, r, upRight), P(g, l, up)]
+          for (const k of [0, 1, 2, 0, 2, 3]) { out.pos.push(...q[k].at); out.uv.push(...q[k].uv); out.col.push(...q[k].col) }
         }
-        const shade = 0.93 + 0.07 * hash(c, Math.floor(along / 9))
-        const color = tone.map((v) => v * shade)
         // Wide roads are cut across as well, so they lie on a cross slope.
         const parts = Math.max(1, Math.ceil(half / 3))
-        for (let k = 0; k < parts; k++) strip(tar, -half + (k * 2 * half) / parts, -half + ((k + 1) * 2 * half) / parts, 0, 1, lift, color)
+        for (let k = 0; k < parts; k++) strip(tar, -half + (k * 2 * half) / parts, -half + ((k + 1) * 2 * half) / parts, 0, 1, lift(chain.surface))
+        const top = lift(chain.surface) - 0.006
+        strip(tar, -half - VERGE, -half, 0, 1, DOWN, DUST, top)
+        strip(tar, half, half + VERGE, 0, 1, top, DUST, DOWN)
         if ((chain.cls ?? 0) >= 2 && chain.surface !== 2 && chain.surface !== 3 && half >= 3) {
-          const up = lift + 0.006, white = [0.8, 0.8, 0.76], yellow = [0.85, 0.6, 0.08]
+          const up = lift(chain.surface) + 0.006, white = [0.8, 0.8, 0.76], yellow = [0.85, 0.6, 0.08]
           strip(paint, -half + 0.18, -half + 0.3, 0, 1, up, white)
           strip(paint, half - 0.3, half - 0.18, 0, 1, up, white)
           // Two way roads have a yellow middle line; one way roads are split into lanes by dashes.

@@ -50,25 +50,51 @@ Browser-based 3D multiplayer motorcycle travel adventure set in Nepal. Relaxed a
 
 The user's goal: the valley follows the real layout like a blueprint and looks as close to real life as possible. Keep what works: room codes, bikes, walking, breaks, repair, day and night. Review and adapt, do not rewrite. Where this section disagrees with an older line below, this section wins.
 
+**Track every piece of work in `progress.md`** (the user asked, 2026-12-28). Its plan (stages A to H, set by the user's yatrakathmandu.com clip as the quality target) replaces the step table below.
+
+The guide is `Kathmandu Valley Game Sources and Build Guide.md` (sources, style, licences, Kalanki analysis). The plan below (2026-12-28) replaces the 2026-12-26 one.
+
 ### How each step ends
 
-Test in the game; show screenshots beside the reference photos from the same angles; report frame rate and file size; list the remaining differences; **wait for approval**.
+Test in the game; show screenshots beside the reference photos from the same angles; report frame rate and file size; list the differences and what could not be verified; commit to Git; **wait for approval**. Never invent a detail silently: estimates are marked in the script and listed for the user.
 
 ### Plan
 
 | Step | What | Status |
 |---|---|---|
 | 1 | This plan and checklist | Approved |
-| 2 | Rough valley terrain, major roads, minimap | Waiting for approval |
-| 3 | New Road Gate, Basantapur, Dharahara | |
-| 4 | Kalanki underpass | |
-| 5 | Landmarks one at a time: Swayambhu, Pashupatinath, Boudhanath, Tundikhel, Patan Durbar Square, Bhaktapur Durbar Square | |
-| 6 | Road corridors and surroundings one at a time: New Road lanes, Tripureshwor to Lalitpur, Ring Road, highways, then the rest | |
+| 2 | One 250 m tile at New Road Gate: the gate, about 200 m of road, everything round it | Approved |
+| 3 | New Road and Basantapur | Waiting for approval |
+| 4 | Dharahara and Tundikhel | |
+| 5 | Kalanki underpass | |
+| 6 | Swayambhu, Pashupatinath, Boudhanath | |
+| 7 | Patan Durbar Square, then Bhaktapur Durbar Square | |
+| 8 | Connecting roads: New Road lanes, Tripureshwor to Lalitpur, Ring Road, highways | |
 
-- **Step 2.** Valley ground from Copernicus GLO-30 heights instead of flat (hills, Swayambhu hill, river beds), stored in `public/world/` so server and players agree. `scripts/build-valley.mjs` keeps what it drops today: road class, one-way, lanes, width, surface, bridge, tunnel and layer. Major roads drawn at those widths. Minimap and full map show only major roads, rivers, major towns and the ten landmarks; a small name appears on screen on entering a locality.
-- **Steps 3 to 5.** One Blender script per landmark (`scripts/blender/`), built from OSM footprints, open heights and the photos in `references/`, exported as meshopt `.glb` with levels of detail into `public/models/valley/`. The generic buildings are cleared from its footprint. Temple compounds get walls and gates: the bike stops outside and the rider walks in. Blender runs headless, as `npm run people` does.
-- **Step 4 risk.** An underpass needs a hole in the ground: the valley ground, its colliders and the terrain must be cut, and both levels tested for falling through (a physics test that rides every path).
-- **Step 6.** Per corridor: width, lanes, dividers, flyovers, bridges, one-ways, slope, surface, then building heights and colours, shopfronts, signs, poles, wires, walls, trees, traffic and dust.
+The earlier work (valley terrain, major roads, minimap, locality names) is built and stays; it was never separately approved.
+
+### Pipeline (set up in step 2)
+
+- **Coordinates.** One system, the game's own: metres from the valley middle (`LAT`, `LON` in `scripts/build-valley.mjs`), x east, z south, heights from `valley.ground`. In Blender x is east, y north, z up, which glTF export turns into the game's axes. Scripts and game share one module for it.
+- **Data.** OpenStreetMap from the Geofabrik Nepal extract (replacing the Overpass download) and Copernicus GLO-30. Built outputs are committed, so the server and every player agree.
+- **Blender.** Scripts in `scripts/blender/`, run headless (`npm run blender`) so any area rebuilds without a live session. The live connection is only for looking.
+- **Output.** `public/models/valley/tiles/<i>_<j>.glb` (250 m, anchored at the valley's north-west corner) and one `.glb` per landmark, meshopt-compressed with WebP textures, three levels of detail.
+- **Game.** Tiles load and unload round the rider. A built tile or landmark footprint replaces the generated buildings there; elsewhere they stay. Simple separate collision meshes. Falls back to the generated street if a file is missing.
+- **Budgets.** Tile target 1.5 MB, landmark up to 2.5 MB (Basantapur, with the whole palace, is over, at 5.8 MB), 60 fps at Medium.
+- **Built so far.** `npm run blender` rebuilds everything: tiles `15_24`, `15_25`, `16_25`, `17_25` (ground, road, footpaths, furniture) and the landmarks New Road Gate and Basantapur (`scripts/blender/temples.py`).
+- **Placing landmarks.** Take each outline and its angle from the map (`SHAPES` in `scripts/extract-osm.py`), never an upright box, and check which way it faces against geotagged photos before modelling. The user caught a wrong layout from photos: compare from the same viewpoints before reporting.
+- **Who draws what.** Ordinary buildings stay with the game's street generator (`src/world/valley/build.ts`), so they have the same textures, carved windows, signs and clutter as Thamel; along New Road it paints them cream with green frames and leaves off wires. Blender makes monuments and ground. The user found flat-coloured Blender buildings cartoonish: give new models the game's textured materials.
+- **Models.** Files carry shapes, colours and material names; `src/world/valley/models.ts` gives the look, adds collision, and places trees, parked bikes and pigeons from the manifest. Never let the compressor merge materials, and keep node names `lod0..2` and `collision` (`tests/models.test.ts`, which also checks no monument blocks a road).
+- **Square life.** Stalls, rickshaws, flags and the like are set out by `src/world/valley/square.ts`; Blender only records where the lions and the Bhairava stand.
+- **Photos.** `references/<place>/`, looked at only, never used as textures or shipped. Each one used is credited in `CREDITS.md` with author and licence.
+- **Multiplayer.** Models are static scenery and `public/world/nepal.json` stays the only thing the server reads. `npm test` and `npm run build` pass at every step.
+
+### Risks
+
+- Temple compounds: the bike stops outside and the rider walks in.
+- Kalanki needs a hole in the ground: the valley ground, its colliders and the terrain must be cut, and both levels tested for falling through (a physics test that rides every path). Its width, depth, height and beam spacing are unknown.
+- Map data gives almost no building heights, so ordinary buildings are estimates from photos.
+- Few photos exist of New Road Gate and New Road.
 
 ### Checklist
 
@@ -83,8 +109,8 @@ Keep working
 - [x] Day and night
 
 Landmarks (all mandatory; for each: footprint, height, tiers, colours, materials, courtyards, steps, paths, surrounding buildings)
-- [ ] Basantapur
-- [ ] New Road Gate
+- [~] Basantapur (footprints from the map; heights, roofs and carvings estimated)
+- [~] New Road Gate (plan from the map; heights and carvings estimated)
 - [ ] Dharahara (rebuilt tower)
 - [ ] Swayambhu Stupa, on its hill with its stairway
 - [ ] Pashupatinath, with the Bagmati, bridges and ghats
@@ -111,7 +137,7 @@ Minimap and names
 
 Accuracy
 - [ ] Landmarks built in Blender from map data and the photos in `references/`
-- [ ] No Google models or other games' assets (standing rule)
+- [ ] No Google models or other games' assets (standing rule; Google's Open Buildings height data is allowed, approved 2026-12-28)
 - [~] Sources and licences in `CREDITS.md`
 - [ ] Unverified details listed for the user with a photo request, never guessed silently (`references/README.md`)
 
@@ -119,10 +145,13 @@ Performance
 - [x] Tile streaming
 - [~] Levels of detail (buildings yes, landmarks to come)
 - [x] Instancing
-- [ ] Compressed `.glb` for valley models
+- [x] Compressed `.glb` for valley models
+- [~] 250 m tiles with detail levels and simple collision (one tile)
+- [~] Saved Blender scripts that rebuild any area (New Road Gate to Basantapur)
 - [x] Low, Medium and High
-- [~] 60 fps at Medium on a mid-range laptop (60 on the development Mac, standing still; not yet measured riding or on a mid-range laptop)
+- [~] 60 fps at Medium on a mid-range laptop (60 on the development Mac, standing and riding; not yet measured on a mid-range laptop)
 
+- The valley's skyline (hills and Himalaya) is a picture drawn in the sky, made by `npm run horizon` from Copernicus GLO-90; the far peaks are deliberately drawn taller (`STRETCH`).
 - Valley ground: `scripts/build-valley.mjs` cleans the survey of roofs and trees, caps the slope where roads run (8% main, 12% lanes) and stores a 30 m grid in `nepal.json`. `valley.ground(x, z)` is the one height everything uses; roads and rivers are draped on it, each house stands level at its lowest corner.
 - Reference photos come from Wikimedia Commons (`scripts/fetch-references.mjs`, sources in `references/SOURCES.md`); they are looked at, never shipped.
 
@@ -153,8 +182,11 @@ Vite, React, TypeScript, React Three Fiber, drei, Rapier, Zustand. Colyseus 0.18
 - `npm start`: ride server alone, for hosting (`render.yaml`); a Vercel build finds it through `VITE_SERVER_URL`
 - `npm test`: handling, road and 10-rider multiplayer tests
 - `npm run build`: type-check and production build
+- `npm run props`: make the light props in `public/models/props/` from the downloaded models
+- `npm run horizon`: rebuild the skyline seen in the valley's sky
 - `npm run people`: rebuild `public/people/*.glb` (needs Blender)
 - `npm run valley`: download the Kathmandu valley from OpenStreetMap and rebuild `public/world/valley/` and the valley roads
+- `npm run blender`: rebuild the Blender tiles and landmarks (`-- --extract` cuts the map data again, downloading the 400 MB Geofabrik extract if missing)
 - `npm run models`: convert the user's downloaded models in `models-inbox/` into `public/models/`
 - `npm run world`: download source data and rebuild terrain, roads, assets and the national road network
 - `SKETCHFAB_TOKEN=… npm run fetch:bikes`: install the models in `scripts/sketchfab-bikes.json`

@@ -11,8 +11,10 @@ close-up of materials is ideal. Do not use Google Maps or Street View images.
 
 | Step | Place | Photos wanted | Not verified yet |
 |---|---|---|---|
-| 3 | New Road Gate | Front, back, side, the junction from Kantipath | Height, width, colours, date |
-| 3 | Basantapur | Nine-storey tower from the square, the square from each corner, courtyard | Tower about 30 m (one source); which buildings are restored |
+| 3 | New Road Gate | Square on from both sides and from one end, with a person in frame | Plan is from the map (4.8 m deep, 20 m long, 8 m opening). All heights, turret and carving sizes, colours today |
+| 3 | Seto Ganesh temple | All four sides by day | Sizes, which way the door faces (south assumed) |
+| 3 | New Road, gate end | By day, both sides, from the gate looking west | Whether the 2026 renovation shown in the photos reaches this end; storeys; real shop fronts; footpath width |
+| 3 | Basantapur | Each monument square on from two sides; the nine-storey tower from the square; Gaddi Baithak's front; the courtyards | Every temple's height, roof and plinth count; all carving; the four towers' exact spots and heights; which palace wings are white and which brick; which side each door faces; the flagged area; lamp places; scaffolding and restoration today |
 | 3 | Dharahara | All sides from the ground, the base with the old stump, the park, the top balcony from below | Height: sources say 72 m to 84 m, 22 or 23 floors; materials |
 | 4 | Kalanki | Both underpass mouths, inside, each ramp, the junction above, service roads, signs, lights | Length 800 m and four lanes reported; width, depth, clearance unknown |
 | 5 | Swayambhu | Eastern stairway from bottom and middle, stupa all sides, the platform, the hill from the city | Steps: 365 is often quoted, counts differ; stupa height |

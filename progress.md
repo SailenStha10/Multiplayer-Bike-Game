@@ -1,0 +1,138 @@
+# Progress: Kathmandu Valley in Chunari Chunari Group Ride
+
+Updated after every piece of work. Newest state first; history at the bottom.
+
+## Now
+
+Stage C (Basantapur to full finish) is built and waiting for your approval. You started it on 2026-12-29. Next: stage D (whole-valley skyline). Branch `kathmandu-valley`.
+
+## Target
+
+The finish of the clip from yatrakathmandu.com (recorded 2026-12-28), in our own game. Quality is the target: we do not take that site's code, models, artwork, name or screen design. We may use the same openly licensed originals from their own authors, credited in `CREDITS.md`.
+
+What the clip has that we do not:
+
+| In the clip | Ours today |
+|---|---|
+| The whole city to the horizon | Buildings drawn to 560 m at Medium |
+| Snow mountains, layered blue hills, cumulus sky | Done in stage B (below) |
+| Large varied stone paving, warm brick, crisp shadows | Smaller, flatter textures, orange cast |
+| Stalls, umbrellas, rickshaws, cows, pigeons, bins, bollards, flags, wires | Benches, lamps, parked bikes, pigeons, a few people |
+| Temples on tall stepped plinths with statues | Temples built, little around them |
+| Floating landmark labels with distance, "found" cards with photos | Minimap names only |
+| Opening flight over the city | None |
+
+## References checked
+
+| Reference | Result |
+|---|---|
+| 3D models (`scripts/asset-list.json`) | 38 of 48 checked are downloadable under CC BY or CC BY-SA. 10 are not (singing bowl, Corinthian pedestal, BlendTek character, two cars, 125cc scooter, Parvati, cow, tempo, kettle): find others or make our own |
+| Clothing items (Elvaerwyn, Mindfront, punkduck) and backpacks | Not checked. Our riders already have their own clothes |
+| Photographs | 59 of 61 found on Wikimedia Commons under CC BY or CC BY-SA |
+| Sounds (Freesound and others) | Not checked |
+| Motion capture (CMU, 100STYLE), fonts | Not checked; our walking already has its own tests |
+| Building heights: Google Open Buildings 2.5D | Covers Nepal, about 4 m resolution, 1.5 m average error. Only 4.7% of our 342,747 buildings have a mapped height today. Licence version to confirm before use |
+| Terrain and map: Tilezen, Sentinel-2, OpenStreetMap | OpenStreetMap already used; Copernicus terrain already used |
+
+## Plan
+
+One stage at a time. Each ends with a ride in the game, screenshots beside the reference from the same spot, frame rate and file size, a list of differences, a commit, and your approval.
+
+| Stage | What | Done when | Status |
+|---|---|---|---|
+| A | Roads and smoothness | An automated ride along every valley road finds no drops, walls in the road or flickering overlaps; no stutter while streets load | Built, not yet approved |
+| B | Sky, light, mountains | Cloud sky, Himalaya to the north, layered hills, colour and shadows matched to the clip | Built, not yet approved |
+| C | Basantapur to full finish (the quality bar) | Side by side with the clip: paving, brick, plinths, stalls, rickshaws, animals, people, wires, flags | Built, not yet approved |
+| D | Whole-valley skyline | Every building visible from high up, real heights, roof colours, water tanks, rivers, trees; 60 fps at Medium | Not started |
+| E | Landmarks, one at a time: Dharahara and Tundikhel, Boudha, Swayambhu, Pashupati, Patan, Bhaktapur | Each approved against photos | Not started |
+| F | Kalanki underpass | Both levels rideable, no falling through | Not started |
+| G | Streets between: New Road lanes, Tripureshwor to Lalitpur, Ring Road, highways | Each feels distinct and rides cleanly | Not started |
+| H | Extras: landmark labels and found cards, opening flight, more sounds | As you choose | Not started |
+
+Must keep working throughout: room codes and group rides, bikes, walking, breaks, repair, day and night, the rest of Nepal.
+
+Limits, stated plainly: ordinary buildings are generated from map outlines, so they look right as a city but are not each house as it really stands. Landmarks are modelled by hand from photos. Heights and carvings stay estimates unless a source gives them.
+
+## Decisions (2026-12-28)
+
+- Sketchfab: your token is in `~/.sketchfab-token` (outside the project, never committed). 38 models are downloaded to `data/raw/models/` (`npm run fetch:models`); none is in the game yet.
+- Building heights: you approved Google Open Buildings 2.5D (data only). Confirm the licence version before using it, in stage D.
+- Road glitches: you see them mostly at intersections and turns.
+
+## Open questions
+
+1. Which extras from the clip do you want: landmark name labels, "found" cards, the opening flight over the city?
+
+## Stage C: what was built (2026-12-29)
+
+| What | How |
+|---|---|
+| Market: umbrella stalls, curio mats, vegetable sellers, standing vendors | Code (`src/world/valley/square.ts`) |
+| Rickshaws, balloon sellers, bins, boards, wooden posts, prayer flags, wires | Code, same file |
+| Guardian lions, Kala Bhairava relief, Ganesh, two small shrines, dog, goats, scooters, vegetables | Nine openly licensed models (`npm run props`, credited in `CREDITS.md`) |
+| Carved lattice windows in place of black holes | A painted screen on every palace window |
+| Warm orange brick, worn stone paving | `models.ts`, `stone.ts` |
+| Walkers keep clear of the bike and the stalls | `Valley.tsx` |
+
+Where each stall, animal, statue and post stands is my estimate from the photos, not surveyed. Things are placed only on open flagstones clear of roads and monuments.
+
+Measured (development Mac): 60 fps at Medium and High at six places. `basantapur.glb` 5.6 MB (target 2.5 MB); props 1.6 MB, fetched only near the square. 148 tests pass. Rode four straight runs: no falls through the ground and no invisible walls seen.
+
+Differences from the clip: its temple plinths are taller and redder with more carving; its paving is greyer and more varied; its people are busier (some sit, some carry things); it has a cow and many more pigeons; labels and cards are stage H. Palace walls away from the sun look dark.
+
+Could not use: the rickshaw model (lost its shape when lightened; built in code instead), the sleeping dog (came with a patch of scanned ground), the sack. No openly licensed cow was downloadable.
+
+## Stage B: what was built (2026-12-29)
+
+| What | How |
+|---|---|
+| Real skyline all round: valley rim, layered ridges, Himalaya | Worked out from Copernicus GLO-90 elevation (`scripts/build-horizon.mjs`, `npm run horizon`), drawn in the sky (`src/world/sky.ts`); 0.7 MB |
+| Heaped clouds lit from the sun's side | New cloud pattern in the sky shader |
+| Bluer sky and distance, whiter daylight, sharper shadows, less orange | `DaySky.tsx`, `Valley.tsx`, `Effects.tsx` |
+| Made-up peaks hidden inside the valley | They remain for the rest of Nepal |
+
+Not true to life, on purpose: the skyline is seen from 1,600 m (about 300 m above the streets), and peaks beyond 30 to 55 km are drawn up to 1.4 times taller. At true size only a sliver of snow shows over the valley rim. Say if you want the true view (two numbers in `build-horizon.mjs`).
+
+Measured: 60 fps at Medium and High at the places tried (development Mac, standing). 147 tests pass. Not measured on a mid-range laptop.
+
+Differences from the clip: our snow range is a thinner band and clouds are flatter and less rounded; hills are smoother, with no houses or trees on them; the sunlit concrete road looks pale. From the streets, buildings hide most of the skyline. Plain far buildings still look pale and flat (stage D).
+
+Not checked: the skyline does not shift as you ride across the valley; it is one view from the middle.
+
+## Stage A: what was fixed
+
+| Fault | Cause | Fix |
+|---|---|---|
+| Notches and ragged corners at junctions and turns | Road pieces end square | Junctions and sharp bends rounded off (`far.ts`) |
+| Dark lines across junctions | Drains painted over crossing roads | Drains stop at any road's edge |
+| Flicker where roads overlap | Each piece a slightly different height and shade | Colour and texture follow from the spot |
+| Dark gap along road edges | Road 12 cm above the grass | Sloping dusty shoulder |
+| Walls in the road (12,534 buildings, 1,125 by over 1 m) | Map outlines reach into roads | Set back as they load; under 2% left out (`setback.ts`) |
+| Poles standing on a crossing road | Only the pole's own road was checked | All roads checked |
+
+Measured: 60 fps at Medium at five junctions (standing). Jumping through 1.5 km of new streets: 2,399 frames, median 16.5 ms, 99th percentile 22.4 ms, one over 50 ms. 146 tests pass.
+
+Not done: no automated ride along every road; the checks are on geometry (junction coverage, walls) and five junctions by eye. Not tested riding through by hand. Flyovers and bridges are still flat.
+
+## Done so far
+
+### Before the valley work (on `main`)
+
+Bike handling and 18 bikes, walking, getting on and off, pillion, crashes, room codes and public rooms, chat and voice, journeys, fuel, repair, hotels, day and night, all 77 districts in one open map, the whole Kathmandu valley's roads and buildings from OpenStreetMap, full map and minimap, graphics presets. See `PLAN.md`.
+
+### Valley work
+
+| Date | What | State | Commit |
+|---|---|---|---|
+| 2026-12-28 | Step 1: plan and pipeline | Approved | `d870c7d` |
+| | Step 2: New Road Gate and its 250 m tile | Approved | `47796c2` |
+| | Step 3: New Road and Basantapur, textured | Built | `42a753b` |
+| | Basantapur placed again from map outlines and geotagged photos (your three photos) | Built, not yet approved | `02df585`, `2758263` |
+| | Reviewed your clip and reference list; wrote this plan | Done | `cc228a3` |
+| | Stage A: junctions, turns, road edges, walls in roads | Built, not yet approved | |
+
+Last measured (2026-12-28): 60 fps at Medium on the development Mac, standing still, day and night; 144 tests pass; `basantapur.glb` 5.8 MB (target 2.5 MB). Not yet measured on a mid-range laptop.
+
+Known gaps at Basantapur: small shrines and the round brick structure before Gaddi Baithak, market stalls, props and flags by the temples, fine carving, crowds. Unverified: heights, three of the four palace towers, which wings are white or brick, which way some temples face (`references/README.md`).
+| 2026-12-29 | Stage B: real skyline, clouds, daylight and shadow colours | Built, not yet approved | |
+| 2026-12-29 | Stage C: market, rickshaws, statues, animals, flags, carved windows, brick and stone at Basantapur | Built, not yet approved | |

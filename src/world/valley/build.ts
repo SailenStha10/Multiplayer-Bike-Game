@@ -28,8 +28,14 @@ const GOODS = ['#8e4a42', '#3f627a', '#a8904a', '#6a4a70', '#4a7052', '#a86f42',
 const CARVED = ['#3a2416', '#4a2c18', '#5a3620']
 const FLAGS = ['#2a62b8', '#e8e8e4', '#c4302b', '#2f8f4e', '#e8c22c']
 
+/** What the Blender models change: ground a monument stands on, and New Road's fronts. */
+export interface Replaced { covered(x: number, z: number): boolean; newRoad(x: number, z: number): boolean; paved(x: number, z: number): boolean }
+const NOTHING: Replaced = { covered: () => false, newRoad: () => false, paved: () => false }
+/** New Road as photographed in 2026: cream fronts, dark green windows. */
+const CREAM = ['#f3eee1', '#ece5d4', '#f7f3ea', '#e4dcc8']
+
 /** `area` is the square, `ground` the height of the land at any spot, `chains` the roads that cross it. */
-export function buildBlock(net: Network, houses: House[], chains: number[], area: [number, number, number, number], ground: (x: number, z: number) => number, newarAt: (x: number, z: number) => boolean): Built {
+export function buildBlock(net: Network, houses: House[], chains: number[], area: [number, number, number, number], ground: (x: number, z: number) => number, newarAt: (x: number, z: number) => boolean, models: Replaced = NOTHING): Built {
   const tile: Tile = { surfaces: {}, parts: {} }
   const solid: number[] = [], wires: number[] = [], poles: [number, number][] = [], shops: Spot[] = []
   const tileAt = (_x: number, _z: number) => tile
@@ -64,15 +70,16 @@ export function buildBlock(net: Network, houses: House[], chains: number[], area
     // Its lowest corner: on a slope the uphill side sits a little into the bank.
     level = Math.min(...p.map(([x, z]) => ground(x, z)))
     if (building.kind === 1) return temple(p, building.levels, r)
+    const fresh = models.newRoad(centre[0], centre[1])
     const [brick, old, concrete] = newar ? [0.5, 0.88, 0.9] : [0.3, 0.4, 0.55]
-    const style = r(1) < brick ? 'brick' : r(1) < old ? 'oldbrick' : r(1) < concrete ? 'concrete' : 'plaster'
-    const paint = style === 'plaster' ? pick(PLASTER, r(2)) : style === 'concrete' ? '#d8d4cc' : '#ffffff'
+    const style = fresh ? 'plaster' : r(1) < brick ? 'brick' : r(1) < old ? 'oldbrick' : r(1) < concrete ? 'concrete' : 'plaster'
+    const paint = fresh ? pick(CREAM, r(2)) : style === 'plaster' ? pick(PLASTER, r(2)) : style === 'concrete' ? '#d8d4cc' : '#ffffff'
     // Newar windows are dark carved wood.
-    const frame = newar ? pick(CARVED, r(3)) : pick(FRAMES, r(3))
-    const floors = Math.min(newar ? 4 : 7, building.levels || (newar ? 2 + Math.floor(r(4) * 2.4) : 3 + Math.floor(r(4) * 3)))
+    const frame = fresh ? '#1f4d38' : newar ? pick(CARVED, r(3)) : pick(FRAMES, r(3))
+    const floors = Math.min(newar ? 4 : 7, building.levels || (newar ? 2 + Math.floor(r(4) * 2.4) : fresh ? 4 + Math.floor(r(4) * 2) : 3 + Math.floor(r(4) * 3)))
     const height = 3.3 + (floors - 1) * 2.9
     const shutters = newar || r(5) < 0.3
-    const balconies = r(6) < (newar ? 0.2 : 0.55)
+    const balconies = !fresh && r(6) < (newar ? 0.2 : 0.55)
 
     p.forEach((a, e) => {
       const b = p[(e + 1) % p.length]
@@ -128,6 +135,8 @@ export function buildBlock(net: Network, houses: House[], chains: number[], area
       if (trading) {
         for (let i = 0; i < bays; i++) {
           const u = (i + 0.5) * bay, w = Math.min(bay - 0.28, 2.6), q = hash(n, e, i)
+          // New Road's shops are brightly lit after dark, shuttered or not.
+          if (fresh) put('lit', u, 2.34, 0.05, w, 0.14, 1)
           if (q < 0.34) {
             put('roll', u, 1.2, 0.035, w, 2.3, 1, '#ffffff')
           } else if (q < 0.84) {
@@ -186,6 +195,8 @@ export function buildBlock(net: Network, houses: House[], chains: number[], area
       for (let f = 1; f < floors; f++) {
         const y = 3.3 + (f - 1) * 2.9
         slab(style === 'plaster' ? 'plaster' : 'concrete', 0, length, y - 0.08, y + 0.08, 0.1, tint(style === 'plaster' ? frame : '#cfc8ba'))
+        // Strings of bulbs along the fronts, lit after dark.
+        if (fresh && street) put('lit', length / 2, y - 0.14, 0.13, length - 0.2, 0.08, 1)
         const balcony = street && balconies && f < 4 && hash(n, e, f + 20) < 0.6 && length > 2.6
         if (balcony) {
           slab('concrete', 0.15, length - 0.15, y - 0.06, y + 0.1, 0.62, tint('#c4bdb0'))
@@ -336,29 +347,39 @@ export function buildBlock(net: Network, houses: House[], chains: number[], area
   const STEP = 4
   for (let x = x0; x < x1 - 1; x += STEP) for (let z = z0; z < z1 - 1; z += STEP) {
     // Old brick underfoot round the squares, clear of the roads.
-    if (!newarAt(x + 2, z + 2) || roadDistance(x + 2, z + 2) < 5) continue
+    if (!newarAt(x + 2, z + 2) || roadDistance(x + 2, z + 2) < 5 || [[0, 0], [STEP, 0], [0, STEP], [STEP, STEP]].every(([a, b]) => models.paved(x + a, z + b))) continue
     const k = 0.72 + 0.24 * hash(Math.floor(x / STEP), Math.floor(z / STEP))
     const corner: [number, number][] = [[x, z + STEP], [x + STEP, z + STEP], [x + STEP, z], [x, z]]
     quad(tile, 'brick', corner.map(([a, b]) => [a, -0.02, b]) as [V, V, V, V], corner.map(([a, b]) => [a / SCALE.brick, -b / SCALE.brick]), corner.map(() => [k, k * 0.95, k * 0.9, 1]))
   }
+  // No drains, poles or wires where a monument stands or along New Road.
+  const bare = (x: number, z: number) => models.covered(x, z) || models.newRoad(x, z) || models.paved(x, z)
+  /** On the carriageway of any road, this one or one that joins it. */
+  const onRoad = (x: number, z: number) => net.lowest(x, z, 0) < Infinity
   // Open drains down both sides of every road.
   for (const c of chains) {
     const { points, half } = net.chains[c]
     for (let i = 1; i < points.length; i++) {
       const a = points[i - 1], b = points[i]
-      if ((a[0] + b[0]) / 2 < x0 || (a[0] + b[0]) / 2 >= x1 || (a[2] + b[2]) / 2 < z0 || (a[2] + b[2]) / 2 >= z1) continue
+      if ((a[0] + b[0]) / 2 < x0 || (a[0] + b[0]) / 2 >= x1 || (a[2] + b[2]) / 2 < z0 || (a[2] + b[2]) / 2 >= z1 || bare((a[0] + b[0]) / 2, (a[2] + b[2]) / 2)) continue
       const d = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1, rx = -(b[2] - a[2]) / d, rz = (b[0] - a[0]) / d
       for (const s of [-1, 1]) {
-        const e = (q: number[], o: number): V => [q[0] + rx * o, 0.022, q[2] + rz * o]
+        const e = (f: number, o: number): V => [a[0] + (b[0] - a[0]) * f + rx * o, 0.022, a[2] + (b[2] - a[2]) * f + rz * o]
         const [l, r] = s > 0 ? [s * (half - 0.02), s * (half + 0.18)] : [s * (half + 0.18), s * (half - 0.02)]
-        shade(tile, [e(a, l), e(a, r), e(b, r), e(b, l)], [0.65, 0.65, 0.65, 0.65])
+        // In short lengths, so a drain stops at the edge of a road that joins and not across it.
+        const pieces = Math.max(1, Math.ceil(d / 1.5))
+        for (let k = 0; k < pieces; k++) {
+          const f = k / pieces, g = (k + 1) / pieces
+          const clear = [f, (f + g) / 2, g].every((t) => { const [x, , z] = e(t, s * (half + 0.18)); return !onRoad(x, z) })
+          if (clear) shade(tile, [e(f, l), e(f, r), e(g, r), e(g, l)], [0.65, 0.65, 0.65, 0.65])
+        }
       }
     }
   }
 
   // ---------------------------------------------------------------- poles, wires and prayer flags
   const inside = (x: number, z: number) => houses.some((b) => inPolygon(x, z, b.p))
-  const here = (x: number, z: number) => x >= x0 && x < x1 && z >= z0 && z < z1
+  const here = (x: number, z: number) => x >= x0 && x < x1 && z >= z0 && z < z1 && !bare(x, z)
   const wire = (a: V, b: V, sag: number) => {
     let last = a
     for (let k = 1; k <= 8; k++) {
@@ -385,7 +406,7 @@ export function buildBlock(net: Network, houses: House[], chains: number[], area
       if (since > 17) {
         const x = b[0] + rx * side * (chain.half + 0.14), z = b[2] + rz * side * (chain.half + 0.14)
         if (!here(x, z)) since = 0
-        else if (!inside(x, z) && roadDistance(x, z) > chain.half - 0.1) {
+        else if (!inside(x, z) && !onRoad(x, z)) {
           since = 0
           place('pole', x, 0, z, 0)
           poles.push([x, z])
