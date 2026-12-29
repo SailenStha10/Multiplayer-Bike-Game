@@ -15,6 +15,8 @@ Stage E: Pashupatinath is approved. Patan Durbar Square is built and waiting for
 | 1 | Valley shadows reach farther (Medium 35 to 70 m, High 60 to 100 m), lower sun, a little less fill light, plain blocks cast shade | Approved and committed. 60 fps on this Mac, Medium and High |
 | 2 | Haze in the valley: clear for 35 m, then thickening to at most 45%; stands higher than country mist | Approved and committed. 60 fps on this Mac, Medium and High |
 | 3 | Brick less orange and hardly glowing by day, limewash walls with grain and rain stains, pink taken out of the paving. Basantapur only (its model and tiles 15_24, 15_25) | Approved and committed. 60 fps on this Mac, Medium and High |
+| 4 | Buildings round Basantapur square: shops, signs, awnings, wares, shutters, balconies, window surrounds, painted plaster among the brick | Approved and committed. Then repainted on your word: mostly painted plaster, about one front in five brick. 60 fps riding on this Mac. Which house has which colour or shop is invented |
+| 5 | Those fronts less alike: long ones split into narrow houses, carved dark frames, a long carved window floor, varied floor and window sizes, terraces with rooftop rooms and tanks | Approved and committed. 60 fps riding on this Mac |
 
 Basantapur comes first: the other monuments and buildings get these colours only after the whole Basantapur section is approved.
 

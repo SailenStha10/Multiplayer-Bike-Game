@@ -29,10 +29,14 @@ const CARVED = ['#3a2416', '#4a2c18', '#5a3620']
 const FLAGS = ['#2a62b8', '#e8e8e4', '#c4302b', '#2f8f4e', '#e8c22c']
 
 /** What the Blender models change: ground a monument stands on, and New Road's fronts. */
-export interface Replaced { covered(x: number, z: number): boolean; newRoad(x: number, z: number): boolean; paved(x: number, z: number): boolean }
+export interface Replaced { covered(x: number, z: number): boolean; newRoad(x: number, z: number): boolean; paved(x: number, z: number): boolean; fronts?(x: number, z: number): boolean }
 const NOTHING: Replaced = { covered: () => false, newRoad: () => false, paved: () => false }
 /** New Road as photographed in 2026: cream fronts, dark green windows. */
 const CREAM = ['#f3eee1', '#ece5d4', '#f7f3ea', '#e4dcc8']
+/** Brick warmed toward red, for the few brick walls on the square. */
+const WARM_BRICK = '#ffe0d0'
+/** Painted fronts seen round Basantapur in the photos; which house wears which is not known. */
+const SQUARE_PAINT = ['#efe6d2', '#f4f0e6', '#e0b4a2', '#b9cbb4', '#eed9a8', '#d8d2c6']
 
 /** `area` is the square, `ground` the height of the land at any spot, `chains` the roads that cross it. */
 export function buildBlock(net: Network, houses: House[], chains: number[], area: [number, number, number, number], ground: (x: number, z: number) => number, newarAt: (x: number, z: number) => boolean, models: Replaced = NOTHING): Built {
@@ -71,18 +75,51 @@ export function buildBlock(net: Network, houses: House[], chains: number[], area
     level = Math.min(...p.map(([x, z]) => ground(x, z)))
     if (building.kind === 1) return temple(p, building.levels, r)
     const fresh = models.newRoad(centre[0], centre[1])
-    const [brick, old, concrete] = newar ? [0.5, 0.88, 0.9] : [0.3, 0.4, 0.55]
-    const style = fresh ? 'plaster' : r(1) < brick ? 'brick' : r(1) < old ? 'oldbrick' : r(1) < concrete ? 'concrete' : 'plaster'
-    const paint = fresh ? pick(CREAM, r(2)) : style === 'plaster' ? pick(PLASTER, r(2)) : style === 'concrete' ? '#d8d4cc' : '#ffffff'
+    /** Does the wall from a to b look out on the square? */
+    const onSquare = (a: number[], b: number[]) => {
+      const length = Math.hypot(b[0] - a[0], b[1] - a[1])
+      if (length < 2.5 || !models.fronts) return false
+      let nx = (b[1] - a[1]) / length, nz = -(b[0] - a[0]) / length
+      const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2
+      if (inPolygon(mx + nx * 0.15, mz + nz * 0.15, p)) { nx = -nx; nz = -nz }
+      return [2, 5, 9, 14].some((d) => models.fronts!(mx + nx * d, mz + nz * d))
+    }
+    const facing = p.map((a, e) => onSquare(a, p[(e + 1) % p.length]))
+    const fronted = facing.some(Boolean)
+    // The rows just behind show over the roofs and down the gaps, so they are coloured the same way.
+    const around = fronted || (!!models.fronts && [18, 36].some((d) => [0, 1, 2, 3, 4, 5, 6, 7].some((k) => models.fronts!(centre[0] + Math.cos((k * Math.PI) / 4) * d, centre[1] + Math.sin((k * Math.PI) / 4) * d))))
+    // Round the square the houses are mostly painted; brick is the odd one among them.
+    const [brick, old, concrete] = around ? [0.2, 0.2, 0.2] : newar ? [0.5, 0.88, 0.9] : [0.3, 0.4, 0.55]
+    const houseStyle: Surface = fresh ? 'plaster' : r(1) < brick ? 'brick' : r(1) < old ? 'oldbrick' : r(1) < concrete ? 'concrete' : 'plaster'
+    const housePaint = fresh ? pick(CREAM, r(2)) : houseStyle === 'plaster' ? pick(around ? SQUARE_PAINT : PLASTER, r(2)) : houseStyle === 'concrete' ? '#d8d4cc' : around ? WARM_BRICK : '#ffffff'
     // Newar windows are dark carved wood.
-    const frame = fresh ? '#1f4d38' : newar ? pick(CARVED, r(3)) : pick(FRAMES, r(3))
+    const houseFrame = fresh ? '#1f4d38' : newar ? pick(CARVED, r(3)) : pick(FRAMES, r(3))
     const floors = Math.min(newar ? 5 : 9, building.levels || (newar ? 2 + Math.floor(r(4) * 2.4) : fresh ? 4 + Math.floor(r(4) * 2) : 3 + Math.floor(r(4) * 3)))
-    const height = 3.3 + (floors - 1) * 2.9
+    // The old houses round the square are not all of one floor height.
+    const storey = fronted ? 2.6 + r(17) * 0.5 : 2.9
+    const height = 3.3 + (floors - 1) * storey
     const shutters = newar || r(5) < 0.3
     const balconies = !fresh && r(6) < (newar ? 0.2 : 0.55)
 
-    p.forEach((a, e) => {
-      const b = p[(e + 1) % p.length]
+    // A long front on the square is drawn as several narrow houses, each with its own face.
+    const walls = p.flatMap((a, side) => {
+      const b = p[(side + 1) % p.length]
+      const pieces = facing[side] ? Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 6.5)) : 1
+      const at = (k: number) => [a[0] + ((b[0] - a[0]) * k) / pieces, a[1] + ((b[1] - a[1]) * k) / pieces]
+      return Array.from({ length: pieces }, (_, k) => ({ a: at(k), b: at(k + 1), side, k }))
+    })
+
+    walls.forEach(({ a, b, side, k }) => {
+      const front = facing[side]
+      /** Tells this wall's details from the next one's. */
+      const e = front ? side * 31 + k * 7 : side
+      const pickStyle = hash(n, e, 61)
+      const style: Surface = !front ? houseStyle : pickStyle < 0.2 ? 'brick' : 'plaster'
+      const paint = !front ? housePaint : style === 'plaster' ? pick(SQUARE_PAINT, hash(n, e, 62)) : WARM_BRICK
+      // Dark carved wood on the square; here and there painted green.
+      const frame = !front ? houseFrame : style === 'plaster' && hash(n, e, 63) < 0.2 ? '#2d5a45' : pick(CARVED, hash(n, e, 64))
+      /** Tiles on struts, or a flat terrace: the skyline goes up and down. */
+      const terrace = front && hash(n, e, 90) < 0.4
       const length = Math.hypot(b[0] - a[0], b[1] - a[1])
       if (length < 0.4) return
       let nx = (b[1] - a[1]) / length, nz = -(b[0] - a[0]) / length
@@ -114,19 +151,22 @@ export function buildBlock(net: Network, houses: House[], chains: number[], area
       }
 
       // The wall: grimy and shaded near the ground, cleaner higher up.
-      face(style, 0, length, 0, 1.3, 0, tint(paint, 0.5), tint(paint, 0.88))
-      face(style, 0, length, 1.3, height, 0, tint(paint, 0.88), tint(paint, 1.04))
+      // The plaster picture is grey: the square's pale paints are turned up, or they look like mud.
+      // Brick too is lifted: in shade it was close to black.
+      const bright = !around ? 1 : style === 'plaster' ? 1.45 : style === 'brick' ? 1.5 : 1
+      face(style, 0, length, 0, 1.3, 0, tint(paint, 0.5 * bright), tint(paint, 0.88 * bright))
+      face(style, 0, length, 1.3, height, 0, tint(paint, 0.88 * bright), tint(paint, 1.04 * bright))
       for (const q of [at(0, 0), at(length, 0), at(length, height), at(0, 0), at(length, height), at(0, height)]) solid.push(q[0], q[1] + lift(q[0], q[2]), q[2])
       // Parapet, and a dirty line where the rain runs off it.
       slab('concrete', 0, length, height, height + 0.16, 0.18, tint('#c9c2b4'))
-      face(style, 0, length, height + 0.16, height + 0.85, 0, tint(paint, 0.95))
+      face(style, 0, length, height + 0.16, height + 0.85, 0, tint(paint, 0.95 * bright))
       shade(t, [at(0, height - 0.9, 0.012), at(length, height - 0.9, 0.012), at(length, height, 0.012), at(0, height, 0.012)], [0, 0, 0.28, 0.28])
       // Contact shade on the ground.
       shade(t, [at(-0.15, 0.04, 0.75), at(length + 0.15, 0.04, 0.75), at(length + 0.15, 0.04, 0), at(-0.15, 0.04, 0)], [0, 0, 0.5, 0.5])
 
-      const street = roadDistance(mx + nx * 1.2, mz + nz * 1.2) < 7.5
-      // Fewer shops in the old squares.
-      const trading = street && (!newar || hash(n, e, 5) < 0.55)
+      const street = front || roadDistance(mx + nx * 1.2, mz + nz * 1.2) < 7.5
+      // Fewer shops in the old squares, but most ground floors on Basantapur's trade.
+      const trading = street && (!newar || front || hash(n, e, 5) < 0.55)
       if (length < 1.7) return
       const bays = Math.max(1, Math.floor(length / (street ? 2.3 : 2.9)))
       const bay = length / bays
@@ -171,7 +211,17 @@ export function buildBlock(net: Network, houses: House[], chains: number[], area
             put('box', u, y + 0.31, 0.08, half * 2 + 0.05, 0.66, 0.14, '#2b2622')
             shade(t, [at(u - half, y - 0.45, 0.022), at(u + half, y - 0.45, 0.022), at(u + half, y, 0.022), at(u - half, y, 0.022)], [0, 0, 0.42, 0.42])
           }
-          if (hash(n, e, i + 40) < 0.2) put('cloth', u, 2.45, 0.14, Math.min(bay - 0.15, 2.4), 1, 1, pick(CLOTH, hash(i, e, n)))
+          // Awnings out over the shop, and wares set down before it.
+          if (front && q < 0.84) {
+            if (hash(n, e, i + 41) < 0.65) put('cloth', u, 2.44, 0.16, Math.min(bay - 0.12, 2.5), 1, 1.35, pick(CLOTH, hash(i, e, n + 3)))
+            for (let k = 0; k < 3; k++) {
+              const g = hash(n + k, e + 5, i), x = u - 0.7 + k * 0.62
+              if (g < 0.22) put('crate', x, 0, 0.55 + g)
+              else if (g < 0.4) put('sack', x, 0, 0.5 + (g - 0.2), 1, 1, 1, pick(['#b7a27c', '#d8d0bc', '#8d7b5c'], g * 40))
+              else if (g < 0.55) { put('pot', x, 0, 0.55); put('bush', x, 0, 0.55) }
+            }
+          }
+          if (!front && hash(n, e, i + 40) < 0.2) put('cloth', u, 2.45, 0.14, Math.min(bay - 0.15, 2.4), 1, 1, pick(CLOTH, hash(i, e, n)))
           // Clutter against the wall between doorways.
           const c = hash(n, e, i + 80), cu = i * bay + 0.18
           if (c < 0.09) { put('gas', cu, 0, 0.2); if (c < 0.04) put('gas', cu + 0.36, 0, 0.2) }
@@ -193,11 +243,12 @@ export function buildBlock(net: Network, houses: House[], chains: number[], area
 
       // ---- upper floors ----
       for (let f = 1; f < floors; f++) {
-        const y = 3.3 + (f - 1) * 2.9
-        slab(style === 'plaster' ? 'plaster' : 'concrete', 0, length, y - 0.08, y + 0.08, 0.1, tint(style === 'plaster' ? frame : '#cfc8ba'))
+        const y = 3.3 + (f - 1) * storey
+        if (front) slab('wood', 0, length, y - 0.11, y + 0.09, 0.14, tint(frame, 1.1))
+        else slab(style === 'plaster' ? 'plaster' : 'concrete', 0, length, y - 0.08, y + 0.08, 0.1, tint(style === 'plaster' ? frame : '#cfc8ba'))
         // Strings of bulbs along the fronts, lit after dark.
         if (fresh && street) put('lit', length / 2, y - 0.14, 0.13, length - 0.2, 0.08, 1)
-        const balcony = street && balconies && f < 4 && hash(n, e, f + 20) < 0.6 && length > 2.6
+        const balcony = street && (balconies || (front && r(6) < 0.75)) && f < 4 && hash(n, e, f + 20) < (front ? 0.45 : 0.6) && length > 2.6
         if (balcony) {
           slab('concrete', 0.15, length - 0.15, y - 0.06, y + 0.1, 0.62, tint('#c4bdb0'))
           shade(t, [at(0.15, y - 0.8, 0.014), at(length - 0.15, y - 0.8, 0.014), at(length - 0.15, y - 0.08, 0.014), at(0.15, y - 0.08, 0.014)], [0, 0, 0.4, 0.4])
@@ -211,15 +262,38 @@ export function buildBlock(net: Network, houses: House[], chains: number[], area
             else if (g < 0.22) { put('pot', 0.5 + i, y + 0.1, 0.4); put('bush', 0.5 + i, y + 0.1, 0.4) }
           }
         }
+        // One floor carries a long carved window across the middle, as Newar fronts do.
+        const long = front && !balcony && f === (floors > 2 ? 2 : 1) && length > 4.5 && hash(n, e, 55) < 0.75 ? Math.min(3.4, length * 0.55) : 0
+        if (long) {
+          const wy = y + 1.4, h = 1.45, middle = length / 2
+          put('glass', middle, wy, 0, long, h, 1)
+          for (let i = 0; i < 3; i++) put('frame', middle + (i - 1) * (long / 3), wy, 0.02, long / 3, h, 1, frame)
+          put('box', middle, wy + h / 2 + 0.13, 0.17, long + 0.8, 0.17, 0.34, '#3a2416')
+          put('box', middle, wy - h / 2 - 0.1, 0.19, long + 0.6, 0.14, 0.38, '#3a2416')
+          for (const s of [-1, 1]) put('box', middle + s * (long / 2 + 0.16), wy, 0.12, 0.22, h + 0.1, 0.24, '#3a2416')
+          for (let i = 0; i <= 3; i++) put('strut', middle - long / 2 + (long * i) / 3, wy - h / 2 - 0.34, 0.14, 0.08, 0.42, 0.08, '#3a2416', 0.7)
+        }
+        const tall = front ? pick([1.05, 1.25, 1.45], hash(n, e, f + 70)) : 1.3
+        const broad = front ? 0.8 + hash(n, e, f + 80) * 0.3 : 1
         for (let i = 0; i < bays; i++) {
           const u = (i + 0.5) * bay, g = hash(n, e * 13 + i, f)
+          if (long && Math.abs(u - length / 2) < long / 2 + 0.75) continue
           if (g > (street ? 0.93 : 0.66)) continue
           const door = balcony && i % 2 === 0
-          const h = door ? 2.05 : 1.3, wy = door ? y + 1.13 : y + 1.45
-          const w = Math.min(bay - 0.6, street ? 1.35 : 1.05)
+          const h = door ? 2.05 : tall, wy = door ? y + 1.13 : y + 1.42
+          const w = Math.min(bay - 0.6, street ? 1.35 : 1.05) * broad
           put(g < 0.3 ? 'lit' : 'glass', u, wy, 0, w, h, 1)
           put('frame', u, wy, 0, w, h, 1, frame)
-          if (shutters && street && !door) put('leaves', u, wy, 0, w, h / 1.05, 1)
+          if ((shutters || (front && hash(n, i, f) < 0.45)) && street && !door) put('leaves', u, wy, 0, w, h / 1.05, 1)
+          if (front) {
+            // A surround standing out from the wall, so that the pane sits back in shadow.
+            const stone = '#4a2f20'
+            const top = wy + h / 2, foot = wy - h / 2
+            put('box', u, top + 0.11, 0.13, w + 0.62, 0.14, 0.26, stone)
+            put('box', u, foot - 0.08, 0.13, w + 0.3, 0.1, 0.26, stone)
+            for (const side of [-1, 1]) put('box', u + side * (w / 2 + 0.09), wy, 0.09, 0.12, h + 0.08, 0.18, stone)
+            shade(t, [at(u - w / 2, top - 0.32, 0.028), at(u + w / 2, top - 0.32, 0.028), at(u + w / 2, top, 0.028), at(u - w / 2, top, 0.028)], [0, 0, 0.55, 0.55])
+          }
           if (street && g > 0.8 && !door) put('ac', u + 0.1, y + 0.45, 0, 1, 1, 1)
         }
       }
@@ -230,6 +304,18 @@ export function buildBlock(net: Network, houses: House[], chains: number[], area
           const u = (i + 0.5) * bay
           if (hash(n, e, i + 3) < 0.6) { put('glass', u, 1.6, 0, 0.8, 0.9, 1); put('frame', u, 1.6, 0, 0.8, 0.9, 1, frame) }
           else { face('wood', u - 0.5, u + 0.5, 0.05, 2.1, 0.02, tint('#6a4a36', 0.8), tint('#8a6248')); put('frame', u, 1.08, 0.01, 0.9, 2.1, 1, frame) }
+        }
+        if (terrace) {
+          // A railing round the roof, and behind it a room or a water tank.
+          const runs = Math.max(1, Math.round(length))
+          for (let i = 0; i < runs; i++) put('rail', ((i + 0.5) * length) / runs, height + 0.85, -0.05, length / runs, 0.75, 1, '#2a2a2c')
+          if (hash(n, e, 91) < 0.6) {
+            const wide = Math.min(3.6, length * 0.6), mid = length / 2 + (hash(n, e, 92) - 0.5) * (length - wide)
+            put('box', mid, height + 1.25, -1.9, wide, 2.3, 2.4, pick(SQUARE_PAINT, hash(n, e, 93)))
+            put('box', mid, height + 2.47, -1.8, wide + 0.4, 0.14, 2.8, '#7a3a2a')
+            for (const s of [-1, 1]) put('glass', mid + s * wide * 0.22, height + 1.35, -0.68, 0.7, 0.9, 1)
+          } else put('tank', length * 0.3, height, -1.4, 1, 1, 1, '#1d1f23')
+          return
         }
         const eave = height + 0.8, top = height + 1.7
         const roof: [V, V, V, V] = [at(-0.3, eave, 0.6), at(length + 0.3, eave, 0.6), at(length, top, -0.7), at(0, top, -0.7)]

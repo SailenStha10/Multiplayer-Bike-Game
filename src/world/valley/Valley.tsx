@@ -187,6 +187,7 @@ export function ValleyWorld() {
       covered: (x, z) => models?.covered(x, z) ?? false,
       newRoad: (x, z) => models?.newRoad(x, z) ?? false,
       paved: (x, z) => models?.paved(x, z) ?? false,
+      fronts: (x, z) => models?.fronts(x, z) ?? false,
     })
     const group = new Group()
     const matrix = new Matrix4(), turn = new Quaternion(), euler = new Euler(0, 0, 0, 'YXZ'), at = new Vector3(), size = new Vector3(), color = new Color()

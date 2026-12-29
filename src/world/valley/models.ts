@@ -277,6 +277,11 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boo
     },
     /** A stall, a statue, a rickshaw or the like stands here. */
     busy: (x: number, z: number) => square?.busy(x, z) ?? false,
+    /** On Basantapur's open square, where the buildings round it show their fronts. */
+    fronts(x: number, z: number) {
+      const u = x - valley.x, v = z - valley.z
+      return u > -5860 && u < -5640 && v > -1710 && v < -1470 && this.paved(x, z)
+    },
     /** Along New Road: its painted fronts, and no overhead wires. */
     newRoad(x: number, z: number, reach = 17) {
       const px = x - valley.x, pz = z - valley.z
