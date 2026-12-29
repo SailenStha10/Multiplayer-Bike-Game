@@ -190,6 +190,8 @@ export function ValleyWorld() {
       newRoad: (x, z) => models?.newRoad(x, z) ?? false,
       paved: (x, z) => models?.paved(x, z) ?? false,
       fronts: (x, z) => models?.fronts(x, z) ?? false,
+      // By distance from Basantapur, so the same whether or not its models have arrived.
+      weathered: (x, z) => Math.hypot(x - (valley.x - 5715), z - (valley.z - 1565)) < 260,
     })
     const group = new Group()
     const matrix = new Matrix4(), turn = new Quaternion(), euler = new Euler(0, 0, 0, 'YXZ'), at = new Vector3(), size = new Vector3(), color = new Color()
@@ -270,6 +272,8 @@ export function ValleyWorld() {
     }
   }
 
+  const was = useRef({ x: 0, z: 0 })
+
   useFrame((_, dt) => {
     const nepal = MAP as Nepal
     const valley = nepal.valley, s = state.current, sh = shared.current, holder = root.current
@@ -277,6 +281,15 @@ export function ValleyWorld() {
     const range = RANGE[name]
 
     // ---- people on the streets near the rider ----
+    const fast = Math.hypot(focus.x - was.current.x, focus.z - was.current.z) / Math.max(dt, 0.001) > 1.2
+    was.current = { x: focus.x, z: focus.z }
+    /** Out of the way of a rider on the move: round them at arm's length, never through. */
+    const aside = (g: Group) => {
+      const dx = g.position.x - focus.x, dz = g.position.z - focus.z, d = Math.hypot(dx, dz)
+      if (!fast || d > 1.6) return
+      const x = focus.x + (dx / (d || 1)) * 1.6, z = focus.z + (dz / (d || 1)) * 1.6
+      g.position.set(x, valley.ground(x, z), z)
+    }
     for (const w of crowd.current.walkers) {
       const g = w.rider.group
       if (g.visible && Math.hypot(g.position.x - focus.x, g.position.z - focus.z) > 70) g.visible = false
@@ -296,6 +309,7 @@ export function ValleyWorld() {
           w.to = [...from]
           g.visible = true
         }
+        aside(g)
         const dx = w.to[0] - g.position.x, dz = w.to[1] - g.position.z, left = Math.hypot(dx, dz)
         const step = 0.9 * Math.min(dt, 0.1)
         const x = g.position.x + (dx / (left || 1)) * step, z = g.position.z + (dz / (left || 1)) * step
@@ -331,6 +345,7 @@ export function ValleyWorld() {
       // Never appear right on top of the rider.
       if (!g.visible && Math.hypot(g.position.x - focus.x, g.position.z - focus.z) < 12) continue
       g.visible = true
+      aside(g)
       g.rotation.y = -Math.atan2((b[0] - a[0]) * w.way, -(b[2] - a[2]) * w.way)
       w.phase += dt * 1.1 * strideRate(1.1)
       w.rider.pose(walkingPose(w.phase, 1.1))
@@ -339,7 +354,9 @@ export function ValleyWorld() {
     s.models?.fly(focus.x, focus.z, performance.now() / 1000, Math.min(dt, 0.1))
 
     const clock = gameMinutes() / 60
-    s.city?.update(focus.x, focus.z, Math.max(0, Math.min(1, clock < 12 ? (6.2 - clock) / 1.4 : (clock - 17.8) / 1.2)), dt)
+    const dark = Math.max(0, Math.min(1, clock < 12 ? (6.2 - clock) / 1.4 : (clock - 17.8) / 1.2))
+    s.city?.update(focus.x, focus.z, dark, dt)
+    s.models?.night(dark)
 
     // ---- the squares ----
     const x0 = valley.x - valley.halfX, z0 = valley.z - valley.halfZ

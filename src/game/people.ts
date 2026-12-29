@@ -1,7 +1,7 @@
 import { helmetFor } from './helmet'
 // Scanned-quality people (Microsoft Rocketbox, MIT). Their skeletons follow the same poses as the
 // built-in riders, so one set of riding, walking and eating poses drives both.
-import { Group, Mesh, MeshStandardMaterial, Quaternion, Vector3, type Bone, type Object3D, Box3, SkinnedMesh } from 'three'
+import { Color, Group, Mesh, MeshStandardMaterial, Quaternion, Vector3, type Bone, type Object3D, Box3, SkinnedMesh } from 'three'
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import type { Character } from '../config/characters'
 import { gltfLoader } from '../world/geometry'
@@ -60,6 +60,12 @@ export function buildPerson(who: Character): Rider {
   body.rotation.y = Math.PI // they are made facing +z, the game's riders face -z
   group.add(body)
   dress(body, who)
+  if (who.tone) body.traverse((o) => {
+    if (!(o instanceof Mesh) || (o.material as MeshStandardMaterial).name.includes('body')) return
+    const m = (o.material as MeshStandardMaterial).clone()
+    m.color.multiply(new Color(who.tone))
+    o.material = m
+  })
   // Light softens into skin and glows at its edges.
   body.traverse((o) => {
     const m = o instanceof Mesh ? (o.material as MeshStandardMaterial) : null

@@ -90,6 +90,28 @@ export function stained(material: MeshStandardMaterial, amount = 0.25) {
 }
 
 /**
+ * Uneven age across a big wall or roof: patches fired darker or paler, newer repairs, and moss or
+ * soot gathering in places. Goes on top of `weathered`, whose position and noise it uses.
+ */
+export function mottled(material: MeshStandardMaterial, amount: number, moss: string) {
+  const colour = new Color(moss)
+  return also(material, `mottle${amount}${moss}`, (shader) => {
+    Object.assign(shader.uniforms, { uMottle: { value: amount }, uMoss: { value: colour } })
+    shader.fragmentShader = shader.fragmentShader
+      .replace('void main() {', 'uniform float uMottle; uniform vec3 uMoss;\nvoid main() {')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+{
+  vec2 q = vec2(vWorn.x + vWorn.z * 0.8, vWorn.y * 1.6 + vWorn.z * 0.3);
+  // Broad differences from one stretch to the next, and smaller patches within them.
+  float broad = patchy(q * 0.23) - 0.5, small = patchy(q * 1.1 + 31.0) - 0.5;
+  diffuseColor.rgb *= 1.0 + uMottle * (broad * 1.3 + small * 0.8);
+  float gathered = smoothstep(0.56, 0.82, patchy(q * 0.6 + 13.0) * 0.7 + patchy(q * 3.1) * 0.3);
+  diffuseColor.rgb = mix(diffuseColor.rgb, uMoss * (0.6 + 0.8 * patchy(q * 5.0)), gathered * uMottle);
+}`)
+  })
+}
+
+/**
  * Relief without more triangles: the picture is shifted by how deep each spot sits, taking the dark
  * mortar as low, so bricks and paving stones hide their joints when seen at a slant.
  */

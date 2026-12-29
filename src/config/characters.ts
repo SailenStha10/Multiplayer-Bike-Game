@@ -21,6 +21,9 @@ export interface Character {
   backpack?: boolean
   beard?: boolean
   female?: boolean
+  /** For passers-by: a shade over the face and hair, and things worn, so that few faces go further. */
+  tone?: string
+  wears?: ('topi' | 'cap' | 'shawl')[]
   outfit?: OutfitId
 }
 

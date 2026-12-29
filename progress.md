@@ -22,6 +22,10 @@ Stage E: Pashupatinath is approved. Patan Durbar Square is built and waiting for
 | 8 | The palace's brick ranges, after references/basantapur/basantapur-36.jpg: long lintels and sills, three arched windows together on top, plank doors, small windows below, calmer brick and roofs, no red fringe; eaves closed underneath | Approved and committed. File 5.6 to 6.8 MB. 60 fps at Medium and High on this Mac |
 | 9 | Lighter weathered woodwork with carved bands and posts; glossy balloons with strings; lidded litter drums; stone lamp feet; sellers face their goods; palace walls given a back face | Approved and committed. 60 fps on this Mac. Basantapur file 7.2 MB (target 2.5) |
 | 10 | The square's people: varied muted clothes (daura suruwal and kurta among them) and heights, cloth sellers seated on stools, small groups talking | Approved and committed |
+| 11 | Brick in patches with repairs and rain runs; roof tiles duller, uneven and mossy (Basantapur only, no change to the model file) | Committed and pushed |
+| 12 | Palace brick cornices, projecting middle windows and timber top floors (placing and sizes estimated); duller roofs on the houses within 260 m; people stop the bike or step out of its way; skin tones, caps, topis and shawls; palace lit at night (strength estimated). Basantapur model now 8.3 MB | Committed and pushed |
+
+Checked at dawn, noon, dusk and night on the development Mac at 60 fps. With its processor slowed to a quarter (a stand-in only, not a real mid-range laptop) riding gave 34 to 37 fps, the same as before step 12.
 
 Basantapur comes first: the other monuments and buildings get these colours only after the whole Basantapur section is approved.
 

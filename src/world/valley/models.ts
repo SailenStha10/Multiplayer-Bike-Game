@@ -11,7 +11,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import type { Valley } from '../../shared/valley'
 import { materials } from '../materials'
 import { PLANTS } from '../plants'
-import { stained, weathered } from '../shading'
+import { stained, mottled, weathered } from '../shading'
 import { buildVehicle } from '../vehicles'
 import type { Kit, Surface } from './kit'
 import { furnishSquare, type SquareData } from './square'
@@ -96,16 +96,44 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boo
     lamp: flat({ roughness: 0.3, emissive: new Color('#ffdf9a'), emissiveIntensity: 0.05 }),
     string: flat({ roughness: 0.5, emissive: new Color('#ffc24d'), emissiveIntensity: 0 }),
   }
+  /** Some surfaces come already worn, and the change cannot be made twice. */
+  const weary = (m: MeshStandardMaterial) => (m.customProgramCacheKey().includes('worn') ? m : weathered(m, 0.2))
+  const aged = (from: Material) => mottled(stained(weary(from as MeshStandardMaterial), 0.38), 0.34, '#4a3b30')
+  /** The game's roof tiles, a shade duller. A copy: the towns keep theirs. */
+  const roofing = () => {
+    const from = kit.surfaces.tiles as MeshStandardMaterial, tiles = from.clone()
+    tiles.onBeforeCompile = from.onBeforeCompile
+    tiles.customProgramCacheKey = from.customProgramCacheKey
+    tiles.color.set('#bba79c')
+    return tiles
+  }
   /**
    * The better colours, on Basantapur only until it is approved there; then they go to the rest.
    * The plaster picture is grey, so its colour is turned up to leave the walls limewash white.
    */
   const redone = {
     render: stained(weathered(flat({ roughness: 0.8, map: plaster.map, color: new Color(2.3, 2.18, 1.98), normalMap: plaster.normalMap, aoMap: plaster.aoMap }), 0.16), 0.3),
-    brick: warmed(kit.surfaces.brick, 1.8, 1.2, 0.95),
-    oldbrick: warmed(kit.surfaces.oldbrick, 1.8, 1.2, 0.95),
+    // A wall of one brick from end to end looks new: these have patches, repairs and rain runs.
+    brick: aged(warmed(kit.surfaces.brick, 1.8, 1.2, 0.95)),
+    oldbrick: aged(warmed(kit.surfaces.oldbrick, 1.8, 1.2, 0.95)),
+    // Old tiles darken and green in places, and no two slopes have weathered alike.
+    tiles: mottled(weary(roofing()), 0.55, '#3f3a22'),
     paving: weathered(flat({ roughness: 0.88, color: new Color().setRGB(0.42, 0.58, 0.68), map: brickway.map, normalMap: maps ? brickway.normalMap : null }), 0.34),
   }
+  // After dark the palace is lit warmly, as monuments are: its own colours, faintly glowing, and the
+  // carved windows a little more, as from lamps behind them. The strengths are estimates.
+  const glow = Object.entries({ render: 0.05, brick: 0.3, oldbrick: 0.3, lattice: 0.6 }).map(([name, strength]) => {
+    const material = ((redone as Record<string, Material>)[name] ?? (own as Record<string, Material>)[name]) as MeshStandardMaterial
+    // A copy for the lattice: the other squares share the first one.
+    const lit = name === 'lattice' ? material.clone() : material
+    if (name === 'lattice') (redone as Record<string, Material>)[name] = lit
+    lit.emissive = new Color('#ffa858')
+    lit.emissiveMap = lit.map
+    lit.emissiveIntensity = 0
+    return { material: lit, strength }
+  })
+  /** 0 by day, 1 at night. */
+  const night = (dark: number) => { for (const g of glow) g.material.emissiveIntensity = g.strength * dark }
   const BASANTAPUR = /basantapur|tiles\/15_2[45]/
   const look = (name: string, file: string): Material => (BASANTAPUR.test(file) ? (redone as Record<string, Material>)[name] : undefined)
     ?? (own as Record<string, Material>)[name] ?? kit.surfaces[name as Surface] ?? own.paint
@@ -310,6 +338,7 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boo
       }
     },
     fly,
+    night,
     dispose() {
       gone = true
       // Before the rest: its own shapes and materials go with it.

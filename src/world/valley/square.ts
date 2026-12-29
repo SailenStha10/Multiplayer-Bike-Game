@@ -408,6 +408,7 @@ export function furnishSquare(valley: Valley, data: SquareData, collide: Collide
     const again = (now: number) => rider.pose(pose(now, seed))
     again(0)
     root.add(rider.group)
+    block(place(x, z, yaw), 0.42, 1.5, 0.42)
     folk.push({ rider, pose: again })
   }
   /** Standing at ease: the head turns, and now and then a hand comes up to make a point. */

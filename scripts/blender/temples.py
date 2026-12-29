@@ -450,21 +450,21 @@ def gaddi_baithak(b, solid, ring, ground, detail):
     cap(b, 'concrete', ring, base + 13.05, '#b9b6ae')
 
 
-def screen(b, s, u, y, w, h, detail, arched=False):
+def screen(b, s, u, y, w, h, detail, arched=False, out=0.0):
     """The dark carved screen of a window on the brick ranges, with a round head where asked."""
-    b.face('lattice', [s.at(u - w / 2, y, 0.045), s.at(u + w / 2, y, 0.045), s.at(u + w / 2, y + h, 0.045), s.at(u - w / 2, y + h, 0.045)],
+    b.face('lattice', [s.at(u - w / 2, y, 0.045 + out), s.at(u + w / 2, y, 0.045 + out), s.at(u + w / 2, y + h, 0.045 + out), s.at(u - w / 2, y + h, 0.045 + out)],
            '#d6c4b6', uv=[(0, 0), (1, 0), (1, 1), (0, 1)])
     if arched and detail == 0:
         r = w / 2
         for k in range(8):
             x0, x1 = -r + k * w / 8, -r + (k + 1) * w / 8
             y0, y1 = (y + h - r * 0.8 * (1 - math.sqrt(max(0, 1 - (x / r) ** 2))) for x in (x0, x1))
-            b.face('wood', [s.at(u + x0, y0, 0.07), s.at(u + x1, y1, 0.07), s.at(u + x1, y + h, 0.07), s.at(u + x0, y + h, 0.07)], '#8a5c3e')
+            b.face('wood', [s.at(u + x0, y0, 0.07 + out), s.at(u + x1, y1, 0.07 + out), s.at(u + x1, y + h, 0.07 + out), s.at(u + x0, y + h, 0.07 + out)], '#8a5c3e')
     if detail < 2:
         for side in (-1, 1):
-            s.box(b, 'wood', u + side * (w / 2 + 0.08), y + h / 2, 0.09, 0.16, h, 0.18, '#8a5c3e', skip=('back', 'top', 'bottom'))
+            s.box(b, 'wood', u + side * (w / 2 + 0.08), y + h / 2, 0.09 + out, 0.16, h, 0.18, '#8a5c3e', skip=('back', 'top', 'bottom'))
             if detail == 0:  # a slim turned post within the jamb
-                s.box(b, 'wood', u + side * (w / 2 - 0.05), y + h / 2, 0.11, 0.07, h, 0.08, '#a97a54', skip=('back', 'top', 'bottom'))
+                s.box(b, 'wood', u + side * (w / 2 - 0.05), y + h / 2, 0.11 + out, 0.07, h, 0.08, '#a97a54', skip=('back', 'top', 'bottom'))
 
 
 def boards(b, s, u, y, w, h, detail):
@@ -494,6 +494,54 @@ def plank_door(b, s, u, detail):
         s.box(b, 'wood', u, 1.42, 0.065, 0.035, 1.9, 0.04, '#1a0f0a', skip=('back',))
 
 
+def cornice(b, s, length, y, detail):
+    """The stepped courses of moulded brick under a floor line, with their row of little blocks.
+    Seen on the palace's brick walls; the sizes are estimates."""
+    s.box(b, 'brick', 0, y - 0.19, 0.06, length, 0.09, 0.12, '#f0d8cc', skip=('back',))
+    s.box(b, 'brick', 0, y + 0.23, 0.1, length, 0.08, 0.2, '#f6e4da', skip=('back',))
+    if detail == 0:
+        u = -length / 2 + 0.2
+        while u < length / 2 - 0.15:
+            s.box(b, 'brick', u, y - 0.3, 0.05, 0.13, 0.12, 0.1, '#d8bcae', skip=('back',))
+            u += 0.34
+
+
+def oriel(b, s, y, detail):
+    """The carved window that stands out from the middle of a long range, on brackets, under its
+    own little roof. An estimate: the form is the valley's usual one."""
+    out, w, h = 0.5, 3.3, 1.55
+    s.box(b, 'wood', 0, y - 0.14, out / 2, w + 0.3, 0.2, out + 0.1, '#3a2418', skip=('back',))
+    s.box(b, 'wood', 0, y + h + 0.11, out / 2, w + 0.3, 0.2, out + 0.1, '#3a2418', skip=('back',))
+    for side in (-1, 1):
+        s.box(b, 'wood', side * w / 2, y + h / 2, out / 2, 0.13, h, out, '#6a442e', skip=('back',))
+        beam(b, 'wood', s.at(side * 1.25, y - 0.85, 0.05), s.at(side * 1.45, y - 0.2, out), 0.14, '#4a2f1e')
+    for k in (-1, 0, 1):
+        screen(b, s, k * 1.05, y, 0.86, h, detail, arched=True, out=out)
+    s.box(b, 'wood', 0, y - 0.01, out + 0.07, w, 0.1, 0.1, '#b0825a', skip=('back',))
+    s.box(b, 'wood', 0, y + 0.42, out + 0.11, w, 0.08, 0.08, '#8a5c3e', skip=('back',))
+    top, eave = y + h + 0.65, y + h + 0.2
+    half = w / 2 + 0.35
+    b.face('tiles', [s.at(-half, eave, out + 0.4), s.at(half, eave, out + 0.4), s.at(half - 0.3, top, 0.05), s.at(-half + 0.3, top, 0.05)],
+           '#b09088', uv=[(0, 0), (half, 0), (half - 0.15, 0.5), (0.15, 0.5)])
+    b.face('wood', [s.at(-half, eave - 0.01, 0.05), s.at(half, eave - 0.01, 0.05), s.at(half, eave - 0.01, out + 0.4), s.at(-half, eave - 0.01, out + 0.4)], TIMBER_DARK)
+
+
+def gallery(b, s, length, y, detail):
+    """A top floor of timber: one long band of carved screens between posts, standing a little
+    proud of the brick."""
+    w, h, out = length - 1.2, 1.3, 0.22
+    s.box(b, 'wood', 0, y - 0.09, out / 2, w + 0.3, 0.17, out + 0.14, '#4a2f1e', skip=('back',))
+    s.box(b, 'wood', 0, y + h + 0.09, out / 2, w + 0.3, 0.17, out + 0.14, '#4a2f1e', skip=('back',))
+    n = max(2, int(w / 0.95))
+    for i in range(n):
+        u = -w / 2 + (i + 0.5) * w / n
+        b.face('lattice', [s.at(u - w / n / 2, y, out), s.at(u + w / n / 2, y, out), s.at(u + w / n / 2, y + h, out), s.at(u - w / n / 2, y + h, out)],
+               '#d6c4b6', uv=[(0, 0), (1, 0), (1, 1), (0, 1)])
+    for i in range(n + 1):
+        s.box(b, 'wood', -w / 2 + i * w / n, y + h / 2, out + 0.03, 0.11, h, 0.1, '#8a5c3e', skip=('back', 'top', 'bottom'))
+    s.box(b, 'wood', 0, y + 0.36, out + 0.09, w, 0.08, 0.08, '#b0825a', skip=('back',))
+
+
 def brick_front(b, s, half, length, height, storey, detail):
     """A brick range as the photos show the palace's: small barred windows and plank doors below,
     spaced windows with long sills above, and a group of three arched ones in the middle at the top."""
@@ -501,6 +549,12 @@ def brick_front(b, s, half, length, height, storey, detail):
     bay = length / n
     grouped = length > 9
     first = int(abs(s.x * 7 + s.z * 3)) % 4
+    # Not every range is the same on top: the longer ones without a middle window may be all timber.
+    timbered = not grouped and length > 4.5 and first % 2 == 0
+    for f in (1, 2):
+        cornice(b, s, length, f * storey + 0.1, detail)
+    if timbered:
+        gallery(b, s, length, storey * 2 + 0.85, detail)
     for i in range(n):
         u = -half + (i + 0.5) * bay
         kind = (i + first) % 4
@@ -513,16 +567,12 @@ def brick_front(b, s, half, length, height, storey, detail):
         w = min(0.8 if kind % 2 else 0.95, bay * 0.4)
         screen(b, s, u, storey + 0.95, w, 1.05, detail)
         boards(b, s, u, storey + 0.95, w, 1.05, detail)
-        if not (grouped and abs(u) < 2.6):
+        if not timbered and not (grouped and abs(u) < 2.6):
             w = min(0.7, bay * 0.35)
             screen(b, s, u, storey * 2 + 0.85, w, 1.1, detail, arched=True)
             boards(b, s, u, storey * 2 + 0.85, w, 1.1, detail)
     if grouped:
-        y = storey * 2 + 0.7
-        for k in (-1, 0, 1):
-            screen(b, s, k * 1.05, y, 0.82, 1.45, detail, arched=k != 0)
-        boards(b, s, 0, y, 3.05, 1.45, detail)
-        s.box(b, 'wood', 0, y + 0.32, 0.15, 3.2, 0.11, 0.3, '#2c1a11', skip=('back',))
+        oriel(b, s, storey * 2 + 0.7, detail)
 
 
 def wing(b, solid, ring, ground, white, detail):

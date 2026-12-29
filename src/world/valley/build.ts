@@ -29,7 +29,7 @@ const CARVED = ['#3a2416', '#4a2c18', '#5a3620']
 const FLAGS = ['#2a62b8', '#e8e8e4', '#c4302b', '#2f8f4e', '#e8c22c']
 
 /** What the Blender models change: ground a monument stands on, and New Road's fronts. */
-export interface Replaced { covered(x: number, z: number): boolean; newRoad(x: number, z: number): boolean; paved(x: number, z: number): boolean; fronts?(x: number, z: number): boolean }
+export interface Replaced { covered(x: number, z: number): boolean; newRoad(x: number, z: number): boolean; paved(x: number, z: number): boolean; fronts?(x: number, z: number): boolean; weathered?(x: number, z: number): boolean }
 const NOTHING: Replaced = { covered: () => false, newRoad: () => false, paved: () => false }
 /** New Road as photographed in 2026: cream fronts, dark green windows. */
 const CREAM = ['#f3eee1', '#ece5d4', '#f7f3ea', '#e4dcc8']
@@ -88,6 +88,10 @@ export function buildBlock(net: Network, houses: House[], chains: number[], area
     const fronted = facing.some(Boolean)
     // The rows just behind show over the roofs and down the gaps, so they are coloured the same way.
     const around = fronted || (!!models.fronts && [18, 36].some((d) => [0, 1, 2, 3, 4, 5, 6, 7].some((k) => models.fronts!(centre[0] + Math.cos((k * Math.PI) / 4) * d, centre[1] + Math.sin((k * Math.PI) / 4) * d))))
+    // Seen over the square and from above, fresh orange tiles and red terraces shout: weather them.
+    const weathered = !!models.weathered?.(centre[0], centre[1])
+    const aged = 0.42 + r(19) * 0.16
+    const roofShade: RGBA = weathered ? [aged, aged * (0.98 + r(20) * 0.12), aged * (0.95 + r(21) * 0.15), 1] : [1, 1, 1, 1]
     // Round the square the houses are mostly painted; brick is the odd one among them.
     const [brick, old, concrete] = around ? [0.2, 0.2, 0.2] : newar ? [0.5, 0.88, 0.9] : [0.3, 0.4, 0.55]
     const houseStyle: Surface = fresh ? 'plaster' : r(1) < brick ? 'brick' : r(1) < old ? 'oldbrick' : r(1) < concrete ? 'concrete' : 'plaster'
@@ -312,14 +316,14 @@ export function buildBlock(net: Network, houses: House[], chains: number[], area
           if (hash(n, e, 91) < 0.6) {
             const wide = Math.min(3.6, length * 0.6), mid = length / 2 + (hash(n, e, 92) - 0.5) * (length - wide)
             put('box', mid, height + 1.25, -1.9, wide, 2.3, 2.4, pick(SQUARE_PAINT, hash(n, e, 93)))
-            put('box', mid, height + 2.47, -1.8, wide + 0.4, 0.14, 2.8, '#7a3a2a')
+            put('box', mid, height + 2.47, -1.8, wide + 0.4, 0.14, 2.8, weathered ? '#5e453a' : '#7a3a2a')
             for (const s of [-1, 1]) put('glass', mid + s * wide * 0.22, height + 1.35, -0.68, 0.7, 0.9, 1)
           } else put('tank', length * 0.3, height, -1.4, 1, 1, 1, '#1d1f23')
           return
         }
         const eave = height + 0.8, top = height + 1.7
         const roof: [V, V, V, V] = [at(-0.3, eave, 0.6), at(length + 0.3, eave, 0.6), at(length, top, -0.7), at(0, top, -0.7)]
-        quad(t, 'tiles', roof, [[0, 0], [length / 2, 0], [length / 2, 0.8], [0, 0.8]], [[1, 1, 1, 1], [1, 1, 1, 1], [1, 1, 1, 1], [1, 1, 1, 1]])
+        quad(t, 'tiles', roof, [[0, 0], [length / 2, 0], [length / 2, 0.8], [0, 0.8]], [roofShade, roofShade, roofShade, roofShade])
         quad(t, 'dark', [at(-0.3, eave, 0), at(length + 0.3, eave, 0), at(length + 0.3, eave, 0.6), at(-0.3, eave, 0.6)], [[0, 0], [1, 0], [1, 1], [0, 1]], [[0.05, 0.03, 0.02, 1], [0.05, 0.03, 0.02, 1], [0.05, 0.03, 0.02, 1], [0.05, 0.03, 0.02, 1]])
         slab('wood', 0, length, eave - 0.14, eave, 0.14, tint('#7a5640'))
         for (let u = 0.5; u < length - 0.3; u += 1.1) put('strut', u, height + 0.48, 0.26, 0.09, 0.75, 0.09, '#4a2f1e', 0.7)

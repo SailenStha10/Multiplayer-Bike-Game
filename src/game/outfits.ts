@@ -109,13 +109,31 @@ export function accessories(who: Character): { object: Group; bone: 'Neck' | 'He
     object.add(hood)
     out.push({ object, bone: 'Neck', lift: -0.02, back: 0.085 })
   }
-  if (who.outfit === 'daura' && !who.female) {
+  if (who.wears?.includes('topi') || (who.outfit === 'daura' && !who.female)) {
     const topi = new Mesh(new CylinderGeometry(0.068, 0.092, 0.085, 24), new MeshStandardMaterial({ color: who.jacket, roughness: 0.9 }))
     topi.scale.z = 1.12
     topi.rotation.x = -0.12
     const object = new Group()
     object.add(topi)
     out.push({ object, bone: 'Head', lift: 0.178, back: -0.012 })
+  }
+  if (who.wears?.includes('cap')) {
+    const cloth = new MeshStandardMaterial({ color: who.accent, roughness: 0.9 })
+    const crown = new Mesh(new SphereGeometry(0.104, 20, 10, 0, Math.PI * 2, 0, Math.PI * 0.5), cloth)
+    crown.scale.set(1, 0.85, 1.12)
+    const peak = new Mesh(new CylinderGeometry(0.075, 0.075, 0.008, 16, 1, false, Math.PI / 2, Math.PI), cloth)
+    peak.position.set(0, 0.005, -0.085)
+    const object = new Group()
+    object.add(crown, peak)
+    out.push({ object, bone: 'Head', lift: 0.14, back: -0.008 })
+  }
+  if (who.wears?.includes('shawl')) {
+    // A cloth round the shoulders, falling lower in front and behind than at the sides.
+    const drape = new Mesh(new CylinderGeometry(0.07, 0.215, 0.15, 28, 1, true), new MeshStandardMaterial({ color: who.accent, roughness: 0.95, side: 2 }))
+    drape.scale.z = 0.72
+    const object = new Group()
+    object.add(drape)
+    out.push({ object, bone: 'Neck', lift: -0.065, back: 0.01 })
   }
   return out
 }
