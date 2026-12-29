@@ -17,7 +17,7 @@ import { distant, focus } from '../../state/live'
 import { useSettings } from '../../state/store'
 import { MAP } from '../map'
 import { buildVehicle } from '../vehicles'
-import { buildBlock, TILE, type House } from './build'
+import { blockSteps, TILE, type House } from './build'
 import { makeCity, type City } from './city'
 import { farHouses, farRoads, makeFar, riverMesh, type Far } from './far'
 import { OLD_TOWNS } from './tones'
@@ -166,6 +166,7 @@ export function ValleyWorld() {
     })
     crowd.current = { walkers }
     return () => {
+      job.current = null
       for (const t of s.plain.values()) drop(t.group)
       for (const t of s.full.values()) t.dispose()
       s.models?.dispose()
@@ -182,15 +183,15 @@ export function ValleyWorld() {
     group.removeFromParent()
   }
 
-  /** The full street of one square. */
-  function buildFull(square: Square, valley: Valley, kit: Kit, models: Models | null): Full {
-    const built = buildBlock(MAP.net, square.houses, square.chains, square.area, valley.ground, shared.current!.newar, {
+  /** The full street of one square, a little at a time. */
+  function* buildFull(square: Square, valley: Valley, kit: Kit, models: Models | null): Generator<void, Full> {
+    const built = yield* blockSteps(MAP.net, square.houses, square.chains, square.area, valley.ground, shared.current!.newar, {
       covered: (x, z) => models?.covered(x, z) ?? false,
       newRoad: (x, z) => models?.newRoad(x, z) ?? false,
       paved: (x, z) => models?.paved(x, z) ?? false,
       grounds: (x, z) => models?.grounds(x, z) ?? false,
       fronts: (x, z) => models?.fronts(x, z) ?? false,
-    })
+    }, { net: MAP.net, houses: square.houses, x: valley.x, z: valley.z })
     const group = new Group()
     const matrix = new Matrix4(), turn = new Quaternion(), euler = new Euler(0, 0, 0, 'YXZ'), at = new Vector3(), size = new Vector3(), color = new Color()
     for (const [surface, data] of Object.entries(built.tile.surfaces)) {
@@ -200,6 +201,7 @@ export function ValleyWorld() {
       // Shading carries its strength in the fourth number; solid surfaces do without it.
       g.setAttribute('color', new Float32BufferAttribute(surface === 'shade' ? data.col : data.col.filter((_, i) => i % 4 !== 3), surface === 'shade' ? 4 : 3))
       g.computeVertexNormals()
+      yield
       const mesh = new Mesh(g, kit.houses[surface as Surface])
       mesh.receiveShadow = surface !== 'shade'
       mesh.castShadow = surface !== 'shade' && surface !== 'paving' && surface !== 'dark'
@@ -219,6 +221,7 @@ export function ValleyWorld() {
       mesh.computeBoundingSphere()
       if (PARTS[part as Part].tier === 'near') small.push(mesh)
       group.add(mesh)
+      yield
     }
     if (built.wires.length) {
       const lines = new BufferGeometry()
@@ -271,6 +274,8 @@ export function ValleyWorld() {
   }
 
   const was = useRef({ x: 0, z: 0 })
+  /** The square being built */
+  const job = useRef<{ key: string; steps: Generator<void, Full> } | null>(null)
 
   useFrame((_, dt) => {
     const nepal = MAP as Nepal
@@ -363,6 +368,7 @@ export function ValleyWorld() {
     // The Blender models are known: the squares under them are built again without what they replace.
     if (s.models && s.models.version !== s.cleared) {
       s.cleared = s.models.version
+      job.current = null
       const areas = s.models.areas()
       const touches = (key: string) => {
         const [a, b] = key.split(',').map(Number)
@@ -384,16 +390,27 @@ export function ValleyWorld() {
       if (d < range.full && !s.full.has(key) && (!full || d < full[2])) full = [a, b, d]
       if (d < range.far && !s.plain.has(key) && (!plain || d < plain[2])) plain = [a, b, d]
     }
-    const next = full && square(full[0], full[1])
-    if (next) {
-      const made = buildFull(next, valley, s.kit, s.models)
-      holder.add(made.group)
-      s.full.set(`${next.i},${next.j}`, made)
+    if (!job.current) {
+      const next = full && square(full[0], full[1])
+      if (next) job.current = { key: `${next.i},${next.j}`, steps: buildFull(next, valley, s.kit, s.models) }
+    }
+    const work = job.current
+    if (work) {
+      // A few milliseconds a frame, so that riding stays smooth; all at once if the rider is already there.
+      const [a, b] = work.key.split(',').map(Number), until = performance.now() + (away(a, b) < 12 ? 24 : 5)
+      while (performance.now() < until) {
+        const step = work.steps.next()
+        if (!step.done) continue
+        holder.add(step.value.group)
+        s.full.set(work.key, step.value)
+        job.current = null
+        break
+      }
     } else if (plain) {
       const sq = square(plain[0], plain[1])
       if (sq) {
         const group = new Group()
-        const blocks = farHouses(s.far, sq.houses, valley.ground, sh.newar)
+        const blocks = farHouses(s.far, sq.houses, valley.ground, (x, z) => sh.newar(x, z) || !!s.models?.newRoad(x, z), { net: nepal.net, houses: sq.houses, x: valley.x, z: valley.z })
         // The plain blocks throw shade too, or the street's shadows would stop at the next square.
         blocks.traverse((o) => { o.castShadow = o.receiveShadow = true })
         group.add(blocks, farRoads(s.far, nepal.net, sq.chains, sq.area, valley.ground))

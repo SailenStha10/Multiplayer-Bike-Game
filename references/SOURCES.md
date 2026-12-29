@@ -83,3 +83,32 @@ Used only to look at while building. Not shipped with the game.
 | roads-4.jpg | [Koteshwor, Kathmandu-8647.jpg](https://commons.wikimedia.org/wiki/File:Koteshwor,_Kathmandu-8647.jpg) | Bijay Chaurasia | CC BY-SA 4.0 | 2019-07-13 |
 | roads-5.jpg | [Koteshwar (towards Satdobato).jpg](https://commons.wikimedia.org/wiki/File:Koteshwar_(towards_Satdobato).jpg) | Raju Babu | CC BY-SA 4.0 | 2019-06-06 |
 | roads-6.jpg | [Kathmandu Ring Road during Lockdown 01.jpg](https://commons.wikimedia.org/wiki/File:Kathmandu_Ring_Road_during_Lockdown_01.jpg) | Sandeep Raut | CC BY-SA 4.0 | 2020-04-10 |
+
+## Ordinary houses
+
+| File | Photo | Author | Licence | Taken |
+|---|---|---|---|---|
+| houses/house-1.jpg | [Bhotahiti highrise kathmandu.jpg](https://commons.wikimedia.org/wiki/File:Bhotahiti_highrise_kathmandu.jpg) | Zulufive | CC0 | 2013 |
+| houses/house-2.jpg | [Itum baha skyscraper kathmandu.jpg](https://commons.wikimedia.org/wiki/File:Itum_baha_skyscraper_kathmandu.jpg) | Zulufive | CC0 | 2013 |
+| houses/house-3.jpg | [Dharma man tuladhar house.jpg](https://commons.wikimedia.org/wiki/File:Dharma_man_tuladhar_house.jpg) | Kamal Ratna Tuladhar | CC0 | 2014 |
+| houses/house-4.jpg | [Koteshwor.jpg](https://commons.wikimedia.org/wiki/File:Koteshwor.jpg) | Rajivkilanashrestha | CC BY-SA 4.0 | 2016-08-28 |
+| houses/house-5.jpg | [Brick house.jpg](https://commons.wikimedia.org/wiki/File:Brick_house.jpg) | Janak Poudel | CC BY-SA 4.0 | 2016-12-09 |
+| houses/house-6.jpg | [Chabahil Chowk.jpg](https://commons.wikimedia.org/wiki/File:Chabahil_Chowk.jpg) | Raju Babu | CC BY-SA 4.0 | 2018-07-11 |
+| houses/house-7.jpg | [Northeast Kathmandu (221931881).jpeg](https://commons.wikimedia.org/wiki/File:Northeast_Kathmandu_(221931881).jpeg) | Francisco Anzola | CC BY 3.0 | 21 Februar |
+| houses/house-8.jpg | [Koteshwor, Kathmandu-8647.jpg](https://commons.wikimedia.org/wiki/File:Koteshwor,_Kathmandu-8647.jpg) | Bijay Chaurasia | CC BY-SA 4.0 | 2019-07-13 |
+| houses/house-9.jpg | [Rainbow over Kathmandu.jpg](https://commons.wikimedia.org/wiki/File:Rainbow_over_Kathmandu.jpg) | Gaurav_Dhwaj_Khadka | CC BY-SA 4.0 | 11 August  |
+| houses/house-10.jpg | [A metal and house view.jpg](https://commons.wikimedia.org/wiki/File:A_metal_and_house_view.jpg) | Bashudev Joshi | CC BY-SA 4.0 | 2020-05-17 |
+| houses/house-11.jpg | [House in Kathmandu.jpg](https://commons.wikimedia.org/wiki/File:House_in_Kathmandu.jpg) | Dudva | CC0 | 2025-10-10 |
+| houses/house-12.jpg | [Red brick apartment building, Kathmandu (2026-11-23-1444).jpg](https://commons.wikimedia.org/wiki/File:Red_brick_apartment_building,_Kathmandu_(2026-11-23-1444).jpg) | Vysakh Premkumar | CC BY-SA 4.0 | 2026-11-23 |
+| houses/house-13.jpg | [Nepal - Kathmandu - 002 - the interesting 3D rooftops of Thamel.jpg](https://commons.wikimedia.org/wiki/File:Nepal_-_Kathmandu_-_002_-_the_interesting_3D_rooftops_of_Thamel.jpg) | McKay Savage from Chennai, India | CC BY 2.0 | 2007-04-12 |
+| houses/house-14.jpg | [Nepal - Kathmandu - Roofscape 1 (493491524).jpg](https://commons.wikimedia.org/wiki/File:Nepal_-_Kathmandu_-_Roofscape_1_(493491524).jpg) | McKay Savage from London, UK | CC BY 2.0 | 2007-05-10 |
+| houses/house-15.jpg | [Satdobato chowk, Ringroad, Kathmandu-IMG 9701.jpg](https://commons.wikimedia.org/wiki/File:Satdobato_chowk,_Ringroad,_Kathmandu-IMG_9701.jpg) | Bijay Chaurasia | CC BY-SA 4.0 | 2019-02-28 |
+| houses/house-16.jpg | [Kathmandu, view from a rooftop, 18 April 2019 1.jpg](https://commons.wikimedia.org/wiki/File:Kathmandu,_view_from_a_rooftop,_18_April_2019_1.jpg) | Alexey Komarov | CC BY-SA 4.0 | Taken on 1 |
+| houses/house-17.jpg | [Kathmandu, view from a rooftop, 17 April 2019.jpg](https://commons.wikimedia.org/wiki/File:Kathmandu,_view_from_a_rooftop,_17_April_2019.jpg) | Alexey Komarov | CC BY-SA 4.0 | Taken on 1 |
+| houses/house-18.jpg | [Kathmandu, view from a rooftop, 1 May 2019.jpg](https://commons.wikimedia.org/wiki/File:Kathmandu,_view_from_a_rooftop,_1_May_2019.jpg) | Alexey Komarov | CC BY-SA 4.0 | Taken on 1 |
+| houses/house-19.jpg | [Kathmandu, view from a rooftop, 18 April 2019 3.jpg](https://commons.wikimedia.org/wiki/File:Kathmandu,_view_from_a_rooftop,_18_April_2019_3.jpg) | Alexey Komarov | CC BY-SA 4.0 | Taken on 1 |
+| houses/house-20.jpg | [View from a rooftop in Kathmandu 17 May 2019.jpg](https://commons.wikimedia.org/wiki/File:View_from_a_rooftop_in_Kathmandu_17_May_2019.jpg) | Alexey Komarov | CC BY-SA 4.0 | Taken on 1 |
+| houses/house-21.jpg | [Kathmandu-Ausblick-12-aus Vaishali-Hotel-West-2007-gje.jpg](https://commons.wikimedia.org/wiki/File:Kathmandu-Ausblick-12-aus_Vaishali-Hotel-West-2007-gje.jpg) | Gerd Eichmann | CC BY-SA 4.0 | 2007-10-28 |
+| houses/house-22.jpg | [Boudha, Kathmandu, Nepal.jpg](https://commons.wikimedia.org/wiki/File:Boudha,_Kathmandu,_Nepal.jpg) | Sumnimij | CC0 | 2026-01-04 |
+| houses/house-23.jpg | [Kathmandu Houses.jpg](https://commons.wikimedia.org/wiki/File:Kathmandu_Houses.jpg) | Jan Kranendonk (https://www.jankranendonk.nl) | CC BY-SA 4.0 | 1987 |
+| houses/house-24.jpg | [Green and cream building with rooftop prayer flags, Kathmandu (2026-11-23-1470).jpg](https://commons.wikimedia.org/wiki/File:Green_and_cream_building_with_rooftop_prayer_flags,_Kathmandu_(2026-11-23-1470).jpg) | Vysakh Premkumar | CC BY-SA 4.0 | 2026-11-23 |

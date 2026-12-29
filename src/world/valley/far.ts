@@ -8,43 +8,52 @@ import type { Network } from '../../shared/network'
 import { tex } from '../materials'
 import { stained, weathered } from '../shading'
 import type { House } from './build'
+import { dwelling, type Finish, type Site } from './dwelling'
 import { guessFloors, heightOf, roofTone, wallTone } from './tones'
 
-/** One window bay of one floor, painted by the game: plaster with stains, a frame and dark glass. */
+/** Sixteen bays of a floor, four by four, each its own window or none, painted by the game. */
 function facade(night: boolean) {
   const canvas = document.createElement('canvas')
-  canvas.width = canvas.height = 256
+  canvas.width = canvas.height = 1024
   const g = canvas.getContext('2d')!
   g.fillStyle = night ? '#000' : '#e6e2da'
-  g.fillRect(0, 0, 256, 256)
-  if (!night) {
-    // Grain and rain streaks, the same every time.
-    for (let i = 0; i < 1400; i++) {
-      const v = (i * 7919) % 251
-      g.fillStyle = `rgba(${60 + v % 80},${50 + v % 60},${40 + v % 50},0.08)`
-      g.fillRect((i * 101) % 256, (i * 53) % 256, 1 + (i % 4), 1 + ((i * 3) % 5))
+  g.fillRect(0, 0, 1024, 1024)
+  // Grain, the same every time.
+  if (!night) for (let i = 0; i < 9000; i++) {
+    const v = (i * 7919) % 251
+    g.fillStyle = `rgba(${60 + v % 80},${50 + v % 60},${40 + v % 50},0.08)`
+    g.fillRect((i * 101) % 1024, (i * 577) % 1024, 1 + (i % 4), 1 + ((i * 3) % 5))
+  }
+  const FRAME = ['#3b3530', '#e9e8e4', '#4a3526', '#8d9092']
+  for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
+    const x = i * 256, y = j * 256, k = (i * 5 + j * 7) % 16
+    // The floor slab, its shadow, and rain runs under it.
+    if (!night) {
+      g.fillStyle = '#b9b2a6'; g.fillRect(x, y, 256, 13)
+      g.fillStyle = 'rgba(30,24,18,0.3)'; g.fillRect(x, y + 13, 256, 9)
+      g.fillStyle = 'rgba(40,30,20,0.16)'
+      for (let s = 10; s < 256; s += 41) g.fillRect(x + ((s + k * 13) % 250), y + 16, 3, 30 + ((s * k) % 70))
     }
-    g.fillStyle = '#a49c90'
-    g.fillRect(0, 236, 256, 20)
-    g.fillStyle = 'rgba(40,30,20,0.22)'
-    for (let x = 6; x < 256; x += 37) g.fillRect(x, 0, 3, 30 + (x % 60))
-    g.fillStyle = '#4a3524'
-    g.fillRect(56, 56, 144, 152)
+    const wide = k % 5 === 0 ? 74 : k % 3 === 0 ? 176 : 138, door = k % 4 === 1, small = k === 7 || k === 12
+    if (k === 10) continue
+    const w = small ? 60 : wide, h = small ? 58 : door ? 186 : 122, l = x + (256 - w) / 2, t = small ? y + 78 : y + 62
+    if (night) { if (k % 3 !== 1) { g.fillStyle = '#ffbf66'; g.fillRect(l + 5, t + 5, w - 10, h - 10) } continue }
+    g.fillStyle = 'rgba(25,18,12,0.35)'; g.fillRect(l - 14, t - 6, w + 28, 14)
+    g.fillStyle = '#cbc5b8'; g.fillRect(l - 16, t - 16, w + 32, 9)
+    if (k % 2) { g.fillStyle = '#efece4'; g.fillRect(l - 9, t - 7, w + 18, h + 16) }
+    g.fillStyle = FRAME[k % 4]; g.fillRect(l, t, w, h)
+    g.fillStyle = '#2b3a45'; g.fillRect(l + 5, t + 5, w - 10, h - 10)
+    if (k % 3 === 2) { g.fillStyle = '#8c8272'; g.fillRect(l + 5, t + 5, (w - 10) * 0.3, h - 10) }
+    g.fillStyle = FRAME[k % 4]; g.fillRect(l + w / 2 - 3, t, 6, h); g.fillRect(l, t + 30, w, 5)
+    if (!door) { g.fillStyle = '#c5bfb2'; g.fillRect(l - 8, t + h, w + 16, 8) }
   }
-  g.fillStyle = night ? '#ffbf66' : '#2b3a45'
-  g.fillRect(68, 68, 120, 128)
-  g.fillStyle = night ? '#000' : '#4a3524'
-  g.fillRect(124, 68, 8, 128)
-  g.fillRect(68, 112, 120, 7)
-  if (!night) {
-    g.fillStyle = '#cfc8bb'
-    g.fillRect(48, 206, 160, 10)
-  }
-  const t = new CanvasTexture(canvas)
-  t.wrapS = t.wrapT = RepeatWrapping
-  t.colorSpace = SRGBColorSpace
-  t.anisotropy = 8
-  return t
+  const map = new CanvasTexture(canvas)
+  map.wrapS = map.wrapT = RepeatWrapping
+  // One step of the coordinates is one bay.
+  map.repeat.set(0.25, 0.25)
+  map.colorSpace = SRGBColorSpace
+  map.anisotropy = 8
+  return map
 }
 
 export function makeFar(maps: boolean) {
@@ -60,11 +69,16 @@ export function makeFar(maps: boolean) {
 export type Far = ReturnType<typeof makeFar>
 
 const hash = (a: number, b: number) => { const s = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return s - Math.floor(s) }
-const GOLD = new Color('#c9a03a'), TANK = new Color('#24262a')
+const GOLD = new Color('#c9a03a'), TANK = new Color('#24262a'), UNDER = new Color('#4a4640'), PALE = new Color('#d8d3c6'), IRON = new Color('#6a665f'), POST = new Color('#a5a096')
+const known = new Map<string, Color>()
+/** A close-up colour as it looks from afar. */
+const shown = (hex: string, k: number) => { const key = hex + k; return known.get(key) ?? known.set(key, new Color(hex).multiplyScalar(k)).get(key)! }
+const wall = (f: Finish) => f.surface === 'plaster' ? shown(f.paint, 0.8) : f.surface === 'concrete' ? shown('#a59f93', 1) : BRICKS[f.paint.charCodeAt(3) % BRICKS.length]
+const BRICKS = ['#86604f', '#93705d', '#7b5849', '#806256'].map((c) => new Color(c))
 export const floorsOf = (h: House, newar: boolean) => h.levels || guessFloors(h.p[0][0], h.p[0][1], newar)
 
 /** The buildings of one square, as two meshes' worth of data in one. */
-export function farHouses(far: Far, houses: House[], groundAt: (x: number, z: number) => number, newarAt: (x: number, z: number) => boolean) {
+export function farHouses(far: Far, houses: House[], groundAt: (x: number, z: number) => number, newarAt: (x: number, z: number) => boolean, site?: Site) {
   const pos: number[] = [], uv: number[] = [], col: number[] = []
   let ground = 0
   const tri = (a: number[], b: number[], c: number[], ua: number[], ub: number[], uc: number[], color: Color, low = 1) => {
@@ -73,12 +87,74 @@ export function farHouses(far: Far, houses: House[], groundAt: (x: number, z: nu
     for (const p of [a, b, c]) { const k = p[1] - ground < 0.5 ? low : 1; col.push(color.r * k, color.g * k, color.b * k) }
   }
   // A spot of bare wall in the painted texture, for roofs.
-  const plain = [0.05, 0.5]
+  const plain = [0.012, 0.125]
+  const quad = (a: number[], b: number[], c: number[], d: number[], color: Color) => { tri(a, b, c, plain, plain, plain, color); tri(a, c, d, plain, plain, plain, color) }
+  /** An ordinary house: the same floors, terraces and roof as it has close up, less the details. */
+  function plan(h: House) {
+    const d = dwelling(h, site!), at = (x: number, y: number, z: number) => [x, ground + y, z]
+    const start = (d.seed * 7) % 16
+    const roof = roofTone(h.p[0][0], h.p[0][1], false), trim = shown(d.trim, 1)
+    d.levels.forEach((l, f) => {
+      // Floors of one outline are drawn as one wall.
+      if (f && l.role === 'floor' && d.levels[f - 1].p === l.p) return
+      let top = f
+      while (d.levels[top + 1]?.p === l.p) top++
+      const y1 = d.levels[top].y1, rows = l.role === 'stair' ? 0 : top - f + 1
+      if (l.role !== 'frame') l.p.forEach((a, i) => {
+        const b = l.p[(i + 1) % l.p.length], w = Math.hypot(b[0] - a[0], b[1] - a[1])
+        if (w < 0.3) return
+        const front = ((b[1] - a[1]) * d.nx - (b[0] - a[0]) * d.nz) / w > 0.9
+        const paint = wall(front ? d.front : d.side)
+        // Seen from outside, b is on the left; windows two and a half metres apart, none on short returns.
+        const n = rows && w > 1.9 ? Math.max(1, Math.round(w / 2.7)) : 0, u0 = start + i * 5, v0 = (start + f) % 4
+        const uv = n ? [[u0, v0], [u0 + n, v0], [u0 + n, v0 + rows], [u0, v0 + rows]] : [plain, plain, plain, plain]
+        const q = [at(b[0], l.y0, b[1]), at(a[0], l.y0, a[1]), at(a[0], y1 + (l.role === 'stair' ? 0.1 : 0.85), a[1]), at(b[0], y1 + (l.role === 'stair' ? 0.1 : 0.85), b[1])]
+        // The wall goes up past its floor to be the parapet; the paint of that strip is plain.
+        const mid = [at(a[0], y1, a[1]), at(b[0], y1, b[1])]
+        tri(q[0], q[1], mid[0], uv[0], uv[1], uv[2], paint, 0.62)
+        tri(q[0], mid[0], mid[1], uv[0], uv[2], uv[3], paint, 0.62)
+        quad(mid[1], mid[0], q[2], q[3], front ? trim : paint)
+      })
+      for (const [y, tone, down] of [[y1 + 0.04, roof, false], ...(l.y0 > 0.1 && l.role !== 'stair' ? [[l.y0, UNDER, true]] : [])] as [number, Color, boolean][]) {
+        for (const [i, j, k] of ShapeUtils.triangulateShape(l.p.map(([x, z]) => new Vector2(x, z)), [])) {
+          const up = (l.p[j][1] - l.p[i][1]) * (l.p[k][0] - l.p[i][0]) - (l.p[j][0] - l.p[i][0]) * (l.p[k][1] - l.p[i][1]) > 0
+          const [p, q, r] = (up !== down ? [i, j, k] : [i, k, j]).map((v) => at(l.p[v][0], y, l.p[v][1]))
+          tri(p, q, r, plain, plain, plain, tone)
+        }
+      }
+    })
+    // Balconies: a fascia with its railing, and the shade under it.
+    const g = d.levels[0].p, left = Math.min(...h.p.map((q) => q[0] * d.nz - q[1] * d.nx)), line = Math.max(...h.p.map((q) => q[0] * d.nx + q[1] * d.nz))
+    if (g) for (const b of d.balconies) {
+      if (!b.depth) continue
+      const y = d.levels[b.floor].y0, spot = (u: number, out: number, up: number) => at(d.nx * (line + out) + d.nz * (left + u), up, d.nz * (line + out) - d.nx * (left + u))
+      quad(spot(b.u0, b.depth, y - 0.15), spot(b.u1, b.depth, y - 0.15), spot(b.u1, b.depth, y + 0.9), spot(b.u0, b.depth, y + 0.9), d.rail === 'baluster' ? PALE : d.rail === 'iron' ? IRON : trim)
+      quad(spot(b.u0, 0, y - 0.15), spot(b.u1, 0, y - 0.15), spot(b.u1, b.depth, y - 0.15), spot(b.u0, b.depth, y - 0.15), UNDER)
+      for (const [u, s] of [[b.u0, 1], [b.u1, -1]]) { const p = [spot(u, 0, y - 0.15), spot(u, b.depth, y - 0.15), spot(u, b.depth, y + 0.9), spot(u, 0, y + 0.9)]; if (s > 0) quad(p[0], p[1], p[2], p[3], trim); else quad(p[1], p[0], p[3], p[2], trim) }
+    }
+    for (const s of d.sheets) { const q = s.q.map(([x, y, z]) => at(x, y, z)), c = shown(s.paint, 1); quad(q[0], q[1], q[2], q[3], c); if (s.surface === 'tin') quad(q[1], q[0], q[3], q[2], c) }
+    for (const c of d.columns) for (let k = 0; k < 4; k++) {
+      const s = k * Math.PI / 2 + 0.78, t = s + Math.PI / 2, r = 0.24
+      quad(at(c.x + Math.cos(t) * r, c.y0, c.z + Math.sin(t) * r), at(c.x + Math.cos(s) * r, c.y0, c.z + Math.sin(s) * r), at(c.x + Math.cos(s) * r, c.y1, c.z + Math.sin(s) * r), at(c.x + Math.cos(t) * r, c.y1, c.z + Math.sin(t) * r), POST)
+    }
+    for (const t of d.tanks) tank(t.x, ground + t.y, t.z, shown(t.colour, 1))
+  }
+  function tank(x: number, y: number, z: number, color: Color) {
+    const r = 0.58
+    for (let k = 0; k < 6; k++) {
+      const s = (k / 6) * Math.PI * 2, t = ((k + 1) / 6) * Math.PI * 2
+      const p = [x + Math.cos(s) * r, z + Math.sin(s) * r], q = [x + Math.cos(t) * r, z + Math.sin(t) * r]
+      tri([p[0], y, p[1]], [q[0], y + 1.5, q[1]], [q[0], y, q[1]], plain, plain, plain, color)
+      tri([p[0], y, p[1]], [p[0], y + 1.5, p[1]], [q[0], y + 1.5, q[1]], plain, plain, plain, color)
+      tri([x, y + 1.5, z], [q[0], y + 1.5, q[1]], [p[0], y + 1.5, p[1]], plain, plain, plain, color)
+    }
+  }
   for (const h of houses) {
     const [x0, z0] = h.p[0]
     ground = Math.min(...h.p.map(([x, z]) => groundAt(x, z)))
     const newar = newarAt(x0, z0)
     const temple = h.kind === 1
+    if (site && !newar && !temple) { plan(h); continue }
     let cx = 0, cz = 0
     for (const [x, z] of h.p) { cx += x / h.p.length; cz += z / h.p.length }
     // The same colours and height as the block that stands for it far off.
@@ -119,14 +195,7 @@ export function farHouses(far: Far, houses: House[], groundAt: (x: number, z: nu
     }
     // A black water tank on many of the flat roofs.
     if (!temple && !newar && hash(cx, cz) < 0.55) {
-      const y = ground + height, r = 0.55
-      for (let k = 0; k < 6; k++) {
-        const s = (k / 6) * Math.PI * 2, t = ((k + 1) / 6) * Math.PI * 2
-        const p = [cx + Math.cos(s) * r, cz + Math.sin(s) * r], q = [cx + Math.cos(t) * r, cz + Math.sin(t) * r]
-        tri([p[0], y, p[1]], [q[0], y + 1.3, q[1]], [q[0], y, q[1]], plain, plain, plain, TANK)
-        tri([p[0], y, p[1]], [p[0], y + 1.3, p[1]], [q[0], y + 1.3, q[1]], plain, plain, plain, TANK)
-        tri([cx, y + 1.3, cz], [q[0], y + 1.3, q[1]], [p[0], y + 1.3, p[1]], plain, plain, plain, TANK)
-      }
+      tank(cx, ground + height, cz, TANK)
     }
   }
   return mesh(pos, uv, col, far.houses)
