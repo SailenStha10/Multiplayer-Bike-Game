@@ -119,7 +119,7 @@ Landmarks (all mandatory; for each: footprint, height, tiers, colours, materials
 - [~] Patan Durbar Square (map outlines, generic temples)
 - [~] Bhaktapur Durbar Square (map outlines, generic temples)
 - [ ] Kalanki underpass: both levels, ramps, retaining walls, junction, service roads, signs, lights, all rideable with no clipping or falling through
-- [ ] Bikes stop outside temple compounds and players walk in
+- [ ] Bikes stop outside temple compounds and players walk in (not at Boudhanath: riders may ride in, the user decided on 2026-12-29)
 
 Roads and environment
 - [x] OpenStreetMap and open elevation data

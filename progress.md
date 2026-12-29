@@ -74,7 +74,7 @@ Estimated: the dome (31 m) and all above it, coming to about 40 m (36 m is often
 
 Not seen: the north, east and west sides. Stairs, gate and elephants are put on the south by assumption.
 
-Walking in works. A bike can also be steered through the 1.5 m gate: stopping bikes at temple compounds needs a rule in the game, still to be done.
+Riders may walk or ride in through the gate. You decided on 2026-12-29 that bikes are allowed inside Boudha, so no rule stops them.
 
 Frame rate on the development Mac: 55 to 60 fps at Medium.
 
