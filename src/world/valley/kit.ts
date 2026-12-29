@@ -15,12 +15,18 @@ const SIGNS: [string, string][] = [
   ['ऊनी कपडा', 'WOOL & FELT'], ['बाजा पसल', 'MUSIC SHOP'], ['मिठाई भण्डार', 'SWEETS'], ['साइकल मर्मत', 'BIKE REPAIR'],
   ['गरम मसला', 'SPICES & TEA'], ['छापाखाना', 'PRINT & COPY'], ['फलफूल पसल', 'FRESH FRUIT'], ['लुगा सिलाई', 'TAILOR'],
   ['रुफटप क्याफे', 'ROOFTOP CAFÉ'], ['खुकुरी घर', 'KHUKURI HOUSE'], ['दूध डेरी', 'DAIRY'], ['किराना पसल', 'GENERAL STORE'],
+  ['हार्डवेयर', 'HARDWARE'], ['मोबाइल मर्मत', 'MOBILE REPAIR'], ['स्टेशनरी', 'STATIONERY'], ['कपडा पसल', 'CLOTHES'],
+  ['चिया पसल', 'TEA & SNACKS'],
 ]
+/** Signs a neighbourhood street would have, and not only the tourist quarter */
+const LOCAL = /TEA|MOMO|PHARMACY|SWEETS|BIKE REPAIR|SPICES|PRINT|FRUIT|TAILOR|DAIRY|GENERAL|HARDWARE|MOBILE|STATIONERY|CLOTHES/
 const PAINTS: [string, string][] = [
   ['#b3262a', '#fff3d6'], ['#14407c', '#ffffff'], ['#1d6a45', '#fdf4cf'], ['#e8b21e', '#43120c'],
   ['#f0ead8', '#9c1f1f'], ['#5a2a6e', '#ffe9a8'], ['#1b1b1f', '#f2c230'], ['#c8551b', '#fff8ec'],
 ]
 export const SIGN_COLS = 4, SIGN_ROWS = 10
+const signAt = (i: number) => SIGNS[(i * 7) % SIGNS.length]
+export const EVERYDAY = Array.from({ length: SIGN_COLS * SIGN_ROWS }, (_, i) => i).filter((i) => LOCAL.test(signAt(i)[1]))
 
 function signAtlas() {
   const canvas = document.createElement('canvas')
@@ -28,7 +34,7 @@ function signAtlas() {
   canvas.height = 960
   const g = canvas.getContext('2d')!
   for (let i = 0; i < SIGN_COLS * SIGN_ROWS; i++) {
-    const [nepali, english] = SIGNS[(i * 7) % SIGNS.length]
+    const [nepali, english] = signAt(i)
     const [back, ink] = PAINTS[(i * 5 + Math.floor(i / 8)) % PAINTS.length]
     const x = (i % SIGN_COLS) * 256, y = Math.floor(i / SIGN_COLS) * 96
     g.fillStyle = back
@@ -54,11 +60,12 @@ function signAtlas() {
   return t
 }
 
-export type Surface = 'brick' | 'oldbrick' | 'plaster' | 'concrete' | 'wood' | 'tiles' | 'road' | 'paving' | 'sign' | 'dark' | 'shade'
+export type Surface = 'brick' | 'oldbrick' | 'plaster' | 'concrete' | 'wood' | 'tiles' | 'road' | 'paving' | 'sign' | 'dark' | 'shade' | 'tin'
 /** Metres covered by one repeat of each texture */
-export const SCALE: Record<Surface, number> = { brick: 2, oldbrick: 2.2, plaster: 3, concrete: 3.5, wood: 1.6, tiles: 2, road: 4, paving: 2.6, sign: 1, dark: 1, shade: 1 }
+export const SCALE: Record<Surface, number> = { brick: 2, oldbrick: 2.2, plaster: 3, concrete: 3.5, wood: 1.6, tiles: 2, road: 4, paving: 2.6, sign: 1, dark: 1, shade: 1, tin: 1.4 }
 
 export type Part = 'frame' | 'glass' | 'lit' | 'leaves' | 'roll' | 'rail' | 'ac' | 'pipe' | 'tank' | 'gas' | 'crate' | 'sack' | 'pot' | 'bush' | 'goods' | 'cloth' | 'flag' | 'coil' | 'pole' | 'box' | 'strut' | 'finial'
+  | 'slide' | 'grill' | 'trim' | 'curtain' | 'baluster' | 'steel' | 'pane' | 'post' | 'solar' | 'pv' | 'dish' | 'heap' | 'lattice'
 /** 'near' parts are dropped first as they recede, then 'far' ones; the walls always stay. */
 export const PARTS: Record<Part, { tier: 'far' | 'near'; shadow?: boolean }> = {
   frame: { tier: 'far' }, glass: { tier: 'far' }, lit: { tier: 'far' }, leaves: { tier: 'far' }, roll: { tier: 'far' },
@@ -66,6 +73,9 @@ export const PARTS: Record<Part, { tier: 'far' | 'near'; shadow?: boolean }> = {
   gas: { tier: 'near', shadow: true }, crate: { tier: 'near', shadow: true }, sack: { tier: 'near' }, pot: { tier: 'near' }, bush: { tier: 'near', shadow: true },
   goods: { tier: 'near' }, cloth: { tier: 'far', shadow: true }, flag: { tier: 'far' }, coil: { tier: 'near' }, pole: { tier: 'far', shadow: true }, box: { tier: 'near', shadow: true },
   strut: { tier: 'far' }, finial: { tier: 'far', shadow: true },
+  slide: { tier: 'far' }, grill: { tier: 'near' }, trim: { tier: 'far' }, curtain: { tier: 'near' }, baluster: { tier: 'far', shadow: true },
+  steel: { tier: 'far', shadow: true }, pane: { tier: 'far' }, post: { tier: 'far', shadow: true }, solar: { tier: 'far', shadow: true },
+  pv: { tier: 'far', shadow: true }, dish: { tier: 'near' }, heap: { tier: 'near', shadow: true }, lattice: { tier: 'far' },
 }
 
 const box = (w: number, h: number, d: number, x = 0, y = 0, z = 0) => new BoxGeometry(w, h, d).translate(x, y, z)
@@ -97,6 +107,8 @@ export function makeKit(maps: boolean) {
     wood: textured('wood'), road: textured('road'),
     tiles: new MeshStandardMaterial({ map: tex('roof_diff', true), normalMap: maps ? tex('roof_nor', false) : null, color: '#d0b0a0', vertexColors: true, roughness: 0.85, side: DoubleSide }), paving: textured('paving'), sign: signMaterial,
     dark: new MeshStandardMaterial({ vertexColors: true, roughness: 1 }),
+    // Corrugated sheet, painted or rusting.
+    tin: textured('shutter', { metalness: 0.2, side: DoubleSide }),
     // Soft shading where things meet: cheap, and there at every quality.
     shade: new MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }),
   }
@@ -133,7 +145,44 @@ export function makeKit(maps: boolean) {
   cloth.computeVertexNormals()
   cloth.rotateX(-Math.PI / 2 + 0.38).translate(0, 0, 0.42)
 
+  // ---- parts of ordinary houses: each one unit wide and high, or as noted ----
+  const bar = (w: number, h: number, x: number, y: number, z: number) => flatPart(w, h, x, y, z)
+  const blades = (x: number, y: number, h: number, t: number) => [flatPart(t, h, x, y, 0), flatPart(t, h, 0, y, 0).rotateY(Math.PI / 2).translate(x, 0, 0)]
+  /** Aluminium: two sliding sashes one behind the other, under a fixed light. */
+  const slide = mergeGeometries([
+    bar(1, 0.05, 0, 0.475, 0.05), bar(1, 0.05, 0, -0.475, 0.05), bar(0.035, 1, -0.4825, 0, 0.05), bar(0.035, 1, 0.4825, 0, 0.05),
+    bar(1, 0.035, 0, 0.24, 0.05), bar(0.05, 0.72, 0.02, -0.12, 0.05), bar(0.03, 0.72, -0.03, -0.12, 0.035),
+  ])
+  const grill = mergeGeometries([...[-0.4, -0.24, -0.08, 0.08, 0.24, 0.4].map((x) => bar(0.02, 1, x, 0, 0.09)), bar(1, 0.02, 0, 0.3, 0.095), bar(1, 0.02, 0, -0.3, 0.095)])
+  /** A plain raised surround, just outside the opening. */
+  const trim = mergeGeometries([box(1.16, 0.09, 0.07, 0, 0.545, 0.03), box(1.24, 0.09, 0.12, 0, -0.545, 0.05), box(0.08, 1, 0.07, -0.54, 0, 0.03), box(0.08, 1, 0.07, 0.54, 0, 0.03)])
+  const turned = (x: number) => mergeGeometries([new CylinderGeometry(0.045, 0.075, 0.3, 5, 1, true).translate(x, 0.45, 0), new CylinderGeometry(0.06, 0.045, 0.16, 5, 1, true).translate(x, 0.68, 0), new CylinderGeometry(0.075, 0.055, 0.14, 5, 1, true).translate(x, 0.23, 0)])
+  /** A metre of cement balusters between its two rails. */
+  const baluster = mergeGeometries([box(1, 0.12, 0.2, 0, 0.82, 0), box(1, 0.16, 0.18, 0, 0.08, 0), ...[-0.4, -0.2, 0, 0.2, 0.4].map(turned)])
+  const steel = mergeGeometries([solidPart(1, 0.05, 0.05, 0, 0.95, 0), ...[0.25, 0.45, 0.65].map((y) => bar(1, 0.025, 0, y, 0)), ...blades(-0.48, 0.48, 0.96, 0.045)])
+  const pane = mergeGeometries([bar(0.96, 0.82, 0, 0.5, 0)])
+  /** Slanting panel, its frame and the white drum along the top. */
+  const solar = mergeGeometries([box(1.7, 0.06, 1.5).rotateX(0.62).translate(0, 0.62, 0), box(0.05, 1.05, 0.05, -0.8, 0.5, -0.6), box(0.05, 1.05, 0.05, 0.8, 0.5, -0.6)].map((g) => g.toNonIndexed()))
+  const pv = mergeGeometries([...[-0.52, 0.52].map((x) => box(1, 0.04, 1.65).rotateX(0.45).translate(x, 0.55, 0)), box(2.05, 0.05, 0.05, 0, 0.18, 0.7), box(0.05, 0.85, 0.05, -0.9, 0.42, -0.65), box(0.05, 0.85, 0.05, 0.9, 0.42, -0.65)])
+  const dish = mergeGeometries([new CylinderGeometry(0.42, 0.08, 0.14, 12, 1, true).rotateX(1.0).translate(0, 0.75, 0.05), new CylinderGeometry(0.03, 0.03, 0.75, 5).translate(0, 0.37, 0)])
+  /** Slanting laths of a carved window, crossing. */
+  const lattice = mergeGeometries([...[-0.42, -0.28, -0.14, 0, 0.14, 0.28, 0.42].map((x) => bar(0.035, 1, x, 0, 0.05)), ...[-0.4, -0.2, 0, 0.2, 0.4].map((y) => bar(1, 0.035, 0, y, 0.055))])
+  const both = { side: DoubleSide }
+
   const parts: Record<Part, [BufferGeometry, Material]> = {
+    slide: [slide, flat('#ffffff', 0.4, { metalness: 0.35 })],
+    grill: [grill, flat('#ffffff', 0.6, { metalness: 0.4 })],
+    trim: [trim, flat('#ffffff', 0.85)],
+    curtain: [new PlaneGeometry(1, 1).translate(0, 0, 0.026), flat('#ffffff', 0.9)],
+    baluster: [baluster, flat('#ffffff', 0.85, both)],
+    steel: [steel, flat('#c9ccce', 0.25, { metalness: 0.85, ...both })],
+    pane: [pane, new MeshStandardMaterial({ color: '#9fc0c4', roughness: 0.05, metalness: 0.3, transparent: true, opacity: 0.38, depthWrite: false, envMapIntensity: 1.6, side: DoubleSide })],
+    post: [box(1, 1, 1, 0, 0.5, 0), textured('plaster', { vertexColors: false })],
+    solar: [solar, flat('#16202e', 0.18, { metalness: 0.5, envMapIntensity: 1.6 })],
+    pv: [pv, flat('#142036', 0.15, { metalness: 0.55, envMapIntensity: 1.6 })],
+    dish: [dish, flat('#c4c4be', 0.6, both)],
+    heap: [new IcosahedronGeometry(1, 1).scale(1, 0.55, 1), textured('concrete', { vertexColors: false })],
+    lattice: [lattice, flat('#ffffff', 0.85)],
     frame: [frame, flat('#ffffff', 0.7)],
     glass: [new PlaneGeometry(1, 1).translate(0, 0, 0.02), glass],
     lit: [new PlaneGeometry(1, 1).translate(0, 0, 0.021), lit],

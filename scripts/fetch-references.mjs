@@ -2,7 +2,7 @@
 // with who took each and under what licence in references/SOURCES.md.
 //   node scripts/fetch-references.mjs
 // The photos are only looked at while building; they are not shipped with the game.
-import { mkdir, writeFile, access } from 'node:fs/promises'
+import { mkdir, readFile, writeFile, access } from 'node:fs/promises'
 
 const WANT = {
   'new-road-gate': ['New Road Gate Kathmandu', 'New road Kathmandu gate'],
@@ -67,4 +67,6 @@ for (const [place, searches] of Object.entries(WANT)) {
   }
   console.log(place, n)
 }
-await writeFile('references/SOURCES.md', `# Reference photos from Wikimedia Commons\n\nUsed only to look at while building. Not shipped with the game.\n\n| File | Photo | Author | Licence | Taken |\n|---|---|---|---|---|\n${rows.join('\n')}\n`)
+// The photos of ordinary houses were chosen by hand: keep their list.
+const kept = await readFile('references/SOURCES.md', 'utf8').then((t) => t.slice(t.indexOf('\n## Ordinary houses') >>> 0), () => '')
+await writeFile('references/SOURCES.md', `# Reference photos from Wikimedia Commons\n\nUsed only to look at while building. Not shipped with the game.\n\n| File | Photo | Author | Licence | Taken |\n|---|---|---|---|---|\n${rows.join('\n')}\n${kept}`)

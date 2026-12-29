@@ -260,3 +260,28 @@ Known gaps at Basantapur: small shrines and the round brick structure before Gad
 | 2026-12-29 | Stage C: market, rickshaws, statues, animals, flags, carved windows, brick and stone at Basantapur | Built, not yet approved | c533816 |
 | 2026-12-29 | Stage D: real heights, the whole city to the horizon, trees, quality-change freeze fixed | Approved | 4ef254a |
 | 2026-12-29 | Stunts: elephant turn (K), burnout (U), bunny hop (N), stoppie turn; wheelie and stoppie now a real balance of torque and gravity | Built, not yet approved | |
+
+## Houses update (2026-12-29)
+
+Your prompt: Kathmandu houses that look like Kathmandu houses and not boxes. Monuments are on hold meanwhile.
+
+**Where the boxes came from:** `build.ts` raised every map outline straight up as flat walls with one kind of window and a flat lid; `far.ts` did the same farther off.
+
+| Part | What it does now | State |
+|---|---|---|
+| Photos | 24 openly licensed photos of ordinary houses and roofs in `references/houses/` | Done |
+| Plan of each house (`dwelling.ts`) | Seven kinds; floors that stand out, step back or are cut into; balconies, stair room, tanks, tin and tiled roofs; faces the nearest road; same plan near and far | Done, waiting for your OK |
+| Facades (`facade.ts`, `pen.ts`) | Windows and doors set into the wall, sunshades, grills, slab edges, concrete frame on bare brick sides, five kinds of railing, yard walls and gates, meters, pipes, lamps | Done, waiting for your OK |
+| Roofs | Stair rooms, black, blue and steel tanks, solar heaters and panels, washing, plants, dishes, antennas, tin sheds, rods for the next floor | Done, waiting for your OK |
+| Districts | Newer, growing, busy and old-town areas each have their own mix; shops mostly on main and busy streets | Done, waiting for your OK |
+| Old towns | Tiled roofs up to a ridge, carved and latticed windows, clean paving edge; Kirtipur, Thimi and Asan added | Done, waiting for your OK |
+| Far houses | The same shapes, sixteen different window bays | Done, waiting for your OK |
+| Smooth loading | A square is built over several frames | Done, waiting for your OK |
+
+**Mix in six sample districts (2,949 houses, before flats were made likelier):** family 47%, modern 17%, shops below 19%, flats 2%, older 6%, being built 5%, premium 4%. Flats are far under the 10% asked, because the height survey shows few buildings of four floors or more; making more would mean ignoring real heights.
+
+**Measured (development Mac):** 60 fps standing at Medium. Moving through new streets: 60 fps; with the processor slowed four times, average 39 fps (45 before), worst frame 63 ms (93 before).
+
+**Estimated, not surveyed:** which house is which kind, its colours, balconies and roof things; district edges; the edges of old Kirtipur, Thimi and Asan. The photos do not cover each district you named.
+
+**Not done or still weak:** empty plots are bare earth; the farthest city is still plain blocks; big old-town courtyard houses keep a hollow roof; no doors open; not measured on a mid-range laptop.
