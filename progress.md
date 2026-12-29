@@ -13,7 +13,7 @@ Stage E: Pashupatinath is approved. Patan Durbar Square is built and waiting for
 | Step | What | Status |
 |---|---|---|
 | 1 | Valley shadows reach farther (Medium 35 to 70 m, High 60 to 100 m), lower sun, a little less fill light, plain blocks cast shade | Approved and committed. 60 fps on this Mac, Medium and High |
-| 2 | Haze in the valley | Not started |
+| 2 | Haze in the valley: clear for 35 m, then thickening to at most 45%; stands higher than country mist | Approved and committed. 60 fps on this Mac, Medium and High |
 | 3 | Brick and white-wall colour | Not started |
 
 ## Target

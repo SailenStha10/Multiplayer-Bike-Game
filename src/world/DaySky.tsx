@@ -120,10 +120,10 @@ export function DaySky({ quality }: { quality: Quality }) {
     ambient.current!.color.copy(u.horizon.value).lerp(a.set('#e4ecf8'), 0.6 * (1 - night))
     // In the valley the distance is blue with air, as the hills in the sky are.
     u.valley.value = inside
-    // Clear air over the city, so that it can be seen right across.
+    // Little fog on the models themselves, or far monuments would vanish: the city's haze is in Effects.
     SUN.valley = inside
     fog.density = quality.fog * (1 - 0.9 * inside)
-    fog.color.copy(u.horizon.value).lerp(u.top.value, 0.22 * inside * (1 - night)).multiplyScalar(0.95)
+    fog.color.copy(u.horizon.value).lerp(u.top.value, 0.38 * inside * (1 - night)).multiplyScalar(0.95)
     SUN.haze.copy(fog.color)
     scene.environmentIntensity = 0.38 * (1 - night * 0.85)
     BAKED.pane.emissiveIntensity = night * 1.1
