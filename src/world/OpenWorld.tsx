@@ -21,6 +21,7 @@ import { MAP, type Scatter } from './map'
 import { materials, planarUv } from './materials'
 import { DRIVABLE, quad, roadsideFor, SURFACES, type Block } from './roadside'
 import { FAR_PLANTS, PLANTS } from './plants'
+import { retire } from './retire'
 import { buildStop, SOLIDS } from './structures'
 import { flowing, water, waterTime } from './water'
 import { instances } from './World'
@@ -246,7 +247,7 @@ export function OpenWorld() {
     return world.createCollider(rapier.ColliderDesc.trimesh(new Float32Array(position.array), index))
   }
   const drop = (chunk: Chunk) => {
-    chunk.colliders?.forEach((c) => world.removeCollider(c as ReturnType<typeof trimesh>, false))
+    retire(chunk.colliders ?? [])
     chunk.colliders = undefined
     chunk.solid = false
   }

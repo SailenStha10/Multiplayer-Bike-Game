@@ -3,7 +3,7 @@
 import { Color, Vector3, type MeshStandardMaterial } from 'three'
 
 /** Set every frame by the sky, for everything that glows against the sun. */
-export const SUN = { view: { value: new Vector3(0, 1, 0) }, color: { value: new Color() }, direction: new Vector3(0, 1, 0), haze: new Color() }
+export const SUN = { view: { value: new Vector3(0, 1, 0) }, color: { value: new Color() }, direction: new Vector3(0, 1, 0), haze: new Color(), /** 1 inside the Kathmandu valley */ valley: 0 }
 
 type Compile = MeshStandardMaterial['onBeforeCompile']
 /** Add a change on top of whatever the material already does. */

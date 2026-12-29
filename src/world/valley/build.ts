@@ -76,7 +76,7 @@ export function buildBlock(net: Network, houses: House[], chains: number[], area
     const paint = fresh ? pick(CREAM, r(2)) : style === 'plaster' ? pick(PLASTER, r(2)) : style === 'concrete' ? '#d8d4cc' : '#ffffff'
     // Newar windows are dark carved wood.
     const frame = fresh ? '#1f4d38' : newar ? pick(CARVED, r(3)) : pick(FRAMES, r(3))
-    const floors = Math.min(newar ? 4 : 7, building.levels || (newar ? 2 + Math.floor(r(4) * 2.4) : fresh ? 4 + Math.floor(r(4) * 2) : 3 + Math.floor(r(4) * 3)))
+    const floors = Math.min(newar ? 5 : 9, building.levels || (newar ? 2 + Math.floor(r(4) * 2.4) : fresh ? 4 + Math.floor(r(4) * 2) : 3 + Math.floor(r(4) * 3)))
     const height = 3.3 + (floors - 1) * 2.9
     const shutters = newar || r(5) < 0.3
     const balconies = !fresh && r(6) < (newar ? 0.2 : 0.55)

@@ -12,7 +12,7 @@
     "people": "node scripts/build-people.mjs",
     "blender": "node scripts/build-area.mjs",
     "models": "node scripts/import-models.mjs",
-    "valley": "node scripts/download-valley.mjs node_modules/.cache/valley && node scripts/build-valley.mjs node_modules/.cache/valley",
+    "valley": "node scripts/download-valley.mjs node_modules/.cache/valley && node scripts/build-valley.mjs node_modules/.cache/valley && node scripts/build-city.mjs",
     "fetch:bikes": "node scripts/fetch-sketchfab.mjs",
     "server": "tsx watch --clear-screen=false server/index.ts",
     "dev:lan": "concurrently -k -n web,server \"vite --host\" \"npm run server\"",
@@ -20,7 +20,8 @@
     "start": "tsx server/index.ts",
     "fetch:models": "node scripts/fetch-models.mjs",
     "horizon": "node scripts/build-horizon.mjs",
-    "props": "node scripts/build-props.mjs"
+    "props": "node scripts/build-props.mjs",
+    "city": "node scripts/build-city.mjs"
   },
   "dependencies": {
     "@colyseus/core": "^0.18.30",

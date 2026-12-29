@@ -64,8 +64,7 @@ export function DaySky({ quality }: { quality: Quality }) {
     eye.left = eye.bottom = -r
     eye.right = eye.top = r
     eye.updateProjectionMatrix()
-    fog.density = quality.fog
-  }, [quality.shadow, quality.shadowRange, quality.fog, fog])
+  }, [quality.shadow, quality.shadowRange])
 
   useFrame((_, dt) => {
     const minutes = gameMinutes()
@@ -114,6 +113,9 @@ export function DaySky({ quality }: { quality: Quality }) {
     const deep = valley ? Math.min(valley.halfX - Math.abs(focus.x - valley.x), valley.halfZ - Math.abs(focus.z - valley.z)) : -1
     const inside = Math.max(0, Math.min(1, deep / 300 + 0.5))
     u.valley.value = inside
+    // Clear air over the city, so that it can be seen right across.
+    SUN.valley = inside
+    fog.density = quality.fog * (1 - 0.9 * inside)
     fog.color.copy(u.horizon.value).lerp(u.top.value, 0.22 * inside * (1 - night)).multiplyScalar(0.95)
     SUN.haze.copy(fog.color)
     scene.environmentIntensity = 0.38 * (1 - night * 0.85)

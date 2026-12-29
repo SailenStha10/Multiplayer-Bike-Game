@@ -4,7 +4,7 @@ Updated after every piece of work. Newest state first; history at the bottom.
 
 ## Now
 
-Stage C (Basantapur to full finish) is built and waiting for your approval. You started it on 2026-12-29. Next: stage D (whole-valley skyline). Branch `kathmandu-valley`.
+Stage D (whole-valley skyline) is built on `main` and waiting for your approval. Stages A to C were merged into `main` first (not yet pushed to GitHub). Next: stage E (landmarks, starting with Dharahara and Tundikhel).
 
 ## Target
 
@@ -31,7 +31,7 @@ What the clip has that we do not:
 | Photographs | 59 of 61 found on Wikimedia Commons under CC BY or CC BY-SA |
 | Sounds (Freesound and others) | Not checked |
 | Motion capture (CMU, 100STYLE), fonts | Not checked; our walking already has its own tests |
-| Building heights: Google Open Buildings 2.5D | Covers Nepal, about 4 m resolution, 1.5 m average error. Only 4.7% of our 342,747 buildings have a mapped height today. Licence version to confirm before use |
+| Building heights: Google Open Buildings 2.5D | Covers Nepal, about 4 m resolution, 1.5 m average error. Only 4.7% of our 342,747 buildings have a mapped height today. Licence confirmed on 2026-12-29: CC BY 4.0 or ODbL, our choice; we use CC BY 4.0 |
 | Terrain and map: Tilezen, Sentinel-2, OpenStreetMap | OpenStreetMap already used; Copernicus terrain already used |
 
 ## Plan
@@ -43,7 +43,7 @@ One stage at a time. Each ends with a ride in the game, screenshots beside the r
 | A | Roads and smoothness | An automated ride along every valley road finds no drops, walls in the road or flickering overlaps; no stutter while streets load | Built, not yet approved |
 | B | Sky, light, mountains | Cloud sky, Himalaya to the north, layered hills, colour and shadows matched to the clip | Built, not yet approved |
 | C | Basantapur to full finish (the quality bar) | Side by side with the clip: paving, brick, plinths, stalls, rickshaws, animals, people, wires, flags | Built, not yet approved |
-| D | Whole-valley skyline | Every building visible from high up, real heights, roof colours, water tanks, rivers, trees; 60 fps at Medium | Not started |
+| D | Whole-valley skyline | Every building visible from high up, real heights, roof colours, water tanks, rivers, trees; 60 fps at Medium | Built, waiting for approval |
 | E | Landmarks, one at a time: Dharahara and Tundikhel, Boudha, Swayambhu, Pashupati, Patan, Bhaktapur | Each approved against photos | Not started |
 | F | Kalanki underpass | Both levels rideable, no falling through | Not started |
 | G | Streets between: New Road lanes, Tripureshwor to Lalitpur, Ring Road, highways | Each feels distinct and rides cleanly | Not started |
@@ -62,6 +62,20 @@ Limits, stated plainly: ordinary buildings are generated from map outlines, so t
 ## Open questions
 
 1. Which extras from the clip do you want: landmark name labels, "found" cards, the opening flight over the city?
+
+## Stage D: what was built (2026-12-29)
+
+- Real building heights from Google Open Buildings 2.5D (2023), for 90.5% of 342,747 buildings. Where people have mapped floors by hand (15,327 buildings), 79% agree within one floor. The rest keep a made-up height.
+- `npm run city` (`scripts/build-city.mjs`) writes them to `public/world/valley/h/` and packs every building into `city.bin` (3.4 MB). The first run downloads 4.4 GB into `data/raw/openbuildings`.
+- Every building is now drawn to the horizon (`src/world/valley/city.ts`): walls with windows, lit at night; roofs with a low wall, stair head and water tank painted on; the valley floor painted with fields, roads and rivers; trees on the hills and between houses, leafy near the rider.
+- Clearer air inside the valley, so the hills and snow show over the city.
+- Fixed a freeze that was there before this stage: changing graphics quality during a ride crashed the physics within one to four changes (`src/world/retire.tsx`). 72 changes ran clean afterwards.
+
+Frame rate on the development Mac: 60 fps riding and at street level at Medium and High, 60 from the hills. Low: 60. A test camera 70 m up near Basantapur gave 35 to 55, the same with the far city switched off; a bike cannot get there. Not measured on a mid-range laptop.
+
+Differences from the clip: ours is flatter and more even (plain boxes, one roof each), less hazy-grey, with fewer trees in the city, no roof clutter beyond paint, and rivers as flat ribbons with no banks. Hills are painted and planted, not modelled finer.
+
+Not verified: which hills are wooded is worked out from height and slope, not mapped; far building colours are invented; far roofs are a box round each outline, so L-shaped and courtyard buildings look filled in.
 
 ## Stage C: what was built (2026-12-29)
 
@@ -135,4 +149,5 @@ Last measured (2026-12-28): 60 fps at Medium on the development Mac, standing st
 
 Known gaps at Basantapur: small shrines and the round brick structure before Gaddi Baithak, market stalls, props and flags by the temples, fine carving, crowds. Unverified: heights, three of the four palace towers, which wings are white or brick, which way some temples face (`references/README.md`).
 | 2026-12-29 | Stage B: real skyline, clouds, daylight and shadow colours | Built, not yet approved | |
-| 2026-12-29 | Stage C: market, rickshaws, statues, animals, flags, carved windows, brick and stone at Basantapur | Built, not yet approved | |
+| 2026-12-29 | Stage C: market, rickshaws, statues, animals, flags, carved windows, brick and stone at Basantapur | Built, not yet approved | c533816 |
+| 2026-12-29 | Stage D: real heights, the whole city to the horizon, trees, quality-change freeze fixed | Built, not yet approved | |

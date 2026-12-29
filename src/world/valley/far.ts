@@ -8,6 +8,7 @@ import type { Network } from '../../shared/network'
 import { tex } from '../materials'
 import { weathered } from '../shading'
 import type { House } from './build'
+import { guessFloors, heightOf, roofTone, wallTone } from './tones'
 
 /** One window bay of one floor, painted by the game: plaster with stains, a frame and dark glass. */
 function facade(night: boolean) {
@@ -58,10 +59,8 @@ export function makeFar(maps: boolean) {
 export type Far = ReturnType<typeof makeFar>
 
 const hash = (a: number, b: number) => { const s = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return s - Math.floor(s) }
-const WALLS = ['#e9dcc0', '#d99a80', '#d8b46a', '#9fbab4', '#e6e2d8', '#b9c4a0', '#c9a3a0', '#a9b7c9', '#c07a5a', '#b98468'].map((c) => new Color(c))
-const OLD = ['#b0654a', '#a55a42', '#c47a58'].map((c) => new Color(c))
-const ROOF = new Color('#b7b0a3'), TILES = new Color('#b4533a'), GOLD = new Color('#c9a03a')
-export const floorsOf = (h: House, newar: boolean) => h.levels || (newar ? 3 : 2 + Math.floor(hash(h.p[0][0], h.p[0][1]) * 3.4))
+const GOLD = new Color('#c9a03a'), TANK = new Color('#24262a')
+export const floorsOf = (h: House, newar: boolean) => h.levels || guessFloors(h.p[0][0], h.p[0][1], newar)
 
 /** The buildings of one square, as two meshes' worth of data in one. */
 export function farHouses(far: Far, houses: House[], groundAt: (x: number, z: number) => number, newarAt: (x: number, z: number) => boolean) {
@@ -78,13 +77,13 @@ export function farHouses(far: Far, houses: House[], groundAt: (x: number, z: nu
     const [x0, z0] = h.p[0]
     ground = Math.min(...h.p.map(([x, z]) => groundAt(x, z)))
     const newar = newarAt(x0, z0)
-    const r = hash(x0, z0)
     const temple = h.kind === 1
-    const paint = temple || newar ? OLD[Math.floor(r * OLD.length)] : WALLS[Math.floor(r * WALLS.length)]
-    const floors = floorsOf(h, newar)
-    const height = temple ? Math.max(5, floors * 2.6) : 3.3 + (floors - 1) * 2.9
     let cx = 0, cz = 0
     for (const [x, z] of h.p) { cx += x / h.p.length; cz += z / h.p.length }
+    // The same colours and height as the block that stands for it far off.
+    const paint = wallTone(cx, cz, temple || newar), top = roofTone(cx, cz, temple || newar)
+    const floors = floorsOf(h, newar)
+    const height = heightOf(floors, h.kind, x0, z0, newar)
     let along = 0
     h.p.forEach((a, i) => {
       const b = h.p[(i + 1) % h.p.length]
@@ -92,11 +91,11 @@ export function farHouses(far: Far, houses: House[], groundAt: (x: number, z: nu
       // Face away from the middle, whichever way the outline was drawn.
       const out = (b[1] - a[1]) * ((a[0] + b[0]) / 2 - cx) - (b[0] - a[0]) * ((a[1] + b[1]) / 2 - cz) > 0
       const [p, q] = out ? [a, b] : [b, a]
-      const u0 = Math.round(along / 3), u1 = u0 + Math.max(1, Math.round(w / 3)), top = floors
+      const u0 = Math.round(along / 3), u1 = u0 + Math.max(1, Math.round(w / 3)), high = floors
       along += w
       const A = [p[0], ground, p[1]], B = [q[0], ground, q[1]], C = [q[0], ground + height, q[1]], D = [p[0], ground + height, p[1]]
-      tri(A, C, B, [u0, 0], [u1, top], [u1, 0], paint, 0.62)
-      tri(A, D, C, [u0, 0], [u0, top], [u1, top], paint, 0.62)
+      tri(A, C, B, [u0, 0], [u1, high], [u1, 0], paint, 0.62)
+      tri(A, D, C, [u0, 0], [u0, high], [u1, high], paint, 0.62)
     })
     const contour = h.p.map(([x, z]) => new Vector2(x, z))
     if (temple || newar) {
@@ -106,7 +105,7 @@ export function farHouses(far: Far, houses: House[], groundAt: (x: number, z: nu
         const b = h.p[(i + 1) % h.p.length]
         const out = (b[1] - a[1]) * ((a[0] + b[0]) / 2 - cx) - (b[0] - a[0]) * ((a[1] + b[1]) / 2 - cz) > 0
         const [p, q] = out ? [a, b] : [b, a]
-        tri([p[0], eave, p[1]], apex, [q[0], eave, q[1]], plain, plain, plain, TILES)
+        tri([p[0], eave, p[1]], apex, [q[0], eave, q[1]], plain, plain, plain, top)
       })
       if (temple) for (let k = 0; k < 3; k++) {
         const s = k * 2.1, n = (k + 1) * 2.1
@@ -115,7 +114,18 @@ export function farHouses(far: Far, houses: House[], groundAt: (x: number, z: nu
     } else for (const [i, j, k] of ShapeUtils.triangulateShape(contour, [])) {
       const P = (v: number) => [h.p[v][0], ground + height, h.p[v][1]]
       const up = (h.p[j][1] - h.p[i][1]) * (h.p[k][0] - h.p[i][0]) - (h.p[j][0] - h.p[i][0]) * (h.p[k][1] - h.p[i][1]) > 0
-      tri(P(i), P(up ? j : k), P(up ? k : j), plain, plain, plain, ROOF)
+      tri(P(i), P(up ? j : k), P(up ? k : j), plain, plain, plain, top)
+    }
+    // A black water tank on many of the flat roofs.
+    if (!temple && !newar && hash(cx, cz) < 0.55) {
+      const y = ground + height, r = 0.55
+      for (let k = 0; k < 6; k++) {
+        const s = (k / 6) * Math.PI * 2, t = ((k + 1) / 6) * Math.PI * 2
+        const p = [cx + Math.cos(s) * r, cz + Math.sin(s) * r], q = [cx + Math.cos(t) * r, cz + Math.sin(t) * r]
+        tri([p[0], y, p[1]], [q[0], y + 1.3, q[1]], [q[0], y, q[1]], plain, plain, plain, TANK)
+        tri([p[0], y, p[1]], [p[0], y + 1.3, p[1]], [q[0], y + 1.3, q[1]], plain, plain, plain, TANK)
+        tri([cx, y + 1.3, cz], [q[0], y + 1.3, q[1]], [p[0], y + 1.3, p[1]], plain, plain, plain, TANK)
+      }
     }
   }
   return mesh(pos, uv, col, far.houses)

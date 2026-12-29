@@ -106,11 +106,11 @@ void main() {
         tSoft: { value: null },
         tDiffuse: { value: null }, tDepth: { value: null }, texel: { value: new Vector2() }, near: { value: 0.4 }, far: { value: 1000 }, lens: { value: new Vector2(1, 1) },
         world: { value: new Matrix4() }, before: { value: new Matrix4() }, sun: { value: new Vector3() }, sunColour: { value: new Color() }, haze: { value: new Color() },
-        mist: { value: 0 }, floorY: { value: 0 }, sunAt: { value: new Vector2() }, shafts: { value: 0 }, shutter: { value: 0 },
+        mist: { value: 0 }, floorY: { value: 0 }, deep: { value: 8 }, sunAt: { value: new Vector2() }, shafts: { value: 0 }, shutter: { value: 0 },
       },
       vertexShader: GRADE.vertexShader,
       fragmentShader: `
-uniform sampler2D tDiffuse, tDepth, tSoft; uniform vec2 texel, lens, sunAt; uniform float near, far, mist, floorY, shafts, shutter;
+uniform sampler2D tDiffuse, tDepth, tSoft; uniform vec2 texel, lens, sunAt; uniform float near, far, mist, floorY, shafts, shutter, deep;
 uniform mat4 world, before; uniform vec3 sun, sunColour, haze; varying vec2 vUv;
 float depthAt(vec2 uv) { float z = texture2D(tDepth, uv).r; return near * far / (far - z * (far - near)); }
 vec3 viewAt(vec2 uv) { float d = depthAt(uv); return vec3((uv * 2.0 - 1.0) * lens * d, -d); }
@@ -152,7 +152,7 @@ void main() {
   ray = normalize(ray);
   float slope = ray.y / 14.0;
   float low = exp(-clamp(eye.y - floorY, -5.0, 60.0) / 14.0);
-  float amount = mist * low * (abs(slope) < 1e-4 ? along : (1.0 - exp(-clamp(slope * along, -8.0, 30.0))) / slope);
+  float amount = mist * low * (abs(slope) < 1e-4 ? along : (1.0 - exp(-clamp(slope * along, -deep, 30.0))) / slope);
   float towards = max(dot(ray, sun), 0.0);
   vec3 glow = haze + sunColour * (pow(towards, 6.0) * 0.45);
   colour.rgb = mix(colour.rgb, glow, clamp(1.0 - exp(-amount), 0.0, sky ? 0.12 : 0.85));
@@ -185,8 +185,10 @@ void main() {
     u.haze.value.copy(SUN.haze)
     // Morning mist and evening dust; thinner at noon.
     const hour = gameMinutes() / 60
-    u.mist.value = 0.0007 + 0.0022 * Math.max(0, 1 - Math.abs(hour - 6.3) / 2.2) + 0.0009 * Math.max(0, 1 - Math.abs(hour - 17.4) / 2)
+    u.mist.value = (0.0007 + 0.0022 * Math.max(0, 1 - Math.abs(hour - 6.3) / 2.2) + 0.0009 * Math.max(0, 1 - Math.abs(hour - 17.4) / 2)) * (1 - 0.85 * SUN.valley)
     u.floorY.value = focus.y
+    // In the valley the ground is never far below: without this, looking down on the city whites it out.
+    u.deep.value = 8 - 6.8 * SUN.valley
     ahead.copy(SUN.direction).multiplyScalar(1000).add(camera.position).applyMatrix4(camera.matrixWorldInverse)
     const facing = ahead.z < 0
     ahead.applyMatrix4(camera.projectionMatrix)

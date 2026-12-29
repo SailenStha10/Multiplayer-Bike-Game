@@ -1,4 +1,5 @@
 import { Splash } from './world/Splash'
+import { Retire } from './world/retire'
 import { Marks } from './game/Marks'
 import { Snowfall } from './world/Snowfall'
 import { Canvas, useFrame } from '@react-three/fiber'
@@ -80,6 +81,7 @@ export function App() {
             {riding && <Bike key={`bike-${key}`} />}
             {riding && region.kind === 'open' && <Marks />}
             {riding && <Splash />}
+            <Retire />
           </Physics>
           {riding ? <Remotes /> : <Flyover />}
           {riding && quality.effects && <Effects quality={quality} />}

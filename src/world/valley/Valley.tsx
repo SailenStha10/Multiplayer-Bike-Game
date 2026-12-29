@@ -17,6 +17,7 @@ import { useSettings } from '../../state/store'
 import { MAP } from '../map'
 import { buildVehicle } from '../vehicles'
 import { buildBlock, TILE, type House } from './build'
+import { makeCity, type City } from './city'
 import { farHouses, farRoads, makeFar, riverMesh, type Far } from './far'
 import { setBack } from './setback'
 import { makeModels, type Models } from './models'
@@ -70,8 +71,11 @@ function loader(world: Nepal, valley: Valley) {
     const response = await fetch(`/world/valley/t/${name}.json`)
     if (!response.ok) return void asked.delete(name)
     const rows: number[][] = await response.json()
+    // Floors for each, from the map or the height survey (scripts/build-city.mjs).
+    const floors: number[] = await fetch(`/world/valley/h/${name}.json`).then((r) => (r.ok ? r.json() : [])).catch(() => [])
     const lists = new Map<string, House[]>()
-    for (const [levels, kind, ...xz] of rows) {
+    for (const [n, [mapped, kind, ...xz]] of rows.entries()) {
+      const levels = floors[n] || mapped
       const drawn: [number, number][] = []
       for (let k = 0; k < xz.length; k += 2) drawn.push([x0 + i * valley.file + xz[k] / 10, z0 + j * valley.file + xz[k + 1] / 10])
       const p = clear(drawn) && setBack(world.net, drawn)
@@ -102,7 +106,7 @@ export function ValleyWorld() {
   const name = useSettings((s) => s.quality)
   const root = useRef<Group>(null)
   const bounce = useRef<HemisphereLight>(null)
-  const state = useRef<{ models: Models | null; cleared: number; far: Far; kit: Kit; plain: Map<string, Plain>; full: Map<string, Full> } | null>(null)
+  const state = useRef<{ city: City | null; models: Models | null; cleared: number; far: Far; kit: Kit; plain: Map<string, Plain>; full: Map<string, Full> } | null>(null)
   const crowd = useRef<{ walkers: { rider: Rider; stroll: boolean; to: number[]; chain: number; along: number; way: 1 | -1; side: number; phase: number }[] }>({ walkers: [] })
   const shared = useRef<{ roads: Map<string, Set<number>>; files: ReturnType<typeof loader>; newar: (x: number, z: number) => boolean } | null>(null)
   const timer = useRef(1)
@@ -146,9 +150,11 @@ export function ValleyWorld() {
       const made = world.createCollider(rapier.ColliderDesc.trimesh(vertices, indices))
       return () => world.removeCollider(made, false)
     }, quality.normalMaps)
-    const s = { models: models ?? null, cleared: 0, far: makeFar(quality.normalMaps), kit, plain: new Map<string, Plain>(), full: new Map<string, Full>() }
+    const city = valley && shared.current ? makeCity(valley, MAP.net, shared.current.newar, name, (x, z) => !!models && (models.covered(x, z) || models.paved(x, z) || models.busy(x, z))) : null
+    const s = { city, models: models ?? null, cleared: 0, far: makeFar(quality.normalMaps), kit, plain: new Map<string, Plain>(), full: new Map<string, Full>() }
     state.current = s
     if (models) holder.add(models.root)
+    if (city) holder.add(city.root)
     const walkers = Array.from({ length: (MAP as Nepal).valley ? RANGE[name].people + STROLLERS[name] : 0 }, (_, i) => {
       const c = CHARACTERS[i % CHARACTERS.length]
       const rider = buildRider({ ...c, outfit: 'real', backpack: false, gloves: c.skin, boots: '#3a2b20', jacket: ['#7a3b69', '#2f6b5a', '#8c5a2b', '#31507a'][i % 4], helmet: 'open' })
@@ -163,6 +169,7 @@ export function ValleyWorld() {
       for (const t of s.full.values()) t.dispose()
       s.models?.dispose()
       s.far.dispose()
+      s.city?.dispose()
       s.kit.dispose()
       holder.clear()
       state.current = null
@@ -328,6 +335,9 @@ export function ValleyWorld() {
 
     s.models?.fly(focus.x, focus.z, performance.now() / 1000, Math.min(dt, 0.1))
 
+    const clock = gameMinutes() / 60
+    s.city?.update(focus.x, focus.z, Math.max(0, Math.min(1, clock < 12 ? (6.2 - clock) / 1.4 : (clock - 17.8) / 1.2)), dt)
+
     // ---- the squares ----
     const x0 = valley.x - valley.halfX, z0 = valley.z - valley.halfZ
     const gx = Math.floor((focus.x - x0) / TILE), gz = Math.floor((focus.z - z0) / TILE)
@@ -341,7 +351,7 @@ export function ValleyWorld() {
         return areas.some(([cx0, cz0, cx1, cz1]) => x0 + a * TILE < cx1 && x0 + (a + 1) * TILE > cx0 && z0 + b * TILE < cz1 && z0 + (b + 1) * TILE > cz0)
       }
       for (const [key, t] of s.full) if (touches(key)) { t.dispose(); s.full.delete(key) }
-      for (const [key, t] of s.plain) if (touches(key)) { drop(t.group); s.plain.delete(key) }
+      for (const [key, t] of s.plain) if (touches(key)) { drop(t.group); s.plain.delete(key); s.city?.near(...(key.split(',').map(Number) as [number, number]), false) }
     }
     const square = (a: number, b: number): Square | null => {
       const houses = sh.files.get(a, b)?.filter((h) => !s.models?.covered(h.p.reduce((t, q) => t + q[0] / h.p.length, 0), h.p.reduce((t, q) => t + q[1] / h.p.length, 0)))
@@ -369,6 +379,7 @@ export function ValleyWorld() {
         group.add(blocks, farRoads(s.far, nepal.net, sq.chains, sq.area, valley.ground))
         holder.add(group)
         s.plain.set(`${sq.i},${sq.j}`, { group, blocks })
+        s.city?.near(sq.i, sq.j, true)
       }
     }
 
@@ -380,7 +391,7 @@ export function ValleyWorld() {
     }
     for (const [key, t] of s.plain) {
       const [a, b] = key.split(',').map(Number)
-      if (away(a, b) > range.far + 150) { drop(t.group); s.plain.delete(key) } else t.blocks.visible = !s.full.has(key)
+      if (away(a, b) > range.far + 150) { drop(t.group); s.plain.delete(key); s.city?.near(a, b, false) } else t.blocks.visible = !s.full.has(key)
     }
     const hour = gameMinutes() / 60
     const night = Math.max(0, Math.min(1, hour < 12 ? (6.2 - hour) / 1.4 : (hour - 17.8) / 1.2))
