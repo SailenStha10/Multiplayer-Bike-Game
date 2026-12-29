@@ -317,3 +317,40 @@ Built by `scripts/blender/patan.py` from OpenStreetMap building pieces (ODbL); o
 - [Krishna Mandir at Patan Durbar Square in Black and White.jpg](https://commons.wikimedia.org/wiki/File:Krishna_Mandir_at_Patan_Durbar_Square_in_Black_and_White.jpg) by Sauhard04, CC BY-SA 4.0
 - [Krishna Mandir @Patan Durbar Square.JPG](https://commons.wikimedia.org/wiki/File:Krishna_Mandir_@Patan_Durbar_Square.JPG) by Abhishake Appy, CC BY-SA 4.0
 - [Krishna Mandir, Patan, Lalitpur.jpg](https://commons.wikimedia.org/wiki/File:Krishna_Mandir,_Patan,_Lalitpur.jpg) by Dore94, CC BY-SA 4.0
+
+## Airport and public buildings
+
+Tribhuvan International Airport, Singha Durbar, the Federal Parliament, the Supreme Court and Shital Niwas, built by `scripts/blender/airport.py` and `scripts/blender/civic.py`; original shapes. Outlines © OpenStreetMap contributors, ODbL, cut by `scripts/extract-civic.mjs`. Heights, and the whole outline of Shital Niwas, read from Google Open Buildings 2.5D Temporal (CC BY 4.0). The aircraft carry no real airline's name or colours. Photos looked at, never used as textures or shipped, all from Wikimedia Commons:
+
+- [Singha Durbar.jpg](https://commons.wikimedia.org/wiki/File:Singha_Durbar.jpg) by Gaurav Dhwaj Khadka, CC BY-SA 4.0
+- [Samsad Bhawan 02.jpg](https://commons.wikimedia.org/wiki/File:Samsad_Bhawan_02.jpg) by Krish Dulal, CC BY-SA 3.0
+- [Singhadarbar.jpg](https://commons.wikimedia.org/wiki/File:Singhadarbar.jpg) by Razacrestha, CC BY-SA 4.0
+- [Primeminister's Office 01.jpg](https://commons.wikimedia.org/wiki/File:Primeminister%27s_Office_01.jpg) by Krish Dulal, CC BY-SA 3.0
+- [Primeminister's Office 02.jpg](https://commons.wikimedia.org/wiki/File:Primeminister%27s_Office_02.jpg) by Krish Dulal, CC BY-SA 3.0
+- [Shingha Durbar.jpg](https://commons.wikimedia.org/wiki/File:Shingha_Durbar.jpg) by Aakash Khadka, CC BY-SA 3.0
+- [Singha Durbar.JPG](https://commons.wikimedia.org/wiki/File:Singha_Durbar.JPG) by Ashim nep, CC BY-SA 4.0
+- [Samsad Bhawan 01.jpg](https://commons.wikimedia.org/wiki/File:Samsad_Bhawan_01.jpg) by Krish Dulal, CC BY-SA 3.0
+- [Simha Durbar Gate.jpg](https://commons.wikimedia.org/wiki/File:Simha_Durbar_Gate.jpg) by Nirmal Dulal, CC BY-SA 3.0
+- [Singha Durbar Gate, Kathmandu.jpg](https://commons.wikimedia.org/wiki/File:Singha_Durbar_Gate,_Kathmandu.jpg) by Ravijung, CC BY-SA 4.0
+- [The Singha Durbar Western Gate (Main Gate), Nepal.jpg](https://commons.wikimedia.org/wiki/File:The_Singha_Durbar_Western_Gate_(Main_Gate),_Nepal.jpg) by Sufe, CC BY-SA 4.0
+- [Singha Durbar1.jpg](https://commons.wikimedia.org/wiki/File:Singha_Durbar1.jpg) by Janak Bhatta, CC BY-SA 4.0
+- [Singha Durbar2.jpg](https://commons.wikimedia.org/wiki/File:Singha_Durbar2.jpg) by Janak Bhatta, CC BY-SA 4.0
+- [नेपालको सर्वोच्च अदालत.jpg](https://commons.wikimedia.org/wiki/File:%E0%A4%A8%E0%A5%87%E0%A4%AA%E0%A4%BE%E0%A4%B2%E0%A4%95%E0%A5%8B_%E0%A4%B8%E0%A4%B0%E0%A5%8D%E0%A4%B5%E0%A5%8B%E0%A4%9A%E0%A5%8D%E0%A4%9A_%E0%A4%85%E0%A4%A6%E0%A4%BE%E0%A4%B2%E0%A4%A4.jpg) by Pitambar Bhattarai, CC BY-SA 4.0
+- [Shital Nivas.jpg](https://commons.wikimedia.org/wiki/File:Shital_Nivas.jpg) by Nirmal Dulal, CC BY-SA 3.0
+- [Shital Niwas02.jpg](https://commons.wikimedia.org/wiki/File:Shital_Niwas02.jpg) by Krish Dulal, CC BY-SA 3.0
+- [Domestic Terminal at Tribhuvan International Airport..jpg](https://commons.wikimedia.org/wiki/File:Domestic_Terminal_at_Tribhuvan_International_Airport..jpg) by Gaurav Dhwaj Khadka, CC BY-SA 4.0
+- [Tribhuvan International Airport International Terminal - seen from airport apron.jpg](https://commons.wikimedia.org/wiki/File:Tribhuvan_International_Airport_International_Terminal_-_seen_from_airport_apron.jpg) by AgainErick, CC BY-SA 4.0
+- [Domestic Terminal at Tribhuvan International Airport.jpg](https://commons.wikimedia.org/wiki/File:Domestic_Terminal_at_Tribhuvan_International_Airport.jpg) by Gaurav Dhwaj Khadka, CC BY-SA 4.0
+- [Tribhuvan International Airport-IMG 1070.jpg](https://commons.wikimedia.org/wiki/File:Tribhuvan_International_Airport-IMG_1070.jpg) by Bijay Chaurasia, CC BY-SA 4.0
+- [Tribhuvan International Airport, International arrival, Nepal 1.jpg](https://commons.wikimedia.org/wiki/File:Tribhuvan_International_Airport,_International_arrival,_Nepal_1.jpg) by Los viajeros 77, CC BY-SA 4.0
+- [INTERNATIONAL TERMINAL AT TRIBHUVAN AIRPORT KATHMANDU NEPAL FEB 2013 (8562535120).jpg](https://commons.wikimedia.org/wiki/File:INTERNATIONAL_TERMINAL_AT_TRIBHUVAN_AIRPORT_KATHMANDU_NEPAL_FEB_2013_(8562535120).jpg) by calflier001, CC BY-SA 2.0
+- [Domestic Terminal, Tribhuvan Airport, Kathmandu (9021543939).jpg](https://commons.wikimedia.org/wiki/File:Domestic_Terminal,_Tribhuvan_Airport,_Kathmandu_(9021543939).jpg) by দেবর্ষি রায় from Brno, Czech Republic, CC BY-SA 2.0
+- [Tribhuvan International Airport-IMG 1072.jpg](https://commons.wikimedia.org/wiki/File:Tribhuvan_International_Airport-IMG_1072.jpg) by Bijay Chaurasia, CC BY-SA 4.0
+- [Domestic Terminal, Tribhuvan Airport, Kathmandu (9021570605).jpg](https://commons.wikimedia.org/wiki/File:Domestic_Terminal,_Tribhuvan_Airport,_Kathmandu_(9021570605).jpg) by দেবর্ষি রায় from Brno, Czech Republic, CC BY-SA 2.0
+- [Wv Tribhuvan International Airport banner.jpg](https://commons.wikimedia.org/wiki/File:Wv_Tribhuvan_International_Airport_banner.jpg) by Bijay Chaurasia, CC BY-SA 4.0
+- [Tribhuvan International Airport06.jpg](https://commons.wikimedia.org/wiki/File:Tribhuvan_International_Airport06.jpg) by ผู้สร้างสรรค์ผลงาน/ส่งข้อมูลเก็บในคลังข้อมูลเสรีวิกิมีเดียคอมมอนส์ - เทวประภาส มากคล้าย, CC BY-SA 3.0
+- [Tribhuvan International Airport05.jpg](https://commons.wikimedia.org/wiki/File:Tribhuvan_International_Airport05.jpg) by ผู้สร้างสรรค์ผลงาน/ส่งข้อมูลเก็บในคลังข้อมูลเสรีวิกิมีเดียคอมมอนส์ - เทวประภาส มากคล้าย, CC BY-SA 3.0
+- [Kathmandu Airport Domestic Terminal (7476656974).jpg](https://commons.wikimedia.org/wiki/File:Kathmandu_Airport_Domestic_Terminal_(7476656974).jpg) by John Pavelka from Austin, TX, USA, CC BY 2.0
+- [2009-03 Kathmandu 10.jpg](https://commons.wikimedia.org/wiki/File:2009-03_Kathmandu_10.jpg) by Ralf Lotys (Sicherlich), CC BY 3.0
+
+The Parliament's outside was also checked against a press photo in [The Kathmandu Post, 9 March 2026](https://kathmandupost.com/national/2026/03/09/parliament-building-still-under-construction-where-will-new-lawmakers-convene) (copyrighted; only looked at, no copy kept in the project).

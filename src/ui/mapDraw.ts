@@ -21,7 +21,7 @@ export const KINDS: Record<Kind, { label: string; color: string; icon: string }>
   other: { label: 'Marked', color: '#93a4c0', icon: '●' },
 }
 
-/** What the maps name: the major towns and the valley's ten landmarks. Nothing smaller. */
+/** What the maps name: the major towns and the valley's landmarks. Nothing smaller. */
 export function mapSpots(): Spot[] {
   const towns: Spot[] = MAP.places.map((p) => ({ name: p.name, kind: 'town', x: p.x, z: p.z, rank: 0 }))
   const nepal = MAP.kind === 'open' ? (MAP as Nepal) : null

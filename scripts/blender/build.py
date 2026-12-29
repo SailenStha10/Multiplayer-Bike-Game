@@ -2,11 +2,12 @@
 #   blender -b -P scripts/blender/build.py -- <output folder>
 # Run it through `npm run blender`, which also compresses them and writes the manifest.
 import importlib, json, os, sys
+import bpy  # first: outside Blender itself, its other modules exist only after this
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import boudha, common, gate, parks, pashupati, patan, swayambhu, temples, tile
+import airport, boudha, civic, common, facade, gate, parks, pashupati, patan, swayambhu, temples, tile
 # A live Blender keeps modules between runs.
-for module in (common, gate, parks, boudha, swayambhu, pashupati, patan, temples, tile):
+for module in (common, gate, parks, facade, civic, airport, boudha, swayambhu, pashupati, patan, temples, tile):
     importlib.reload(module)
 from common import DATA, GATE, TILES, Build, Map, export, tile_rect
 
@@ -18,11 +19,28 @@ def box(x0, z0, x1, z1):
     return [[x0, z0], [x1, z0], [x1, z1], [x0, z1]]
 
 
-def main(out):
+def public_buildings(world, meta, landmark, only=None):
+    """The airport and the government's buildings; each entry says which trees and flocks it brings."""
+    made = [(name, make, rect, civic.clears(name)) for name, make, rect in civic.SITES] + [(name, make, rect, airport.clears(name)) for name, make, rect in airport.SITES]
+    for name, make, rect, clears in made:
+        if only and name not in only:
+            continue
+        solid, lists = Build(), {'trees': [], 'shrubs': []}
+        lods = [make(k, world.ground, solid, None, world, lists) for k in (0, 1, 2)]
+        if name != 'airfield':
+            lods[0].subdivide(5)
+            lods[0].bake(world.ground, rays=8)
+        landmark(name, lods, solid, rect, clears)
+        meta['landmarks'][-1].update(tall=True, brings=lists, grounds=airport.grounds(name) if name in ('airport', 'airfield') else civic.grounds(name))
+        for key, items in lists.items():
+            meta[key] += items
+
+
+def main(out, only=None):
     world = Map()
     data = json.load(open(f'{DATA}/central.json'))
     meta = {'tiles': [], 'landmarks': [], 'newRoad': data['newRoad'], 'paved': [data['square'], tile.PAVED], 'trees': [], 'shrubs': [], 'bikes': [], 'flocks': FLOCKS}
-    for i, j in TILES:
+    for i, j in [] if only else TILES:
         rect = tile_rect(i, j)
         lods, solid, lists = tile.tile(rect, data, world)
         name = f'tiles/{i}_{j}.glb'
@@ -36,6 +54,11 @@ def main(out):
         export(f'{out}/landmarks/{name}.glb', {**{f'lod{k}': b for k, b in enumerate(lods)}, 'collision': solid})
         meta['landmarks'].append({'file': f'landmarks/{name}.glb', 'rect': rect, 'clears': clears})
         print(f'BUILT {name}: triangles {[b.triangles() for b in lods]}')
+
+    if only:
+        public_buildings(world, meta, landmark, only)
+        json.dump(meta, open(f'{out}/meta.json', 'w'))
+        return
 
     lods = [gate.gate(k, world.ground, *GATE) for k in (0, 1, 2)]
     lods[0].subdivide(0.7)
@@ -100,10 +123,12 @@ def main(out):
     meta['paved'].append(patan.PAVED)
     meta['flocks'] = meta['flocks'] + lists['flocks']
 
+    public_buildings(world, meta, landmark)
     meta['lions'] = list(temples.LIONS.values())
     meta['statues'] = temples.STATUES
     json.dump(meta, open(f'{out}/meta.json', 'w'))
 
 
 if __name__ == '__main__':
-    main(sys.argv[sys.argv.index('--') + 1])
+    given = sys.argv[sys.argv.index('--') + 1:]
+    main(given[0], given[1].split(',') if len(given) > 1 else None)

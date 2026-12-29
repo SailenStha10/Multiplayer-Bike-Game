@@ -24,7 +24,7 @@ type Rect = [number, number, number, number]
 /** Everything in metres from the valley middle */
 interface Manifest {
   tiles: { file: string; rect: Rect }[]
-  landmarks: { file: string; rect: Rect; clears: [number, number][][]; tall?: boolean }[]
+  landmarks: { file: string; rect: Rect; clears: [number, number][][]; /** Its grounds: no street poles or wires */ grounds?: [number, number][][]; tall?: boolean }[]
   newRoad: [number, number][][]
   /** Outlines of the flagged ground of Basantapur Durbar Square */
   paved: [number, number][][]
@@ -59,7 +59,7 @@ interface Flock { x: number; z: number; r: number; mesh: InstancedMesh; birds: {
 /** How near a tile must be for each level of detail */
 const DETAIL = { low: [40, 170], medium: [85, 260], high: [160, 420], ultra: [160, 420] }
 /** Ground surfaces and thin things throw no shadow worth drawing */
-const FLAT = new Set(['concrete', 'paving', 'road', 'sign', 'glass', 'lit', 'string', 'lamp'])
+const FLAT = new Set(['concrete', 'paving', 'road', 'sign', 'glass', 'lit', 'string', 'lamp', 'tarmac', 'marking', 'lawn'])
 
 const loader = new GLTFLoader()
 loader.setMeshoptDecoder(MeshoptDecoder)
@@ -81,6 +81,13 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boo
     m.emissive.setRGB(1, 0.55, 0.38)
     return m
   }
+  const laid = (from: MeshStandardMaterial, by: number) => {
+    const m = from.clone()
+    m.onBeforeCompile = from.onBeforeCompile
+    m.customProgramCacheKey = from.customProgramCacheKey
+    Object.assign(m, { polygonOffset: true, polygonOffsetFactor: -by, polygonOffsetUnits: -by * 4 })
+    return m
+  }
   const own = {
     // Painted stucco and dressed stone: the grain of the textures, in their own colours.
     render: weathered(flat({ roughness: 0.62, normalMap: plaster.normalMap, aoMap: plaster.aoMap }), 0.16),
@@ -89,6 +96,11 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boo
     brick: warmed(kit.surfaces.brick, 2.5, 1.22, 0.74),
     oldbrick: warmed(kit.surfaces.oldbrick, 2.5, 1.22, 0.74),
     paint: flat({ roughness: 0.55 }),
+    // The airfield lies flat on the ground and its markings on that: each is drawn in front of what
+    // it covers, or it would flicker from far off.
+    tarmac: laid(kit.surfaces.road as MeshStandardMaterial, 2),
+    lawn: mottled(weathered(laid(flat({ roughness: 1, color: new Color('#4a6329') }), 1), 0.2), 0.3, '#5c6a2c'),
+    marking: flat({ roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -16 }),
     gilt: flat({ roughness: 0.26, metalness: 0.9, envMapIntensity: 1.8, emissive: new Color('#3a2500'), emissiveIntensity: 0.25 }),
     metal: flat({ roughness: 0.38, metalness: 0.65 }),
     cloth: flat({ roughness: 0.85, side: DoubleSide }),
@@ -301,7 +313,9 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boo
     root,
     get version() { return version },
     /** Areas the models change, in world coordinates: the generated town is built again there. */
-    areas: () => (manifest?.tiles ?? []).map((t) => toWorld(t.rect)),
+    areas: () => [...(manifest?.tiles ?? []), ...(manifest?.landmarks ?? []).filter((l) => l.grounds)].map((t) => toWorld(t.rect)),
+    /** In the grounds of a public building, where no street poles or wires stand. */
+    grounds: (x: number, z: number) => manifest?.landmarks.some((l) => l.grounds?.some((c) => within(c, x - valley.x, z - valley.z))) ?? false,
     /** Is a monument standing here, in place of the generated buildings? */
     covered: (x: number, z: number) => manifest?.landmarks.some((l) => l.clears.some((c) => within(c, x - valley.x, z - valley.z))) ?? false,
     /** In the square, where the flagstones lie instead of the generated brick. */

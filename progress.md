@@ -4,6 +4,8 @@ Updated after every piece of work. Newest state first; history at the bottom.
 
 ## Now
 
+**Airport and public buildings** (2026-12-29, your request): Tribhuvan International Airport, Singha Durbar, Federal Parliament, Supreme Court and Shital Niwas are built and waiting for your approval. Details under "Airport and public buildings" below.
+
 Stage E: Pashupatinath is approved. Patan Durbar Square is built and waiting for your approval. Next landmark: Bhaktapur Durbar Square.
 
 **On hold** (2026-12-29, your request) while you give another task. To resume: approve or comment on Patan, then start Bhaktapur.
@@ -41,6 +43,26 @@ Your request: finish stage E, give every building in the valley the Basantapur f
 | 3 | Monuments, and Bhaktapur | Not started (after your check of Patan) |
 
 Seen and not yet fixed: pop-in (a wider full-detail range cost 12 fps on a slowed processor at Medium and was mixed at High, so it was not kept); 111 sharp crests; a saw-toothed paving edge and an eating place on the square at Patan.
+
+## Airport and public buildings (2026-12-29)
+
+| Place | What stands there | File |
+|---|---|---|
+| Tribhuvan International Airport | Brick terminal with its black canopy, offices, control tower, domestic terminal, hangars, aprons, taxiways, 3.35 km runway, six aircraft of no real airline | 0.96 MB, airfield 0.24 MB |
+| Singha Durbar | White palace with columns and courtyards, west gate, pools, ring wall | 1.98 MB |
+| Federal Parliament, Putali Bagaicha | Domed building and its blocks, shown finished | 2.99 MB (target 2.5) |
+| Supreme Court, Ramshah Path | Main building and wall | 0.56 MB |
+| Shital Niwas, Maharajgunj | Red palace, gate, street wall, lawns | 1.08 MB |
+
+All five are named on the minimap and full map and can be picked there for directions.
+
+Checked: `npm run build` passes; every test passes, but the setup of `ride.test.ts` needs more than its 10 s on this laptop when other tests run beside it. Ridden by key through the gates of Singha Durbar and Shital Niwas, into the terminal wall (the bike falls, it does not pass through) and down the runway. Looked at by day at Low, Medium and High and by night at Medium.
+
+Measured, standing, 1100 x 650, on a Windows laptop with Intel Iris Xe graphics: Medium 26 to 39 fps at the new places (12 to 15 at High), below the 60 fps target. In one run each with and without every landmark model: gate 34 to 36 against 41 to 42, airport terminal 39 against 44. A plain street gave 19 against 23.
+
+Estimated: windows, columns, colours, gates, the control tower's height. Shital Niwas is not on the map, so its outline (to about 2 m) is from the height survey. Shown whole, as before the fires of September 2025. Unverified details: `references/README.md`. Not tested: a group ride there, and riding past every wall.
+
+`square.test.ts` now takes 3 s instead of over two minutes: it makes the same check once for each spot instead of once for each road.
 
 ## Target
 
@@ -260,6 +282,7 @@ Known gaps at Basantapur: small shrines and the round brick structure before Gad
 | 2026-12-29 | Stage C: market, rickshaws, statues, animals, flags, carved windows, brick and stone at Basantapur | Built, not yet approved | c533816 |
 | 2026-12-29 | Stage D: real heights, the whole city to the horizon, trees, quality-change freeze fixed | Approved | 4ef254a |
 | 2026-12-29 | Stunts: elephant turn (K), burnout (U), bunny hop (N), stoppie turn; wheelie and stoppie now a real balance of torque and gravity | Built, not yet approved | |
+| 2026-12-29 | Tribhuvan International Airport, Singha Durbar, Federal Parliament, Supreme Court, Shital Niwas | Built, not yet approved | |
 
 ## Houses update (2026-12-29)
 
@@ -288,7 +311,7 @@ Your prompt: Kathmandu houses that look like Kathmandu houses and not boxes. Mon
 
 ## Performance update (2026-12-30)
 
-Your prompt: find what causes the lag by measuring, fix it, keep the looks. Not committed yet, waiting for your OK.
+Your prompt: find what causes the lag by measuring, fix it, keep the looks. Approved and pushed (1441514).
 
 **How it was measured:** the game running on the development MacBook Air (M5, no fan), window 1470 x 830 at Retina sharpness, dev server, old code and new code taken in turn, same spots and clock. Earlier "60 fps" figures were taken in a small, unsharp window and hid the lag. The graphics chip's own time could not be read in this browser, so its share was found by shrinking the picture. The laptop slows down as it warms, so compare numbers only within one row.
 
