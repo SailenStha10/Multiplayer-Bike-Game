@@ -65,11 +65,13 @@ Limits, stated plainly: ordinary buildings are generated from map outlines, so t
 
 ## Stage E3: Swayambhunath (2026-12-29)
 
-- The stupa on its hill: dome, gilt cube with eyes and crests, thirteen rings, parasol, five gilt shrines, prayer flags; the two white tower temples; a two-roofed temple; the great vajra; 90 stone shrines; flagstones; the wooded hill; the stairways with treads you can walk on, rails and painted beasts. Seen from across the city. 1.12 MB.
+- The stupa on its hill: dome, gilt cube with eyes and crests, thirteen rings, parasol, five gilt shrines, prayer flags; the two white tower temples; a two-roofed temple; the great vajra; 90 carved stone shrines; flagstones; the wooded hill; the stairways with treads you can walk on, rails and painted beasts. Seen from across the city.
 
 From the map: the round base, the spire's 26 m, the tower temples, the hilltop outline, the stairway lines, the grounds. The hill is the surveyed ground.
 
 Estimated: the dome, gilt work, colours, shrines, statues, trees. The two-roofed temple's place is assumed.
+
+Added after your review: a stone wall round the summit and low walls beside the stairs (both estimated), a fourth mapped stairway, shrines in three shapes with niches, and a thicker forest (1,500 trees). The walls are solid, so bikes and walkers reach the summit by the stair openings. The file is now 1.98 MB.
 
 Not seen: the back of the hill. The summit's level terraces are not modelled: the paving follows the slope.
 

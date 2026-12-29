@@ -14,7 +14,7 @@ from parks import lathe, disc
 from boudha import Frame, eyes, chaitya, WHITE, TRIM, OCHRE, GILT, DARK_GILT, YELLOW, DARK, RED, GREEN, BLUE, FLAGS
 
 STUPA, TOWERS, PRECINCT, HILL = 201223707, (115376623, 255752871), 115379177, 256548640
-STAIRS = (24707651, 925755319, 1437106374)
+STAIRS = (24707651, 925755319, 1437106374, 135461252)
 STONE, OLD_STONE, BRICK_RED, ROOF = '#b9b2a6', '#8d877d', '#9a3f30', '#c99a34'
 
 
@@ -120,6 +120,101 @@ def steps(b, solid, data, ground, world, detail):
                 x, z = p[0] - u[1] * (half + 0.9) * s, p[1] + u[0] * (half + 0.9) * s
                 statue(b, x, ground(x, z), z, yaw, k + n)
                 solid.box('collision', (x, ground(x, z) + 0.8, z), (1.0, 1.8, 1.3), yaw=yaw)
+
+
+def wall_piece(b, solid, ground, a, c, thick, high, colour):
+    """A length of wall that leans with the slope, with its coping."""
+    length = math.dist(a, c)
+    nx, nz = -(c[1] - a[1]) / length * thick / 2, (c[0] - a[0]) / length * thick / 2
+    # Stands on whichever side of it is higher, so the hill never swallows it.
+    ya, yc = (max(ground(p[0] + nx, p[1] + nz), ground(p[0] - nx, p[1] - nz)) for p in (a, c))
+    def at(p, y, s):
+        return (p[0] + nx * s, y, p[1] + nz * s)
+    for s in (-1, 1):
+        face = [at(a, ya - 0.5, s), at(c, yc - 0.5, s), at(c, yc + high, s), at(a, ya + high, s)]
+        uv = [(0, -0.5 / 1.6), (length / 1.6, -0.5 / 1.6), (length / 1.6, high / 1.6), (0, high / 1.6)]
+        b.face('stone', face if s > 0 else face[::-1], colour, uv=uv if s > 0 else uv[::-1])
+    b.face('stone', [at(a, ya + high, 1), at(c, yc + high, 1), at(c, yc + high, -1), at(a, ya + high, -1)], '#cfc8ba')
+    for p, y, flip in ((a, ya, False), (c, yc, True)):
+        end = [at(p, y - 0.5, -1), at(p, y - 0.5, 1), at(p, y + high, 1), at(p, y + high, -1)]
+        b.face('stone', end[::-1] if flip else end, colour)
+    solid.box('collision', ((a[0] + c[0]) / 2, (ya + yc) / 2 + high / 2 - 0.2, (a[1] + c[1]) / 2), (thick, high + 0.4, length), yaw=math.atan2(c[0] - a[0], c[1] - a[1]))
+
+
+def walls(b, solid, data, ground, world, precinct, detail):
+    """The parapet round the summit and the low walls beside the flights, broken wherever a stair or road passes."""
+    lines = [[p for p, _ in along(line, 1.0)] + [line[-1]] for line in stairways(data)]
+    xs, zs = [p[0] for line in lines for p in line] + [p[0] for p in precinct], [p[1] for line in lines for p in line] + [p[1] for p in precinct]
+    roads = world.near((min(xs), min(zs), max(xs), max(zs)), 20)
+    every = 2.0 if detail == 0 else 6.0
+    def near(p, room, but=-1):
+        return any(k != but and min(math.dist(p, q) for q in line) < room for k, line in enumerate(lines))
+    def run(line, thick, high, room, but):
+        pts = [p for p, _ in along(line, every)] + [tuple(line[-1])]
+        for a, c in zip(pts, pts[1:]):
+            mid = ((a[0] + c[0]) / 2, (a[1] + c[1]) / 2)
+            if math.dist(a, c) < 0.2 or near(mid, room, but) or clearance(mid, roads) < 1.4:
+                continue
+            tone = OLD_STONE if chance(int(a[0] * 3), int(a[1] * 3)) < 0.5 else '#a39c90'
+            wall_piece(b, solid, ground, a, c, thick, high, tone)
+    run(precinct + [precinct[0]], 0.6, 1.5, 4.2, -1)
+    for n, line in enumerate(stairways(data)):
+        half = (2.4 if n < 2 else 1.6) + 0.25
+        normals = []
+        for a, c in zip(line, line[1:]):
+            length = math.dist(a, c) or 1
+            normals.append((-(c[1] - a[1]) / length, (c[0] - a[0]) / length))
+        for s in (-1, 1):
+            side = []
+            for i, p in enumerate(line):
+                around = normals[max(0, i - 1):i + 1]
+                nx, nz = sum(v[0] for v in around) / len(around), sum(v[1] for v in around) / len(around)
+                side.append((p[0] + nx * half * s, p[1] + nz * half * s))
+            run(side, 0.45, 0.95, half + 0.5, n)
+
+
+def shrine(b, solid, p, size, kind, ground, detail):
+    """One of the small stone shrines: a domed one, a tiered one or a tall ringed one."""
+    f = Frame(p[0], p[1], ground(*p))
+    x, y, z = f.at(0, 0, 0)
+    stone = [STONE, OLD_STONE, '#a59d8f', '#7d776d'][int(chance(int(x), int(z)) * 4)]
+    dome_colour = '#e4e0d6' if chance(int(z), int(x)) < 0.18 else stone
+    n = 12 if detail == 0 else 7
+    b.box('stone', (x, y + 0.05, z), (2.5 * size, 0.7 * size, 2.5 * size), OLD_STONE, skip=('bottom',))
+    b.box('stone', (x, y + 0.6 * size, z), (2.0 * size, 0.5 * size, 2.0 * size), stone, skip=('bottom',))
+    b.box('stone', (x, y + 1.3 * size, z), (1.5 * size, 1.0 * size, 1.5 * size), stone)
+    b.box('stone', (x, y + 1.87 * size, z), (1.8 * size, 0.16 * size, 1.8 * size), '#cfc8ba')
+    if detail == 0:
+        # A niche on each face with its little seated figure, under a pointed hood.
+        for k in range(4):
+            c, s = math.cos(k * math.pi / 2), math.sin(k * math.pi / 2)
+            def at(u, h, out):
+                return (x + (u * c + out * s) * size, y + h * size, z + (-u * s + out * c) * size)
+            b.face('paint', [at(-0.42, 0.9, 0.76), at(0.42, 0.9, 0.76), at(0.42, 1.55, 0.76), at(0, 1.8, 0.76), at(-0.42, 1.55, 0.76)], '#2b2622')
+            b.face('gilt' if chance(int(x) + k, int(z)) < 0.35 else 'stone', [at(-0.24, 0.95, 0.78), at(0.24, 0.95, 0.78), at(0.1, 1.25, 0.78), at(0.13, 1.45, 0.78), at(-0.13, 1.45, 0.78), at(-0.1, 1.25, 0.78)], '#c8bfae')
+            for u0, h0, u1, h1 in ((-0.6, 1.5, 0, 2.15), (0, 2.15, 0.6, 1.5)):
+                b.face('stone', [at(u0, h0, 0.8), at(u1, h1, 0.8), at(u1, h1 + 0.16, 0.8), at(u0, h0 + 0.16, 0.8)], '#cfc8ba')
+    if kind == 0:
+        lathe(b, 'stone', x, z, [(0.6 * size, y + 1.95 * size), (0.85 * size, y + 2.2 * size), (0.82 * size, y + 2.6 * size), (0.55 * size, y + 2.95 * size), (0.25 * size, y + 3.1 * size)], n, dome_colour)
+        b.box('stone', (x, y + 3.3 * size, z), (0.55 * size, 0.4 * size, 0.55 * size), stone)
+        top, rings = 3.5, 5
+    elif kind == 1:
+        h = 1.95
+        for i, wide in enumerate((1.4, 1.15, 0.92, 0.7)):
+            b.box('stone', (x, y + (h + 0.2) * size, z), (wide * size, 0.4 * size, wide * size), stone)
+            b.box('stone', (x, y + (h + 0.45) * size, z), ((wide + 0.18) * size, 0.1 * size, (wide + 0.18) * size), '#cfc8ba')
+            h += 0.5
+        top, rings = h, 2
+    else:
+        lathe(b, 'stone', x, z, [(0.7 * size, y + 1.95 * size), (0.72 * size, y + 2.35 * size), (0.45 * size, y + 2.6 * size)], n, dome_colour)
+        top, rings = 2.6, 9
+    for i in range(rings if detail == 0 else 2):
+        r = (0.36 - i * 0.025) * size
+        h = y + (top + i * 0.19) * size
+        lathe(b, 'stone', x, z, [(r * 0.6, h), (r, h + 0.05 * size), (r * 0.6, h + 0.18 * size)], 8, stone)
+    h = y + (top + (rings if detail == 0 else 2) * 0.19) * size
+    lathe(b, 'gilt' if chance(int(x * 2), int(z * 2)) < 0.3 else 'stone', x, z, [(0.2 * size, h), (0.07 * size, h + 0.25 * size), (0.15 * size, h + 0.4 * size), (0.02, h + 0.7 * size)], 8, GILT if chance(int(x * 2), int(z * 2)) < 0.3 else OLD_STONE)
+    solid.box('collision', (x, y + 1.0, z), (2.3 * size, 2.4, 2.3 * size))
 
 
 def stupa(b, solid, data, ground, detail):
@@ -277,6 +372,8 @@ def swayambhu(detail, ground, solid, data, world, lists):
     east = stairways(data)[1][-1]
     vajra(b, hard, east[0] - 1.5, east[1] - 0.3, ground, detail)
     steps(b, hard, data, ground, world, detail)
+    if detail < 2:
+        walls(b, hard, data, ground, world, precinct, detail)
     paths = stairways(data)
     def near_stairs(p, room):
         return any(min(math.dist(p, q) for q, _ in along(line, 2.0)) < room for line in paths)
@@ -290,13 +387,7 @@ def swayambhu(detail, ground, solid, data, world, lists):
             if not inside(p, precinct) or near_stairs(p, 4.5) or math.dist(p, harati) < 8 or any(math.dist(p, middle(t)) < 7 for t in towers) or any(math.dist(p, o) < 2.9 for o in placed):
                 continue
             placed.append(p)
-            f = Frame(p[0], p[1], ground(*p))
-            x, y, z = f.at(0, 0, 0)
-            b.box('stone', (x, y + 0.35 * size, z), (2.3 * size, 1.0 * size, 2.3 * size), OLD_STONE, skip=('bottom',))
-            lathe(b, 'stone', x, z, [(1.0 * size, y + 0.8 * size), (1.05 * size, y + 1.5 * size), (0.75 * size, y + 2.0 * size), (0.3 * size, y + 2.3 * size)], 10, STONE if k % 3 else '#e4e0d6')
-            b.box('stone', (x, y + 2.55 * size, z), (0.6 * size, 0.5 * size, 0.6 * size), OLD_STONE)
-            lathe(b, 'stone', x, z, [(0.34 * size, y + 2.8 * size), (0.08 * size, y + 3.6 * size), (0.14 * size, y + 3.75 * size), (0.02, y + 4.0 * size)], 8, OLD_STONE)
-            hard.box('collision', (x, y + 1.0, z), (2.3 * size, 2.4, 2.3 * size))
+            shrine(b, hard, p, size, int(chance(k, 4) * 3), ground, detail)
             if len(placed) >= 90:
                 break
     if detail == 0:
@@ -305,13 +396,14 @@ def swayambhu(detail, ground, solid, data, world, lists):
         xs, zs = [p[0] for p in hill], [p[1] for p in hill]
         x0, x1, z0, z1 = max(min(xs), -7640), min(max(xs), -7060), max(min(zs), -2980), min(max(zs), -2540)
         roads = world.near((x0, z0, x1, z1), 20)
-        for k in range(2600):
+        edge = [p for p, _ in along(precinct + [precinct[0]], 2.0)]
+        for k in range(9000):
             p = (x0 + chance(k, 11) * (x1 - x0), z0 + chance(k, 12) * (z1 - z0))
-            if not inside(p, hill) or inside(p, precinct) or math.dist(p, centre) < 46 or clearance(p, roads) < 3.5 or near_stairs(p, 6.5):
+            if not inside(p, hill) or inside(p, precinct) or math.dist(p, centre) < 46 or clearance(p, roads) < 3.0 or near_stairs(p, 6.5) or any(math.dist(p, q) < 4.5 for q in edge):
                 continue
-            lists['trees'].append([round(p[0], 1), round(p[1], 1), round(1.1 + 0.8 * chance(k, 13), 2)])
+            lists['trees'].append([round(p[0], 1), round(p[1], 1), round(1.2 + 1.1 * chance(k, 13), 2)])
             hard.box('collision', (p[0], ground(*p) + 1.5, p[1]), (0.6, 3.0, 0.6))
-            if len(lists['trees']) >= 520:
+            if len(lists['trees']) >= 1500:
                 break
     lists['flocks'].append([round(centre[0] + 16, 1), round(centre[1] + 6, 1), 4, 40])
     return b
