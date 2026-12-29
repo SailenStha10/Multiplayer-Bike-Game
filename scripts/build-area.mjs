@@ -55,3 +55,5 @@ for (const entry of [...meta.tiles, ...meta.landmarks]) {
   console.log(entry.file, (entry.bytes / 1e6).toFixed(2), 'MB')
 }
 await writeFile(`${OUT}/manifest.json`, JSON.stringify(meta))
+// The far city leaves the monuments' ground bare.
+execFileSync('node', ['scripts/build-city.mjs'], { stdio: 'inherit' })

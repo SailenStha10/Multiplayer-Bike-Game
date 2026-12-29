@@ -268,3 +268,13 @@ Built by `scripts/blender/parks.py` from OpenStreetMap outlines (ODbL); original
 - [Tundikhel in 2014.jpg](https://commons.wikimedia.org/wiki/File:Tundikhel_in_2014.jpg) by Solundir, CC BY-SA 4.0
 - [Sainik Manch Tudikhel, Kathmandu-6359.jpg](https://commons.wikimedia.org/wiki/File:Sainik_Manch_Tudikhel,_Kathmandu-6359.jpg) by Bijay Chaurasia, CC BY-SA 4.0
 - [Tundikhel - Kathmandu, Nepal - panoramio.jpg](https://commons.wikimedia.org/wiki/File:Tundikhel_-_Kathmandu,_Nepal_-_panoramio.jpg) by Sergey Ashmarin, CC BY-SA 3.0
+
+## Boudhanath
+
+Built by `scripts/blender/boudha.py` from OpenStreetMap outlines (ODbL); original shapes. Photos looked at, never used as textures or shipped, all from Wikimedia Commons:
+
+- [Boudha Stupa 2018 04.jpg](https://commons.wikimedia.org/wiki/File:Boudha_Stupa_2018_04.jpg) by Nabin K. Sapkota, CC BY-SA 4.0
+- [Boudhanath Stupa view from Kapan Height-IMG 9815.jpg](https://commons.wikimedia.org/wiki/File:Boudhanath_Stupa_view_from_Kapan_Height-IMG_9815.jpg) by Bijay Chaurasia, CC BY-SA 4.0
+- [Boudhanath Stupa and Butter Lamp.jpg](https://commons.wikimedia.org/wiki/File:Boudhanath_Stupa_and_Butter_Lamp.jpg) by Gaurav Dhwaj Khadka, CC BY-SA 4.0
+- [Boudhanath Stupa Night View-070A0026.jpg](https://commons.wikimedia.org/wiki/File:Boudhanath_Stupa_Night_View-070A0026.jpg) by Bijay Chaurasia, CC BY-SA 4.0
+- [BOUDHANATH.jpg](https://commons.wikimedia.org/wiki/File:BOUDHANATH.jpg) by Shubhamta, CC BY-SA 4.0

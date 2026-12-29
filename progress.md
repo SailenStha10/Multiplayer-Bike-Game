@@ -4,7 +4,7 @@ Updated after every piece of work. Newest state first; history at the bottom.
 
 ## Now
 
-Stage E has started: Dharahara and Tundikhel are built and waiting for your approval. Stage D is approved. Next landmark: Boudhanath.
+Stage E: Dharahara and Tundikhel are approved. Boudhanath is built and waiting for your approval. Next landmark: Swayambhunath.
 
 ## Target
 
@@ -44,7 +44,7 @@ One stage at a time. Each ends with a ride in the game, screenshots beside the r
 | B | Sky, light, mountains | Cloud sky, Himalaya to the north, layered hills, colour and shadows matched to the clip | Built, not yet approved |
 | C | Basantapur to full finish (the quality bar) | Side by side with the clip: paving, brick, plinths, stalls, rickshaws, animals, people, wires, flags | Built, not yet approved |
 | D | Whole-valley skyline | Every building visible from high up, real heights, roof colours, water tanks, rivers, trees; 60 fps at Medium | Approved 2026-12-29 |
-| E | Landmarks, one at a time: Dharahara and Tundikhel, Boudha, Swayambhu, Pashupati, Patan, Bhaktapur | Each approved against photos | Dharahara and Tundikhel built, waiting for approval |
+| E | Landmarks, one at a time: Dharahara and Tundikhel, Boudha, Swayambhu, Pashupati, Patan, Bhaktapur | Each approved against photos | Dharahara and Tundikhel approved; Boudha built, waiting for approval |
 | F | Kalanki underpass | Both levels rideable, no falling through | Not started |
 | G | Streets between: New Road lanes, Tripureshwor to Lalitpur, Ring Road, highways | Each feels distinct and rides cleanly | Not started |
 | H | Extras: landmark labels and found cards, opening flight, more sounds | As you choose | Not started |
@@ -62,6 +62,21 @@ Limits, stated plainly: ordinary buildings are generated from map outlines, so t
 ## Open questions
 
 1. Which extras from the clip do you want: landmark name labels, "found" cards, the opening flight over the city?
+
+## Stage E2: Boudhanath (2026-12-29)
+
+- The stupa: three stepped terraces in their real shapes, drum with 108 niches, whitewashed dome with saffron arcs, the gilt harmika with eyes on four sides, thirteen steps, parasol and pinnacle, lines of prayer flags, stairs, elephants, small stupas, the compound wall with curtained prayer-wheel openings and a gate. Pigeons at the gate. Seen from across the city. 0.54 MB.
+- The far city no longer draws plain blocks where a monument stands (Dharahara had one too). `npm run blender` rebuilds it.
+
+From the map: the wall's and terraces' outlines, terrace heights (4, 8, 10.5 m).
+
+Estimated: the dome (31 m) and all above it, coming to about 40 m (36 m is often quoted); colours, flags, niches, openings.
+
+Not seen: the north, east and west sides. Stairs, gate and elephants are put on the south by assumption.
+
+Walking in works. A bike can also be steered through the 1.5 m gate: stopping bikes at temple compounds needs a rule in the game, still to be done.
+
+Frame rate on the development Mac: 55 to 60 fps at Medium.
 
 ## Stage E1: Dharahara and Tundikhel (2026-12-29)
 

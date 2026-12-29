@@ -80,6 +80,10 @@ function box(p) {
   return best
 }
 
+// Where a modelled monument stands (npm run blender), the far city leaves its ground bare.
+const landmarks = JSON.parse(readFileSync('public/models/valley/manifest.json', 'utf8')).landmarks.flatMap((l) => l.clears)
+let cleared = 0
+
 const CELL = 1000
 const cols = Math.ceil((valley.halfX * 2) / CELL), rows = Math.ceil((valley.halfZ * 2) / CELL)
 const cells = Array.from({ length: cols * rows }, () => [])
@@ -116,6 +120,7 @@ for (const name of valley.files) {
     floorsOfFile.push(floors)
     buildings++
     const b = box(p)
+    if (landmarks.some((ring) => within(ring, b.x, b.z))) { cleared++; continue }
     const seed = buildings * 2654435761 % 256
     const cell = cells[Math.min(rows - 1, Math.max(0, Math.floor((b.z + valley.halfZ) / CELL))) * cols + Math.min(cols - 1, Math.max(0, Math.floor((b.x + valley.halfX) / CELL)))]
     cell.push({ ...b, floors, kind, seed })
@@ -125,8 +130,8 @@ for (const name of valley.files) {
 
 // city.bin: cols, rows, cell size, count; where each cell starts; then ten bytes a building.
 const head = 16 + (cols * rows + 1) * 4
-const out = new DataView(new ArrayBuffer(head + buildings * 10))
-for (const [k, v] of [cols, rows, CELL, buildings].entries()) out.setUint32(k * 4, v, true)
+const out = new DataView(new ArrayBuffer(head + (buildings - cleared) * 10))
+for (const [k, v] of [cols, rows, CELL, buildings - cleared].entries()) out.setUint32(k * 4, v, true)
 let n = 0
 cells.forEach((cell, c) => {
   out.setUint32(16 + c * 4, n, true)
@@ -146,7 +151,7 @@ cells.forEach((cell, c) => {
 out.setUint32(16 + cols * rows * 4, n, true)
 writeFileSync('public/world/valley/city.bin', Buffer.from(out.buffer))
 
-console.log(buildings, 'buildings;', ((measured / buildings) * 100).toFixed(1), '% with a height; city.bin', (out.byteLength / 1e6).toFixed(1), 'MB')
+console.log(buildings, 'buildings,', cleared, 'under monuments;', ((measured / buildings) * 100).toFixed(1), '% with a height; city.bin', (out.byteLength / 1e6).toFixed(1), 'MB')
 // How the survey agrees with the floors people have mapped by hand.
 const off = check.map(([map, seen]) => seen - map)
 console.log('against', check.length, 'mapped:', ((off.filter((d) => Math.abs(d) <= 1).length / off.length) * 100).toFixed(0), '% within a floor, average', (off.reduce((s, d) => s + d, 0) / off.length).toFixed(2), 'floors')
