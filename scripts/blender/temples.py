@@ -450,6 +450,75 @@ def gaddi_baithak(b, solid, ring, ground, detail):
     cap(b, 'concrete', ring, base + 13.05, '#b9b6ae')
 
 
+def screen(b, s, u, y, w, h, detail, arched=False):
+    """The dark carved screen of a window on the brick ranges, with a round head where asked."""
+    b.face('lattice', [s.at(u - w / 2, y, 0.045), s.at(u + w / 2, y, 0.045), s.at(u + w / 2, y + h, 0.045), s.at(u - w / 2, y + h, 0.045)],
+           '#9c8a80', uv=[(0, 0), (1, 0), (1, 1), (0, 1)])
+    if arched and detail == 0:
+        r = w / 2
+        for k in range(8):
+            x0, x1 = -r + k * w / 8, -r + (k + 1) * w / 8
+            y0, y1 = (y + h - r * 0.8 * (1 - math.sqrt(max(0, 1 - (x / r) ** 2))) for x in (x0, x1))
+            b.face('wood', [s.at(u + x0, y0, 0.07), s.at(u + x1, y1, 0.07), s.at(u + x1, y + h, 0.07), s.at(u + x0, y + h, 0.07)], '#2a1a12')
+    if detail < 2:
+        for side in (-1, 1):
+            s.box(b, 'wood', u + side * (w / 2 + 0.08), y + h / 2, 0.09, 0.16, h, 0.18, '#3a2418', skip=('back', 'top', 'bottom'))
+
+
+def boards(b, s, u, y, w, h, detail):
+    """The long lintel and sill that run out past a window on each side, stepped at the ends."""
+    for edge, up in ((y - 0.09, -1), (y + h + 0.09, 1)):
+        s.box(b, 'wood', u, edge, 0.11, w + 0.85, 0.17, 0.22, '#341f15', skip=('back',))
+        if detail == 0:
+            s.box(b, 'wood', u, edge + up * 0.13, 0.07, w + 0.55, 0.09, 0.14, '#24160f', skip=('back',))
+            for side in (-1, 1):
+                s.box(b, 'wood', u + side * (w / 2 + 0.3), edge - up * 0.17, 0.06, 0.18, 0.17, 0.11, '#2c1a11', skip=('back',))
+
+
+def plank_door(b, s, u, detail):
+    """A door of dark planks with its battens, in a heavy frame."""
+    for side in (-1, 1):
+        panel(b, 'wood', s, u + min(0, side * 0.5), u + max(0, side * 0.5), 0.45, 2.35, 0.04, '#4a3224' if side < 0 else '#422c1f')
+        s.box(b, 'wood', u + side * 0.6, 1.42, 0.09, 0.19, 1.95, 0.18, '#341f15', skip=('back',))
+    s.box(b, 'wood', u, 2.46, 0.11, 1.75, 0.2, 0.22, '#341f15', skip=('back',))
+    s.box(b, 'stone', u, 0.55, 0.24, 1.5, 0.14, 0.42, STONE_DARK, skip=('back', 'bottom'))
+    if detail == 0:
+        for y in (0.75, 1.45, 2.1):
+            s.box(b, 'wood', u, y, 0.07, 0.96, 0.09, 0.06, '#21140d', skip=('back',))
+        s.box(b, 'wood', u, 1.42, 0.065, 0.035, 1.9, 0.04, '#1a0f0a', skip=('back',))
+
+
+def brick_front(b, s, half, length, height, storey, detail):
+    """A brick range as the photos show the palace's: small barred windows and plank doors below,
+    spaced windows with long sills above, and a group of three arched ones in the middle at the top."""
+    n = max(1, int(length / 3.0))
+    bay = length / n
+    grouped = length > 9
+    first = int(abs(s.x * 7 + s.z * 3)) % 4
+    for i in range(n):
+        u = -half + (i + 0.5) * bay
+        kind = (i + first) % 4
+        if kind == 1:
+            plank_door(b, s, u, detail)
+        elif kind != 3:
+            screen(b, s, u, 1.25, 0.55, 0.6, detail)
+            s.box(b, 'wood', u, 1.95, 0.1, 1.15, 0.13, 0.2, '#341f15', skip=('back',))
+            s.box(b, 'wood', u, 1.17, 0.1, 1.0, 0.11, 0.2, '#341f15', skip=('back',))
+        w = min(0.8 if kind % 2 else 0.95, bay * 0.4)
+        screen(b, s, u, storey + 0.95, w, 1.05, detail)
+        boards(b, s, u, storey + 0.95, w, 1.05, detail)
+        if not (grouped and abs(u) < 2.6):
+            w = min(0.7, bay * 0.35)
+            screen(b, s, u, storey * 2 + 0.85, w, 1.1, detail, arched=True)
+            boards(b, s, u, storey * 2 + 0.85, w, 1.1, detail)
+    if grouped:
+        y = storey * 2 + 0.7
+        for k in (-1, 0, 1):
+            screen(b, s, k * 1.05, y, 0.82, 1.45, detail, arched=k != 0)
+        boards(b, s, 0, y, 3.05, 1.45, detail)
+        s.box(b, 'wood', 0, y + 0.32, 0.15, 3.2, 0.11, 0.3, '#2c1a11', skip=('back',))
+
+
 def wing(b, solid, ring, ground, white, detail):
     """A range of the old palace: white stucco with dark balconies on the square, brick round the
     courtyards. Three floors of carved windows under a tiled roof."""
@@ -459,20 +528,31 @@ def wing(b, solid, ring, ground, white, detail):
     for s, length in edges_of(ring, ground):
         base = s.base
         half = length / 2
-        panel(b, mat, s, -half, half, -0.3, height, 0, colour)
+        if white:
+            panel(b, mat, s, -half, half, -0.3, height, 0, colour)
+        else:
+            # Darker with damp at the foot, and no two stretches quite one colour.
+            m = max(1, int(length / 3.5))
+            for i in range(m):
+                u0, u1 = -half + i * length / m, -half + (i + 1) * length / m
+                tone = ('#d9e2e4', '#ccd4d6', '#e2e8e6', '#c6cfd2')[(i * 3 + int(abs(s.x))) % 4]
+                panel(b, mat, s, u0, u1, -0.3, 1.0, 0, '#aeb2b2')
+                panel(b, mat, s, u0, u1, 1.0, height, 0, tone)
+            s.box(b, 'brick', 0, 0.14, 0.34, length, 0.3, 0.34, '#cdbfb8', skip=('back', 'bottom'))
         if solid is not None:
             solid.face('collision', [s.at(-half, -0.3, 0), s.at(half, -0.3, 0), s.at(half, 5, 0), s.at(-half, 5, 0)])
         s.box(b, 'paving', 0, 0.25, 0.1, length, 0.5, 0.2, '#b9bcc0')
         for f in (1, 2):
             s.box(b, 'wood', 0, f * storey + 0.1, 0.07, length, 0.18, 0.14, TIMBER_DARK)
-        if length > 2.2 and detail < 2:
+        if not white and length > 2.2 and detail < 2:
+            brick_front(b, s, half, length, height, storey, detail)
+        elif length > 2.2 and detail < 2:
             n = max(1, int(length / (2.4 if detail == 0 else 3.6)))
             bay = length / n
             for i in range(n):
                 u = -half + (i + 0.5) * bay
                 if i % 3 == 1:
-                    panel(b, 'dark', s, u - 0.5, u + 0.5, 0.45, 2.35, 0.03, SHADOW)
-                    s.box(b, 'wood', u, 2.45, 0.1, 1.35, 0.18, 0.2, TIMBER)
+                    plank_door(b, s, u, detail)
                 else:
                     window(b, s, u, 1.1, 0, min(0.8, bay * 0.35), 0.9, detail if white else max(detail, 1))
                 window(b, s, u, storey + 0.85, 0, min(1.05, bay * 0.45), 1.35, detail if white else max(detail, 1))
@@ -491,10 +571,10 @@ def wing(b, solid, ring, ground, white, detail):
                 u += 1.2
         # the tiled slope, out over the wall and back up to the ridge
         low = [s.at(-half - 0.6, height, 1.0), s.at(half + 0.6, height, 1.0), s.at(max(0, half - 1.2), height + 2.0, -2.0), s.at(-max(0, half - 1.2), height + 2.0, -2.0)]
-        b.face('tiles', low, ROOF, uv=[(0, 0), (length / 2, 0), (length / 2, 1.8), (0, 1.8)])
-        b.face('wood', [s.at(-half - 0.6, height - 0.02, 0), s.at(half + 0.6, height - 0.02, 0), s.at(half + 0.6, height - 0.02, 1.0), s.at(-half - 0.6, height - 0.02, 1.0)][::-1], TIMBER_DARK)
+        b.face('tiles', low, ROOF if white else '#b09088', uv=[(0, 0), (length / 2, 0), (length / 2, 1.8), (0, 1.8)])
+        b.face('wood', [s.at(-half - 0.6, height - 0.02, 0), s.at(half + 0.6, height - 0.02, 0), s.at(half + 0.6, height - 0.02, 1.0), s.at(-half - 0.6, height - 0.02, 1.0)], TIMBER_DARK)
         beam(b, 'wood', s.at(-half - 0.6, height - 0.08, 1.0), s.at(half + 0.6, height - 0.08, 1.0), 0.14, TIMBER)
-        if detail < 2:
+        if white and detail < 2:
             panel(b, 'cloth', s, -half - 0.6, half + 0.6, height - 0.38, height - 0.1, 1.02, RED)
     cap(b, 'concrete', ring, base + height + 0.2, '#8f7a6e')
 
