@@ -67,7 +67,9 @@ export function App() {
     <>
       {/* With effects on, edges are smoothed in the effects pass, so the canvas need not do it again. */}
       {/* The menus cover the valley; drawing it slower there keeps the previews smooth. */}
-      <Canvas shadows={{ type: PCFShadowMap }} dpr={Math.max(quality.sharp, Math.min(window.devicePixelRatio, quality.dpr)) * (quality.adaptive ? scale : 1)} camera={{ fov: 62, near: 0.4, far: 40000 }} gl={{ powerPreference: 'high-performance', antialias: !quality.effects }}>
+      <Canvas shadows={{ type: PCFShadowMap }} dpr={Math.max(quality.sharp, Math.min(window.devicePixelRatio, quality.dpr)) * (quality.adaptive ? scale : 1)} camera={{ fov: 62, near: 0.4, far: 40000 }} gl={{ powerPreference: 'high-performance', antialias: !quality.effects }}
+        // Checking each new shader for mistakes stops the ride while the graphics card finishes it.
+        onCreated={({ gl }) => { gl.debug.checkShaderErrors = false }}>
         <Suspense fallback={null}>
           <DaySky quality={quality} />
           <Adaptive />

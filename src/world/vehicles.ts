@@ -1,5 +1,6 @@
 // The cars, buses and trucks of a Nepali highway, built in code. Fronts face local -Z.
-import { Group } from 'three'
+import { BufferAttribute, Group, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, type BufferGeometry, type Material } from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { Builder, lacquer, MAT, std, type Ring, type V3 } from '../game/builder'
 
 export type VehicleKind = 'car' | 'bus' | 'truck' | 'motorbike'
@@ -9,6 +10,48 @@ export const SIZE: Record<VehicleKind, V3> = { car: [0.82, 0.75, 1.95], bus: [1.
 
 const glass = std('#1c2b38', 0.7, 0.08)
 const paint = ['#c42b2b', '#e7e9ec', '#1f4f9c', '#3b3f45', '#d98c1f', '#2f7d5b']
+
+/** Matt and metal parts of every vehicle in one material: how shiny and how bright each is, corner by corner. */
+const plainLook = new MeshStandardMaterial({ vertexColors: true, metalness: 1, roughness: 1 })
+const glossLook = new MeshPhysicalMaterial({ vertexColors: true, metalness: 1, roughness: 1, clearcoat: 1, clearcoatRoughness: 0.08 })
+for (const m of [plainLook, glossLook]) {
+  m.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aLook; varying vec3 vLook;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLook = aLook;')
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vLook;')
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor *= vLook.x; roughnessFactor *= vLook.y;')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor.rgb * vLook.z;')
+  }
+  m.customProgramCacheKey = () => 'vehicle'
+}
+
+/** One or two meshes in place of one for every material. */
+function merged(parts: Group): Group {
+  const lists = new Map<Material, BufferGeometry[]>()
+  parts.updateMatrixWorld(true)
+  parts.traverse((o) => {
+    if (!(o instanceof Mesh)) return
+    const from = o.material as MeshStandardMaterial, g = (o.geometry as BufferGeometry).clone().applyMatrix4(o.matrixWorld)
+    const look = from instanceof MeshPhysicalMaterial ? glossLook : plainLook
+    const n = g.getAttribute('position').count, color = new Float32Array(n * 3), finish = new Float32Array(n * 3)
+    const light = (c: { r: number; g: number; b: number }) => c.r + c.g + c.b
+    const glow = (light(from.emissive) * from.emissiveIntensity) / Math.max(0.01, light(from.color))
+    for (let i = 0; i < n; i++) { from.color.toArray(color, i * 3); finish.set([from.metalness, from.roughness, glow], i * 3) }
+    g.deleteAttribute('uv')
+    g.setAttribute('color', new BufferAttribute(color, 3))
+    g.setAttribute('aLook', new BufferAttribute(finish, 3))
+    ;(lists.get(look) ?? lists.set(look, []).get(look)!).push(g)
+  })
+  const group = new Group()
+  for (const [material, list] of lists) {
+    const mesh = new Mesh(mergeGeometries(list), material)
+    mesh.castShadow = true
+    mesh.geometry.computeBoundingSphere()
+    // Shared by every vehicle of this look: never thrown away.
+    mesh.userData.shared = true
+    group.add(mesh)
+  }
+  return group
+}
 
 function wheel(radius: number, width: number) {
   const b = new Builder()
@@ -112,19 +155,82 @@ function motorbike(b: Builder, v: number) {
   }
 }
 
+/** How many different paint jobs each kind has */
+const LOOKS: Record<VehicleKind, number> = { car: 6, bus: 12, truck: 12, motorbike: 6 }
+const moulds = new Map<string, { body: Group; wheel: Group }>()
+const wheels = new Map<VehicleKind, Group>()
+const radiusOf = (kind: VehicleKind) => (kind === 'car' ? 0.34 : kind === 'motorbike' ? 0.31 : 0.52)
+
+/** Shapes are made once for each look, and every vehicle after that shares them. */
+function mould(kind: VehicleKind, variant: number) {
+  const look = variant % LOOKS[kind], key = `${kind}${look}`
+  let made = moulds.get(key)
+  if (!made) {
+    const b = new Builder()
+    ;({ car, bus, truck, motorbike })[kind](b, look)
+    let rim = wheels.get(kind)
+    if (!rim) wheels.set(kind, (rim = merged(wheel(radiusOf(kind), kind === 'car' ? 0.22 : kind === 'motorbike' ? 0.11 : 0.34))))
+    moulds.set(key, (made = { body: merged(b.build()), wheel: rim }))
+  }
+  return made
+}
+
+/** Makes the next look nobody has asked for yet, so none has to be made during a ride. False when all are. */
+export function warmVehicles(): boolean {
+  for (const kind of Object.keys(LOOKS) as VehicleKind[]) for (let v = 0; v < LOOKS[kind]; v++) {
+    if (!moulds.has(`${kind}${v}`)) { mould(kind, v); return true }
+  }
+  return false
+}
+
 export function buildVehicle(kind: VehicleKind, variant: number): Vehicle {
-  const b = new Builder()
-  ;({ car, bus, truck, motorbike })[kind](b, variant)
-  const group = b.build()
-  const radius = kind === 'car' ? 0.34 : kind === 'motorbike' ? 0.31 : 0.52
+  const from = mould(kind, variant)
+  const group = from.body.clone()
+  const radius = radiusOf(kind)
   const [hw, , hl] = SIZE[kind]
   const axles = kind === 'motorbike' ? [-0.7, 0.7] : kind === 'car' ? [-1.3, 1.25] : kind === 'bus' ? [-2.8, 2.5] : [-2.5, 1.4, 2.6]
-  const wheels: Group[] = []
+  const turning: Group[] = []
   for (const z of axles) for (const side of kind === 'motorbike' ? [0] : [-1, 1]) {
-    const w = wheel(radius, kind === 'car' ? 0.22 : kind === 'motorbike' ? 0.11 : 0.34)
+    const w = from.wheel.clone()
     w.position.set(side * (hw - 0.08), radius, kind === 'motorbike' ? z : z * (hl / Math.max(hl, Math.abs(z) + 0.5)))
     group.add(w)
-    wheels.push(w)
+    turning.push(w)
   }
-  return { group, wheels, radius }
+  return { group, wheels: turning, radius }
+}
+
+const parked = new Map<string, Group>()
+/** One that will never move: wheels and all in one piece. */
+export function parkedVehicle(kind: VehicleKind, variant: number): Group {
+  const key = `${kind}${variant % LOOKS[kind]}`
+  let whole = parked.get(key)
+  if (!whole) {
+    const { group } = buildVehicle(kind, variant)
+    group.updateMatrixWorld(true)
+    const lists = new Map<Material, BufferGeometry[]>()
+    group.traverse((o) => { if (o instanceof Mesh) (lists.get(o.material) ?? lists.set(o.material, []).get(o.material)!).push(o.geometry.clone().applyMatrix4(o.matrixWorld)) })
+    whole = new Group()
+    for (const [material, list] of lists) {
+      const mesh = new Mesh(mergeGeometries(list), material)
+      mesh.castShadow = mesh.userData.shared = true
+      whole.add(mesh)
+    }
+    parked.set(key, whole)
+  }
+  return whole.clone()
+}
+
+/** Vehicles out of sight wait here to be used again, rather than being thrown away and made anew. */
+const idle = new Map<string, Vehicle[]>()
+export function takeVehicle(kind: VehicleKind, variant: number): Vehicle {
+  return idle.get(`${kind}${variant % LOOKS[kind]}`)?.pop() ?? buildVehicle(kind, variant)
+}
+export function giveBack(vehicle: Vehicle, kind: VehicleKind, variant: number) {
+  vehicle.group.removeFromParent()
+  vehicle.group.visible = true
+  vehicle.group.position.set(0, 0, 0)
+  vehicle.group.rotation.set(0, 0, 0)
+  for (const w of vehicle.wheels) w.rotation.set(0, 0, 0)
+  const key = `${kind}${variant % LOOKS[kind]}`
+  ;(idle.get(key) ?? idle.set(key, []).get(key)!).push(vehicle)
 }

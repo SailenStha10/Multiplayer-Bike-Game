@@ -10,7 +10,7 @@ import type { Chain } from '../shared/network'
 import { gameMinutes } from '../state/clock'
 import { debug, focus, remotePoses } from '../state/live'
 import { MAP } from './map'
-import { buildVehicle, SIZE, type Vehicle, type VehicleKind } from './vehicles'
+import { giveBack, SIZE, takeVehicle, warmVehicles, type Vehicle, type VehicleKind } from './vehicles'
 
 /** One vehicle for roughly this many metres of highway. */
 const SPACING = 420
@@ -65,17 +65,19 @@ export function Traffic() {
   const remove = (i: number) => {
     const v = live.current.get(i)!
     v.motor?.stop()
-    v.vehicle.group.removeFromParent()
-    v.vehicle.group.traverse((o) => 'geometry' in o && (o.geometry as { dispose(): void }).dispose())
+    giveBack(v.vehicle, plans[i].kind, plans[i].variant)
     world.removeRigidBody(v.body)
     live.current.delete(i)
   }
   useEffect(() => () => { for (const i of [...live.current.keys()]) remove(i) }, [])
 
+  const warm = useRef(false), heard = useRef(-1)
   const q = useMemo(() => new Quaternion(), []), up = useMemo(() => new Vector3(0, 1, 0), [])
 
   useFrame(({ camera }, rawDt) => {
     const dt = Math.min(rawDt, 0.05)
+    // Shapes are made while the world loads, one a frame.
+    if (!warm.current) warm.current = !warmVehicles()
     const seconds = gameMinutes() // one game minute passes each second
     let nearest = Infinity, loud = -1
     plans.forEach((plan, index) => {
@@ -105,7 +107,7 @@ export function Traffic() {
 
       let entry = live.current.get(index)
       if (!entry) {
-        const vehicle = buildVehicle(plan.kind, plan.variant)
+        const vehicle = takeVehicle(plan.kind, plan.variant)
         root.current!.add(vehicle.group)
         const body = world.createRigidBody(rapier.RigidBodyDesc.kinematicPositionBased().setTranslation(x, y + 1, z))
         const [hw, hh, hl] = SIZE[plan.kind]
@@ -146,9 +148,11 @@ export function Traffic() {
         loud = index
         if (import.meta.env.DEV) debug.vehicle = { x, y, z, heading: Math.atan2(dx, -dz), kind: plan.kind }
       }
-      entry.motor?.set(900, 0.3, 0)
+      // Only the nearest is heard, so only it has an engine running.
+      if (entry.motor && index !== heard.current) { entry.motor.stop(); entry.motor = null }
     })
     // Only the nearest is worth hearing.
+    heard.current = loud
     const entry = live.current.get(loud)
     if (entry) {
       const kind = plans[loud].kind

@@ -19,11 +19,12 @@ describe('valley junctions and turns', () => {
     for (const i of nodes) {
       const n = net.nodes[i], radius = joinRadius(net, i)
       const group = farRoads(far, net, n.links, [n.x - 20, n.z - 20, n.x + 20, n.z + 20], valley.ground)
-      const p = (group.children[0] as Mesh).geometry.getAttribute('position')
+      // Flat pieces share their corners, so the triangles are read through the list of corners.
+      const g = (group.children[0] as Mesh).geometry, p = g.getAttribute('position'), corner = g.getIndex()!
       const covered = (x: number, z: number) => {
-        for (let t = 0; t < p.count; t += 3) {
+        for (let t = 0; t < corner.count; t += 3) {
           const side = [0, 1, 2].map((k) => {
-            const a = t + k, b = t + ((k + 1) % 3)
+            const a = corner.getX(t + k), b = corner.getX(t + ((k + 1) % 3))
             return (p.getX(b) - p.getX(a)) * (z - p.getZ(a)) - (p.getZ(b) - p.getZ(a)) * (x - p.getX(a))
           })
           if (side.every((s) => s <= 1e-6) || side.every((s) => s >= -1e-6)) return true

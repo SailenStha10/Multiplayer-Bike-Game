@@ -5,7 +5,7 @@ import {
 } from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { tex } from '../materials'
-import { mottled, raised, stained, weathered } from '../shading'
+import { mottled, raised, shrinking, stained, weathered } from '../shading'
 
 /** Invented shop names, so that no real business is shown. */
 const SIGNS: [string, string][] = [
@@ -77,6 +77,10 @@ export const PARTS: Record<Part, { tier: 'far' | 'near'; shadow?: boolean }> = {
   steel: { tier: 'far', shadow: true }, pane: { tier: 'far' }, post: { tier: 'far', shadow: true }, solar: { tier: 'far', shadow: true },
   pv: { tier: 'far', shadow: true }, dish: { tier: 'near' }, heap: { tier: 'near', shadow: true }, lattice: { tier: 'far' },
 }
+
+/** Small things that shrink away between these distances: by then they are a pixel or two across. */
+export const SMALL: Part[] = ['gas', 'crate', 'sack', 'pot', 'bush', 'goods', 'coil', 'grill', 'dish', 'heap']
+export const SMALL_FROM = 52, SMALL_TO = 70
 
 const box = (w: number, h: number, d: number, x = 0, y = 0, z = 0) => new BoxGeometry(w, h, d).translate(x, y, z)
 
@@ -159,6 +163,8 @@ export function makeKit(maps: boolean) {
   const turned = (x: number) => mergeGeometries([new CylinderGeometry(0.045, 0.075, 0.3, 5, 1, true).translate(x, 0.45, 0), new CylinderGeometry(0.06, 0.045, 0.16, 5, 1, true).translate(x, 0.68, 0), new CylinderGeometry(0.075, 0.055, 0.14, 5, 1, true).translate(x, 0.23, 0)])
   /** A metre of cement balusters between its two rails. */
   const baluster = mergeGeometries([box(1, 0.12, 0.2, 0, 0.82, 0), box(1, 0.16, 0.18, 0, 0.08, 0), ...[-0.4, -0.2, 0, 0.2, 0.4].map(turned)])
+  /** The same from further off: square posts for turned ones. */
+  const plainBaluster = mergeGeometries([box(1, 0.12, 0.2, 0, 0.82, 0), box(1, 0.16, 0.18, 0, 0.08, 0), ...[-0.4, -0.2, 0, 0.2, 0.4].map((x) => new CylinderGeometry(0.06, 0.075, 0.6, 4, 1, true).translate(x, 0.46, 0))])
   const steel = mergeGeometries([solidPart(1, 0.05, 0.05, 0, 0.95, 0), ...[0.25, 0.45, 0.65].map((y) => bar(1, 0.025, 0, y, 0)), ...blades(-0.48, 0.48, 0.96, 0.045)])
   const pane = mergeGeometries([bar(0.96, 0.82, 0, 0.5, 0)])
   /** Slanting panel, its frame and the white drum along the top. */
@@ -210,6 +216,8 @@ export function makeKit(maps: boolean) {
       .map((g) => (g.index ? g.toNonIndexed() : g))), flat('#d9a828', 0.25, { metalness: 0.9 })],
   }
 
+  for (const part of SMALL) shrinking(parts[part][1] as MeshStandardMaterial, SMALL_FROM, SMALL_TO)
+
   /**
    * The walls and roofs of ordinary houses, aged: patches and rain runs on brick, dull mossy tiles,
    * streaked paint and concrete. Copies, so that the monuments keep their own.
@@ -233,10 +241,11 @@ export function makeKit(maps: boolean) {
   }
 
   return {
-    surfaces, houses, parts, glow: { lit, signs: signMaterial },
+    surfaces, houses, parts, /** Simpler shapes for further off */ lite: { baluster: plainBaluster } as Partial<Record<Part, BufferGeometry>>, glow: { lit, signs: signMaterial },
     dispose() {
       for (const m of new Set([...Object.values(surfaces), ...Object.values(houses)])) m.dispose()
       for (const [g, m] of Object.values(parts)) { g.dispose(); m.dispose() }
+      plainBaluster.dispose()
       signs.dispose()
     },
   }

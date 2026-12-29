@@ -1,6 +1,6 @@
 // Extra touches added to standard materials: light passing through leaves and skin, roughness that
 // varies from patch to patch, and bricks and stones that stand out from their mortar.
-import { Color, Vector3, type MeshStandardMaterial } from 'three'
+import { Color, DataTexture, LinearFilter, RedFormat, RepeatWrapping, Vector3, type MeshStandardMaterial } from 'three'
 
 /** Set every frame by the sky, for everything that glows against the sun. */
 export const SUN = { view: { value: new Vector3(0, 1, 0) }, color: { value: new Color() }, direction: new Vector3(0, 1, 0), haze: new Color(), /** 1 inside the Kathmandu valley */ valley: 0 }
@@ -36,17 +36,31 @@ export function translucent(material: MeshStandardMaterial, tint: string, streng
   })
 }
 
+/** Random greys, worked out once: the graphics card looks them up instead of working them out for every pixel. */
+const GRID = 289
+const speckles = (() => {
+  const data = new Uint8Array(GRID * GRID), fract = (v: number) => v - Math.floor(v)
+  for (let y = 0; y < GRID; y++) for (let x = 0; x < GRID; x++) {
+    const a = fract(x * 0.1031), b = fract(y * 0.1031), d = a * (b + 33.33) + b * (a + 33.33) + a * (a + 33.33)
+    data[y * GRID + x] = Math.round(fract((a + d + b + d) * (a + d)) * 255)
+  }
+  const t = new DataTexture(data, GRID, GRID, RedFormat)
+  t.wrapS = t.wrapT = RepeatWrapping
+  t.magFilter = t.minFilter = LinearFilter
+  t.unpackAlignment = 1
+  t.needsUpdate = true
+  return t
+})()
 const NOISE = `
-// No sine of big numbers: far from the middle of the map that breaks up into stripes.
-float speckle(vec2 p) { vec3 q = fract(mod(p.xyx, 289.0) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
-float patchy(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(speckle(i), speckle(i + vec2(1.0, 0.0)), f.x), mix(speckle(i + vec2(0.0, 1.0)), speckle(i + vec2(1.0)), f.x), f.y); }
+uniform sampler2D uSpeckles;
+float patchy(vec2 p) { vec2 i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f); return texture2D(uSpeckles, (mod(i, ${GRID}.0) + f + 0.5) / ${GRID}.0).r; }
 `
 
 /** Worn and smooth in places: roughness wanders with where on the ground or wall it is. */
 export function weathered(material: MeshStandardMaterial, amount = 0.35) {
   return also(material, `worn${amount}`, (shader) => {
     shader.uniforms.uWorn = { value: amount }
+    shader.uniforms.uSpeckles = { value: speckles }
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vWorn;')
       .replace('#include <project_vertex>', `#include <project_vertex>
@@ -150,6 +164,16 @@ vec2 relief(vec2 uv) {
 #ifdef USE_MAP
 vec2 sunk = relief(vMapUv);
 diffuseColor *= textureGrad(map, sunk, dFdx(vMapUv), dFdy(vMapUv));
+#endif`)
+  })
+}
+
+/** Small repeated things shrink away to nothing between these distances, instead of vanishing. */
+export function shrinking(material: MeshStandardMaterial, from: number, to: number) {
+  return also(material, `shrink${from}-${to}`, (shader) => {
+    shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+#ifdef USE_INSTANCING
+transformed *= 1.0 - smoothstep(${from.toFixed(1)}, ${to.toFixed(1)}, distance((modelMatrix * vec4(instanceMatrix[3].xyz, 1.0)).xyz, cameraPosition));
 #endif`)
   })
 }

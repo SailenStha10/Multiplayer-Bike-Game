@@ -59,6 +59,12 @@ function audio(): AudioContext {
 // Browsers only allow sound after the player has done something.
 for (const event of ['pointerdown', 'keydown']) window.addEventListener(event, () => void audio().resume())
 
+const beats = new Map<string, AudioBuffer>()
+/** Each engine's beat is made once and shared by every vehicle that has it. */
+function beatOf(ctx: AudioContext, voice: EngineVoice) {
+  const key = JSON.stringify(voice)
+  return beats.get(key) ?? beats.set(key, beat(ctx, voice)).get(key)!
+}
 /** A looping stretch of one engine's exhaust beat, recorded at 3000 rpm. */
 function beat(ctx: AudioContext, voice: EngineVoice): AudioBuffer {
   const cycle = 0.04, cycles = 12
@@ -108,7 +114,7 @@ export function engine(bikeId: string, bus: 'bike' | 'world' = 'bike', exhaust =
   const base = ENGINES[bikeId] ?? ENGINES.himalayan450
   const [bright, rasp, level] = PIPES[exhaust] ?? [1, 0, 1]
   const voice = { ...base, bright: base.bright * bright, rasp: base.rasp + rasp, level: base.level * level }
-  const sound = loop(beat(audio(), voice), 'lowpass', voice.bright, bus)
+  const sound = loop(beatOf(audio(), voice), 'lowpass', voice.bright, bus)
   return {
     /** `volume` 0..1 covers distance; load 0..1 is how hard it is working. */
     set(rpm: number, load: number, volume: number) {

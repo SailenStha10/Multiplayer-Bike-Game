@@ -21,7 +21,7 @@ Browser-based 3D multiplayer motorcycle travel adventure set in Nepal. Relaxed a
 - A rider keeps the same face and body in every outfit (`src/game/outfits.ts`).
 - Sound effects are synthesised in `src/audio/`; no beeping bird or alert tones. Spoken Nepali is recorded clips in `public/voice/`, made by `scripts/voice-lines.py` (edit the lines there), with subtitles.
 - People speak only when the player presses E next to them, with talk that fits who they are (`src/audio/dialogue.ts`). No wind sound; surroundings stay very quiet; bike, surroundings and voices each have a volume slider.
-- Low, Medium and High must look clearly different (`src/config/quality.ts`). High is never lowered automatically; Low and Medium may drop resolution a little (`src/world/Adaptive.tsx`). Effects that need depth (ambient occlusion, haze, sun shafts, motion blur) are one pass in `src/world/Effects.tsx`; keep Medium at 60 fps and avoid multisampling, which halved High.
+- Low, Medium, High and Ultra must look clearly different (`src/config/quality.ts`). Ultra (every Retina pixel, the old High) is never the default. High and Ultra are never lowered automatically; Low and Medium may drop resolution a little (`src/world/Adaptive.tsx`). Effects that need depth (ambient occlusion, haze, sun shafts, motion blur) are one pass in `src/world/Effects.tsx`; keep Medium at 60 fps and avoid multisampling, which halved High.
 - Traffic stays light and slower than any bike, and follows from the game clock so friends see the same vehicles.
 - Road surfaces and furniture differ by place (`src/world/roadside.ts`); flyovers and tunnels are set in `src/shared/nepal.ts`.
 - Open-map rides are journeys (`src/shared/journey.ts`): wake at home, plan in the phone group chat (P), gather, ride checkpoint to checkpoint, sleep, then go home or further. The server owns it in a group; the browser runs the same rules solo.
@@ -86,6 +86,7 @@ The earlier work (valley terrain, major roads, minimap, locality names) is built
 - **Placing landmarks.** Take each outline and its angle from the map (`SHAPES` in `scripts/extract-osm.py`), never an upright box, and check which way it faces against geotagged photos before modelling. The user caught a wrong layout from photos: compare from the same viewpoints before reporting.
 - **Who draws what.** Ordinary buildings stay with the game's street generator (`src/world/valley/build.ts`), so they have the same textures, carved windows, signs and clutter as Thamel; along New Road it paints them cream with green frames and leaves off wires. Blender makes monuments and ground. The user found flat-coloured Blender buildings cartoonish: give new models the game's textured materials.
 - **Ordinary houses** (2026-12-29) are designed once each in `src/world/valley/dwelling.ts` (kind, floors, balconies, roof), then drawn close up by `facade.ts` and plainly by `far.ts` from that same plan, so change shapes only there. Never raise an outline straight up as a box (`tests/houses.test.ts`). Old-town houses and those round Basantapur are still in `build.ts`. Real survey heights are kept.
+- **Speed** (2026-12-30, measurements in `progress.md`): measure at a real window size and Retina sharpness, old and new in turn. Things that never move go through `still()`, street people through `passerBy()`, street shapes through `pack()`, repeated small parts through `thin()`; vehicles come from `takeVehicle` or `parkedVehicle`, whose shapes are shared, so never dispose of them. New street materials must be drawn once while loading (`specks`).
 - **Models.** Files carry shapes, colours and material names; `src/world/valley/models.ts` gives the look, adds collision, and places trees, parked bikes and pigeons from the manifest. Never let the compressor merge materials, and keep node names `lod0..2` and `collision` (`tests/models.test.ts`, which also checks no monument blocks a road).
 - **Square life.** Stalls, rickshaws, flags and the like are set out by `src/world/valley/square.ts`; Blender only records where the lions and the Bhairava stand.
 - **Photos.** `references/<place>/`, looked at only, never used as textures or shipped. Each one used is credited in `CREDITS.md` with author and licence.
@@ -150,7 +151,7 @@ Performance
 - [x] Compressed `.glb` for valley models
 - [~] 250 m tiles with detail levels and simple collision (one tile)
 - [~] Saved Blender scripts that rebuild any area (New Road Gate to Basantapur)
-- [x] Low, Medium and High
+- [x] Low, Medium, High and Ultra
 - [~] 60 fps at Medium on a mid-range laptop (60 on the development Mac, standing and riding; not yet measured on a mid-range laptop)
 
 - The valley's skyline (hills and Himalaya) is a picture drawn in the sky, made by `npm run horizon` from Copernicus GLO-90; the far peaks are deliberately drawn taller (`STRETCH`).

@@ -14,27 +14,57 @@ import { VALLEY_SUNK, type Nepal } from '../../shared/nepal'
 import { inValley, type Valley } from '../../shared/valley'
 import { gameMinutes } from '../../state/clock'
 import { distant, focus } from '../../state/live'
-import { useSettings } from '../../state/store'
+import { useSettings, useUi } from '../../state/store'
 import { MAP } from '../map'
-import { buildVehicle } from '../vehicles'
+import { parkedVehicle } from '../vehicles'
+import { passerBy, turnToMove } from '../../game/people'
+import { still } from '../still'
+import { pack } from './pack'
+import { thin, type Thin } from './thin'
 import { blockSteps, TILE, type House } from './build'
 import { makeCity, type City } from './city'
 import { farHouses, farRoads, makeFar, riverMesh, type Far } from './far'
 import { OLD_TOWNS } from './tones'
 import { setBack } from './setback'
 import { makeModels, type Models } from './models'
-import { makeKit, PARTS, type Kit, type Part, type Surface } from './kit'
+import { makeKit, PARTS, SMALL, SMALL_TO, type Kit, type Part, type Surface } from './kit'
 
 /** How far full streets and plain blocks are drawn, and how many people are about */
-const RANGE = { low: { full: 20, far: 340, people: 4 }, medium: { full: 55, far: 560, people: 8 }, high: { full: 85, far: 750, people: 14 } }
+const RANGE = { low: { full: 20, far: 340, people: 4 }, medium: { full: 55, far: 560, people: 8 }, high: { full: 85, far: 750, people: 14 }, ultra: { full: 85, far: 750, people: 14 } }
 /** Extra people strolling in Basantapur Durbar Square, which is never empty */
-const STROLLERS = { low: 3, medium: 9, high: 16 }
+const STROLLERS = { low: 3, medium: 9, high: 16, ultra: 16 }
 const warm = new Color('#ffd9a0')
 const STOP_ROOM = { hotel: 13, restaurant: 8, petrol: 10, home: 7, stall: 4.5 } as Record<string, number>
 
 interface Square { i: number; j: number; area: [number, number, number, number]; houses: House[]; chains: number[] }
 interface Plain { group: Group; blocks: Object3D }
-interface Full { group: Group; colliders: { handle: number }[]; dispose(): void }
+interface Full {
+  group: Group; colliders: { handle: number }[]; dispose(): void
+  /** Repeated parts, thinned out with distance */ thins: Thin[]
+  /** Everything to be sent to the graphics card, a little a frame, before any of it is shown; then null */ coming: Object3D[] | null
+}
+
+/**
+ * A speck of every material the streets can use, too thin to see, drawn while the ride loads: the
+ * graphics card prepares them all then, not when the first shop or bus comes into view.
+ */
+function specks(kit: Kit, far: Far) {
+  const group = new Group()
+  const flat = pack(new Float32Array(9), new Float32Array(6), new Float32Array(9).fill(1), 3)
+  const add = (o: Mesh, shadow: boolean) => { o.frustumCulled = false; o.castShadow = shadow; o.receiveShadow = true; group.add(o) }
+  for (const m of new Set([...Object.values(kit.houses), ...Object.values(kit.surfaces), far.houses, far.road, far.paint])) add(new Mesh(flat, m), m !== kit.houses.shade)
+  for (const [geometry, material] of Object.values(kit.parts)) {
+    const one = new InstancedMesh(geometry, material, 1)
+    one.setMatrixAt(0, new Matrix4().makeScale(0, 0, 0))
+    one.setColorAt(0, new Color())
+    add(one, true)
+  }
+  const bike = parkedVehicle('motorbike', 0)
+  bike.scale.setScalar(0.0001)
+  bike.traverse((o) => { o.frustumCulled = false })
+  group.add(bike)
+  return still(group)
+}
 
 /** Sorted once: which roads cross which square. */
 function roadsBySquare(world: Nepal, valley: Valley) {
@@ -155,11 +185,15 @@ export function ValleyWorld() {
     state.current = s
     if (models) holder.add(models.root)
     if (city) holder.add(city.root)
+    const warmth = valley ? specks(kit, s.far) : null
+    if (warmth) holder.add(warmth)
+    warming.current = { specks: warmth, time: 0 }
     const walkers = Array.from({ length: (MAP as Nepal).valley ? RANGE[name].people + STROLLERS[name] : 0 }, (_, i) => {
       const c = CHARACTERS[i % CHARACTERS.length]
       // The strollers on the square's flagstones wear the square's wardrobe.
       const rider = buildRider(i >= RANGE[name].people ? townsfolk(i + 4) : { ...c, outfit: 'real', backpack: false, gloves: c.skin, boots: '#3a2b20', jacket: ['#7a3b69', '#2f6b5a', '#8c5a2b', '#31507a'][i % 4], helmet: 'open' })
       rider.setHelmet(false)
+      passerBy(rider)
       rider.group.visible = false
       holder.add(rider.group)
       return { rider, stroll: i >= RANGE[name].people, to: [0, 0], chain: -1, along: 0, way: (i % 3 ? 1 : -1) as 1 | -1, side: i % 2 ? 1 : -1, phase: i * 1.7 }
@@ -194,19 +228,14 @@ export function ValleyWorld() {
     const group = new Group()
     const matrix = new Matrix4(), turn = new Quaternion(), euler = new Euler(0, 0, 0, 'YXZ'), at = new Vector3(), size = new Vector3(), color = new Color()
     for (const [surface, data] of Object.entries(built.tile.surfaces)) {
-      const g = new BufferGeometry()
-      g.setAttribute('position', new Float32BufferAttribute(data.pos, 3))
-      g.setAttribute('uv', new Float32BufferAttribute(data.uv, 2))
-      // Shading carries its strength in the fourth number; solid surfaces do without it.
-      g.setAttribute('color', new Float32BufferAttribute(surface === 'shade' ? data.col : data.col.filter((_, i) => i % 4 !== 3), surface === 'shade' ? 4 : 3))
-      g.computeVertexNormals()
+      const g = pack(data.pos, data.uv, data.col, 4)
       yield
       const mesh = new Mesh(g, kit.houses[surface as Surface])
       mesh.receiveShadow = surface !== 'shade'
       mesh.castShadow = surface !== 'shade' && surface !== 'paving' && surface !== 'dark'
       group.add(mesh)
     }
-    const small: Object3D[] = []
+    const small: Object3D[] = [], thins: Thin[] = []
     for (const [part, list] of Object.entries(built.tile.parts)) {
       const [geometry, material] = kit.parts[part as Part]
       const mesh = new InstancedMesh(geometry, material, list.length)
@@ -220,6 +249,16 @@ export function ValleyWorld() {
       mesh.computeBoundingSphere()
       if (PARTS[part as Part].tier === 'near') small.push(mesh)
       group.add(mesh)
+      const lite = kit.lite[part as Part]
+      if (lite) {
+        const far = new InstancedMesh(lite, material, list.length)
+        far.setColorAt(0, color)
+        far.castShadow = mesh.castShadow
+        far.receiveShadow = true
+        far.boundingSphere = mesh.boundingSphere
+        group.add(far)
+        thins.push(thin(mesh, Infinity, far, 26))
+      } else if (SMALL.includes(part as Part)) thins.push(thin(mesh, SMALL_TO))
       yield
     }
     if (built.wires.length) {
@@ -229,13 +268,11 @@ export function ValleyWorld() {
     }
     // A scooter or two left against the shop fronts.
     built.shops.filter((_, i) => i % 9 === 4).slice(0, 4).forEach((spot, i) => {
-      const bike = buildVehicle('motorbike', i + square.i)
-      bike.group.position.set(spot.x + Math.sin(spot.turn) * 0.12, valley.ground(spot.x, spot.z), spot.z + Math.cos(spot.turn) * 0.12)
-      bike.group.rotation.y = spot.turn + Math.PI / 2
-      // Its shapes are shared between all of them.
-      bike.group.traverse((o) => { o.userData.shared = true })
-      group.add(bike.group)
-      small.push(bike.group)
+      const bike = parkedVehicle('motorbike', i + square.i)
+      bike.position.set(spot.x + Math.sin(spot.turn) * 0.12, valley.ground(spot.x, spot.z), spot.z + Math.cos(spot.turn) * 0.12)
+      bike.rotation.y = spot.turn + Math.PI / 2
+      group.add(bike)
+      small.push(bike)
     })
     // Too small to make out in a mirror.
     small.forEach((o) => distant.add(o))
@@ -261,7 +298,7 @@ export function ValleyWorld() {
       colliders.push(world.createCollider(rapier.ColliderDesc.trimesh(solid, Uint32Array.from({ length: solid.length / 3 }, (_, i) => i))))
     }
     return {
-      group, colliders,
+      group: still(group), colliders, thins, coming: [...group.children],
       dispose() {
         small.forEach((o) => distant.delete(o))
         colliders.forEach((c) => world.removeCollider(c as Parameters<typeof world.removeCollider>[0], false))
@@ -272,7 +309,38 @@ export function ValleyWorld() {
     }
   }
 
+  /**
+   * Sends a finished square to the graphics card piece by piece, drawing nothing of it yet: all at
+   * once would stop the ride for a moment. True when the whole square is there and shown.
+   */
+  function arrive(full: Full, urgent: boolean) {
+    if (!full.coming) return true
+    const left = full.coming
+    let bytes = 0
+    if (!urgent) while (left.length && bytes < 900_000) {
+      const o = left.pop()!
+      if (o instanceof InstancedMesh) { o.userData.count = o.count; o.count = 0; bytes += o.instanceMatrix.array.byteLength }
+      else if (o instanceof Mesh) { o.geometry.setDrawRange(0, 0); for (const a of Object.values((o.geometry as BufferGeometry).attributes)) bytes += (a as { array: ArrayBufferView }).array.byteLength }
+      else continue
+      o.frustumCulled = false
+      o.visible = true
+      if (!left.length) return false
+    }
+    if (left.length && !urgent) return false
+    for (const o of full.group.children) {
+      o.visible = true
+      o.frustumCulled = true
+      if (o instanceof InstancedMesh) o.count = o.userData.count ?? o.count
+      else if (o instanceof Mesh) o.geometry.setDrawRange(0, Infinity)
+    }
+    full.coming = null
+    for (const t of full.thins) t.update(focus.x, focus.z)
+    return true
+  }
+
   const was = useRef({ x: 0, z: 0 })
+  const beat = useRef(0)
+  const warming = useRef<{ specks: Group | null; time: number }>({ specks: null, time: 0 })
   /** The square being built */
   const job = useRef<{ key: string; steps: Generator<void, Full> } | null>(null)
 
@@ -292,7 +360,14 @@ export function ValleyWorld() {
       const x = focus.x + (dx / (d || 1)) * 1.6, z = focus.z + (dz / (d || 1)) * 1.6
       g.position.set(x, valley.ground(x, z), z)
     }
-    for (const w of crowd.current.walkers) {
+    const frame = ++beat.current
+    const heat = warming.current
+    if (heat.specks && useUi.getState().screen === 'ride' && useUi.getState().worldReady && (heat.time += dt) > 3) {
+      heat.specks.traverse((o) => { if (o instanceof InstancedMesh) o.dispose() })
+      heat.specks.removeFromParent()
+      heat.specks = null
+    }
+    for (const [n, w] of crowd.current.walkers.entries()) {
       const g = w.rider.group
       if (g.visible && Math.hypot(g.position.x - focus.x, g.position.z - focus.z) > 70) g.visible = false
       if (w.stroll) {
@@ -320,7 +395,7 @@ export function ValleyWorld() {
         g.position.set(x, valley.ground(x, z), z)
         g.rotation.y = -Math.atan2(dx, -dz)
         w.phase += Math.min(dt, 0.1) * 0.9 * strideRate(0.9)
-        w.rider.pose(walkingPose(w.phase, 0.9))
+        if (turnToMove(Math.hypot(g.position.x - focus.x, g.position.z - focus.z), frame, n)) w.rider.pose(walkingPose(w.phase, 0.9))
         continue
       }
       if (!g.visible) {
@@ -350,7 +425,7 @@ export function ValleyWorld() {
       aside(g)
       g.rotation.y = -Math.atan2((b[0] - a[0]) * w.way, -(b[2] - a[2]) * w.way)
       w.phase += dt * 1.1 * strideRate(1.1)
-      w.rider.pose(walkingPose(w.phase, 1.1))
+      if (turnToMove(Math.hypot(g.position.x - focus.x, g.position.z - focus.z), frame, n)) w.rider.pose(walkingPose(w.phase, 1.1))
     }
 
     s.models?.fly(focus.x, focus.z, performance.now() / 1000, Math.min(dt, 0.1))
@@ -400,6 +475,7 @@ export function ValleyWorld() {
       while (performance.now() < until) {
         const step = work.steps.next()
         if (!step.done) continue
+        for (const o of step.value.coming!) o.visible = false
         holder.add(step.value.group)
         s.full.set(work.key, step.value)
         job.current = null
@@ -413,21 +489,28 @@ export function ValleyWorld() {
         // The plain blocks throw shade too, or the street's shadows would stop at the next square.
         blocks.traverse((o) => { o.castShadow = o.receiveShadow = true })
         group.add(blocks, farRoads(s.far, nepal.net, sq.chains, sq.area, valley.ground))
-        holder.add(group)
+        holder.add(still(group))
         s.plain.set(`${sq.i},${sq.j}`, { group, blocks })
         s.city?.near(sq.i, sq.j, true)
       }
+    }
+
+    for (const [key, t] of s.full) {
+      if (!t.coming) continue
+      const [a, b] = key.split(',').map(Number), blocks = s.plain.get(key)?.blocks
+      if (arrive(t, away(a, b) < 12) && blocks) blocks.visible = false
+      break
     }
 
     if ((timer.current += dt) < 0.3) return
     timer.current = 0
     for (const [key, t] of s.full) {
       const [a, b] = key.split(',').map(Number)
-      if (away(a, b) > range.full + 60) { t.dispose(); s.full.delete(key) }
+      if (away(a, b) > range.full + 60) { t.dispose(); s.full.delete(key) } else if (!t.coming) for (const part of t.thins) part.update(focus.x, focus.z)
     }
     for (const [key, t] of s.plain) {
       const [a, b] = key.split(',').map(Number)
-      if (away(a, b) > range.far + 150) { drop(t.group); s.plain.delete(key); s.city?.near(a, b, false) } else t.blocks.visible = !s.full.has(key)
+      if (away(a, b) > range.far + 150) { drop(t.group); s.plain.delete(key); s.city?.near(a, b, false) } else t.blocks.visible = s.full.get(key)?.coming !== null
     }
     const hour = gameMinutes() / 60
     const night = Math.max(0, Math.min(1, hour < 12 ? (6.2 - hour) / 1.4 : (hour - 17.8) / 1.2))

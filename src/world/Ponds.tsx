@@ -12,7 +12,7 @@ import { MAP } from './map'
 
 /** Real ponds of the valley, as [latitude, longitude, radius] */
 const PONDS: [number, number, number][] = [[27.7079, 85.3153, 55], [27.7149, 85.3256, 26], [27.6734, 85.4209, 40]]
-const SIZE: Record<QualityName, number> = { low: 0, medium: 384, high: 512 }
+const SIZE: Record<QualityName, number> = { low: 0, medium: 384, high: 512, ultra: 512 }
 
 const SHADER = {
   name: 'Pond',
@@ -80,7 +80,7 @@ export function Ponds() {
 
   useFrame(({ clock }) => {
     const size = SIZE[name]
-    let best = -1, gap = name === 'high' ? 170 : 110
+    let best = -1, gap = name === 'high' || name === 'ultra' ? 170 : 110
     ponds.forEach((p, i) => {
       const away = Math.hypot(p.x - focus.x, p.z - focus.z) - p.radius
       if (size && away < gap) { gap = away; best = i }
