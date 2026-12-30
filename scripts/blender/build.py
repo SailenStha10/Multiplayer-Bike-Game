@@ -39,8 +39,9 @@ def public_buildings(world, meta, landmark, only=None):
 def main(out, only=None):
     world = Map()
     data = json.load(open(f'{DATA}/central.json'))
-    meta = {'tiles': [], 'landmarks': [], 'newRoad': data['newRoad'], 'paved': [data['square'], tile.PAVED], 'trees': [], 'shrubs': [], 'bikes': [], 'flocks': FLOCKS}
-    for i, j in [] if only else TILES:
+    meta = {'tiles': [], 'landmarks': [], 'newRoad': data['newRoad'], 'paved': [data['square'], tile.PAVED, tile.GANGA], 'trees': [], 'shrubs': [], 'bikes': [], 'flocks': FLOCKS}
+    just = 'tiles' in only if only else True
+    for i, j in TILES if just else []:
         rect = tile_rect(i, j)
         lods, solid, lists = tile.tile(rect, data, world)
         name = f'tiles/{i}_{j}.glb'
@@ -56,7 +57,8 @@ def main(out, only=None):
         print(f'BUILT {name}: triangles {[b.triangles() for b in lods]}')
 
     if only:
-        public_buildings(world, meta, landmark, only)
+        if only != ['tiles']:
+            public_buildings(world, meta, landmark, only)
         json.dump(meta, open(f'{out}/meta.json', 'w'))
         return
 

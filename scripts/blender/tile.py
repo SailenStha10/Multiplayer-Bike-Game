@@ -19,6 +19,9 @@ TEMPLE_GROUND = (TEMPLE[0] - 3.4, TEMPLE[1] - 3.4, TEMPLE[0] + 3.4, TEMPLE[1] + 
 # takes in only its walkways.
 PAVED = [(-5858, -1562), (-5856, -1522), (-5790, -1503), (-5755, -1503), (-5670, -1485), (-5652, -1490), (-5655, -1525), (-5662, -1545), (-5660, -1610),
          (-5655, -1640), (-5648, -1678), (-5672, -1686), (-5700, -1660), (-5725, -1635), (-5755, -1615), (-5790, -1612), (-5800, -1590), (-5820, -1580)]
+# Ganga Path from wall to wall, along the fronts of the buildings on the map.
+GANGA = [(x - 5578.65, z - 3546.45) for x, z in [(57.5, 2028.4), (40.9, 2028.4), (13.3, 2025.4), (-16.0, 2022.1), (-23.2, 2022.9), (-46.5, 2020.6), (-78, 2018), (-82, 2031.9), (-66.0, 2031.5),
+         (-57.4, 2031.9), (-57.4, 2033.6), (-52.4, 2033.7), (-33.0, 2034.2), (-33.0, 2036.6), (-21.8, 2038.0), (-16.7, 2038.5), (7.5, 2041.6), (23.8, 2043.5), (54.0, 2047.3), (59.0, 2050.0), (57.4, 2038.0)]]
 # Solar street lamps in the square; their places are estimates.
 LAMPS = [(-5712, -1612), (-5668, -1600), (-5752, -1590), (-5806, -1556)]
 # Twin-armed street lamps and benches on Basantapur, south of Gaddi Baithak (from the user's photos).
@@ -28,11 +31,11 @@ BENCHES = [(-5731, -1517), (-5724, -1516), (-5704, -1512), (-5697, -1511)]
 
 def brick_ground(x, z):
     """Basantapur itself is laid with red brick, beyond a strip of stone along Gaddi Baithak."""
-    return -5752 < x < -5650 and z > min(-1530, -1541 + (x + 5754) * 0.2) + 6
+    return -5752 < x < -5662 and z > min(-1530, -1541 + (x + 5754) * 0.2) + 6
 
 
 def flagged(p, square):
-    return inside(p, square) or inside(p, PAVED)
+    return inside(p, square) or inside(p, PAVED) or inside(p, GANGA)
 
 
 def square_lamps(b, solid, rect, ground, detail):
@@ -114,7 +117,11 @@ def paving(b, rect, lines, square, ground, detail):
                     flat(b, 'concrete', q, -0.03, ground, '#9a958c', 3.5, 0.85 + 0.15 * chance(i, j))
                 continue
             # The joints first, then the stones over them.
-            flat(b, 'stone', q, 0.045, ground, '#6e7178', 3.0)
+            # Beyond the brick, one sheet of the game's own long slabs, which has its joints in the picture.
+            if not brick_ground(cx, cz):
+                flat(b, 'slabs', q, 0.058, ground, '#ffffff', 1.0)
+            else:
+                flat(b, 'stone', q, 0.045, ground, '#6e7178', 3.0)
     if detail == 2:
         return
     deep = 0.833 if detail == 0 else 2.5
@@ -125,11 +132,8 @@ def paving(b, rect, lines, square, ground, detail):
             w = (1.0 + 0.8 * chance(j, k)) * (1 if detail == 0 else 2.5)
             za = z0 + j * deep
             if x >= x0 and flagged((x + w / 2, za + deep / 2), square):
-                tone = ['#b4b8c0', '#a3a9b4', '#c2c2c0', '#999ea8', '#b3aca6'][int(chance(j, k, 5) * 5)]
                 if brick_ground(x + w / 2, za + deep / 2):
                     flat(b, 'paving', quad(x, za, w, deep), 0.059, ground, '#ad8f86', 1.6, 0.9 + 0.1 * chance(k // 3, j // 3))
-                else:
-                    flat(b, 'stone', quad(x + 0.012, za + 0.012, w - 0.024, deep - 0.024), 0.058, ground, tone, 2.2, 0.9 + 0.1 * chance(k, j))
             x += w
             k += 1
 
@@ -206,6 +210,104 @@ def footpaths(b, solid, rect, lines, roads, square, ground, detail, out_lists):
                         solid.box('collision', (px, ground(px, pz) + 0.5, pz), (0.5, 1.0, 1.7), '#ffffff', yaw + 2.8)
 
 
+# The statue at the end of New Road, in the middle of the map's roundabout. ESTIMATED from the user's
+# reference clip: the island's size, its steps, and the height of the pedestal.
+STATUE = (72.0 - 5578.65, 2037.2 - 3546.45)
+ISLAND = 6.6
+
+
+def statue_island(b, solid, roads, square, ground, detail):
+    """Tarmac round the island, painted kerbs, coloured paving at the corners, marble steps, and the pedestal.
+    The bronze figure is put on it by the game (src/world/valley/statue.ts)."""
+    cx, cz = STATUE
+    y0 = ground(cx, cz)
+    n = {0: 48, 1: 32, 2: 16}[detail]
+    spot = lambda r, k, parts=n: (cx + r * math.cos(k * math.tau / parts), cz + r * math.sin(k * math.tau / parts))
+    # Tarmac: a ring, and each road that joins it, all from one sheet so that they meet unseen.
+    for k in range(n):
+        for r0, r1 in ((ISLAND - 0.2, 9.4), (9.4, 14.7)):
+            q = [spot(r0, k), spot(r1, k), spot(r1, k + 1), spot(r0, k + 1)]
+            flat(b, 'road', [q[0], q[1], q[2], q[3]], 0.056, ground, '#77736f', 4, 0.92)
+    for a, c, half in roads:
+        d = math.dist(a, c)
+        if d < 0.1 or max(math.dist(a, STATUE), math.dist(c, STATUE)) > 47 or min(math.dist(a, STATUE), math.dist(c, STATUE)) < 9 and half < 3 and d < 9.5 and math.dist(((a[0] + c[0]) / 2, (a[1] + c[1]) / 2), STATUE) < 10.5:
+            continue
+        ux, uz = (c[0] - a[0]) / d, (c[1] - a[1]) / d
+        if flagged(((a[0] + c[0]) / 2, (a[1] + c[1]) / 2), square):
+            continue
+        wide = half + 0.35
+        at = lambda along, out: (a[0] + ux * along - uz * out, a[1] + uz * along + ux * out)
+        for k in range(max(1, int(d / 2.5))):
+            m = max(1, int(d / 2.5))
+            u0, u1 = d * k / m - (0.4 if k == 0 else 0), d * (k + 1) / m + (0.4 if k == m - 1 else 0)
+            flat(b, 'road', [at(u0, -wide), at(u1, -wide), at(u1, wide), at(u0, wide)], 0.055, ground, '#77736f', 4, 0.92)
+    # Footpaths of coloured blocks fill the corners; the tarmac covers their edges.
+    step = {0: 0.8, 1: 1.6, 2: 3.2}[detail]
+    reach = int(26 / step)
+    for i in range(-reach, reach):
+        for j in range(-reach, reach):
+            x, z = cx + i * step, cz + j * step
+            mid = (x + step / 2, z + step / 2)
+            away = math.dist(mid, STATUE)
+            if away > 25 or away < 14.3 or flagged(mid, square) or clearance(mid, roads) < -0.6:
+                continue
+            tone = ('#cdb98f', '#b9b2a6', '#c69a86', '#aaa59c')[(i + j) % 4]
+            flat(b, 'paving', [(x, z), (x + step, z), (x + step, z + step), (x, z + step)], 0.047, ground, tone, 1.1, 0.88 + 0.12 * chance(i, j))
+    # Black and white kerb stones, then the steps.
+    kerbs = {0: 40, 1: 40, 2: 20}[detail]
+    for k in range(kerbs):
+        x, z = spot(ISLAND, k + 0.5, kerbs)
+        b.box('concrete', (x, ground(x, z) + 0.12, z), (math.tau * ISLAND / kerbs + 0.02, 0.26, 0.26), '#33312f' if k % 2 else '#e6e0d0', math.pi / 2 - (k + 0.5) * math.tau / kerbs, skip=('bottom',))
+    marble = lambda k: ('#ddd0ba', '#cfc0a8', '#e6dbc8', '#d6c6ad')[int(chance(k, 7) * 4)]
+    base = min(ground(*spot(ISLAND, k, 8)) for k in range(8))
+    top = max(ground(*spot(ISLAND, k, 8)) for k in range(8)) + 0.12
+    tiers = [(6.35, top), (5.9, top + 0.2), (5.2, top + 0.42), (4.5, top + 0.64), (3.8, top + 0.86), (3.1, top + 1.08)]
+    for t, (r, y) in enumerate(tiers):
+        inner = tiers[t + 1][0] if t + 1 < len(tiers) else 0.0
+        under = base - 0.1 if t == 0 else tiers[t - 1][1]
+        for k in range(n):
+            p, q, m, o = spot(r, k), spot(r, k + 1), spot(max(inner - 0.05, 0.0), k + 1), spot(max(inner - 0.05, 0.0), k)
+            tone = '#b98f72' if t == 0 else marble(k // max(1, n // 12) + t * 13)
+            mat = 'paving' if t == 0 else 'render'
+            b.face(mat, [(q[0], under, q[1]), (p[0], under, p[1]), (p[0], y, p[1]), (q[0], y, q[1])], tone, uv=[(0, 0), (0.4, 0), (0.4, 0.12), (0, 0.12)], shade=[0.72, 0.72, 1, 1])
+            if t and t + 1 < len(tiers) and k % max(1, n // 24) == 0 and detail == 0:  # joints between the blocks
+                b.face('stone', [(p[0], y + 0.004, p[1]), (p[0] + (q[0] - p[0]) * 0.03, y + 0.004, p[1] + (q[1] - p[1]) * 0.03), (o[0], y + 0.004, o[1])][::-1], '#8a7c68')
+            b.face(mat, [(q[0], y, q[1]), (p[0], y, p[1]), (o[0], y, o[1]), (m[0], y, m[1])], tone, uv=[(v[0] / 2.2, -v[1] / 2.2) for v in (q, p, o, m)], shade=[1, 1, 0.82, 0.82])
+    # The pedestal, facing down New Road.
+    y = tiers[-1][1]
+    yaw = math.pi / 2
+    for w, h, tone in ((3.1, 0.34, '#cfc4b2'), (2.7, 0.26, '#d9cfbd'), (2.35, 0.2, '#c9bca6'), (2.0, 2.3, '#d3c8b6'), (2.2, 0.16, '#d9cfbd'), (2.45, 0.18, '#cfc4b2'), (2.1, 0.22, '#d9cfbd')):
+        b.box('render', (cx, y + h / 2, cz), (w, h, w), tone, yaw)
+        y += h
+    if detail < 2:
+        face = y - 1.75
+        for side in range(4):
+            a = side * math.pi / 2
+            ox, oz = math.sin(a), math.cos(a)
+            b.box('stone', (cx + ox * 1.01, face, cz + oz * 1.01), (1.35, 1.35, 0.05), '#8f8a7c', a)
+            if detail == 0:
+                # Lines of lettering too small to read, and a wreath over them.
+                for k in range(9):
+                    long = 0.8 + 0.3 * chance(k, side)
+                    b.box('metal', (cx + ox * 1.04, face + 0.48 - k * 0.12, cz + oz * 1.04), (long, 0.035, 0.012), '#4a463c', a)
+                for k in range(14):
+                    t = k * math.tau / 14
+                    b.box('stone', (cx + ox * 1.25 + math.cos(a) * 0.24 * math.cos(t), face + 1.13 + 0.24 * math.sin(t), cz + oz * 1.25 - math.sin(a) * 0.24 * math.cos(t)), (0.11, 0.11, 0.1), '#e2d8c6', a)
+    b.box('stone', (cx, y + 0.06, cz), (1.5, 0.12, 1.5), '#8f8778', yaw)
+    # Teal poles with small red flags about the steps.
+    for k in range(8):
+        x, z = spot(6.1, k + 0.5, 8)
+        b.tube('paint', (x, top, z), 0.035, 0.03, 2.6, 6, '#2f9c93')
+        b.face('cloth', [(x, top + 2.58, z), (x, top + 2.2, z), (x + 0.42, top + 2.4, z + 0.05)], '#c22a2a')
+    if detail == 0:
+        for r, (lo, hi) in ((6.35, (base, tiers[0][1])), (5.2, (base, tiers[2][1])), (3.8, (base, tiers[4][1]))):
+            for k in range(12):
+                p, q = spot(r, k, 12), spot(r, k + 1, 12)
+                solid.face('collision', [(q[0], lo, q[1]), (p[0], lo, p[1]), (p[0], hi, p[1]), (q[0], hi, q[1])])
+                solid.face('collision', [(q[0], hi, q[1]), (p[0], hi, p[1]), (cx, hi, cz)])
+        solid.box('collision', (cx, y0 + 3, cz), (2.6, 6, 2.6))
+
+
 def shrine(b, solid, ground, detail):
     """Shree Sweta (Seto) Ganesh: a small two-roofed shrine inside blue railings. All sizes estimated."""
     x, z = TEMPLE
@@ -276,6 +378,8 @@ def tile(rect, data, world):
         road(b, rect, lines, roads, square, ground, detail)
         footpaths(b, spare_solid, rect, lines, roads, square, ground, detail, spare_lists)
         square_lamps(b, spare_solid, rect, ground, detail)
+        if in_rect(STATUE, rect):
+            statue_island(b, spare_solid, roads, square, ground, detail)
         if in_rect(TEMPLE, rect):
             shrine(b, spare_solid, ground, detail)
         lods.append(b)

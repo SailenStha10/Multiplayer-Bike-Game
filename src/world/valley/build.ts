@@ -4,6 +4,7 @@
 import type { Network } from '../../shared/network'
 import { dwelling, oldRoof, type Dwelling, type Site } from './dwelling'
 import { drawDwelling } from './facade'
+import { drawGanga, gangaDesign, lineGanga } from './ganga'
 import { makePen, tint, type RGBA, type V, type Wall } from './pen'
 import { EVERYDAY, SCALE, SIGN_COLS, SIGN_ROWS, type Part, type Surface } from './kit'
 
@@ -67,6 +68,12 @@ export function* blockSteps(net: Network, houses: House[], chains: number[], are
     // Its lowest corner: on a slope the uphill side sits a little into the bank.
     pen.level = Math.min(...p.map(([x, z]) => ground(x, z)))
     if (building.kind === 1) return temple(p, building.levels, r)
+    // Ganga Path, New Road to Basantapur: each building has a design of its own.
+    const design = gangaDesign(p)
+    if (design) return drawGanga(pen, building, design, {
+      street: (x, z, nx, nz) => roadDistance(x + nx * 2, z + nz * 2) < 6.5 || [2, 4, 7].some((k) => models.paved(x + nx * k, z + nz * k)),
+      blocked: (x, z) => houses.some((o) => o !== building && inPolygon(x, z, o.p)),
+    })
     const fresh = models.newRoad(centre[0], centre[1])
     /** Does the wall from a to b look out on the square? */
     const onSquare = (a: number[], b: number[]) => {
@@ -470,6 +477,7 @@ export function* blockSteps(net: Network, houses: House[], chains: number[], are
       last = q
     }
   }
+  if (x0 < 60 && x1 > -80 && z0 < 2050 && z1 > 2015) lineGanga(pen, area, wire)
   chains.forEach((c) => {
     const chain = net.chains[c]
     if (chain.half < 2) return

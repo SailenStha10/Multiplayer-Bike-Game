@@ -21,6 +21,7 @@ import { passerBy, turnToMove } from '../../game/people'
 import { still } from '../still'
 import { pack } from './pack'
 import { thin, type Thin } from './thin'
+import { gangaBusy } from './ganga'
 import { blockSteps, TILE, type House } from './build'
 import { makeCity, type City } from './city'
 import { farHouses, farRoads, makeFar, riverMesh, type Far } from './far'
@@ -383,7 +384,7 @@ export function ValleyWorld() {
       if (w.stroll) {
         // Wandering from spot to spot over the flagstones.
         // Nor into the rider, nor through the sellers' things.
-        const open = (x: number, z: number) => !!s.models?.paved(x, z) && !s.models.covered(x, z) && !s.models.busy(x, z) && Math.hypot(x - focus.x, z - focus.z) > 2.2
+        const open = (x: number, z: number) => !!s.models?.paved(x, z) && !s.models.covered(x, z) && !s.models.busy(x, z) && !gangaBusy(x, z) && Math.hypot(x - focus.x, z - focus.z) > 2.2
         const spot = (x: number, z: number, reach: number) => {
           const a = Math.random() * Math.PI * 2, d = 6 + Math.random() * reach
           const p = [x + Math.cos(a) * d, z + Math.sin(a) * d]
@@ -526,6 +527,8 @@ export function ValleyWorld() {
     const night = Math.max(0, Math.min(1, hour < 12 ? (6.2 - hour) / 1.4 : (hour - 17.8) / 1.2))
     s.kit.glow.lit.emissiveIntensity = night * 1.2
     s.kit.glow.signs.emissiveIntensity = night * 0.55
+    s.kit.glow.rooms.emissiveIntensity = 0.42 + night * 0.5
+    for (const lamp of s.kit.glow.lamps) lamp.emissiveIntensity = night * 3
     s.far.houses.emissiveIntensity = night * 0.8
     s.models?.update(focus.x, focus.z, name, range.far, night)
     // Light thrown back and forth between close walls, which the sky alone does not give.

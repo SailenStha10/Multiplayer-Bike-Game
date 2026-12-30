@@ -2,6 +2,7 @@
 // (once), runs Blender headless, compresses the .glb files and writes public/models/valley/manifest.json.
 //   npm run blender            (add -- --extract to cut the map data again)
 //   npm run blender -- --only parliament,airport   (just these landmarks; the rest stay as they are)
+//   npm run blender -- --only tiles   (just the ground of New Road and Basantapur)
 // BLENDER=/path/to/blender if it is not in the usual place, or BLENDER_PYTHON=/path/to/python with
 // the `bpy` package, which needs no Blender installed.
 import { execFile, execFileSync } from 'node:child_process'
@@ -30,20 +31,27 @@ const build = async (folder, names) => {
 if (!only) await build(`${process.cwd()}/${raw}`)
 else {
   // One Blender to a landmark, three at a time; then their lists are put together.
-  const names = only.split(','), merged = { landmarks: [] }
+  const names = only.split(','), merged = { tiles: [], landmarks: [] }
   for (const n of names) await mkdir(`${raw}/${n}`, { recursive: true })
   const queue = [...names]
   await Promise.all([1, 2, 3].map(async () => { for (let n; (n = queue.shift()); ) await build(`${process.cwd()}/${raw}/${n}`, n) }))
   await mkdir(`${raw}/landmarks`, { recursive: true })
   for (const n of names) {
+    if (n === 'tiles') {
+      const made = JSON.parse(await readFile(`${raw}/tiles/meta.json`, 'utf8'))
+      merged.tiles = made.tiles
+      merged.paved = made.paved
+      for (const t of made.tiles) await rename(`${raw}/tiles/${t.file}`, `${raw}/${t.file}`)
+      continue
+    }
     merged.landmarks.push(...JSON.parse(await readFile(`${raw}/${n}/meta.json`, 'utf8')).landmarks)
     await rename(`${raw}/${n}/landmarks/${n}.glb`, `${raw}/landmarks/${n}.glb`)
   }
-  await writeFile(`${raw}/meta.json`, JSON.stringify({ tiles: [], ...merged }))
+  await writeFile(`${raw}/meta.json`, JSON.stringify(merged))
 }
 
 /** Surfaces with a texture, which need their coordinates. Kept in step with src/world/valley/models.ts */
-const TEXTURED = new Set(['brick', 'oldbrick', 'plaster', 'concrete', 'wood', 'tiles', 'paving', 'sign', 'road', 'render', 'stone', 'lattice', 'tarmac'])
+const TEXTURED = new Set(['brick', 'oldbrick', 'plaster', 'concrete', 'wood', 'tiles', 'paving', 'sign', 'road', 'render', 'stone', 'lattice', 'tarmac', 'slabs'])
 
 await MeshoptEncoder.ready
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder })
@@ -85,6 +93,8 @@ if (!only) {
   // Each landmark remembers the trees and flocks it brought, so that it can be put in again.
   const manifest = JSON.parse(await readFile(`${OUT}/manifest.json`, 'utf8'))
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
+  for (const ring of meta.paved ?? []) if (!manifest.paved.some((r) => same(r, ring))) manifest.paved.push(ring)
+  for (const t of meta.tiles) Object.assign(manifest.tiles.find((m) => m.file === t.file), t)
   for (const entry of meta.landmarks) {
     const old = manifest.landmarks.find((l) => l.file === entry.file)
     for (const key of ['trees', 'shrubs', 'flocks']) {

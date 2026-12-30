@@ -10,6 +10,7 @@ import { tex } from '../materials'
 import { stained, weathered } from '../shading'
 import type { House } from './build'
 import { dwelling, type Finish, type Site } from './dwelling'
+import { gangaDesign, heightOfDesign } from './ganga'
 import { guessFloors, heightOf, roofTone, wallTone } from './tones'
 
 /** Sixteen bays of a floor, four by four, each its own window or none, painted by the game. */
@@ -159,9 +160,10 @@ export function farHouses(far: Far, houses: House[], groundAt: (x: number, z: nu
     let cx = 0, cz = 0
     for (const [x, z] of h.p) { cx += x / h.p.length; cz += z / h.p.length }
     // The same colours and height as the block that stands for it far off.
-    const paint = wallTone(cx, cz, temple || newar), top = roofTone(cx, cz, temple || newar)
-    const floors = floorsOf(h, newar)
-    const height = heightOf(floors, h.kind, x0, z0, newar)
+    const own = gangaDesign(h.p)
+    const paint = own ? shown(own.far, 1) : wallTone(cx, cz, temple || newar), top = roofTone(cx, cz, temple || newar)
+    const floors = own?.floors ?? floorsOf(h, newar)
+    const height = own ? heightOfDesign(own) : heightOf(floors, h.kind, x0, z0, newar)
     let along = 0
     h.p.forEach((a, i) => {
       const b = h.p[(i + 1) % h.p.length]
@@ -176,7 +178,7 @@ export function farHouses(far: Far, houses: House[], groundAt: (x: number, z: nu
       tri(A, D, C, [u0, 0], [u0, high], [u1, high], paint, 0.62)
     })
     const contour = h.p.map(([x, z]) => new Vector2(x, z))
-    if (temple || newar) {
+    if (temple || (newar && (!own || own.top === 'eaves'))) {
       // A pitched roof rising to the middle.
       const eave = ground + height, apex = [cx, eave + (temple ? Math.min(6, height * 0.6) : 1.4), cz]
       h.p.forEach((a, i) => {

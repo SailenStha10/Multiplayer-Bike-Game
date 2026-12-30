@@ -4,6 +4,16 @@ Updated after every piece of work. Newest state first; history at the bottom.
 
 ## Now
 
+**Ganga Path, the street from the statue to Basantapur** (2026-12-30, your request, from your clip `references/compare/place-reference.mov`): built, not committed, waiting for your approval. Side by side: `references/compare/ganga/side-by-side.png` (their game left, ours right).
+
+- *Buildings:* 12 along the street, each with its own design on its real outline: white corner block, white terrace with columns, red brick with cream window gables, plain cream and grey blocks, old brick houses with struts, a yellow house with green shutters.
+- *Shops:* rooms set back into the walls, boards in Nepali and English, awnings, shutters, marigolds, malas and clay pots. All drawn by our own code; shop names are invented.
+- *Street:* long narrow stone slabs from wall to wall, iron lamps that light at night, power poles with coiled wire, flower stands.
+- *Statue:* a roundabout with painted kerbs, marble steps, a pedestal and a bronze figure.
+- *Estimates, not surveyed:* building heights, colours, which shop is where, the island's size and the figure's likeness. Heights and styles follow the clip, so some differ from the height survey.
+- *Measured on this Mac, 1440 x 810 Retina, riding the street:* 59 fps at Medium and High, 55 at Low. All 254 tests pass (4 new, `tests/ganga.test.ts`).
+- *Still different from the clip:* our light is brighter with softer shade, walls are less stained, and there are no dogs, bicycles or bins here yet.
+
 **One home page, valley only, new look** (2026-12-30, your request): built, not committed, waiting for your approval.
 
 - *Home:* the rider and bike setup pages are gone. Two riders, a man and a woman, with sharper skin and cloth; picked on the home page beside the bike, whose picker is unchanged. A Garage holds paint, stickers, rims, tyres, exhaust, parts and gears. A room's lobby is on the home page too.

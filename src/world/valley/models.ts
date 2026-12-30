@@ -17,6 +17,8 @@ import { parkedVehicle } from '../vehicles'
 import type { Kit, Surface } from './kit'
 import { furnishSquare, type SquareData } from './square'
 import { carved, courses, flagstone } from './stone'
+import { SLAB_REPEAT, slabs } from './shopart'
+import { makeStatue } from './statue'
 import { thin, type Thin } from './thin'
 
 /** x0, z0, x1, z1 */
@@ -59,7 +61,7 @@ interface Flock { x: number; z: number; r: number; mesh: InstancedMesh; birds: {
 /** How near a tile must be for each level of detail */
 const DETAIL = { low: [40, 170], medium: [85, 260], high: [160, 420], ultra: [160, 420] }
 /** Ground surfaces and thin things throw no shadow worth drawing */
-const FLAT = new Set(['concrete', 'paving', 'road', 'sign', 'glass', 'lit', 'string', 'lamp', 'tarmac', 'marking', 'lawn'])
+const FLAT = new Set(['concrete', 'paving', 'road', 'sign', 'glass', 'lit', 'string', 'lamp', 'tarmac', 'marking', 'lawn', 'slabs'])
 
 const loader = new GLTFLoader()
 loader.setMeshoptDecoder(MeshoptDecoder)
@@ -67,9 +69,10 @@ loader.setMeshoptDecoder(MeshoptDecoder)
 export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boolean) {
   const flat = (p: ConstructorParameters<typeof MeshStandardMaterial>[0]) => new MeshStandardMaterial({ vertexColors: true, ...p })
   const plaster = kit.surfaces.plaster as MeshStandardMaterial, concrete = kit.surfaces.concrete as MeshStandardMaterial
-  const worn = flagstone(), screen = carved(), brickway = courses()
+  const worn = flagstone(), screen = carved(), brickway = courses(), long = slabs()
   // The scripts give these a repeat of 1.6 m; twice that before the pattern comes round again.
   for (const t of [brickway.map, brickway.normalMap]) t.repeat.set(0.5, 0.5)
+  for (const t of [long.map, long.normalMap]) t.repeat.set(1 / SLAB_REPEAT[0], 1 / SLAB_REPEAT[1])
   /** The same brick as elsewhere, warmed to the orange or red of the old palaces. */
   const warmed = (from: Material, red: number, green: number, blue: number) => {
     const m = from.clone() as MeshStandardMaterial
@@ -93,6 +96,7 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boo
     render: weathered(flat({ roughness: 0.62, normalMap: plaster.normalMap, aoMap: plaster.aoMap }), 0.16),
     stone: weathered(flat({ roughness: 0.72, map: worn, normalMap: concrete.normalMap, color: new Color('#cdc8c0') }), 0.38),
     lattice: flat({ roughness: 0.7, map: screen }),
+    slabs: weathered(flat({ roughness: 0.82, map: long.map, normalMap: maps ? long.normalMap : null }), 0.3),
     brick: warmed(kit.surfaces.brick, 2.5, 1.22, 0.74),
     oldbrick: warmed(kit.surfaces.oldbrick, 2.5, 1.22, 0.74),
     paint: flat({ roughness: 0.55 }),
@@ -161,6 +165,7 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boo
   const woods: { x: number; z: number; meshes: InstancedMesh[] }[] = []
   let manifest: Manifest | null = null
   let square: ReturnType<typeof furnishSquare> | null = null
+  let statue: ReturnType<typeof makeStatue> | null = null
   let gone = false
   /** Goes up once the town the models replace is known */
   let version = 0
@@ -241,6 +246,8 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boo
     furnish(m)
     square = furnishSquare(valley, m, collide)
     root.add(square.root)
+    statue = makeStatue(valley)
+    root.add(statue.root)
     version++
   }).catch(() => {})
 
@@ -346,6 +353,7 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boo
       for (const wall of [own.brick, own.oldbrick]) (wall as MeshStandardMaterial).emissiveIntensity = 0.2 * (1 - night)
       for (const wall of [redone.brick, redone.oldbrick]) wall.emissiveIntensity = 0.06 * (1 - night)
       square?.update(x, z)
+      statue?.update(x, z)
       for (const bikes of parked) bikes.update(x, z)
       // Beyond this the far city's own trees are enough.
       for (const wood of woods) for (const mesh of wood.meshes) mesh.visible = Math.hypot(wood.x - x, wood.z - z) < far * 0.7
@@ -369,6 +377,9 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boo
       gone = true
       // Before the rest: its own shapes and materials go with it.
       square?.dispose()
+      statue?.dispose()
+      long.map.dispose()
+      long.normalMap.dispose()
       worn.dispose()
       screen.dispose()
       brickway.map.dispose()
