@@ -7,6 +7,7 @@ import {
 } from 'three'
 import type { Network } from '../../shared/network'
 import type { Valley } from '../../shared/valley'
+import { landOf } from './land'
 import { materials } from '../materials'
 import { FAR_PLANTS } from '../plants'
 import { TILE } from './build'
@@ -255,6 +256,15 @@ totalEmissiveRadiance += vec3(1.0, 0.62, 0.25) * uNight * (1.0 - step(0.5, vTop)
       }
       if (z % 800 === 0) yield
     }
+    // Parks, woods, fields and yards as mapped.
+    const TONE = { park: '#4f6a33', grass: '#66773f', wood: '#3a4f2c', field: '#7d8449', pitch: '#6f8446', pond: '#4c5f52', parking: '#85827c', riverside: '#6d7547', grounds: '#8b8763' }
+    for (const { use, p } of landOf(valley.x, valley.z).shapes) {
+      g.fillStyle = TONE[use]
+      g.beginPath()
+      for (let i = 0; i < p.length; i += 2) g.lineTo((p[i] - x0) * k, (p[i + 1] - z0) * k)
+      g.fill()
+    }
+    yield
     // The beaten ground and yards round every building.
     const count = data!.getUint32(12, true)
     for (let i = 0; i < count; i++) {

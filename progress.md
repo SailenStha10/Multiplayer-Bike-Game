@@ -4,6 +4,20 @@ Updated after every piece of work. Newest state first; history at the bottom.
 
 ## Now
 
+**The whole valley filled in: buildings, roads, squares, water, crossings** (2026-12-31, your request, from your 10 pictures): built, not committed, waiting for your approval.
+
+- *Everywhere in the valley:* footpaths with painted kerbs, trees, fences, planted dividers, zebra crossings, lamps, parked bikes and cars, stalls, benches, police umbrellas; parks, fields, woods, pitches and car parks where OpenStreetMap has them (`land.json`). Fronts with columns, pediments, louvred shutters, air conditioners, stains and peeling plaster, some of glass; shops with goods, awnings and hanging signs. Chosen by place: classic fronts in the old cities, glass on main roads, fields and trees outside.
+- *Kalanki underpass:* four lanes in one concrete trough with beams, a covered part under the junction, height bars, railings, lamps. *Gwarko flyover:* 576 m, white parapets, middle barrier, panelled walls, open span with piers, oleanders below.
+- *Rani Pokhari:* rebuilt with stepped edges, causeway, white temple, corner shrines, railings, forecourt. *Maitighar:* mandala island and flag. *Clock tower:* added; its exact spot is an estimate.
+- *Swayambhu:* the hilltop is level and nothing is sunk any more; new stupa with prayer wheels, gilt shrines and flags.
+- *Patan, Bhaktapur, Pashupatinath, Boudhanath:* weathered brick and tiles, sellers, stalls, tridents with offering tables, butter lamps, bollards, flags, people. Boudhanath's eyes are half closed.
+- *Rivers:* real channels with walled or earth banks, silty water that always falls, bridges with decks, beams, piers and railings that follow the road.
+- *Found and fixed by testing:* roads beside rivers and Kalanki had no solid ground in places (holes to 5.5 m); a pond at Bhaktapur kinked a road; street posts stood on some roads; detail had made busy crossings slower.
+- *Checked:* 260 tests pass (6 new in `tests/dress.test.ts`; the road test now also covers banks, bridges and both crossings). Ridden: down into Kalanki, and up onto the Gwarko flyover.
+- *Speed:* triangles a frame at Medium are 8 to 10% over the last commit in the three places compared, with more shadows at Baneshwor and Patan. Old and new ran at the same rate in turn, but both were held to 30 fps by a nearly empty battery; 60 fps was measured at two places before the last details went in, not since. Ride server with npm 336 MB (445 before).
+- *Estimates, not surveyed:* Kalanki's width, depth and beam spacing; Gwarko's slopes and colours; bridge shapes, river depths, all shop fronts and names, what stands on which footpath, Rani Pokhari's heights, everything set out in the squares.
+- *Still weak:* figures in Swayambhu's small shrines are crude; far river water looks pale; Bhaktapur's temples are generic; some junctions show a faint patch in the tarmac.
+
 **Ganga Path, the street from the statue to Basantapur** (2026-12-30, your request, from your clip `references/compare/place-reference.mov`): built, not committed, waiting for your approval. Side by side: `references/compare/ganga/side-by-side.png` (their game left, ours right).
 
 - *Buildings:* 12 along the street, each with its own design on its real outline: white corner block, white terrace with columns, red brick with cream window gables, plain cream and grey blocks, old brick houses with struts, a yellow house with green shutters.

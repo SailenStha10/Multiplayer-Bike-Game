@@ -2,6 +2,8 @@
 // rest of Nepal is drawn far smaller, so everything outside the valley is moved outward to make
 // room for it. Pure and deterministic, like the rest of the shared map code.
 import { Network, type RoadPoint } from './network'
+import { gradeRoads } from './works'
+import { outside, PADS, padsNear } from './pads'
 
 export interface ValleyData {
   lat: number; lon: number
@@ -18,6 +20,8 @@ export interface ValleyData {
   roads: number[][]
   /** Heights above the floor in decimetres, every `step` metres, row by row, as base64 of 16-bit numbers */
   ground: { step: number; cols: number; rows: number; data: string }
+  /** Rivers, the biggest first, each running downstream: half width, then x, z after x, z, all in decimetres (scripts/extract-land.py) */
+  water?: number[][]
 }
 
 export interface Valley {
@@ -29,14 +33,26 @@ export interface Valley {
   ground(x: number, z: number): number
 }
 
-export function groundOf(data: ValleyData['ground'], x0: number, z0: number, floor: number) {
+/** Ground levelled by people, easing out to the land over `blend` metres. */
+function levelled(x: number, z: number, y: number) {
+  const near = padsNear(x, z)
+  // Inside one, its neighbours have no say.
+  for (const n of near) if (outside(PADS[n].ring, x, z) <= 0) return PADS[n].level
+  for (const n of near) {
+    const { ring, level, blend } = PADS[n], w = Math.max(0, Math.min(1, 1 - outside(ring, x, z) / blend))
+    y += (level - y) * w * w * (3 - 2 * w)
+  }
+  return y
+}
+
+export function groundOf(data: ValleyData['ground'], x0: number, z0: number, floor: number, /** Half the valley's width and depth */ midX = 0, midZ = 0) {
   const bytes = atob(data.data)
   const heights = new Int16Array(data.cols * data.rows)
   for (let i = 0; i < heights.length; i++) heights[i] = bytes.charCodeAt(i * 2) | (bytes.charCodeAt(i * 2 + 1) << 8)
   return (x: number, z: number) => {
     const u = Math.max(0, Math.min(data.cols - 1.001, (x - x0) / data.step)), v = Math.max(0, Math.min(data.rows - 1.001, (z - z0) / data.step))
     const i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, k = j * data.cols + i
-    return floor + ((heights[k] * (1 - a) + heights[k + 1] * a) * (1 - b) + (heights[k + data.cols] * (1 - a) + heights[k + data.cols + 1] * a) * b) / 10
+    return floor + levelled(x - x0 - midX, z - z0 - midZ, ((heights[k] * (1 - a) + heights[k + 1] * a) * (1 - b) + (heights[k + data.cols] * (1 - a) + heights[k + data.cols + 1] * a) * b) / 10)
   }
 }
 
@@ -90,6 +106,7 @@ export function addValleyRoads(net: Network, data: ValleyData, valley: Valley): 
     }
   }
   part(net, made)
+  gradeRoads(net, made, valley)
   return made
 }
 

@@ -318,6 +318,14 @@ Built by `scripts/blender/patan.py` from OpenStreetMap building pieces (ODbL); o
 - [Krishna Mandir @Patan Durbar Square.JPG](https://commons.wikimedia.org/wiki/File:Krishna_Mandir_@Patan_Durbar_Square.JPG) by Abhishake Appy, CC BY-SA 4.0
 - [Krishna Mandir, Patan, Lalitpur.jpg](https://commons.wikimedia.org/wiki/File:Krishna_Mandir,_Patan,_Lalitpur.jpg) by Dore94, CC BY-SA 4.0
 
+## Kalanki underpass, Gwarko flyover, Rani Pokhari and land use
+
+Original shapes, drawn by the game (`src/world/valley/crossings.ts`, `places.ts`, `dress.ts`). Road lines, ponds, parks, fields and car parks © OpenStreetMap contributors, ODbL (`scripts/extract-land.py`). Press reports and pictures read or looked at only, nothing copied or shipped:
+
+- Kalanki: [Kathmandu Post, April 2018](https://kathmandupost.com/valley/2018/04/12/kalanki-underpass-will-be-ready-in-two-months), [August 2018](https://kathmandupost.com/valley/2018/08/18/kalanki-underpass-opens-for-public), [pictures](https://kathmandupost.com/visual-stories/2018/08/17/kalanki-underpass-to-come-into-operation), [The Himalayan Times](https://thehimalayantimes.com/kathmandu/nepals-maiden-underpass-to-start-operation-in-kalanki-today/)
+- Gwarko: [Spotlight Nepal](https://www.spotlightnepal.com/2025/06/20/neals-first-flyover-construction-completed), [Khabarhub](https://english.khabarhub.com/2025/20/479105/), [Kantipur](https://ekantipur.com/national/2025/06/14/en/the-construction-of-the-main-structure-of-gwarko-fly-over-is-completed-57-56.html)
+- Rani Pokhari: [Kathmandu Post](https://kathmandupost.com/visual-stories/2020/10/01/authorities-install-gajur-on-balgopaleshwor-temple), [Onlinekhabar](https://english.onlinekhabar.com/photo-feature-reconstructed-ranipokhari-awaits-inauguration.html)
+
 ## Airport and public buildings
 
 Tribhuvan International Airport, Singha Durbar, the Federal Parliament, the Supreme Court and Shital Niwas, built by `scripts/blender/airport.py` and `scripts/blender/civic.py`; original shapes. Outlines © OpenStreetMap contributors, ODbL, cut by `scripts/extract-civic.mjs`. Heights, and the whole outline of Shital Niwas, read from Google Open Buildings 2.5D Temporal (CC BY 4.0). The aircraft carry no real airline's name or colours. Photos looked at, never used as textures or shipped, all from Wikimedia Commons:

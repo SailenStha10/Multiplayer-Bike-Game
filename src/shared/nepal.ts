@@ -4,6 +4,7 @@ import { DESTINATIONS } from './destinations'
 import { LANDMARKS } from './landmarks'
 import { LAKES, RIVERS } from './geography'
 import { withPass } from './pass'
+import { makeWorks, type Works } from './works'
 import { addValleyRoads, groundOf, inValley, MARGIN, pushOut, type Valley, type ValleyData } from './valley'
 import { Network, type RoadPoint } from './network'
 import { beside, type Place, type Region, type River, type Stop, type StopKind } from './region'
@@ -91,6 +92,8 @@ export interface Nepal extends Region {
   buildingSites: Building[]
   lakes: { name: string; x: number; y: number; z: number; radius: number }[]
   valley?: Valley
+  /** Rivers, the underpass and the flyover of the valley */
+  works?: Works
   /** Where a latitude and longitude falls on this map */
   place(lat: number, lon: number): [number, number]
   /** Latitude and longitude of the valley's middle */
@@ -252,7 +255,7 @@ export function buildNepal(data: National): Nepal {
   const valley: Valley | undefined = vd && (() => {
     const [x, z] = project(vd.lat, vd.lon)
     const y = VALLEY_ALT * RISE
-    return { x, z, y, halfX: vd.halfX, halfZ: vd.halfZ, file: vd.file, files: vd.files, ground: groundOf(vd.ground, x - vd.halfX, z - vd.halfZ, y) }
+    return { x, z, y, halfX: vd.halfX, halfZ: vd.halfZ, file: vd.file, files: vd.files, ground: groundOf(vd.ground, x - vd.halfX, z - vd.halfZ, y, vd.halfX, vd.halfZ) }
   })()
   /** A point of the valley in life-size metres */
   const real = (lat: number, lon: number): [number, number] => {
@@ -323,6 +326,7 @@ export function buildNepal(data: National): Nepal {
   sites.forEach((_, i) => node(i))
 
   const valleyChains = valley ? addValleyRoads(net, vd!, valley) : []
+  const works = valley && makeWorks(vd!, net, valley, valleyChains)
   const major = [...new Set(valleyChains.filter((c) => net.chains[c].half >= 4).flatMap((c) => [net.chains[c].a, net.chains[c].b]))]
   const joints = [...new Set(valleyChains.flatMap((c) => [net.chains[c].a, net.chains[c].b]))]
   const closest = (list: number[], x: number, z: number) => list.reduce((best, id) => (Math.hypot(net.nodes[id].x - x, net.nodes[id].z - z) < Math.hypot(net.nodes[best].x - x, net.nodes[best].z - z) ? id : best), list[0])
@@ -643,6 +647,7 @@ export function buildNepal(data: National): Nepal {
     water.get(k)!.push({ a, b, half: r.halfWidth })
   }
   const shore = (x: number, z: number): Shore => {
+    if (valley && works && inValley(valley, x, z)) return works.shore(x, z) ?? { d: Infinity, y: 0, fx: 0, fz: 0 }
     const out = { d: Infinity, y: 0, fx: 0, fz: 0 }
     const gx = Math.floor(x / WET), gz = Math.floor(z / WET)
     for (let i = gx - 1; i <= gx + 1; i++) for (let j = gz - 1; j <= gz + 1; j++) {
@@ -871,7 +876,8 @@ export function buildNepal(data: National): Nepal {
         // Where it meets a street at another tilt, the land goes under the lower of the two.
         if (!net.chains[n.chain].valley && n.dist < n.half + 10) h = Math.min(h, net.lowest(x, z, 1.5) - VALLEY_SUNK)
       }
-      return h
+      // Down into the rivers and the underpass.
+      return Math.min(h, works!.floor(x, z) - VALLEY_SUNK)
     }
     const n = net.nearest(x, z, 4, true)
     const d = n ? n.dist : 170
@@ -930,7 +936,7 @@ export function buildNepal(data: National): Nepal {
 
   return {
     styleAt: (x, z) => (valley && inValley(valley, x, z) ? undefined : towns.find((t) => Math.abs(t.x - x) < t.radius && Math.abs(t.z - z) < t.radius)?.style),
-    kind: 'open', title: 'Nepal', net, rivers, lakes, valley, place: (lat, lon) => (valley ? pushOut(valley, ...project(lat, lon)) : project(lat, lon)), valleyOrigin: vd && { lat: vd.lat, lon: vd.lon }, buildings: [], places, sights, stops, area, towns, buildingSites, height, shore, zone,
+    kind: 'open', title: 'Nepal', net, rivers, lakes, valley, works, place: (lat, lon) => (valley ? pushOut(valley, ...project(lat, lon)) : project(lat, lon)), valleyOrigin: vd && { lat: vd.lat, lon: vd.lon }, buildings: [], places, sights, stops, area, towns, buildingSites, height, shore, zone,
     altitude: (x, z) => (valley && inValley(valley, x, z) ? VALLEY_ALT + valley.ground(x, z) - valley.y : (net.nearest(x, z, 2)?.y ?? base(x, z)) / RISE),
     paved: (x, z) => !!(valley && inValley(valley, x, z)) || towns.some((t) => Math.abs(t.x - x) < t.radius && Math.abs(t.z - z) < t.radius),
   }

@@ -76,3 +76,16 @@ normal = normalize(normal + mat3(viewMatrix) * vec3(bump.x, 0.0, bump.y));`)
   }
   return (cached = material)
 }
+let silty: MeshStandardMaterial | null = null
+/** The valley's rivers and ponds: the same water, grey-green with silt. */
+export function muddy(): MeshStandardMaterial {
+  if (silty) return silty
+  const from = water()
+  silty = from.clone()
+  silty.onBeforeCompile = from.onBeforeCompile
+  silty.customProgramCacheKey = from.customProgramCacheKey
+  silty.color.set('#3d4a3a')
+  silty.metalness = 0.1
+  silty.opacity = 0.94
+  return silty
+}

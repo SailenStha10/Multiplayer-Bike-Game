@@ -6,7 +6,7 @@ import { farRoads, joinRadius, type Far } from '../src/world/valley/far'
 import { intrusion, setBack } from '../src/world/valley/setback'
 
 let world: Nepal
-beforeAll(() => { world = buildNepal(JSON.parse(readFileSync('public/world/nepal.json', 'utf8'))) })
+beforeAll(() => { world = buildNepal(JSON.parse(readFileSync('public/world/nepal.json', 'utf8'))) }, 60_000)
 
 describe('valley junctions and turns', () => {
   it('have no gaps in the tarmac', () => {

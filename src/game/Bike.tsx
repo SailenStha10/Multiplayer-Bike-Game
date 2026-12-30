@@ -228,7 +228,7 @@ export function Bike() {
       }
     }
     // R sits you straight back on the bike, whatever you were doing; only a passenger has to ask to get off.
-    if (take('reset') && useUi.getState().mode !== 'pillion') jumpTo(roadside(p.x, p.z, sim.current.state.heading))
+    if (take('reset') && useUi.getState().mode !== 'pillion') jumpTo(roadside(p.x, p.z, sim.current.state.heading, p.y))
     // Never left under the ground, whatever happened.
     if (p.y < -600 || (v && inValley(v, p.x, p.z) && p.y < v.ground(p.x, p.z) - 8) || p.x < x0 || p.x > x1 || p.z < z0 || p.z > z1) {
       const s = roadside(p.x, p.z, sim.current.state.heading)

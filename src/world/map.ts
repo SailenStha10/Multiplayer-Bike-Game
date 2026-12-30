@@ -4,6 +4,7 @@ import type { Water } from '../physics/bikeSim'
 import { kagbeniRegion } from '../shared/kagbeni'
 import { buildNepal, SNOW_Y, type National, type Nepal } from '../shared/nepal'
 import { snowFree, snowLine } from './snow'
+import { loadLand } from './valley/land'
 import type { Route } from '../shared/network'
 import { placeOf, type Place, type Region } from '../shared/region'
 
@@ -19,7 +20,9 @@ let nepal: Nepal | null = null
 let kagbeni: Region | null = null
 
 export async function loadData() {
+  const land = loadLand()
   ;[KAGBENI, NATIONAL] = await Promise.all(['/world/kagbeni/manifest.json', '/world/nepal.json'].map(async (url) => (await fetch(url)).json()))
+  await land
 }
 
 export const isOpen = (from: string) => /^[dv]:/.test(from)
@@ -95,8 +98,8 @@ export function spotOnRoute(route: Route, along: number) {
 }
 
 /** Back onto the nearest road, facing whichever way the rider was already going. */
-export function roadside(x: number, z: number, facing: number) {
-  const n = MAP.net.snap(x, z)
+export function roadside(x: number, z: number, facing: number, y?: number) {
+  const n = MAP.net.snap(x, z, y)
   const chain = MAP.net.chains[n.chain]
   const a = chain.points[n.i], b = chain.points[n.i + 1]
   let heading = Math.atan2(b[0] - a[0], -(b[2] - a[2]))

@@ -38,6 +38,7 @@ class Map:
         raw = base64.b64decode(g['data'])
         self.heights = struct.unpack(f'<{len(raw) // 2}h', raw)
         self.step, self.cols, self.rows = g['step'], g['cols'], g['rows']
+        self.pads = json.load(open(f'{ROOT}/src/shared/pads.json'))
         self.half_x, self.half_z = v['halfX'], v['halfZ']
         nodes = v['nodes']
         # (half width, points)
@@ -48,7 +49,19 @@ class Map:
         w = max(0, min(self.rows - 1.001, (z + self.half_z) / self.step))
         i, j = int(u), int(w)
         a, b, k, h, c = u - i, w - j, j * self.cols + i, self.heights, self.cols
-        return ((h[k] * (1 - a) + h[k + 1] * a) * (1 - b) + (h[k + c] * (1 - a) + h[k + c + 1] * a) * b) / 10
+        y = ((h[k] * (1 - a) + h[k + 1] * a) * (1 - b) + (h[k + c] * (1 - a) + h[k + c + 1] * a) * b) / 10
+        # Ground levelled by people, as in src/shared/valley.ts.
+        for p in self.pads:
+            if inside((x, z), p['ring']):
+                return p['level']
+        for p in self.pads:
+            ring, blend = p['ring'], p['blend']
+            if not (min(q[0] for q in ring) - blend < x < max(q[0] for q in ring) + blend and min(q[1] for q in ring) - blend < z < max(q[1] for q in ring) + blend):
+                continue
+            d = min(seg_distance((x, z), a, b) for a, b in zip(ring, ring[1:] + ring[:1]))
+            w = 1 if inside((x, z), ring) else max(0, 1 - d / blend)
+            y += (p['level'] - y) * w * w * (3 - 2 * w)
+        return y
 
     def near(self, rect, margin=30):
         x0, z0, x1, z1 = rect

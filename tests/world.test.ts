@@ -8,7 +8,7 @@ import { inValley } from '../src/shared/valley'
 
 const data: National = JSON.parse(readFileSync('public/world/nepal.json', 'utf8'))
 let world: Nepal
-beforeAll(async () => { await RAPIER.init(); world = buildNepal(data) })
+beforeAll(async () => { await RAPIER.init(); world = buildNepal(data) }, 60_000)
 const town = (id: string) => world.towns.find((t) => t.town.id === id)!
 
 describe('open Nepal', () => {
@@ -16,7 +16,7 @@ describe('open Nepal', () => {
     const again = buildNepal(data)
     expect(again.stops).toEqual(world.stops)
     expect(again.buildingSites).toEqual(world.buildingSites)
-  })
+  }, 30_000)
 
   it('can reach all 77 districts by road', () => {
     for (const t of world.towns) {
@@ -60,7 +60,8 @@ describe('open Nepal', () => {
     expect(at(27.7149, 85.2904) - at(27.704, 85.3075)).toBeGreaterThan(60)
     // Every street lies on the ground, and none is steeper than a bike can climb.
     let steepest = 0
-    for (const c of world.net.chains.filter((c) => c.valley)) for (let i = 1; i < c.points.length; i++) {
+    // (The underpass and the flyover leave it on purpose: tests/dress.test.ts.)
+    for (const c of world.net.chains.filter((c) => c.valley && !c.grade)) for (let i = 1; i < c.points.length; i++) {
       const a = c.points[i - 1], b = c.points[i], run = Math.hypot(b[0] - a[0], b[2] - a[2])
       expect(Math.abs(b[1] - v.ground(b[0], b[2]))).toBeLessThan(0.01)
       if (run > 3 && (c.cls ?? 0) >= 2) steepest = Math.max(steepest, Math.abs(b[1] - a[1]) / run)

@@ -124,7 +124,9 @@ def eyes(b, f, k, y, half, size=1.0):
         poly('paint', almond, '#f4f0e6')
         poly('paint', [(c - 0.36, 1.55), (c + 0.36, 1.55), (c + 0.42, 2.05), (c, 2.2), (c - 0.42, 2.05)], BLUE, 0.02)
         poly('paint', [(c - 0.16, 1.7), (c + 0.16, 1.7), (c + 0.16, 2.02), (c - 0.16, 2.02)], DARK, 0.04)
-        # The lid's line and the brow above.
+        # The heavy upper lid, half closed, then its line and the brow above.
+        poly('gilt', [(c - 1.2, 1.93), (c + 1.2, 1.93), (c + 0.55, 2.27), (c - 0.55, 2.27)], GILT, 0.05)
+        poly('paint', [(c - 1.25, 1.88), (c + 1.25, 1.88), (c + 1.2, 1.95), (c - 1.2, 1.95)], DARK, 0.06)
         poly('paint', [(c - 1.35, 1.9), (c - 0.5, 2.25), (c + 0.5, 2.25), (c + 1.35, 1.9), (c + 0.55, 2.45), (c - 0.55, 2.45)], DARK, 0.01)
         poly('paint', [(c - 1.4, 2.6), (c - 0.4, 3.05), (c + 0.6, 3.0), (c + 1.4, 2.5), (c + 0.55, 2.78), (c - 0.4, 2.82)], BLUE, 0.01)
     # The curl for a nose, the one of Nepali figures, and the third eye.

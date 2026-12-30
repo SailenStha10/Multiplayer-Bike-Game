@@ -14,8 +14,10 @@ export interface Level { p: Outline; y0: number; y1: number; role: 'floor' | 'st
 export type Rail = 'iron' | 'steel' | 'glass' | 'baluster' | 'solid'
 export interface Balcony { floor: number; u0: number; u1: number; depth: number }
 export interface Sheet { q: [number, number, number][]; surface: 'tin' | 'tiles'; paint: string }
+/** How the front is dressed: plainly; with columns, gables and louvred shutters, as the old shopping streets are; or in glass. */
+export type Dress = 'plain' | 'classic' | 'glass'
 export interface Dwelling {
-  kind: Kind; seed: number
+  kind: Kind; seed: number; dress: Dress
   front: Finish; side: Finish; trim: string; metal: string; window: string; rail: Rail
   /** Outward direction of the front, and how far its wall is from the edge of the road */
   nx: number; nz: number; gap: number; cls: number; busy: boolean
@@ -161,6 +163,16 @@ function design(h: House, { net, houses, x: midX, z: midZ }: Site): Dwelling {
     for (const k of others) if ((left -= mix[k]) < 0) { kind = k; break }
   }
 
+  // ---- how the front is dressed ----
+  // Columns and gables in the old middle of Kathmandu and Patan, thinning outward; glass on the main roads.
+  const oldCity = Math.min(Math.hypot(cx - midX + 5350, cz - midZ + 1650) / 1100, Math.hypot(cx - midX + 4450, cz - midZ - 2650) / 800)
+  let dress: Dress = 'plain'
+  if (gap < 7 && n > 1 && w > 3.4 && kind !== 'building' && kind !== 'modern') {
+    const main = cls >= 2 || busy
+    if (n >= 4 && w > 6 && cls >= 2 && (kind === 'mixed' || kind === 'apartment') && r(50) < 0.16) dress = 'glass'
+    else if (r(51) < (oldCity < 1 ? (main ? 0.62 : 0.36) : main ? (kind === 'mixed' ? 0.26 : 0.14) : 0.05)) dress = 'classic'
+  }
+
   // ---- colours ----
   const look = wallLook(cx, cz)
   let face: Finish = look, side: Finish = face, trim = pick(ACCENTS, r(5))
@@ -170,6 +182,9 @@ function design(h: House, { net, houses, x: midX, z: midZ }: Site): Dwelling {
   else if (kind === 'building') face = side = { surface: 'brick', paint: '#e2cdbf' }
   else if (look.surface !== 'plaster') side = r(9) < 0.6 ? { surface: 'brick', paint: '#d9c4b6' } : face
   else if (r(9) < 0.52) side = bare
+
+  if (dress === 'classic') { face = { surface: 'plaster', paint: pick(['#ece4d2', '#e6dcc4', '#efeae0', '#e2d2b4', '#dcd6c8', '#e8cfae'], r(52)) }; trim = '#efe9dc'; if (side.surface === 'plaster') side = r(53) < 0.5 ? { surface: 'brick', paint: '#e6d2c6' } : face }
+  if (dress === 'glass') { face = { surface: 'concrete', paint: '#8d9092' }; trim = '#c4c7c8' }
 
   // ---- floors ----
   const levels: Level[] = [], balconies: Balcony[] = [], sheets: Sheet[] = [], tanks: Dwelling['tanks'] = [], columns: Dwelling['columns'] = []
@@ -192,7 +207,7 @@ function design(h: House, { net, houses, x: midX, z: midZ }: Site): Dwelling {
   let top: Outline = p
   if (plot && plot.w > 4 && plot.d > 4 && n > 1) {
     const { w: W, d: D } = plot, wide = kind === 'modern' ? 0.9 : 0.6 + r(11) * 0.4
-    const jut = r(12) < (kind === 'apartment' ? 0.35 : 0.72) && room(wide) ? wide : 0
+    const flat = dress !== 'plain', jut = !flat && r(12) < (kind === 'apartment' ? 0.35 : 0.72) && room(wide) ? wide : 0
     // Which part of the front stands out: all of it, or a bay to one side.
     const bay = jut && W > 6.5 && r(13) < 0.5 ? (r(14) < 0.5 ? [0, W * (0.45 + r(15) * 0.12)] : [W * (0.43 + r(15) * 0.12), W]) : [0, W]
     const upper: [number, number][] = !jut ? [[0, 0], [W, 0]] : bay[0] === 0 && bay[1] === W ? [[0, -jut], [W, -jut]]
@@ -200,13 +215,13 @@ function design(h: House, { net, houses, x: midX, z: midZ }: Site): Dwelling {
     const middle = jut ? shape(plot, [...upper, [W, D], [0, D]]) : p
     // A balcony let into one corner, on a front that does not stand out in part.
     const inset = Math.min(1.5, D * 0.2), from = r(16) < 0.5 ? 0 : W * 0.52
-    const cutIn = kind !== 'building' && bay[1] - bay[0] === W && W > 6 && r(17) < (kind === 'modern' ? 0.55 : 0.3)
+    const cutIn = !flat && kind !== 'building' && bay[1] - bay[0] === W && W > 6 && r(17) < (kind === 'modern' ? 0.55 : 0.3)
     const line = -jut
     const notched = cutIn && shape(plot, from === 0
       ? [[0, line + inset], [W * 0.48, line + inset], [W * 0.48, line], [W, line], [W, D], [0, D]]
       : [[0, line], [from, line], [from, line + inset], [W, line + inset], [W, D], [0, D]])
     // Cars or shops under the upper floors, on posts.
-    const under = (kind === 'apartment' || (kind === 'modern' && gap > 3)) && W > 7 && D > 7 && r(18) < 0.6
+    const under = !flat && (kind === 'apartment' || (kind === 'modern' && gap > 3)) && W > 7 && D > 7 && r(18) < 0.6
     const deep = Math.min(4.8, D * 0.45), port = kind === 'apartment' ? W : W * 0.5
     levels.push({ p: under ? shape(plot, port === W ? [[0, deep], [W, deep], [W, D], [0, D]] : [[0, deep], [port, deep], [port, 0], [W, 0], [W, D], [0, D]]) : p, y0: 0, y1: first, role: 'floor' })
     if (under) for (let u = 0.25, k = Math.max(1, Math.round(port / 3.6)), i = 0; i <= k; i++) {
@@ -214,7 +229,7 @@ function design(h: House, { net, houses, x: midX, z: midZ }: Site): Dwelling {
       columns.push({ x, z, y0: 0, y1: first })
     }
     // The top: whole, or drawn back to leave a terrace in front or to one side, once or twice.
-    const crown = kind === 'building' ? 0 : r(19)
+    const crown = kind === 'building' || (flat && r(54) < 0.6) ? 0 : r(19)
     const stepped = n >= 3 ? 1 + (n >= 4 && crown > 0.8 ? 1 : 0) : 0
     const s1 = D * (0.3 + r(20) * 0.16), s2 = Math.min(D * 0.62, s1 + 2.4)
     const back = (s: number): [number, number][] => [[0, s], [W, s], [W, D], [0, D]]
@@ -229,7 +244,7 @@ function design(h: House, { net, houses, x: midX, z: midZ }: Site): Dwelling {
       top = shaped
       // Balconies stand on the front of floors that reach it, and there is one wherever the front is cut in.
       const reaches = !(drawn && last <= stepped)
-      if (!reaches || kind === 'building') continue
+      if (!reaches || flat || kind === 'building') continue
       if (notched && shaped === notched) balconies.push({ floor: f, u0: from === 0 ? 0 : from, u1: from === 0 ? W * 0.48 : W, depth: 0 })
       else if (bay[1] - bay[0] < W) balconies.push({ floor: f, u0: bay[0] === 0 ? bay[1] : 0, u1: bay[0] === 0 ? W : bay[0], depth: jut + 0.1 })
       else if (r(23) < 0.85 && (room(jut + 1) || room(jut + 0.6))) {
@@ -247,7 +262,7 @@ function design(h: House, { net, houses, x: midX, z: midZ }: Site): Dwelling {
     for (let f = 0; f < n; f++) {
       top = back && f === n - 1 ? back : p
       levels.push({ p: top, y0: base(f), y1: base(f + 1), role: posts && n > 1 && f === n - 1 ? 'frame' : 'floor' })
-      if (f && top === p && kind !== 'building' && w > 3.5 && r(23) < 0.6 && f < 6) balconies.push({ floor: f, u0: 0.15, u1: r(24) < 0.4 ? w - 0.15 : Math.max(2.6, w * 0.5), depth: 0.95 })
+      if (f && top === p && dress === 'plain' && kind !== 'building' && w > 3.5 && r(23) < 0.6 && f < 6) balconies.push({ floor: f, u0: 0.15, u1: r(24) < 0.4 ? w - 0.15 : Math.max(2.6, w * 0.5), depth: 0.95 })
     }
   }
   const height = base(n)
@@ -300,8 +315,8 @@ function design(h: House, { net, houses, x: midX, z: midZ }: Site): Dwelling {
 
   const rail: Rail = kind === 'modern' ? pick(['glass', 'steel', 'solid'], r(40)) : kind === 'premium' ? pick(['baluster', 'glass', 'steel'], r(40)) : kind === 'apartment' ? pick(['iron', 'solid', 'steel'], r(40)) : kind === 'old' ? 'iron' : pick(['baluster', 'iron', 'iron', 'baluster', 'solid', 'steel'], r(40))
   return {
-    kind, seed, front: face, side, trim, rail,
-    metal: kind === 'old' ? '#6b3d2a' : pick(METAL, r(41)), window: kind === 'modern' ? '#242526' : kind === 'old' ? pick(['#4a3526', '#5d6a70', '#77736b'], r(42)) : pick(ALUMINIUM, r(42)),
+    kind, seed, dress, front: face, side, trim, rail,
+    metal: kind === 'old' ? '#6b3d2a' : pick(METAL, r(41)), window: dress === 'classic' ? pick(['#2c6a45', '#2c6a45', '#6a3626', '#245a3c', '#4c5f6a'], r(55)) : dress === 'glass' ? '#c9cccd' : kind === 'modern' ? '#242526' : kind === 'old' ? pick(['#4a3526', '#5d6a70', '#77736b'], r(42)) : pick(ALUMINIUM, r(42)),
     nx, nz, gap, cls, busy, levels, balconies, sheets, tanks, columns,
     garage: kind !== 'mixed' && kind !== 'apartment' && gap > 2 && w > 6.4 && r(43) < 0.5,
     height,

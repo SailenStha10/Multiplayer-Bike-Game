@@ -1,4 +1,5 @@
 // Open Nepal, streamed in 128 m chunks around the rider: land, roads, water, buildings and trees.
+import { planned } from '../shared/pads'
 import { useFrame } from '@react-three/fiber'
 import { useRapier } from '@react-three/rapier'
 import { useEffect, useRef } from 'react'
@@ -11,6 +12,7 @@ import { buildRider, walkingPose } from '../game/rider'
 import { inValley } from '../shared/valley'
 import { still } from './still'
 import { OLD_TOWNS } from './valley/tones'
+import { landOf, type Use } from './valley/land'
 import { noise, UNDER, type Building, type Nepal } from '../shared/nepal'
 import type { Stop } from '../shared/region'
 import { distant, focus, valleyFloor } from '../state/live'
@@ -25,7 +27,7 @@ import { DRIVABLE, quad, roadsideFor, SURFACES, type Block } from './roadside'
 import { FAR_PLANTS, PLANTS } from './plants'
 import { retire } from './retire'
 import { buildStop, SOLIDS } from './structures'
-import { flowing, water, waterTime } from './water'
+import { flowing, muddy, water, waterTime } from './water'
 import { instances } from './World'
 
 const SIZE = 128
@@ -104,7 +106,7 @@ function specks(normalMaps: boolean) {
     mesh.castShadow = shadow
     group.add(mesh)
   }
-  for (const material of [m.hills, ...SURFACES.map((name) => m[name]), water(), BAKED.pane, BAKED.glow]) add(new Mesh(g, material), false)
+  for (const material of [m.hills, ...SURFACES.map((name) => m[name]), water(), muddy(), BAKED.pane, BAKED.glow]) add(new Mesh(g, material), false)
   add(new Mesh(g, BAKED.solid), true)
   add(new Mesh(g, m.rock), true)
   // Shop signs, then the lettering on bikes: each has its own picture but they share these shaders.
@@ -133,6 +135,11 @@ function oldTown(world: Nepal, x: number, z: number) {
   return OLD_TOWNS.some(([lat, lon, r]) => Math.hypot(x - v.x - (lon - o.lon) * 111320 * Math.cos((o.lat * Math.PI) / 180), z - v.z + (lat - o.lat) * 110540) < r)
 }
 
+/** The colour of the valley's ground by its use, and how far it is tilled (r) or gravelled (b). */
+const USES: Record<Use, { tint: number[]; soil?: number; grit?: number }> = {
+  park: { tint: [0.42, 0.92, 0.42] }, grass: { tint: [0.5, 0.94, 0.46] }, wood: { tint: [0.34, 0.66, 0.36] }, field: { tint: [0.56, 0.96, 0.46] }, pitch: { tint: [0.54, 0.98, 0.5] },
+  pond: { tint: [0.34, 0.5, 0.36] }, parking: { tint: [0.8, 1.0, 1.2], grit: 0.5 }, riverside: { tint: [0.5, 0.86, 0.5] }, grounds: { tint: [0.74, 1.0, 0.8], grit: 0.12 },
+}
 function* ground(world: Nepal, cx: number, cz: number, cell: number): Generator<void, BufferGeometry> {
   const n = SIZE / cell + 1, w = n + 2
   const h = new Float32Array(w * w)
@@ -156,7 +163,7 @@ function* ground(world: Nepal, cx: number, cz: number, cell: number): Generator<
     // Seen from afar in coarse steps, the land must still not rise through a road or hide a river.
     if (cell > 4) {
       if (near && near.dist < near.half + cell) h[k] -= 0.3
-      if (water.d < 2) h[k] = Math.min(h[k], water.y - 1)
+      if (water.d < (world.valley && inValley(world.valley, x, z) ? cell * 0.65 : 2)) h[k] = Math.min(h[k], water.y - 1)
     }
     const farm = !paved && zone < 3 && noise(x / 45 + 9, z / 45) > 0.6 && (!near || near.dist > 12) ? 1 : 0
     position.push(x, h[k], z)
@@ -168,9 +175,19 @@ function* ground(world: Nepal, cx: number, cz: number, cell: number): Generator<
     const city = !!world.valley && inValley(world.valley, x, z)
     const built = city ? builtUp(world, x, z) : 0
     const brick = built > 0.3 && oldTown(world, x, z) && !wet
-    color.push(city && built > 0.3 ? 0 : farm, Math.max(0, Math.min(1, (1 - (2 * cell) / l - 0.16) / 0.2)), city ? (brick ? 1 : built * 0.11) : cobbled ? 1 : paved || wet ? 0.5 : 0)
-    const green = noise(x / 70 + 5, z / 70) > 0.56 ? [0.5, 0.68, 0.36] : [0.66, 0.66, 0.62]
-    const dust = noise(x / 19 + 3, z / 19) > 0.5 ? [1.0, 0.86, 0.78] : [0.84, 0.74, 0.69]
+    const use = city && !brick ? landOf(world.valley!.x, world.valley!.z).at(x, z) : null
+    if (use) {
+      // Fields lie in small plots, some green and some freshly dug.
+      const { tint: shade, soil = 0, grit = 0 } = USES[use], plot = rand(Math.floor((x + z * 0.3) / 17), Math.floor((z - x * 0.3) / 11)), dug = use === 'field' && plot < 0.35 ? 1 : soil
+      const tone = use === 'field' ? 0.82 + plot * 0.4 : 0.92 + noise(x / 26, z / 26) * 0.2
+      color.push(dug, Math.max(0, Math.min(1, (1 - (2 * cell) / l - 0.16) / 0.2)), grit)
+      tint.push(...shade.map((v) => v * tone))
+      continue
+    }
+    color.push(city && built > 0.3 ? 0 : farm, Math.max(0, Math.min(1, (1 - (2 * cell) / l - 0.16) / 0.2)), city ? (brick ? 1 : built * (near && near.dist < near.half + 4 ? 0.3 : noise(x / 17 + 3, z / 17) > 0.5 ? 0.24 : 0.06)) : cobbled ? 1 : paved || wet ? 0.5 : 0)
+    const green = noise(x / 70 + 5, z / 70) > 0.5 ? [0.46, 0.86, 0.44] : [0.56, 0.86, 0.54]
+    // Between the houses: worn earth here, weeds and grass there, and swept ground by the streets.
+    const patch = noise(x / 17 + 3, z / 17), dust = near && near.dist < near.half + 4 ? [0.88, 1.08, 1.3] : patch > 0.62 ? [0.95, 1.08, 1.12] : patch > 0.42 ? [0.62, 0.94, 0.66] : [0.48, 0.9, 0.46]
     tint.push(...(city ? (brick ? [1, 0.84, 0.76] : green.map((g, i) => g + (dust[i] - g) * built)) : paved ? [1.02, 0.88, 0.8] : TINT[zone]))
   }
   const index: number[] = []
@@ -227,7 +244,9 @@ function* scatterFor(world: Nepal, c: Contents, cx: number, cz: number, step: nu
     const x = cx * SIZE + i + rand(j + cz, i + cx * 7) * step, z = cz * SIZE + j + rand(i + cx, j + cz * 5) * step
     if (world.paved(x, z) || noise(x / 23 + 3, z / 23) < 0.48) continue
     const near = world.net.nearest(x, z, 1)
-    if (near && near.dist < near.half + 1.9) continue
+    const v = world.valley
+    if (near && near.dist < near.half + (v && inValley(v, x, z) && near.half >= 2.2 ? 3.4 : 1.9)) continue
+    if (v && planned(x - v.x, z - v.z, 1)) continue
     const zone = world.zone(x, z)
     if (zone === 4 || world.shore(x, z).d < 1.5) continue
     const y = world.height(x, z)

@@ -2,16 +2,16 @@
 // Only the nearest one is drawn, and only from close by, since it draws the scene a second time.
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
-import { CircleGeometry, Group, ShaderMaterial, UniformsLib, UniformsUtils } from 'three'
+import { CircleGeometry, Float32BufferAttribute, Group, Mesh, Shape, ShaderMaterial, ShapeGeometry, UniformsLib, UniformsUtils, Vector2, type BufferGeometry } from 'three'
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js'
 import type { QualityName } from '../config/quality'
 import type { Nepal } from '../shared/nepal'
+import { outside, PADS } from '../shared/pads'
 import { distant, focus } from '../state/live'
 import { useSettings } from '../state/store'
 import { MAP } from './map'
+import { flowing, muddy } from './water'
 
-/** Real ponds of the valley, as [latitude, longitude, radius] */
-const PONDS: [number, number, number][] = [[27.7079, 85.3153, 55], [27.7149, 85.3256, 26], [27.6734, 85.4209, 40]]
 const SIZE: Record<QualityName, number> = { low: 0, medium: 384, high: 512, ultra: 512 }
 
 const SHADER = {
@@ -51,18 +51,31 @@ export function Ponds() {
   const name = useSettings((s) => s.quality)
   const root = useRef<Group>(null)
   const ponds = useMemo(() => {
-    const world = MAP as Nepal
-    const out = world.lakes.map((l) => ({ x: l.x, y: l.y, z: l.z, radius: l.radius }))
-    const v = world.valley, o = world.valleyOrigin
-    if (v && o) for (const [lat, lon, radius] of PONDS) {
-      const x = v.x + (lon - o.lon) * 111320 * Math.cos((o.lat * Math.PI) / 180), z = v.z - (lat - o.lat) * 110540
-      // Kept off the roads beside it.
-      const road = world.net.nearest(x, z, 3)
-      const room = Math.min(radius, road ? road.dist - road.half - 1 : radius)
-      if (room > 8) out.push({ x, y: v.ground(x, z) + 0.05, z, radius: room })
+    const world = MAP as Nepal, v = world.valley
+    const out: { x: number; y: number; z: number; away(x: number, z: number): number; shape(): BufferGeometry }[] = world.lakes.map((l) => ({ x: l.x, y: l.y, z: l.z, away: (x, z) => Math.hypot(l.x - x, l.z - z) - l.radius, shape: () => new CircleGeometry(l.radius, 48) }))
+    // The valley's ponds, in their own outlines, on the beds dug for them (pads.ts).
+    if (v) for (const p of PADS) {
+      if (!p.pool) continue
+      const ring = p.water ?? p.ring, cx = ring.reduce((s, q) => s + q[0] / ring.length, 0), cz = ring.reduce((s, q) => s + q[1] / ring.length, 0)
+      out.push({
+        x: v.x + cx, y: v.y + p.level - p.pool, z: v.z + cz, away: (x, z) => outside(ring, x - v.x, z - v.z),
+        // A little past the edge, under the bank.
+        shape: () => new ShapeGeometry(new Shape(ring.map(([x, z]) => { const dx = x - cx, dz = z - cz, l = Math.hypot(dx, dz) || 1; return new Vector2(dx * (1 + 0.6 / l), -dz * (1 + 0.6 / l)) }))),
+      })
     }
     return out
   }, [])
+  // Seen from too far for a mirror, each is plain water.
+  const plain = useMemo(() => ponds.map((p) => {
+    const g = p.shape(), at = g.getAttribute('position'), run = new Float32Array(at.count * 3)
+    for (let i = 0; i < at.count; i++) run.set([at.getX(i), at.getY(i), -1], i * 3)
+    g.setAttribute('uv', new Float32BufferAttribute(new Float32Array(at.count * 2).fill(0.5), 2))
+    const m = new Mesh(flowing(g, Array.from(run)), muddy())
+    m.rotation.x = -Math.PI / 2
+    m.position.set(p.x, p.y - 0.02, p.z)
+    m.receiveShadow = true
+    return m
+  }), [ponds])
   const made = useRef<Reflector | null>(null)
   const at = useRef(-1)
 
@@ -77,19 +90,26 @@ export function Ponds() {
     at.current = -1
   }
   useEffect(() => drop, [name])
+  useEffect(() => {
+    const g = root.current!
+    // The lakes outside the valley have water of their own.
+    plain.forEach((m, i) => { if (i >= (MAP as Nepal).lakes.length) g.add(m) })
+    return () => { for (const m of plain) { m.removeFromParent(); m.geometry.dispose() } }
+  }, [plain])
 
   useFrame(({ clock }) => {
     const size = SIZE[name]
     let best = -1, gap = name === 'high' || name === 'ultra' ? 170 : 110
     ponds.forEach((p, i) => {
-      const away = Math.hypot(p.x - focus.x, p.z - focus.z) - p.radius
+      const away = p.away(focus.x, focus.z)
+      plain[i].visible = away < 900 && i !== at.current
       if (size && away < gap) { gap = away; best = i }
     })
     if (best !== at.current) {
       drop()
       if (best >= 0) {
         const p = ponds[best]
-        const water = new Reflector(new CircleGeometry(p.radius, 48), { textureWidth: size, textureHeight: size, color: '#33493f', shader: SHADER, clipBias: 0.003 })
+        const water = new Reflector(p.shape(), { textureWidth: size, textureHeight: size, color: '#33493f', shader: SHADER, clipBias: 0.003 })
         ;(water.material as ShaderMaterial).fog = true
         water.rotation.x = -Math.PI / 2
         water.position.set(p.x, p.y, p.z)

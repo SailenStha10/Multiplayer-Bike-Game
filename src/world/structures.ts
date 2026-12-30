@@ -54,7 +54,7 @@ function sign(title: string, sub: string, background: string, width: number): Me
 }
 
 const WOOD = std('#6e4a2c', 0, 0.8)
-const WHITE = std('#eee8da', 0, 0.9)
+const WHITE = std('#bdb6a6', 0, 0.9)
 const STONE = std('#8d857a', 0, 0.95)
 const BRICK = std('#a65f46', 0, 0.95)
 const MUD = std('#c9a57c', 0, 0.95)

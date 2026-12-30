@@ -6,8 +6,8 @@
 # ESTIMATED from photos (references/commons/swayambhu-*): the dome, the gilt work, colours, flags,
 # the shrines and statues and where each small one stands. The two-tier temple is put north-west of
 # the stupa, where the Harati temple is said to be; its outline was not picked out on the map.
-# NOT SEEN: the back of the hill. The real summit is levelled in terraces; here the paving follows
-# the surveyed slope.
+# NOT SEEN: the back of the hill. The real summit is levelled in terraces; here one level terrace
+# (src/shared/pads.json) carries the stupa and everything round it.
 import math
 from common import Build, chance, clearance, inside
 from parks import lathe, disc
@@ -15,11 +15,16 @@ from boudha import Frame, eyes, chaitya, WHITE, TRIM, OCHRE, GILT, DARK_GILT, YE
 
 STUPA, TOWERS, PRECINCT, HILL = 201223707, (115376623, 255752871), 115379177, 256548640
 STAIRS = (24707651, 925755319, 1437106374, 135461252)
-STONE, OLD_STONE, BRICK_RED, ROOF = '#b9b2a6', '#8d877d', '#9a3f30', '#c99a34'
+STONE, OLD_STONE, BRICK_RED, ROOF = '#c4bdb0', '#a8a195', '#9a3f30', '#c99a34'
 
 
 def middle(ring):
     return (sum(p[0] for p in ring) / len(ring), sum(p[1] for p in ring) / len(ring))
+
+
+def footing(ground, x, z, r):
+    """The level a building stands on: the highest ground under it, so the hill never swallows its foot."""
+    return max([ground(x, z)] + [ground(x + r * math.cos(k * math.pi / 4), z + r * math.sin(k * math.pi / 4)) for k in range(8)])
 
 
 def along(line, every):
@@ -175,9 +180,10 @@ def walls(b, solid, data, ground, world, precinct, detail):
 
 def shrine(b, solid, p, size, kind, ground, detail):
     """One of the small stone shrines: a domed one, a tiered one or a tall ringed one."""
-    f = Frame(p[0], p[1], ground(*p))
+    f = Frame(p[0], p[1], footing(ground, p[0], p[1], 1.5 * size))
+    b.box('stone', (p[0], f.y - 0.9, p[1]), (2.5 * size, 2.0, 2.5 * size), OLD_STONE, skip=('bottom', 'top'))
     x, y, z = f.at(0, 0, 0)
-    stone = [STONE, OLD_STONE, '#a59d8f', '#7d776d'][int(chance(int(x), int(z)) * 4)]
+    stone = [STONE, OLD_STONE, '#b3ab9d', '#978f82'][int(chance(int(x), int(z)) * 4)]
     dome_colour = '#e4e0d6' if chance(int(z), int(x)) < 0.18 else stone
     n = 12 if detail == 0 else 7
     b.box('stone', (x, y + 0.05, z), (2.5 * size, 0.7 * size, 2.5 * size), OLD_STONE, skip=('bottom',))
@@ -218,85 +224,151 @@ def shrine(b, solid, p, size, kind, ground, detail):
 
 
 def stupa(b, solid, data, ground, detail):
+    """The great stupa: a ring of prayer wheels, the dome with its thrown saffron, the gilt cube with the
+    eyes, a crest over each face, thirteen rings, and the parasol."""
     ring = data['grounds'][str(STUPA)][:-1]
     cx, cz = middle(ring)
-    around = [ground(cx + 13.5 * math.cos(k * math.pi / 8), cz + 13.5 * math.sin(k * math.pi / 8)) for k in range(16)]
-    y = sum(around) / len(around)
+    y = footing(ground, cx, cz, 13.5)
     f = Frame(cx, cz, y)
-    sides = [64, 32, 20][detail]
-    low = min(around) - y
-    lathe(b, 'render', cx, cz, [(13.5, y + low - 0.5), (13.5, y + 0.9), (12.9, y + 1.1)], sides, TRIM)
-    disc(b, 'render', cx, cz, y + 1.1, 12.9, sides, TRIM)
-    solid.tube('collision', (cx, y + low - 0.5, cz), 13.5, 13.5, 4 - low, 20)
-    # The dome, whitewashed, with the saffron thrown over it.
-    R, H, rings = 11.2, 8.0, [12, 7, 4][detail]
-    def p(i, j):
+    sides = [96, 32, 20][detail]
+    low = min(ground(cx + 13.5 * math.cos(k * math.pi / 8), cz + 13.5 * math.sin(k * math.pi / 8)) for k in range(16)) - y
+    lathe(b, 'stone', cx, cz, [(13.9, y + low - 0.6), (13.9, y + 0.3)], sides, STONE)
+    lathe(b, 'render', cx, cz, [(13.9, y + 0.3), (13.2, y + 0.32), (12.9, y + 0.34)], sides, TRIM)
+    lathe(b, 'render', cx, cz, [(12.6, y + 0.3), (12.6, y + 1.75), (13.35, y + 1.8), (13.35, y + 2.0), (12.2, y + 2.15)], sides, TRIM)
+    solid.tube('collision', (cx, y + low - 0.5, cz), 13.6, 13.6, 4 - low, 20)
+    wheels = [96, 48, 0][detail]
+    for k in range(wheels):
+        a = k * math.tau / wheels
+        ux, uz = math.cos(a), math.sin(a)
+        if k % 8 == 0:
+            b.box('stone', (cx + ux * 13.0, y + 1.05, cz + uz * 13.0), (0.34, 1.5, 0.5), OLD_STONE, math.pi / 2 - a)
+        else:
+            x, z = cx + ux * 13.0, cz + uz * 13.0
+            lathe(b, 'gilt', x, z, [(0.05, y + 0.42), (0.2, y + 0.5), (0.22, y + 0.6), (0.22, y + 1.4), (0.2, y + 1.5), (0.05, y + 1.58)], 7 if detail == 0 else 5, GILT if k % 2 else '#b4602c')
+    # The dome, whitewashed, with the saffron thrown over it in two rows of petals.
+    R, H, rings, foot = 12.1, 8.3, [22, 8, 4][detail], 2.1
+    def p(i, j, out=0.0):
         t = j / rings * math.pi / 2 * 0.9
         a = -i * math.tau / sides
-        r = R * math.cos(t) ** 0.85
-        return (cx + r * math.cos(a), y + 1.1 + H * math.sin(t) / math.sin(math.pi / 2 * 0.9), cz + r * math.sin(a))
+        r = R * math.cos(t) ** 0.8 + out
+        return (cx + r * math.cos(a), y + foot + H * math.sin(t) / math.sin(math.pi / 2 * 0.9), cz + r * math.sin(a))
     for j in range(rings):
         for i in range(sides):
-            h = (j + 0.5) / rings
-            arc = 0.34 + 0.3 * abs(math.sin(i / sides * math.pi * 12))
-            b.face('render', [p(i, j), p(i + 1, j), p(i + 1, j + 1), p(i, j + 1)], OCHRE if arc - 0.16 < h < arc else WHITE)
-    crown = 1.1 + H
-    lathe(b, 'render', cx, cz, [(3.8, y + crown - 0.5), (3.8, y + crown + 0.3)], sides, TRIM)
-    disc(b, 'render', cx, cz, y + crown + 0.3, 3.8, sides, WHITE)
-    # The gilt cube, its eyes, and the crest standing over each face.
-    half, base = 2.6, crown + 0.3
+            b.face('render', [p(i, j), p(i + 1, j), p(i + 1, j + 1), p(i, j + 1)], '#efe8d4' if j == 0 else WHITE)
+    # The saffron is thrown in overlapping arcs, thin at the foot and thick at the crown of each.
+    if detail < 2:
+        for low_h, tall_h, thick, count, shift in ((0.12, 0.34, 0.075, 12, 0), (0.3, 0.3, 0.06, 12, 0.5)):
+            wave = lambda i: abs(math.sin((i / sides * count + shift) * math.pi)) ** 0.7
+            for i in range(sides):
+                w0, w1 = wave(i), wave(i + 1)
+                a0, a1 = low_h + tall_h * w0, low_h + tall_h * w1
+                t0, t1 = thick * (0.35 + 0.65 * w0), thick * (0.35 + 0.65 * w1)
+                b.face('render', [p(i, a0 * rings, 0.05), p(i + 1, a1 * rings, 0.05), p(i + 1, (a1 + t1) * rings, 0.05), p(i, (a0 + t0) * rings, 0.05)], OCHRE)
+    crown = foot + H
+    lathe(b, 'render', cx, cz, [(4.4, y + crown - 0.6), (4.4, y + crown + 0.1), (4.1, y + crown + 0.35)], sides, TRIM)
+    disc(b, 'render', cx, cz, y + crown + 0.35, 4.1, sides, WHITE)
+    # The gilt cube, its eyes, the red cloth over them, and the crest standing over each face.
+    half, base, tall = 3.0, crown + 0.3, 4.1
     for k in range(4):
         at = f.side(k)
-        b.face('gilt', [at(-half, base, half), at(half, base, half), at(half, base + 3.4, half), at(-half, base + 3.4, half)], GILT)
-        eyes(b, f, k, base - 0.15, half, 0.72)
-        for h0, h1, colour, out in ((2.7, 3.2, RED, 0.2), (3.2, 3.45, YELLOW, 0.26)):
-            b.face('cloth', [at(-half - out, base + h0, half + out), at(half + out, base + h0, half + out), at(half + out, base + h1, half + out), at(-half - out, base + h1, half + out)], colour)
-        crest = [(-2.5, 3.5), (2.5, 3.5), (2.2, 4.6), (1.1, 5.0), (0, 6.3), (-1.1, 5.0), (-2.2, 4.6)]
-        b.face('gilt', [at(u, base + h, half + 0.2) for u, h in crest], GILT)
-        b.face('gilt', [at(u, base + h, half + 0.15) for u, h in reversed(crest)], DARK_GILT)
-    b.face('gilt', [f.at(-half, base + 3.4, half), f.at(half, base + 3.4, half), f.at(half, base + 3.4, -half), f.at(-half, base + 3.4, -half)], DARK_GILT)
+        def plate(mat, pts, out, colour):
+            b.face(mat, [at(u, base + h, half + out) for u, h in pts], colour)
+        plate('gilt', [(-half, 0), (half, 0), (half, tall), (-half, tall)], 0, GILT)
+        eyes(b, f, k, base - 0.1, half, 0.86)
+        if detail < 2:
+            # Raised borders of beaten metal.
+            for u0, u1, h0, h1 in ((-half - 0.08, half + 0.08, 0, 0.32), (-half - 0.08, -half + 0.26, 0.32, 3.0), (half - 0.26, half + 0.08, 0.32, 3.0)):
+                plate('gilt', [(u0, h0), (u1, h0), (u1, h1), (u0, h1)], 0.09, DARK_GILT)
+            # The cloth hangs in swags between the corners.
+            n = 12
+            for i in range(n):
+                u0, u1 = -half - 0.2 + (2 * half + 0.4) * i / n, -half - 0.2 + (2 * half + 0.4) * (i + 1) / n
+                drop = lambda u: 3.05 - 0.34 * abs(math.sin((u + half + 0.2) / (2 * half + 0.4) * math.pi * 3))
+                plate('cloth', [(u0, drop(u0)), (u1, drop(u1)), (u1, 3.62), (u0, 3.62)], 0.24, RED)
+        plate('gilt', [(-half - 0.3, 3.6), (half + 0.3, 3.6), (half + 0.3, tall), (-half - 0.3, tall)], 0.3, YELLOW)
+        # The five-sided crest, one plate before another, each with its seated figures.
+        for scale, out, colour in ((1.0, 0.34, DARK_GILT), (0.86, 0.42, GILT)):
+            crest = [(-3.1, 0), (3.1, 0), (3.0, 1.5), (2.1, 1.9), (1.5, 2.8), (0.6, 3.1), (0, 4.0), (-0.6, 3.1), (-1.5, 2.8), (-2.1, 1.9), (-3.0, 1.5)]
+            pts = [(u * scale, tall - 0.1 + h * scale) for u, h in crest]
+            plate('gilt', pts, out, colour)
+            b.face('gilt', [at(u, base + h, half + out - 0.05) for u, h in reversed(pts)], '#8a6420')
+        if detail == 0:
+            for u, h, s in ((0, 0.7, 1.15), (-1.35, 0.55, 0.8), (1.35, 0.55, 0.8), (-2.25, 0.4, 0.6), (2.25, 0.4, 0.6)):
+                q = tall - 0.1 + h
+                plate('paint', [(u - 0.52 * s, q - 0.25), (u + 0.52 * s, q - 0.25), (u + 0.52 * s, q + 0.7 * s), (u, q + 1.15 * s), (u - 0.52 * s, q + 0.7 * s)], 0.45, '#7a2a1c')
+                plate('gilt', [(u - 0.36 * s, q - 0.18), (u + 0.36 * s, q - 0.18), (u + 0.17 * s, q + 0.3 * s), (u + 0.16 * s, q + 0.7 * s), (u - 0.16 * s, q + 0.7 * s), (u - 0.17 * s, q + 0.3 * s)], 0.49, GILT)
+            for i in range(9):
+                u = -2.8 + i * 0.7
+                q = at(u, base + 3.45, half + 0.4)
+                b.box('gilt', q, (0.1, 0.34, 0.1), GILT)
+    b.face('gilt', [f.at(-half, base + tall, half), f.at(half, base + tall, half), f.at(half, base + tall, -half), f.at(-half, base + tall, -half)], DARK_GILT)
     # Thirteen gilt rings, the parasol and the pinnacle, to the mapped 26 m.
-    h = base + 3.4
+    h = base + tall
     for i in range(13):
-        r = 2.35 - i * 0.11
-        lathe(b, 'gilt', cx, cz, [(r * 0.8, y + h), (r, y + h + 0.16), (r, y + h + 0.42), (r * 0.8, y + h + 0.58)], max(12, sides // 2), GILT if i % 2 else DARK_GILT)
-        h += 0.62
+        r = 2.75 - i * 0.135
+        lathe(b, 'gilt', cx, cz, [(r * 0.78, y + h), (r * 0.97, y + h + 0.1), (r, y + h + 0.2), (r * 0.98, y + h + 0.38), (r * 0.78, y + h + 0.5)], max(12, sides // 2), GILT)
+        lathe(b, 'gilt', cx, cz, [(r * 0.76, y + h + 0.5), (r * 0.74, y + h + 0.58)], max(12, sides // 2), '#7a5418')
+        h += 0.56
     n = max(10, sides // 3)
-    lathe(b, 'cloth', cx, cz, [(1.75, y + h + 0.3), (1.75, y + h + 0.95)], n, RED)
-    lathe(b, 'gilt', cx, cz, [(1.85, y + h + 0.95), (1.9, y + h + 1.2), (1.3, y + h + 1.8), (0.4, y + h + 2.1), (0.55, y + h + 2.5),
-                              (0.12, y + h + 2.9), (0.26, y + h + 3.2), (0.02, y + h + 3.8)], n, GILT)
-    top = h + 1.2
-    # The five gilt shrines set into the dome.
-    for k, a in enumerate((0.0, math.pi / 2, math.pi, -math.pi / 2, math.pi / 2 - 0.5)):
-        yaw = a
+    for k in range(4 if detail < 2 else 0):
+        # The struts that carry the parasol down past the rings.
+        a = k * math.pi / 2 + math.pi / 4
+        for i in range(6):
+            r0, r1, h0, h1 = 3.0 - i * 0.26, 3.0 - (i + 1) * 0.26, base + tall + i * 1.25, base + tall + (i + 1) * 1.25
+            q = [(cx + r * math.cos(a + w), y + v, cz + r * math.sin(a + w)) for r, v, w in ((r0, h0, 0.05), (r0, h0, -0.05), (r1, h1, -0.06), (r1, h1, 0.06))]
+            b.face('gilt', q, DARK_GILT); b.face('gilt', q[::-1], DARK_GILT)
+    lathe(b, 'cloth', cx, cz, [(1.95, y + h + 0.0), (1.95, y + h + 0.55)], n, YELLOW)
+    lathe(b, 'cloth', cx, cz, [(1.95, y + h + 0.55), (1.95, y + h + 0.8)], n, RED)
+    lathe(b, 'gilt', cx, cz, [(1.5, y + h + 0.1), (2.05, y + h + 0.8), (2.1, y + h + 1.05), (1.75, y + h + 1.5), (0.9, y + h + 1.85), (0.4, y + h + 2.0), (0.62, y + h + 2.4),
+                              (0.14, y + h + 2.8), (0.3, y + h + 3.1), (0.02, y + h + 3.7)], n, GILT)
+    top = h + 0.6
+    # The gilt shrines set into the dome: four at the quarters, a fifth beside the eastern one.
+    for k, a in enumerate((0.0, math.pi / 2, math.pi, -math.pi / 2, math.pi / 2 - 0.42)):
         d = (math.sin(a), math.cos(a))
-        x, z = cx + d[0] * 11.3, cz + d[1] * 11.3
-        b.box('gilt', (x, y + 2.5, z), (2.4, 2.8, 1.0), DARK_GILT, yaw, skip=('bottom',))
-        b.box('paint', (x + d[0] * 0.52, y + 2.3, z + d[1] * 0.52), (1.3, 1.9, 0.06), DARK, yaw)
-        b.box('gilt', (x, y + 4.05, z), (3.0, 0.3, 1.4), GILT, yaw)
-        b.box('gilt', (x, y + 4.5, z), (1.7, 0.6, 1.0), GILT, yaw)
-        lathe(b, 'gilt', x, z, [(0.4, y + 4.8), (0.12, y + 5.4), (0.02, y + 5.8)], 8, GILT)
+        x, z = cx + d[0] * 12.3, cz + d[1] * 12.3
+        def rel(u, v):
+            return (x + math.cos(a) * u + d[0] * v, z - math.sin(a) * u + d[1] * v)
+        b.box('stone', (x, y + 1.2, z), (3.6, 2.4, 2.4), STONE, a, skip=('bottom',))
+        b.box('gilt', (x, y + 3.9, z), (2.7, 3.0, 1.5), DARK_GILT, a, skip=('bottom',))
+        face = rel(0, 0.78)
+        b.box('paint', (face[0], y + 3.6, face[1]), (1.35, 2.0, 0.06), DARK, a)
+        for s in (-1, 1):
+            q = rel(s * 0.95, 0.85)
+            b.tube('gilt', (q[0], y + 2.4, q[1]), 0.13, 0.11, 2.7, 6, GILT)
+        # A seated figure in the dark, and the arched plate over the door.
+        q = rel(0, 0.84)
+        b.box('gilt', (q[0], y + 3.1, q[1]), (0.75, 0.5, 0.08), GILT, a)
+        b.box('gilt', (q[0], y + 3.6, q[1]), (0.4, 0.6, 0.08), GILT, a)
+        arch = [(-1.15, 4.6), (1.15, 4.6), (0.95, 5.3), (0.4, 5.8), (0, 6.2), (-0.4, 5.8), (-0.95, 5.3)]
+        b.face('gilt', [(rel(u, 0.98)[0], y + v, rel(u, 0.98)[1]) for u, v in arch], GILT)
+        for i, (w, up) in enumerate(((3.5, 5.45), (2.5, 6.15), (1.6, 6.75))):
+            b.box('gilt', (x, y + up, z), (w, 0.18, w * 0.62), GILT, a)
+            b.box('gilt', (x, y + up + 0.32, z), (w * 0.62, 0.5, w * 0.4), DARK_GILT, a)
+        lathe(b, 'gilt', x, z, [(0.42, y + 7.3), (0.46, y + 7.55), (0.14, y + 7.9), (0.2, y + 8.05), (0.02, y + 8.6)], 8, GILT)
     if detail < 2:
-        step = 0.75 if detail == 0 else 2.4
-        for k in range(8):
-            a = k * math.tau / 8 + 0.3
-            start = (cx + 1.5 * math.cos(a), y + top + 1.0, cz + 1.5 * math.sin(a))
-            ex, ez = cx + 27 * math.cos(a), cz + 27 * math.sin(a)
+        step = 0.62 if detail == 0 else 2.4
+        for k in range(12):
+            a = k * math.tau / 12 + 0.2
+            start = (cx + 1.7 * math.cos(a), y + top + 0.6, cz + 1.7 * math.sin(a))
+            reach = 26 + 5 * chance(k, 7)
+            ex, ez = cx + reach * math.cos(a), cz + reach * math.sin(a)
             end = (ex, ground(ex, ez) + 5.0, ez)
             count = int(math.dist(start, end) / step)
             def on(t):
-                return tuple(start[i] + (end[i] - start[i]) * t - (2.4 * 4 * t * (1 - t) if i == 1 else 0) for i in range(3))
+                return tuple(start[i] + (end[i] - start[i]) * t - (2.6 * 4 * t * (1 - t) if i == 1 else 0) for i in range(3))
             for i in range(count):
-                p0, p1 = on(i / count), on((i + 0.72) / count)
-                b.face('cloth', [p0, p1, (p1[0], p1[1] - 0.55, p1[2]), (p0[0], p0[1] - 0.55, p0[2])], FLAGS[(i + k) % 5])
+                p0, p1 = on(i / count), on((i + 0.8) / count)
+                b.face('cloth', [p0, p1, (p1[0], p1[1] - 0.5, p1[2]), (p0[0], p0[1] - 0.5, p0[2])], FLAGS[(i + k) % 5])
+            b.tube('wood', (ex, ground(ex, ez), ez), 0.08, 0.05, 5.1, 5, '#6b5138')
     return (cx, cz)
 
 
 def tower_temple(b, solid, ring, ground, detail):
     """A tall white shikhara with a gilt finial (Pratappur and Anantapur)."""
     cx, cz = middle(ring[:-1])
-    y = ground(cx, cz)
-    b.box('stone', (cx, y - 0.1, cz), (7.6, 2.2, 7.6), STONE)
+    y = footing(ground, cx, cz, 5.2)
+    b.box('stone', (cx, y - 1.4, cz), (8.8, 3.2, 8.8), OLD_STONE)
+    b.box('stone', (cx, y + 0.4, cz), (7.6, 1.2, 7.6), STONE)
     b.box('render', (cx, y + 3.3, cz), (4.6, 4.6, 4.6), WHITE)
     for s in ((0, 1), (1, 0), (0, -1), (-1, 0)):
         b.box('paint', (cx + s[0] * 2.32, y + 2.7, cz + s[1] * 2.32), (1.3 if s[0] == 0 else 0.06, 2.2, 0.06 if s[0] == 0 else 1.3), DARK)
@@ -309,8 +381,9 @@ def tower_temple(b, solid, ring, ground, detail):
 
 def pagoda(b, solid, x, z, ground, detail):
     """Two gilt roofs over a red brick shrine."""
-    y = ground(x, z)
-    b.box('stone', (x, y, z), (8.4, 1.6, 8.4), STONE)
+    y = footing(ground, x, z, 5.6)
+    b.box('stone', (x, y - 1.2, z), (9.6, 3.0, 9.6), OLD_STONE)
+    b.box('stone', (x, y + 0.2, z), (8.4, 1.2, 8.4), STONE)
     b.box('brick', (x, y + 2.6, z), (5.2, 3.6, 5.2), '#c9b0a0')
     for s in ((0, 1), (1, 0), (0, -1), (-1, 0)):
         b.box('paint', (x + s[0] * 2.62, y + 2.2, z + s[1] * 2.62), (1.7 if s[0] == 0 else 0.08, 2.4, 0.08 if s[0] == 0 else 1.7), '#4a2f22')
@@ -330,8 +403,8 @@ def pagoda(b, solid, x, z, ground, detail):
 
 def vajra(b, solid, x, z, ground, detail):
     """The great gilt thunderbolt on its drum at the head of the steps."""
-    y = ground(x, z)
-    lathe(b, 'stone', x, z, [(1.7, y - 0.4), (1.7, y + 0.5), (1.4, y + 0.6), (1.4, y + 1.2), (1.6, y + 1.35)], 16, STONE)
+    y = footing(ground, x, z, 1.7)
+    lathe(b, 'stone', x, z, [(1.7, y - 1.6), (1.7, y + 0.5), (1.4, y + 0.6), (1.4, y + 1.2), (1.6, y + 1.35)], 16, STONE)
     disc(b, 'stone', x, z, y + 1.35, 1.6, 16, STONE)
     b.box('gilt', (x, y + 1.75, z), (3.6, 0.32, 0.32), GILT)
     b.blob('gilt', (x, y + 1.78, z), 0.55, GILT, seed=3, squash=0.9)
@@ -367,7 +440,7 @@ def swayambhu(detail, ground, solid, data, world, lists):
     towers = [data['grounds'][str(k)] for k in TOWERS]
     for ring in towers:
         tower_temple(b, hard, ring, ground, detail)
-    harati = (centre[0] - 17, centre[1] - 19)
+    harati = (centre[0] - 15.5, centre[1] - 18)
     pagoda(b, hard, *harati, ground, detail)
     east = stairways(data)[1][-1]
     vajra(b, hard, east[0] - 1.5, east[1] - 0.3, ground, detail)
@@ -381,7 +454,7 @@ def swayambhu(detail, ground, solid, data, world, lists):
         # Stone shrines crowded round the stupa.
         placed = []
         for k in range(900):
-            a, d = chance(k, 1) * math.tau, 17 + chance(k, 2) * 19
+            a, d = chance(k, 1) * math.tau, 17.5 + chance(k, 2) * 17
             p = (centre[0] + d * math.cos(a), centre[1] + d * math.sin(a))
             size = 0.65 + 0.7 * chance(k, 3)
             if not inside(p, precinct) or near_stairs(p, 4.5) or math.dist(p, harati) < 8 or any(math.dist(p, middle(t)) < 7 for t in towers) or any(math.dist(p, o) < 2.9 for o in placed):

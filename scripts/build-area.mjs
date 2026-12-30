@@ -98,7 +98,8 @@ if (!only) {
   for (const entry of meta.landmarks) {
     const old = manifest.landmarks.find((l) => l.file === entry.file)
     for (const key of ['trees', 'shrubs', 'flocks']) {
-      const gone = old?.brings?.[key] ?? []
+      const [x0, z0, x1, z1] = entry.sweep ?? [1, 1, 0, 0]
+      const gone = old?.brings?.[key] ?? (key === 'shrubs' ? [] : manifest[key].filter(([x, z]) => x >= x0 && x <= x1 && z >= z0 && z <= z1))
       manifest[key] = manifest[key].filter((t) => !gone.some((g) => same(g, t))).concat(entry.brings?.[key] ?? [])
     }
     if (old) Object.assign(old, entry)

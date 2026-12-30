@@ -49,7 +49,7 @@ Browser-based 3D multiplayer motorcycle travel adventure set in Nepal. Relaxed a
 - Road rules and furniture follow from the map (`src/shared/street.ts`); there are no speed limits or fines (the user had them removed).
 - Besides invite-only rooms there is one kind of public room (`open: true`, up to 30), with groups, invites and no host. The user asked for it, so strangers can meet there although rider and bike names were chosen for friends.
 - The public world: a full one (30) makes the matchmaker open another; everyone sets off from New Road Gate; a dropped seat is held 20 seconds, and a refreshed tab takes its own back (`tests/multiplayer.test.ts`).
-- The hosted ride server must stay well under 512 MB (it was 621 MB, over the free plan): `npm start` bundles it and caps the heap. Measure all its processes after changing the world data. Joining waits for a sleeping server, with a message and Cancel (`connect` in `src/net/client.ts`).
+- The hosted ride server must stay well under 512 MB (it was 621 MB, over the free plan): `npm start` bundles it, caps the heap and keeps Node's nursery small. Measure all its processes after changing the world data. Joining waits for a sleeping server, with a message and Cancel (`connect` in `src/net/client.ts`).
 - Pillion, bike sharing and seat swaps are decided by the server (`src/shared/seats.ts`). Voice chat is WebRTC between browsers, off until switched on, with STUN only.
 - XP, coins, unlocks, badges, challenges, story and trial times stay in the browser (`src/state/progress.ts`). Leaderboards live in server memory and reset when it restarts.
 
@@ -73,7 +73,7 @@ Test in the game; show screenshots beside the reference photos from the same ang
 | 2 | One 250 m tile at New Road Gate: the gate, about 200 m of road, everything round it | Approved |
 | 3 | New Road and Basantapur | Waiting for approval |
 | 4 | Dharahara and Tundikhel | |
-| 5 | Kalanki underpass | |
+| 5 | Kalanki underpass (and the Gwarko flyover) | Waiting for approval |
 | 6 | Swayambhu, Pashupatinath, Boudhanath | |
 | 7 | Patan Durbar Square, then Bhaktapur Durbar Square | |
 | 8 | Connecting roads: New Road lanes, Tripureshwor to Lalitpur, Ring Road, highways | |
@@ -88,14 +88,17 @@ The earlier work (valley terrain, major roads, minimap, locality names) is built
 - **Output.** `public/models/valley/tiles/<i>_<j>.glb` (250 m, anchored at the valley's north-west corner) and one `.glb` per landmark, meshopt-compressed with WebP textures, three levels of detail.
 - **Game.** Tiles load and unload round the rider. A built tile or landmark footprint replaces the generated buildings there; elsewhere they stay. Simple separate collision meshes. Falls back to the generated street if a file is missing.
 - **Budgets.** Tile target 1.5 MB, landmark up to 2.5 MB (Basantapur, with the whole palace, is over, at 8.3 MB; the user likes how it looks and decided on 2026-12-29 not to trim it), 60 fps at Medium.
-- **Built so far.** `npm run blender` rebuilds everything: tiles `15_24`, `15_25`, `16_25`, `17_25` (ground, road, footpaths, furniture) and the landmarks New Road Gate, Basantapur (`scripts/blender/temples.py`), Dharahara and Tundikhel (`scripts/blender/parks.py`), Boudhanath (`scripts/blender/boudha.py`), Swayambhunath (`scripts/blender/swayambhu.py`), Pashupatinath (`scripts/blender/pashupati.py`), Patan Durbar Square (`scripts/blender/patan.py`, raised from the map's building pieces), the airport (`scripts/blender/airport.py`), and Singha Durbar, the Federal Parliament, the Supreme Court and Shital Niwas (`scripts/blender/civic.py`). `npm run blender -- --only <names>` rebuilds just those named; `BLENDER_PYTHON` can point at a Python with the `bpy` package instead of Blender. After adding a landmark run `node scripts/clear-city.mjs`. The far city leaves a modelled monument's `clears` bare. A `tall` landmark is drawn from across the city.
+- **Built so far.** `npm run blender` rebuilds everything: tiles `15_24`, `15_25`, `16_25`, `17_25` (ground, road, footpaths, furniture) and the landmarks New Road Gate, Basantapur (`scripts/blender/temples.py`), Dharahara and Tundikhel (`scripts/blender/parks.py`), Boudhanath (`scripts/blender/boudha.py`), Swayambhunath (`scripts/blender/swayambhu.py`), Pashupatinath (`scripts/blender/pashupati.py`), Patan Durbar Square (`scripts/blender/patan.py`, raised from the map's building pieces), the airport (`scripts/blender/airport.py`), and Singha Durbar, the Federal Parliament, the Supreme Court and Shital Niwas (`scripts/blender/civic.py`). `npm run blender -- --only <names>` rebuilds just those named (public buildings, airport, `swayambhu`, `boudha`, `patan`, `tiles`); `BLENDER_PYTHON` can point at a Python with the `bpy` package instead of Blender. After adding a landmark run `node scripts/clear-city.mjs`. The far city leaves a modelled monument's `clears` bare. A `tall` landmark is drawn from across the city.
 - **Placing landmarks.** Take each outline and its angle from the map (`SHAPES` in `scripts/extract-osm.py`), never an upright box, and check which way it faces against geotagged photos before modelling. The user caught a wrong layout from photos: compare from the same viewpoints before reporting.
 - **Who draws what.** Ordinary buildings stay with the game's street generator (`src/world/valley/build.ts`), so they have the same textures, carved windows, signs and clutter as Thamel; along New Road it paints them cream with green frames and leaves off wires. Blender makes monuments and ground. The user found flat-coloured Blender buildings cartoonish: give new models the game's textured materials.
 - **Ordinary houses** (2026-12-29) are designed once each in `src/world/valley/dwelling.ts` (kind, floors, balconies, roof), then drawn close up by `facade.ts` and plainly by `far.ts` from that same plan, so change shapes only there. Never raise an outline straight up as a box (`tests/houses.test.ts`). Old-town houses and those round Basantapur are still in `build.ts`. Real survey heights are kept.
 - **Speed** (2026-12-30, measurements in `progress.md`): measure at a real window size and Retina sharpness, old and new in turn. Things that never move go through `still()`, street people through `passerBy()`, street shapes through `pack()`, repeated small parts through `thin()`; vehicles come from `takeVehicle` or `parkedVehicle`, whose shapes are shared, so never dispose of them. New street materials must be drawn once while loading (`specks`).
 - **Models.** Files carry shapes, colours and material names; `src/world/valley/models.ts` gives the look, adds collision, and places trees, parked bikes and pigeons from the manifest. Never let the compressor merge materials, and keep node names `lod0..2` and `collision` (`tests/models.test.ts`, which also checks no monument blocks a road).
 - **Ganga Path** (2026-12-30, after the user's clip): each building between the statue and Basantapur has a design in `src/world/valley/ganga.ts`, which also sets out lamps, poles and flowers; its shop pictures, boards and paving are painted in `shopart.ts`. The statue's island is in `scripts/blender/tile.py`, its figure in `statue.ts`; keep `STATUE` the same in both. `npm run blender -- --only tiles` rebuilds just the ground.
-- **Square life.** Stalls, rickshaws, flags and the like are set out by `src/world/valley/square.ts`; Blender only records where the lions and the Bhairava stand.
+- **Square life.** Stalls, rickshaws, flags and the like are set out by `src/world/valley/square.ts`, for Basantapur by hand and for the other squares (`COURTS` in `models.ts`) wherever its collision leaves room; Blender only records where the lions and the Bhairava stand.
+- **Beside the roads** (2026-12-31, from the user's 10 pictures: no empty spaces, fitting the location). `dress.ts` plans footpaths, trees, dividers, stalls and parked vehicles from the road, the houses and the mapped land (`land.ts`, `land.json`); `drawdress.ts` draws them. Nothing solid may stand on a carriageway (`tests/dress.test.ts`). Anything detailed and repeated needs a far shape (`coarse.ts`): parked vehicles alone once cost a third of the frame.
+- **Dug and raised ground** is in `src/shared/works.ts` (river channels, Kalanki, Gwarko, bridge spans) and `src/shared/pads.ts` (levelled ground and ponds, made by `scripts/make-pools.py`). `valley.ground` stays the street's level. The ground's 4 m collision grid sags beside a dig, so roads there have solid strips (`verges`); `tests/ride.test.ts` rides every road over what really carries a bike.
+- **Fronts and shops**: `dress` in `dwelling.ts` picks plain, classic or glass; `facade.ts` and `shops.ts` draw them. Rani Pokhari, Maitighar and the clock tower are in `places.ts`.
 - **Photos.** `references/<place>/`, looked at only, never used as textures or shipped. Each one used is credited in `CREDITS.md` with author and licence.
 - **Multiplayer.** Models are static scenery and `public/world/nepal.json` stays the only thing the server reads. `npm test` and `npm run build` pass at every step.
 
@@ -129,7 +132,9 @@ Landmarks (all mandatory; for each: footprint, height, tiers, colours, materials
 - [~] Patan Durbar Square (map pieces with heights and roofs; carving, windows and Krishna Mandir's crown estimated)
 - [~] Bhaktapur Durbar Square (map outlines, generic temples)
 - [~] Tribhuvan airport, Singha Durbar, Federal Parliament, Supreme Court, Shital Niwas (outlines from the map, Shital Niwas from the height survey; fronts from photos, the rest estimated)
-- [ ] Kalanki underpass: both levels, ramps, retaining walls, junction, service roads, signs, lights, all rideable with no clipping or falling through
+- [~] Kalanki underpass: both levels, ramps, walls, junction, service roads, lights, all rideable (`tests/ride.test.ts`); width, depth and beams estimated
+- [~] Gwarko flyover (published lengths and deck width; slopes and colours estimated)
+- [~] Rani Pokhari, Maitighar and the clock tower (outlines from the map; heights and the tower's spot estimated)
 - [ ] Bikes stop outside temple compounds and players walk in (not at Boudhanath: riders may ride in, the user decided on 2026-12-29)
 
 Roads and environment
@@ -138,8 +143,8 @@ Roads and environment
 - [~] Major roads: route, width, lane lines, one-ways, slopes, brick or dirt surface (yes, where the map says); proper junctions, dividers, flyovers, bridges (no)
 - [ ] New Road's narrow lanes, the highways and the Tripureshwor to Lalitpur road each feel distinct
 - [~] Building heights and colours (mostly invented), shopfronts, Nepali signs, poles, wires
-- [ ] Walls, trees, traffic and dust in the city
-- [~] Rivers (flat water lying on the land, no banks or river beds) and hills (yes, but bare: no forest)
+- [~] Walls, trees and parked vehicles in the city (yes); dust (no)
+- [~] Rivers in channels with banks, beds and bridges (depths and bridge shapes estimated); hills (yes, thinly wooded)
 
 Minimap and names
 - [x] Shows only major roads, rivers, major towns and landmarks (plus your route, friends, home and journey stops)

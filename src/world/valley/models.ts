@@ -14,8 +14,9 @@ import { PLANTS } from '../plants'
 import { stained, mottled, weathered } from '../shading'
 import { still } from '../still'
 import { parkedVehicle } from '../vehicles'
+import { farCopy } from './coarse'
 import type { Kit, Surface } from './kit'
-import { furnishSquare, type SquareData } from './square'
+import { furnishSquare, layoutOf, type SquareData } from './square'
 import { carved, courses, flagstone } from './stone'
 import { SLAB_REPEAT, slabs } from './shopart'
 import { makeStatue } from './statue'
@@ -62,6 +63,17 @@ interface Flock { x: number; z: number; r: number; mesh: InstancedMesh; birds: {
 const DETAIL = { low: [40, 170], medium: [85, 260], high: [160, 420], ultra: [160, 420] }
 /** Ground surfaces and thin things throw no shadow worth drawing */
 const FLAT = new Set(['concrete', 'paving', 'road', 'sign', 'glass', 'lit', 'string', 'lamp', 'tarmac', 'marking', 'lawn', 'slabs'])
+
+/** A round outline. */
+const circle = (x: number, z: number, r: number): [number, number][] => Array.from({ length: 20 }, (_, k) => [x + Math.cos((k * Math.PI) / 10) * r, z + Math.sin((k * Math.PI) / 10) * r])
+/** The old squares besides Basantapur: where people sell and gather, from the valley's middle. The numbers are estimates. */
+const COURTS: { id: string; at: [number, number]; ring: [number, number][]; sellers: number; talkers: number; shrines?: number; rickshaws?: number; flags?: number; bollards?: [number, number, number, number][] }[] = [
+  { id: 'patan', at: [-3932, 1862], ring: [[-3963, 1781], [-3907, 1781], [-3901, 1850], [-3904, 1944], [-3957, 1944], [-3963, 1870]], sellers: 8, talkers: 5, rickshaws: 2, bollards: [[-3961, 1784, -3909, 1784], [-3956, 1941, -3906, 1941]] },
+  { id: 'boudha', at: [-295, -3480], ring: circle(-295, -3480, 49), sellers: 7, talkers: 5, shrines: 2, flags: 0 },
+  { id: 'pashupati', at: [-1610, -2262], ring: [[-1690, -2330], [-1545, -2330], [-1545, -2195], [-1690, -2195]], sellers: 8, talkers: 5, shrines: 2, flags: 1 },
+  { id: 'swayambhu', at: [-7354, -2756], ring: circle(-7354.3, -2755.9, 27), sellers: 5, talkers: 3, flags: 0 },
+  { id: 'bhaktapur', at: [6220, 1969], ring: circle(6220, 1969, 58), sellers: 8, talkers: 5, shrines: 2, rickshaws: 3 },
+]
 
 const loader = new GLTFLoader()
 loader.setMeshoptDecoder(MeshoptDecoder)
@@ -126,7 +138,7 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boo
     return tiles
   }
   /**
-   * The better colours, on Basantapur only until it is approved there; then they go to the rest.
+   * The better colours, first made for Basantapur and now on every old square and temple.
    * The plaster picture is grey, so its colour is turned up to leave the walls limewash white.
    */
   const redone = {
@@ -152,7 +164,7 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boo
   })
   /** 0 by day, 1 at night. */
   const night = (dark: number) => { for (const g of glow) g.material.emissiveIntensity = g.strength * dark }
-  const BASANTAPUR = /basantapur|tiles\/15_2[45]/
+  const BASANTAPUR = /basantapur|patan|boudha|pashupati|swayambhu|tiles\/15_2[45]/
   const look = (name: string, file: string): Material => (BASANTAPUR.test(file) ? (redone as Record<string, Material>)[name] : undefined)
     ?? (own as Record<string, Material>)[name] ?? kit.surfaces[name as Surface] ?? own.paint
   const plants = materials(maps)
@@ -164,6 +176,8 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boo
   /** Trees and shrubs, a block of the town to a mesh, so that only those near are drawn. */
   const woods: { x: number; z: number; meshes: InstancedMesh[] }[] = []
   let manifest: Manifest | null = null
+  /** The other old squares, furnished once the rider is near and it is known where their walls stand. */
+  const courts = COURTS.map((c) => ({ ...c, made: null as ReturnType<typeof furnishSquare> | null, asked: false }))
   let square: ReturnType<typeof furnishSquare> | null = null
   let statue: ReturnType<typeof makeStatue> | null = null
   let gone = false
@@ -217,13 +231,16 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boo
       ;(sorts.get(sort) ?? sorts.set(sort, []).get(sort)!).push(new Matrix4().makeRotationY(heading).setPosition(wx, groundAt(wx, wz), wz))
     })
     for (const [sort, places] of sorts) for (const part of parkedVehicle('motorbike', sort).children as Mesh[]) {
-      const mesh = new InstancedMesh(part.geometry, part.material, places.length)
-      places.forEach((at, i) => mesh.setMatrixAt(i, at))
-      mesh.computeBoundingSphere()
-      mesh.castShadow = true
-      mesh.userData.shared = true
-      root.add(mesh)
-      parked.push(thin(mesh, 220))
+      const [mesh, far] = [part.geometry, farCopy(part.geometry, 0.09)].map((shape) => {
+        const mesh = new InstancedMesh(shape, part.material, places.length)
+        places.forEach((at, i) => mesh.setMatrixAt(i, at))
+        mesh.computeBoundingSphere()
+        mesh.castShadow = true
+        mesh.userData.shared = true
+        root.add(mesh)
+        return mesh
+      })
+      parked.push(thin(mesh, 160, far, 16))
     }
     for (const [x, z, r, n] of m.flocks) {
       const mesh = new InstancedMesh(pigeon, feathers, n)
@@ -290,6 +307,25 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boo
     return indices.length ? collide(new Float32Array(vertices), new Uint32Array(indices)) : null
   }
 
+  /** Where walls, steps and statues stand, on a half metre grid: from the collision shapes, above the paving. */
+  function standing(solid: Object3D) {
+    const cells = new Set<number>(), v = [new Vector3(), new Vector3(), new Vector3()], key = (x: number, z: number) => (Math.floor(x * 2) + 40000) * 80000 + Math.floor(z * 2) + 40000
+    solid.traverse((o) => {
+      if (!(o instanceof Mesh)) return
+      const g = o.geometry as BufferGeometry, p = g.getAttribute('position'), index = g.getIndex()!
+      for (let i = 0; i < index.count; i += 3) {
+        v.forEach((q, k) => q.fromBufferAttribute(p, index.getX(i + k)).applyMatrix4(o.matrixWorld))
+        const land = groundAt(v[0].x, v[0].z), high = Math.max(v[0].y, v[1].y, v[2].y)
+        // A roof counts too, or the inside of a house would look open.
+        if (high < land + 0.25) continue
+        const n = Math.max(1, Math.ceil(Math.max(v[0].distanceTo(v[1]), v[1].distanceTo(v[2]), v[2].distanceTo(v[0])) / 0.45))
+        if (n > 400) continue
+        for (let a = 0; a <= n; a++) for (let b = 0; a + b <= n; b++) { const s = a / n, t = b / n, r = 1 - s - t; cells.add(key(v[0].x * r + v[1].x * s + v[2].x * t - valley.x, v[0].z * r + v[1].z * s + v[2].z * t - valley.z)) }
+      }
+    })
+    return (x: number, z: number) => cells.has(key(x, z))
+  }
+
   /** Pigeons peck about, and go up in a wheeling cloud when someone comes close. */
   function fly(x: number, z: number, time: number, dt: number) {
     const matrix = new Matrix4(), turn = new Quaternion(), at = new Vector3(), one = new Vector3(1, 1, 1), up = new Vector3(0, 1, 0)
@@ -311,6 +347,7 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boo
     }
   }
 
+  let bounds: { ring: [number, number][]; x0: number; x1: number; z0: number; z1: number }[] | null = null
   const within = (ring: [number, number][], x: number, z: number) => ring.reduce((odd, a, i) => {
     const b = ring[(i + 1) % ring.length]
     return (a[1] > z) !== (b[1] > z) && x < ((b[0] - a[0]) * (z - a[1])) / (b[1] - a[1]) + a[0] ? !odd : odd
@@ -324,13 +361,20 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boo
     /** In the grounds of a public building, where no street poles or wires stand. */
     grounds: (x: number, z: number) => manifest?.landmarks.some((l) => l.grounds?.some((c) => within(c, x - valley.x, z - valley.z))) ?? false,
     /** Is a monument standing here, in place of the generated buildings? */
-    covered: (x: number, z: number) => manifest?.landmarks.some((l) => l.clears.some((c) => within(c, x - valley.x, z - valley.z))) ?? false,
+    covered: (x: number, z: number) => {
+      // Each outline with the box it fits in, as most spots are far from all of them.
+      const u = x - valley.x, v = z - valley.z
+      bounds ??= manifest?.landmarks.flatMap((l) => l.clears.map((ring) => ({ ring, x0: Math.min(...ring.map((q) => q[0])), x1: Math.max(...ring.map((q) => q[0])), z0: Math.min(...ring.map((q) => q[1])), z1: Math.max(...ring.map((q) => q[1])) }))) ?? null
+      return bounds?.some((b) => u >= b.x0 && u <= b.x1 && v >= b.z0 && v <= b.z1 && within(b.ring, u, v)) ?? false
+    },
+    /** On a stretch of street made in Blender, footpaths and all. */
+    tiled: (x: number, z: number) => manifest?.tiles.some((t) => x - valley.x >= t.rect[0] - 2 && x - valley.x < t.rect[2] + 2 && z - valley.z >= t.rect[1] - 2 && z - valley.z < t.rect[3] + 2) ?? false,
     /** In the square, where the flagstones lie instead of the generated brick. */
     paved(x: number, z: number) {
       return manifest?.paved.some((ring) => within(ring, x - valley.x, z - valley.z)) ?? false
     },
     /** A stall, a statue, a rickshaw or the like stands here. */
-    busy: (x: number, z: number) => square?.busy(x, z) ?? false,
+    busy: (x: number, z: number) => (square?.busy(x, z) ?? false) || courts.some((c) => c.made?.busy(x, z)),
     /** On Basantapur's open square, where the buildings round it show their fronts. */
     fronts(x: number, z: number) {
       const u = x - valley.x, v = z - valley.z
@@ -354,6 +398,26 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boo
       for (const wall of [redone.brick, redone.oldbrick]) wall.emissiveIntensity = 0.06 * (1 - night)
       square?.update(x, z)
       statue?.update(x, z)
+      for (const c of courts) {
+        c.made?.update(x, z)
+        if (c.asked || Math.hypot(valley.x + c.at[0] - x, valley.z + c.at[1] - z) > 260) continue
+        const model = models.find((m) => m.file === `landmarks/${c.id}.glb`)
+        if (model && model.state !== 'ready') continue
+        c.asked = true
+        const lay = (blocked: (x: number, z: number) => boolean) => {
+          if (gone) return
+          c.made = furnishSquare(valley, { paved: [c.ring], landmarks: [] }, collide, layoutOf(c.ring, blocked, c))
+          root.add(c.made.root)
+        }
+        if (model?.solid) { lay(standing(model.solid)); break }
+        // No model of its own: the houses and temples of the map stand round it.
+        const i = Math.floor((c.at[0] + valley.halfX) / valley.file), j = Math.floor((c.at[1] + valley.halfZ) / valley.file), near = [-1, 0, 1].flatMap((a) => [-1, 0, 1].map((b) => `${i + a}_${j + b}`)).filter((f) => valley.files.includes(f))
+        void Promise.all(near.map((f) => fetch(`/world/valley/t/${f}.json`).then((r) => r.json() as Promise<number[][]>).then((list) => {
+          const [a, b] = f.split('_').map(Number)
+          return list.map(([, , ...xz]) => Array.from({ length: xz.length / 2 }, (_, k) => [a * valley.file - valley.halfX + xz[k * 2] / 10, b * valley.file - valley.halfZ + xz[k * 2 + 1] / 10] as [number, number])).filter((p) => Math.hypot(p[0][0] - c.at[0], p[0][1] - c.at[1]) < 160)
+        }))).then((all) => { const houses = all.flat(); lay((u, v) => houses.some((p) => within(p, u, v))) }).catch(() => {})
+        break
+      }
       for (const bikes of parked) bikes.update(x, z)
       // Beyond this the far city's own trees are enough.
       for (const wood of woods) for (const mesh of wood.meshes) mesh.visible = Math.hypot(wood.x - x, wood.z - z) < far * 0.7
@@ -377,6 +441,7 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boo
       gone = true
       // Before the rest: its own shapes and materials go with it.
       square?.dispose()
+      for (const c of courts) c.made?.dispose()
       statue?.dispose()
       long.map.dispose()
       long.normalMap.dispose()

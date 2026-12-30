@@ -36,6 +36,40 @@ def public_buildings(world, meta, landmark, only=None):
             meta[key] += items
 
 
+def swayambhu_hill(world, data, meta, landmark):
+    solid, lists = Build(), {'flocks': [], 'trees': []}
+    lods = [swayambhu.swayambhu(k, world.ground, solid, data, world, lists) for k in (0, 1, 2)]
+    lods[0].subdivide(3.5)
+    lods[0].bake(world.ground, rays=8)
+    landmark('swayambhu', lods, solid, [-7420, -2870, -7060, -2690], swayambhu.clears(data))
+    # Its wood reaches past its own square: what stood there before goes when it is built again.
+    meta['landmarks'][-1].update(tall=True, brings=lists, sweep=[-7640, -2980, -7060, -2540])
+    for key, items in lists.items():
+        meta[key] = meta[key] + items
+
+
+def boudha_stupa(world, data, meta, landmark):
+    solid, lists = Build(), {'flocks': []}
+    lods = [boudha.boudha(k, world.ground, solid, data, lists) for k in (0, 1, 2)]
+    lods[0].subdivide(3.5)
+    lods[0].bake(world.ground, rays=8)
+    ring = data['grounds'][str(boudha.WALL)]
+    landmark('boudha', lods, solid, [-352, -3536, -238, -3424], [ring])
+    meta['landmarks'][-1]['tall'] = True
+    meta['paved'].append(ring)
+    meta['flocks'] = meta['flocks'] + lists['flocks']
+
+
+def patan_square(world, data, meta, landmark):
+    solid, lists = Build(), {'flocks': []}
+    lods = [patan.patan(k, world.ground, solid, data, world, lists) for k in (0, 1, 2)]
+    lods[0].subdivide(3.5)
+    lods[0].bake(world.ground, rays=8)
+    landmark('patan', lods, solid, [-3990, 1775, -3860, 1945], patan.clears(data))
+    meta['paved'].append(patan.PAVED)
+    meta['flocks'] = meta['flocks'] + lists['flocks']
+
+
 def main(out, only=None):
     world = Map()
     data = json.load(open(f'{DATA}/central.json'))
@@ -59,6 +93,12 @@ def main(out, only=None):
     if only:
         if only != ['tiles']:
             public_buildings(world, meta, landmark, only)
+            if 'swayambhu' in only:
+                swayambhu_hill(world, data, meta, landmark)
+            if 'boudha' in only:
+                boudha_stupa(world, data, meta, landmark)
+            if 'patan' in only:
+                patan_square(world, data, meta, landmark)
         json.dump(meta, open(f'{out}/meta.json', 'w'))
         return
 
@@ -88,24 +128,8 @@ def main(out, only=None):
         meta['trees'] += lists['trees']
     meta['paved'].append(data['grounds'][str(parks.PARK)])
 
-    solid, lists = Build(), {'flocks': []}
-    lods = [boudha.boudha(k, world.ground, solid, data, lists) for k in (0, 1, 2)]
-    lods[0].subdivide(3.5)
-    lods[0].bake(world.ground, rays=8)
-    ring = data['grounds'][str(boudha.WALL)]
-    landmark('boudha', lods, solid, [-352, -3536, -238, -3424], [ring])
-    meta['landmarks'][-1]['tall'] = True
-    meta['paved'].append(ring)
-    meta['flocks'] = meta['flocks'] + lists['flocks']
-
-    solid, lists = Build(), {'flocks': [], 'trees': []}
-    lods = [swayambhu.swayambhu(k, world.ground, solid, data, world, lists) for k in (0, 1, 2)]
-    lods[0].subdivide(3.5)
-    lods[0].bake(world.ground, rays=8)
-    landmark('swayambhu', lods, solid, [-7420, -2870, -7060, -2690], swayambhu.clears(data))
-    meta['landmarks'][-1]['tall'] = True
-    meta['flocks'] = meta['flocks'] + lists['flocks']
-    meta['trees'] += lists['trees']
+    boudha_stupa(world, data, meta, landmark)
+    swayambhu_hill(world, data, meta, landmark)
 
     solid, lists = Build(), {'flocks': [], 'trees': []}
     lods = [pashupati.pashupati(k, world.ground, solid, data, world, lists) for k in (0, 1, 2)]
@@ -117,13 +141,7 @@ def main(out, only=None):
     meta['flocks'] = meta['flocks'] + lists['flocks']
     meta['trees'] += lists['trees']
 
-    solid, lists = Build(), {'flocks': []}
-    lods = [patan.patan(k, world.ground, solid, data, world, lists) for k in (0, 1, 2)]
-    lods[0].subdivide(3.5)
-    lods[0].bake(world.ground, rays=8)
-    landmark('patan', lods, solid, [-3990, 1775, -3860, 1945], patan.clears(data))
-    meta['paved'].append(patan.PAVED)
-    meta['flocks'] = meta['flocks'] + lists['flocks']
+    patan_square(world, data, meta, landmark)
 
     public_buildings(world, meta, landmark)
     meta['lions'] = list(temples.LIONS.values())

@@ -4,7 +4,9 @@
 import type { Network } from '../../shared/network'
 import { dwelling, oldRoof, type Dwelling, type Site } from './dwelling'
 import { drawDwelling } from './facade'
+import { walked } from './dress'
 import { drawGanga, gangaDesign, lineGanga } from './ganga'
+import { drawShops, type Row } from './shops'
 import { makePen, tint, type RGBA, type V, type Wall } from './pen'
 import { EVERYDAY, SCALE, SIGN_COLS, SIGN_ROWS, type Part, type Surface } from './kit'
 
@@ -272,77 +274,8 @@ export function* blockSteps(net: Network, houses: House[], chains: number[], are
   }
 
   // ---------------------------------------------------------------- shops
-  /** A row of shops along the foot of a wall: open or shuttered, signs, wares and clutter. */
-  function shopfront({ length, turn, at, put, face }: Wall, { n, e, bays, frame, fresh, market, tourist, first }: { n: number; e: number; bays: number; frame: string; fresh: boolean; market: boolean; tourist: boolean; first: number }) {
-    const bay = length / bays
-    const sign = (h: number) => (tourist ? Math.floor(h * SIGN_COLS * SIGN_ROWS) : pick(EVERYDAY, h))
-    for (let i = 0; i < bays; i++) {
-      const u = (i + 0.5) * bay, w = Math.min(bay - 0.28, 2.6), q = hash(n, e, i)
-      // New Road's shops are brightly lit after dark, shuttered or not.
-      if (fresh) put('lit', u, 2.34, 0.05, w, 0.14, 1)
-      if (q < 0.34) {
-        put('roll', u, 1.2, 0.035, w, 2.3, 1, '#ffffff')
-      } else if (q < 0.84) {
-        // An open shop: a dark room with goods on shelves and a step.
-        face('dark', u - w / 2, u + w / 2, 0.05, 2.4, 0.012, [0.018, 0.013, 0.009, 1], [0.05, 0.036, 0.022, 1])
-        for (const [row, y] of [0.55, 1.15, 1.75].entries()) {
-          put('box', u, y - 0.16, 0.09, w - 0.2, 0.04, 0.16, '#5a3d28')
-          // Folded cloth and boxes, in uneven stacks.
-          for (let k = 0; k < Math.floor(w / 0.42); k++) {
-            const g = hash(n * 31 + i, e * 17 + k, row)
-            const stack = g < 0.85 ? 1 + Math.floor(g * 5) : 0
-            for (let s = 0; s < stack; s++) put('goods', u - w / 2 + 0.3 + k * 0.42 + (hash(k, s) - 0.5) * 0.05, y - 0.105 + s * 0.072, 0.09, 0.34 - hash(s, k) * 0.1, 0.066, 0.15, pick(GOODS, hash(n + k, s, row)))
-          }
-        }
-        // Shawls and bags hung up round the doorway.
-        for (let k = 0; k < 6; k++) {
-          const g = hash(n + k, e, i)
-          if (g < 0.6) put('cloth', u - w / 2 + 0.1 + k * ((w - 0.2) / 5), 2.36, 0.05, 0.24 + g * 0.12, 1, 0.9 + g * 0.6, pick(GOODS, g * 11.1), 1.19)
-        }
-        if (shops.length < 400) { const [x, , z] = at(u, 0, 0.32); shops.push({ x, z, turn }) }
-      } else {
-        face('wood', u - 0.55, u + 0.55, 0.05, 2.25, 0.02, tint('#8a6a52', 0.8), tint('#a88468'))
-        put('frame', u, 1.15, 0.01, 0.98, 2.2, 1, frame)
-      }
-      // Signboard over the bay.
-      if (q < 0.92) {
-        const k = sign(hash(n, i, e))
-        const cu = (k % SIGN_COLS) / SIGN_COLS, cv = 1 - (Math.floor(k / SIGN_COLS) + 1) * (96 / 960)
-        const half = Math.min(bay - 0.1, 2.5) / 2, y = 2.5 + hash(i, n) * 0.08
-        quad('sign', [at(u - half, y, 0.16), at(u + half, y, 0.16), at(u + half, y + 0.62, 0.16), at(u - half, y + 0.62, 0.16)],
-          [[cu, cv], [cu + 0.25, cv], [cu + 0.25, cv + 0.1], [cu, cv + 0.1]], [[1, 1, 1, 1], [1, 1, 1, 1], [1, 1, 1, 1], [1, 1, 1, 1]])
-        put('box', u, y + 0.31, 0.08, half * 2 + 0.05, 0.66, 0.14, '#2b2622')
-        shade([at(u - half, y - 0.45, 0.022), at(u + half, y - 0.45, 0.022), at(u + half, y, 0.022), at(u - half, y, 0.022)], [0, 0, 0.42, 0.42])
-      }
-      // Awnings out over the shop, and wares set down before it.
-      if (market && q < 0.84) {
-        if (hash(n, e, i + 41) < 0.65) put('cloth', u, 2.44, 0.16, Math.min(bay - 0.12, 2.5), 1, 1.35, pick(CLOTH, hash(i, e, n + 3)))
-        for (let k = 0; k < 3; k++) {
-          const g = hash(n + k, e + 5, i), x = u - 0.7 + k * 0.62
-          if (g < 0.22) put('crate', x, 0, 0.55 + g)
-          else if (g < 0.4) put('sack', x, 0, 0.5 + (g - 0.2), 1, 1, 1, pick(['#b7a27c', '#d8d0bc', '#8d7b5c'], g * 40))
-          else if (g < 0.55) { put('pot', x, 0, 0.55); put('bush', x, 0, 0.55) }
-        }
-      }
-      if (!market && hash(n, e, i + 40) < 0.2) put('cloth', u, 2.45, 0.14, Math.min(bay - 0.15, 2.4), 1, 1, pick(CLOTH, hash(i, e, n)))
-      // Clutter against the wall between doorways.
-      const c = hash(n, e, i + 80), cu = i * bay + 0.18
-      if (c < 0.09) { put('gas', cu, 0, 0.2); if (c < 0.04) put('gas', cu + 0.36, 0, 0.2) }
-      else if (c < 0.17) { put('crate', cu, 0, 0.22); if (c < 0.13) put('crate', cu + 0.03, 0.42, 0.22) }
-      else if (c < 0.25) put('sack', cu, 0, 0.22, 1, 1, 1, pick(['#b7a27c', '#d8d0bc', '#8d7b5c'], c * 40))
-      else if (c < 0.33) { put('pot', cu, 0, 0.22); put('bush', cu, 0, 0.22) }
-    }
-    // Signs that stick out over the street.
-    for (let u = first; u < length - 0.5; u += 4.2) {
-      if (hash(n, e, u) > 0.55) continue
-      const k = sign(hash(u, n))
-      const cu = (k % SIGN_COLS) / SIGN_COLS, cv = 1 - (Math.floor(k / SIGN_COLS) + 1) * (96 / 960)
-      const y = 3.5 + hash(u, e) * 1.1
-      quad('sign', [at(u, y, 0.08), at(u, y, 0.98), at(u, y + 0.42, 0.98), at(u, y + 0.42, 0.08)],
-        [[cu, cv], [cu + 0.25, cv], [cu + 0.25, cv + 0.1], [cu, cv + 0.1]], [[1, 1, 1, 1], [1, 1, 1, 1], [1, 1, 1, 1], [1, 1, 1, 1]])
-      put('box', u, y + 0.46, 0.5, 0.04, 0.05, 1, '#2b2622')
-    }
-  }
+  /** A row of shops along the foot of a wall: drawn in shops.ts. */
+  const shopfront = (wall: Wall, o: Row) => drawShops(pen, wall, o)
 
   // ---------------------------------------------------------------- temples
   /** A pagoda on a stepped plinth, filling the outline OpenStreetMap gives. */
@@ -445,7 +378,8 @@ export function* blockSteps(net: Network, houses: House[], chains: number[], are
   const onRoad = (x: number, z: number) => net.lowest(x, z, 0) < Infinity
   // Open drains down both sides of every road.
   for (const c of chains) {
-    const { points, half } = net.chains[c]
+    const { points, half, grade } = net.chains[c]
+    if (grade) continue
     for (let i = 1; i < points.length; i++) {
       const a = points[i - 1], b = points[i]
       if ((a[0] + b[0]) / 2 < x0 || (a[0] + b[0]) / 2 >= x1 || (a[2] + b[2]) / 2 < z0 || (a[2] + b[2]) / 2 >= z1 || bare((a[0] + b[0]) / 2, (a[2] + b[2]) / 2)) continue
@@ -480,7 +414,7 @@ export function* blockSteps(net: Network, houses: House[], chains: number[], are
   if (x0 < 60 && x1 > -80 && z0 < 2050 && z1 > 2015) lineGanga(pen, area, wire)
   chains.forEach((c) => {
     const chain = net.chains[c]
-    if (chain.half < 2) return
+    if (chain.half < 2 || chain.grade) return
     const pts = chain.points
     // Main roads carry their wires down one side, the left of travel; lanes are strung to and fro.
     const major = (chain.cls ?? 0) >= 2
@@ -493,7 +427,9 @@ export function* blockSteps(net: Network, houses: House[], chains: number[], are
       since += d
       flags += d
       if (since > 17) {
-        const x = b[0] + rx * side * (chain.half + 0.14), z = b[2] + rz * side * (chain.half + 0.14)
+        // On the footpath where there is one, else hard against the edge.
+        const wide = walked(chain) && !inside(b[0] + rx * side * (chain.half + 0.6), b[2] + rz * side * (chain.half + 0.6)) ? 0.42 : 0.14
+        const x = b[0] + rx * side * (chain.half + wide), z = b[2] + rz * side * (chain.half + wide)
         if (!here(x, z)) since = 0
         else if (!inside(x, z) && !onRoad(x, z)) {
           since = 0

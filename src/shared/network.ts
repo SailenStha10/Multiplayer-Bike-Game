@@ -17,6 +17,8 @@ export interface Chain { a: number; b: number; points: RoadPoint[]; half: number
   lanes?: number
   layer?: number
   surface?: number
+  /** One of the two roads that leave the ground (works.ts): its points carry their own heights */
+  grade?: 'kalanki' | 'gwarko'
 }
 export interface Node { x: number; y: number; z: number; links: number[] }
 export interface Nearest { chain: number; i: number; dist: number; x: number; y: number; z: number; gravel: boolean; half: number }
@@ -84,7 +86,7 @@ export class Network {
   }
 
   /** Closest point on any road within `rings` cells of 32 m; null if there is none that near. */
-  nearest(x: number, z: number, rings = 1, groundOnly = false): Nearest | null {
+  nearest(x: number, z: number, rings = 1, groundOnly = false, /** Of two roads one above the other, the one at this height */ y?: number): Nearest | null {
     const gx = Math.floor(x / CELL), gz = Math.floor(z / CELL)
     let best = Infinity, at = -1, bt = 0
     for (let r = 0; r <= rings; r++) {
@@ -97,7 +99,8 @@ export class Network {
           const a = points[n], b = points[n + 1]
           const dx = b[0] - a[0], dz = b[2] - a[2]
           const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[2]) * dz) / (dx * dx + dz * dz || 1)))
-          const d = (x - a[0] - dx * t) ** 2 + (z - a[2] - dz * t) ** 2
+          const up = y === undefined ? 0 : a[1] + (b[1] - a[1]) * t - y
+          const d = (x - a[0] - dx * t) ** 2 + (z - a[2] - dz * t) ** 2 + (Math.abs(up) > 2.5 ? up * up * 9 : 0)
           if (d < best) { best = d; at = ref; bt = t }
         }
       }
@@ -127,9 +130,22 @@ export class Network {
     return low
   }
 
+  /** Does any road but one lie over this spot, or within `margin` of its edge? */
+  covered(x: number, z: number, but = -1, margin = 0): boolean {
+    const gx = Math.floor(x / CELL), gz = Math.floor(z / CELL)
+    for (let i = gx - 1; i <= gx + 1; i++) for (let j = gz - 1; j <= gz + 1; j++) for (const ref of this.hash.get(key(i, j)) ?? []) {
+      const c = Math.floor(ref / STRIDE)
+      if (c === but) continue
+      const chain = this.chains[c], n = ref % STRIDE, a = chain.points[n], b = chain.points[n + 1], dx = b[0] - a[0], dz = b[2] - a[2]
+      const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[2]) * dz) / (dx * dx + dz * dz || 1)))
+      if (Math.hypot(x - a[0] - dx * t, z - a[2] - dz * t) < chain.half + margin) return true
+    }
+    return false
+  }
+
   /** Like nearest, but searches the whole network if nothing is close. */
-  snap(x: number, z: number): Nearest {
-    const near = this.nearest(x, z, 8)
+  snap(x: number, z: number, y?: number): Nearest {
+    const near = this.nearest(x, z, 8, false, y)
     if (near) return near
     let best = 0, d = Infinity
     this.nodes.forEach((n, i) => { const e = (n.x - x) ** 2 + (n.z - z) ** 2; if (n.links.length && e < d) { d = e; best = i } })

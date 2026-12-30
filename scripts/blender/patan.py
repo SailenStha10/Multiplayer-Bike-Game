@@ -23,7 +23,7 @@ KRISHNA = (-3929.5, 1801.0)
 
 
 def rgb(colour):
-    named = {'red': '#a2442f', 'brown': '#7a5136', 'white': '#e8e4da', 'grey': '#908b82', 'gray': '#908b82', 'yellow': '#c8a032', 'black': '#2b2622'}
+    named = {'red': '#a2442f', 'brown': '#7a5136', 'white': '#e8e4da', 'grey': '#908b82', 'gray': '#908b82', 'yellow': '#a98a5c', 'black': '#2b2622'}
     c = named.get((colour or '').lower(), colour or '')
     if len(c) != 7 or c[0] != '#':
         return None
@@ -88,7 +88,8 @@ def look(tags, krishna, key, roof):
         return ('tiles', TILE) if roof else ('brick', BRICK)
     r, g, b = colour
     if r > 150 and g > 110 and b < 110:
-        return 'gilt', GILT
+        # Only roofs are gilded; a yellow plinth on the map is worn stone.
+        return ('gilt', GILT) if roof else ('stone', '#a89a80')
     if r > 200 and g > 200 and b > 190:
         return 'render', '#e4e0d4'
     if r < 70 and g < 70 and b < 90:
@@ -152,7 +153,7 @@ def roof(b, shape, mat, colour, ring, low, high, detail):
         walls(b, mat, eave, low - 0.16, low, colour)
         if tiled:
             # The red valance that hangs round a temple's eaves.
-            walls(b, 'cloth', grown(eave, 0.02), low - 0.42, low - 0.16, RED)
+            walls(b, 'cloth', grown(eave, 0.02), low - 0.36, low - 0.16, '#7c2a22')
 
 
 def openings(b, ring, low, high, detail):

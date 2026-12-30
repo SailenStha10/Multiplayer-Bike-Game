@@ -64,12 +64,18 @@ function signAtlas() {
 export type Surface = 'brick' | 'oldbrick' | 'plaster' | 'concrete' | 'wood' | 'tiles' | 'road' | 'paving' | 'sign' | 'dark' | 'shade' | 'tin'
   /** Pictures for Ganga Path's shops (shopart.ts) */
   | 'room' | 'board' | 'hang'
+  /** Mown or weedy ground, and dug earth */
+  | 'lawn' | 'soil'
 /** Metres covered by one repeat of each texture */
-export const SCALE: Record<Surface, number> = { brick: 2, oldbrick: 2.2, plaster: 3, concrete: 3.5, wood: 1.6, tiles: 2, road: 4, paving: 2.6, sign: 1, dark: 1, shade: 1, tin: 1.4, room: 1, board: 1, hang: 1 }
+export const SCALE: Record<Surface, number> = { brick: 2, oldbrick: 2.2, plaster: 3, concrete: 3.5, wood: 1.6, tiles: 2, road: 4, paving: 2.6, sign: 1, dark: 1, shade: 1, tin: 1.4, room: 1, board: 1, hang: 1, lawn: 4, soil: 5 }
 
 export type Part = 'frame' | 'glass' | 'lit' | 'leaves' | 'roll' | 'rail' | 'ac' | 'pipe' | 'tank' | 'gas' | 'crate' | 'sack' | 'pot' | 'bush' | 'goods' | 'cloth' | 'flag' | 'coil' | 'pole' | 'box' | 'strut' | 'finial'
   | 'slide' | 'grill' | 'trim' | 'curtain' | 'baluster' | 'steel' | 'pane' | 'post' | 'solar' | 'pv' | 'dish' | 'heap' | 'lattice'
   | 'louvre' | 'sash' | 'pediment' | 'stripe' | 'stand' | 'leafy' | 'lamppost' | 'lampglass' | 'mast'
+  /** Beside the roads (dress.ts): a plain drum and cone one unit across, a tall road light and its lens, a bench, a shelter's bars */
+  | 'drum' | 'cone' | 'light' | 'lens' | 'bench' | 'grate' | 'fence' | 'crop'
+  /** One storey of a fluted column against a wall, with its foot and leafy capital */
+  | 'pilaster'
 /** 'near' parts are dropped first as they recede, then 'far' ones; the walls always stay. */
 export const PARTS: Record<Part, { tier: 'far' | 'near'; shadow?: boolean }> = {
   frame: { tier: 'far' }, glass: { tier: 'far' }, lit: { tier: 'far' }, leaves: { tier: 'far' }, roll: { tier: 'far' },
@@ -82,10 +88,12 @@ export const PARTS: Record<Part, { tier: 'far' | 'near'; shadow?: boolean }> = {
   pv: { tier: 'far', shadow: true }, dish: { tier: 'near' }, heap: { tier: 'near', shadow: true }, lattice: { tier: 'far' },
   louvre: { tier: 'far' }, sash: { tier: 'far' }, pediment: { tier: 'far' }, stripe: { tier: 'far', shadow: true }, stand: { tier: 'near', shadow: true }, leafy: { tier: 'near', shadow: true },
   lamppost: { tier: 'far', shadow: true }, lampglass: { tier: 'far' }, mast: { tier: 'far', shadow: true },
+  drum: { tier: 'far', shadow: true }, cone: { tier: 'far', shadow: true }, light: { tier: 'far', shadow: true }, lens: { tier: 'far' }, bench: { tier: 'near', shadow: true }, grate: { tier: 'near' }, fence: { tier: 'far', shadow: true }, crop: { tier: 'near' },
+  pilaster: { tier: 'far' },
 }
 
 /** Small things that shrink away between these distances: by then they are a pixel or two across. */
-export const SMALL: Part[] = ['gas', 'crate', 'sack', 'pot', 'bush', 'goods', 'coil', 'grill', 'dish', 'heap']
+export const SMALL: Part[] = ['gas', 'crate', 'sack', 'pot', 'bush', 'goods', 'coil', 'grill', 'dish', 'heap', 'grate', 'crop']
 export const SMALL_FROM = 52, SMALL_TO = 70
 
 const box = (w: number, h: number, d: number, x = 0, y = 0, z = 0) => new BoxGeometry(w, h, d).translate(x, y, z)
@@ -117,6 +125,8 @@ export function makeKit(maps: boolean) {
     wood: textured('wood'), road: textured('road'),
     tiles: new MeshStandardMaterial({ map: tex('roof_diff', true), normalMap: maps ? tex('roof_nor', false) : null, color: '#d0b0a0', vertexColors: true, roughness: 0.85, side: DoubleSide }), paving: textured('paving'), sign: signMaterial,
     dark: new MeshStandardMaterial({ vertexColors: true, roughness: 1 }),
+    lawn: mottled(weathered(new MeshStandardMaterial({ map: tex('ground_diff', true), normalMap: maps ? tex('ground_nor', false) : null, color: '#8fc25e', vertexColors: true, roughness: 1 }), 0.1), 0.35, '#6d6a35'),
+    soil: new MeshStandardMaterial({ map: tex('field_diff', true), normalMap: maps ? tex('field_nor', false) : null, vertexColors: true, roughness: 1 }),
     // Lit from inside, so that a shop does not go black when its front is in shade.
     room: new MeshStandardMaterial({ map: art.room, vertexColors: true, roughness: 0.9, emissiveMap: art.room, emissive: new Color('#ffe2b8'), emissiveIntensity: 0.42 }),
     board: new MeshStandardMaterial({ map: art.board, vertexColors: true, roughness: 0.5 }),
@@ -201,6 +211,22 @@ export function makeKit(maps: boolean) {
     return g
   }
   const pediment = mergeGeometries([gable(1.3, 0.3, 0.16, 0.1), gable(1.05, 0.2, 0.2, 0.13), box(1.36, 0.1, 0.2, 0, 0.05, 0.1).toNonIndexed(), box(1.1, 0.14, 0.09, 0, -0.07, 0.045).toNonIndexed()])
+  /** Half a column, one storey (one unit) tall and about a third of a metre wide. */
+  const pilaster = (() => {
+    const pos: number[] = [], N = 14
+    const tri = (...v: number[][]) => { for (const p of v) pos.push(...p) }
+    const ring = (y: number, r: number, flute: number) => Array.from({ length: N + 1 }, (_, i) => { const a = (i / N) * Math.PI, q = i % 2 ? r - flute : r; return [-Math.cos(a) * q, y, Math.sin(a) * q * 0.8 + 0.02] })
+    const band = (a: number[][], b: number[][]) => { for (let i = 0; i < N; i++) tri(a[i], a[i + 1], b[i + 1], a[i], b[i + 1], b[i]) }
+    band(ring(0.09, 0.145, 0.022), ring(0.8, 0.125, 0.018))
+    band(ring(0.8, 0.14, 0.03), ring(0.9, 0.2, 0.045))
+    band(ring(0.045, 0.19, 0), ring(0.09, 0.15, 0))
+    const g = new BufferGeometry()
+    g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3))
+    g.setAttribute('uv', new BufferAttribute(new Float32Array((pos.length / 3) * 2), 2))
+    g.computeVertexNormals()
+    const plain = [box(0.42, 0.045, 0.24, 0, 0.022, 0.12), box(0.44, 0.03, 0.24, 0, 0.915, 0.12), box(0.36, 0.07, 0.2, 0, 0.965, 0.1), ...[-1, 1].flatMap((s) => [box(0.09, 0.03, 0.09, s * 0.17, 0.885, 0.17), box(0.07, 0.025, 0.07, s * 0.1, 0.845, 0.15)])]
+    return mergeGeometries([g, ...plain.map((b) => b.toNonIndexed())])
+  })()
   /** Every other stripe of an awning, sloping out one unit; the strips between are put on again beside them. */
   const stripe = mergeGeometries([0, 1, 2, 3, 4, 5, 6].flatMap((i) => {
     const w = 1 / 14, x = -0.5 + (i * 2 + 0.5) * w
@@ -229,7 +255,29 @@ export function makeKit(maps: boolean) {
   /** A steel power pole on a cement foot, with cross arms. */
   const mast = mergeGeometries([new CylinderGeometry(0.075, 0.12, 8.6, 10).translate(0, 4.3, 0), new CylinderGeometry(0.24, 0.36, 0.26, 12).translate(0, 0.13, 0), ...[7.2, 7.7, 8.2].map((y) => box(1.3, 0.07, 0.07, 0, y, 0)), ...[7.2, 7.7, 8.2].flatMap((y) => [-0.55, -0.25, 0.25, 0.55].map((x) => new CylinderGeometry(0.035, 0.045, 0.14, 6).translate(x, y + 0.1, 0)))])
 
+  // ---- beside the roads ----
+  /** A road light: steel pole with its arm out toward +z, and a solar panel on top. */
+  const light = mergeGeometries([
+    new CylinderGeometry(0.045, 0.085, 7, 8).translate(0, 3.5, 0), new CylinderGeometry(0.15, 0.19, 0.5, 8).translate(0, 0.25, 0),
+    new CylinderGeometry(0.03, 0.03, 1.7, 6).rotateX(Math.PI / 2 - 0.2).translate(0, 6.75, 0.8), box(0.24, 0.1, 0.6, 0, 6.95, 1.75), box(0.9, 0.04, 0.6).rotateX(0.5).translate(0, 7.25, 0), box(0.2, 0.3, 0.18, 0, 6.2, -0.1),
+  ].map((g) => g.toNonIndexed()))
+  /** Wooden slats on two stone blocks. */
+  const bench = mergeGeometries([-0.17, 0, 0.17].map((z) => box(1.7, 0.05, 0.14, 0, 0.46, z)).concat([-0.62, 0.62].map((x) => box(0.2, 0.44, 0.46, x, 0.22, 0))))
+  const grate = mergeGeometries([box(0.62, 0.012, 0.05, 0, 0, -0.2), box(0.62, 0.012, 0.05, 0, 0, 0.2), ...[-0.29, -0.2, -0.1, 0, 0.1, 0.2, 0.29].map((x) => box(0.035, 0.012, 0.42, x, 0, 0))])
+  /** A metre of iron railing with pointed bars. */
+  const fence = mergeGeometries([box(1, 0.045, 0.03, 0, 1.0, 0), box(1, 0.045, 0.03, 0, 0.2, 0), box(0.06, 1.2, 0.06, -0.5, 0.6, 0), ...[-0.36, -0.22, -0.08, 0.06, 0.2, 0.34].map((x) => box(0.022, 1.16, 0.022, x, 0.58, 0))])
+  /** A clump of vegetables or young maize. */
+  const crop = mergeGeometries(Array.from({ length: 7 }, (_, i) => new PlaneGeometry(0.16, 0.42, 1, 2).translate(0, 0.21, 0).rotateX(0.35 + (i % 3) * 0.22).rotateY(i * 0.9)))
+
   const parts: Record<Part, [BufferGeometry, Material]> = {
+    drum: [new CylinderGeometry(0.5, 0.5, 1, 12).translate(0, 0.5, 0), flat('#ffffff', 0.6)],
+    cone: [new CylinderGeometry(0.02, 0.5, 1, 8, 1, true).translate(0, 0.5, 0), flat('#ffffff', 0.85, { side: DoubleSide, flatShading: true })],
+    light: [light, flat('#8b9196', 0.45, { metalness: 0.6 })],
+    lens: [box(0.18, 0.03, 0.46, 0, 6.89, 1.75), new MeshStandardMaterial({ color: '#f4efe2', roughness: 0.3, emissive: new Color('#ffdca0'), emissiveIntensity: 0 })],
+    bench: [bench, flat('#8a6a4c', 0.8)],
+    grate: [grate, flat('#2a2b2d', 0.6, { metalness: 0.5 })],
+    fence: [fence, flat('#ffffff', 0.55, { metalness: 0.4 })],
+    crop: [crop, flat('#ffffff', 0.8, { side: DoubleSide })],
     slide: [slide, flat('#ffffff', 0.4, { metalness: 0.35 })],
     grill: [grill, flat('#ffffff', 0.6, { metalness: 0.4 })],
     trim: [trim, flat('#ffffff', 0.85)],
@@ -246,6 +294,7 @@ export function makeKit(maps: boolean) {
     louvre: [louvre, flat('#ffffff', 0.7, both)],
     sash: [sash, flat('#ffffff', 0.6)],
     pediment: [pediment, flat('#ffffff', 0.85)],
+    pilaster: [pilaster, flat('#ffffff', 0.85)],
     stripe: [stripe, clear(flat('#ffffff', 0.9, both))],
     stand: [stand, flat('#1c1c1e', 0.5, { metalness: 0.6 })],
     leafy: [leafy, flat('#ffffff', 0.7, both)],
@@ -304,7 +353,7 @@ export function makeKit(maps: boolean) {
   }
 
   return {
-    surfaces, houses, parts, /** Simpler shapes for further off */ lite: { baluster: plainBaluster } as Partial<Record<Part, BufferGeometry>>, glow: { lit, signs: signMaterial, lamps: [parts.lampglass[1]] as MeshStandardMaterial[], rooms: surfaces.room as MeshStandardMaterial },
+    surfaces, houses, parts, /** Simpler shapes for further off */ lite: { baluster: plainBaluster } as Partial<Record<Part, BufferGeometry>>, glow: { lit, signs: signMaterial, lamps: [parts.lampglass[1], parts.lens[1]] as MeshStandardMaterial[], rooms: surfaces.room as MeshStandardMaterial },
     dispose() {
       for (const m of new Set([...Object.values(surfaces), ...Object.values(houses)])) m.dispose()
       for (const [g, m] of Object.values(parts)) { g.dispose(); m.dispose() }
