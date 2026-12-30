@@ -87,7 +87,10 @@ export function spotOnRoute(route: Route, along: number) {
   i = Math.max(1, Math.min(route.points.length - 2, i < 0 ? route.points.length - 2 : i))
   const a = route.points[i - 1], b = route.points[i + 1]
   const heading = Math.atan2(b[0] - a[0], -(b[2] - a[2]))
-  const p = route.points[i]
+  // Between the two points: they lie up to 10 m apart, and riders line up closer than that.
+  const from = route.points[i - 1], to = route.points[i], gap = route.at[i] - route.at[i - 1]
+  const t = Math.max(0, Math.min(1, (along - route.at[i - 1]) / (gap || 1)))
+  const p = from.map((v, k) => v + (to[k] - v) * t)
   return { x: p[0] - Math.cos(heading) * 1.5, y: p[1] + 1, z: p[2] - Math.sin(heading) * 1.5, heading }
 }
 

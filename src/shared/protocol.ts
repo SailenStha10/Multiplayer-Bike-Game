@@ -11,6 +11,8 @@ export const MIN_LIMIT = 2
 export const MAX_LIMIT = 10
 export const DEFAULT_LIMIT = 4
 export const HOLD_SECONDS = 120
+/** The same in the public world, where nobody is waiting for them */
+export const PUBLIC_HOLD_SECONDS = 20
 /** Riders in one public world */
 export const PUBLIC_LIMIT = 30
 /** How close you must be to invite someone to your group, metres */

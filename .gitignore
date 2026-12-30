@@ -13,3 +13,6 @@ references/*
 !references/SOURCES.md
 
 __pycache__/
+
+# The ride server as bundled by npm start
+server/built.mjs

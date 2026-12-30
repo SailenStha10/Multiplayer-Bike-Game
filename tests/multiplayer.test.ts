@@ -252,3 +252,47 @@ describe('rooms', () => {
     await Promise.all([a, b, own].map((s) => s.room.leave()))
   })
 })
+
+describe('the public world', () => {
+  const enter = async (name: string, tab?: string) => watch(await client().joinOrCreate(ROOM, { name, open: true, tab }))
+  const vanish = (sim: Sim) => { sim.room.reconnection.enabled = false; sim.room.connection.close(4010) }
+
+  it('opens a second world when one is full, even with everyone joining at once', async () => {
+    const all = await Promise.all(Array.from({ length: 35 }, (_, i) => enter(`P${i}`)))
+    const sizes = new Map<string, number>()
+    for (const s of all) sizes.set(s.room.roomId, (sizes.get(s.room.roomId) ?? 0) + 1)
+    expect([...sizes.values()].sort((a, b) => a - b)).toEqual([5, 30])
+    await Promise.all(all.map((s) => s.room.leave()))
+  }, 20000)
+
+  it('lets new riders in while the seats of closed tabs are still held', async () => {
+    const all = await Promise.all(Array.from({ length: 30 }, (_, i) => enter(`P${i}`)))
+    all.forEach(vanish)
+    await sleep(300)
+    const late = await Promise.all(Array.from({ length: 5 }, (_, i) => enter(`Late ${i}`)))
+    expect(new Set(late.map((s) => s.room.roomId)).size).toBe(1)
+    await Promise.all(late.map((s) => s.room.leave()))
+  }, 20000)
+
+  it('gives a refreshed page its place back, and starts a rejoining rider', async () => {
+    const asha = await enter('Asha', 'a'), first = await enter('Bikash', 'b')
+    const id = asha.room.roomId
+    expect(first.room.roomId).toBe(id)
+    vanish(first)
+    await sleep(200)
+    const again = await enter('Bikash', 'b')
+    await sleep(200)
+    expect(asha.lobby!.players.map((p) => p.name)).toEqual(['Asha', 'Bikash'])
+    const token = again.room.reconnectionToken
+    vanish(again)
+    await sleep(200)
+    const back = watch(await client().reconnect(token))
+    let started = false
+    back.room.onMessage('start', () => (started = true))
+    back.room.send('hello')
+    await sleep(200)
+    expect(started).toBe(true)
+    expect(asha.lobby!.players.every((p) => p.connected)).toBe(true)
+    await Promise.all([asha.room.leave(), back.room.leave()])
+  }, 20000)
+})

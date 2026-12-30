@@ -17,7 +17,7 @@ export function RidersPanel() {
   }
   return (
     <div className="shop jobs">
-      <h3>{lobby.open ? 'Public world' : `Room ${lobby.code}`} <small>{lobby.players.filter((p) => p.connected).length} riding</small></h3>
+      <h3>{lobby.open ? `Public world ${lobby.code}` : `Room ${lobby.code}`} <small>{lobby.players.filter((p) => p.connected).length} riding</small></h3>
       <label className="tick"><input type="checkbox" checked={voice.on} onChange={(e) => (e.target.checked ? startVoice() : stopVoice())} /> Voice chat {voice.on && <small>{voice.talking} connected</small>}</label>
       {voice.on && (
         <select value={voice.mode} onChange={(e) => useVoice.setState({ mode: e.target.value as 'nearby' | 'group' })}>
@@ -46,7 +46,7 @@ export function RidersPanel() {
           </li>
         ))}
       </ul>
-      {lobby.players.filter((p) => p.connected).length < 2 && <p>Nobody else is here yet.</p>}
+      {lobby.players.filter((p) => p.connected).length < 2 && <p>Nobody else is here yet.{lobby.open && ' Friends in this world see the same world number.'}</p>}
       <button onClick={() => useUi.setState({ panel: null })}>Close</button>
     </div>
   )

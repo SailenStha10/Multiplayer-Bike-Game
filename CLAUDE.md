@@ -45,6 +45,8 @@ Browser-based 3D multiplayer motorcycle travel adventure set in Nepal. Relaxed a
 - First person is an action camera: wide lens, bent in `Effects.tsx`, with a near plane that leaves out the rider's own chest. Mirrors face the rider's eye.
 - Road rules and furniture follow from the map (`src/shared/street.ts`); there are no speed limits or fines (the user had them removed).
 - Besides invite-only rooms there is one kind of public room (`open: true`, up to 30), with groups, invites and no host. The user asked for it, so strangers can meet there although rider and bike names were chosen for friends.
+- The public world: a full one (30) makes the matchmaker open another; everyone sets off from one place in Kathmandu, whatever their home; a dropped seat is held 20 seconds, and a refreshed tab takes its own back (`tests/multiplayer.test.ts`).
+- The hosted ride server must stay well under 512 MB (it was 621 MB, over the free plan): `npm start` bundles it and caps the heap. Measure all its processes after changing the world data. Joining waits for a sleeping server, with a message and Cancel (`connect` in `src/net/client.ts`).
 - Pillion, bike sharing and seat swaps are decided by the server (`src/shared/seats.ts`). Voice chat is WebRTC between browsers, off until switched on, with STUN only.
 - XP, coins, unlocks, badges, challenges, story and trial times stay in the browser (`src/state/progress.ts`). Leaderboards live in server memory and reset when it restarts.
 

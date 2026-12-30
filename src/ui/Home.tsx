@@ -3,7 +3,7 @@
 import { useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import { BIKES, bikeById } from '../config/bikes'
 import { QUALITY, type QualityName } from '../config/quality'
-import { canRejoin, createRoom, joinPublic, joinRoom, rejoin, useNet } from '../net/client'
+import { cancelJoin, canRejoin, createRoom, joinPublic, joinRoom, rejoin, useNet } from '../net/client'
 import { levelOf, xpFor } from '../shared/progress'
 import { CODE_LENGTH, DEFAULT_LIMIT } from '../shared/protocol'
 import { useProgress } from '../state/progress'
@@ -21,7 +21,7 @@ type View = 'menu' | 'create' | 'join' | 'settings'
 
 export function Home() {
   const { name, bikeId, quality, sound, from } = useSettings()
-  const { error, busy } = useNet()
+  const { error, busy, waking } = useNet()
   const [view, setView] = useState<View>(invite ? 'join' : 'menu')
   const [code, setCode] = useState(invite)
   const [limit, setLimit] = useState(DEFAULT_LIMIT)
@@ -103,6 +103,7 @@ export function Home() {
             <div className="choice"><span>Sound</span>{[true, false].map((on) => <button key={String(on)} aria-pressed={sound === on} onClick={() => useSettings.setState({ sound: on })}>{on ? 'On' : 'Off'}</button>)}</div>
           </Page>
         )}
+        {busy && <p className="joining" role="status">{waking ? 'The ride server is waking up. This can take about a minute; you will join by yourself.' : 'Joining…'} <button onClick={cancelJoin}>Cancel</button></p>}
         {error && <p className="error" role="alert">{error}</p>}
       </div>
 

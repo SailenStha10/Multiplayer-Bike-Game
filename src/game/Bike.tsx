@@ -11,6 +11,7 @@ import { BikeSim, RIDE_HEIGHT } from '../physics/bikeSim'
 import { WalkSim, type Footing } from '../physics/walkSim'
 import { startMission, stepMission, type MissionProgress } from '../shared/missions'
 import type { Stop } from '../shared/region'
+import { PUBLIC_LIMIT } from '../shared/protocol'
 import { climbing, remotePoses, rideFrom, bump, debug, distant, fallen, focus, indoors, myPose, nav, nearby } from '../state/live'
 import { atArrival } from '../state/arrival'
 import { clockText, gameMinutes } from '../state/clock'
@@ -53,6 +54,8 @@ function spawnPoint() {
       return { x: bike.x, y: bike.y + 1, z: bike.z, heading: house.stop.facing + Math.PI / 2, house: house.stop }
     }
     if (last) return { ...roadside(last.x, last.z, 0), house: undefined }
+    // In the public world everyone sets off from one place, in a line, so they meet.
+    if (lobby?.open) return { ...spotOnRoute(findRoute(lobby.from, lobby.to), 4 + (slot % PUBLIC_LIMIT) * 3), house: undefined }
     const route = findRoute(home, home === to ? MAP.places.find((p) => p.id !== home)!.id : to)
     return { ...spotOnRoute(route, 4 + (slot % 10) * 3), house: undefined }
   }

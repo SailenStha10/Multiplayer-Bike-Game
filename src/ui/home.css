@@ -68,6 +68,8 @@ button.begin:focus-visible { outline: none; }
 .choice span { width: 88px; }
 .home .choice button { border-radius: 6px; font-size: 17px; background: #0b0d1080; border-color: #ffffff40; }
 .home .choice button[aria-pressed=true] { background: #fff; border-color: #fff; color: #14171b; }
+.home .joining { margin-top: 18px; max-width: 380px; color: #fff; text-shadow: 0 1px 8px #000; }
+.home .joining button { margin-left: 8px; }
 .home .error { margin-top: 18px; max-width: 380px; color: #ffb3b3; text-shadow: 0 1px 8px #000; }
 
 .home > .record, .home > .record:not(:disabled):hover { right: var(--edge-x); top: var(--edge-y); display: flex; align-items: flex-end; gap: 26px; background: none; border: 0; border-radius: 0; padding: 0 0 9px; text-align: right; text-shadow: 0 1px 10px #0009; }

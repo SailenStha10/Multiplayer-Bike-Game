@@ -27,6 +27,7 @@ import { Traffic } from './world/Traffic'
 import { DaySky } from './world/DaySky'
 import { Effects } from './world/Effects'
 import { OpenWorld } from './world/OpenWorld'
+import { wakeServer } from './net/client'
 import { activateRegion, loadData, nearestRoad, placeById, regionKey } from './world/map'
 import { Stops } from './world/Stops'
 import { KagbeniWorld } from './world/World'
@@ -63,6 +64,7 @@ export function App() {
   const title = useUi((s) => s.title)
   const [parts, setParts] = useState(0)
 
+  useEffect(wakeServer, [])
   useEffect(() => {
     const part = () => setParts((n) => n + 1)
     Promise.all([loadData().then(part), loadPeople().then(part), loadImported().then(part)]).then(() => setLoaded(true))

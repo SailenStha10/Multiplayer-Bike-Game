@@ -4,6 +4,8 @@ Updated after every piece of work. Newest state first; history at the bottom.
 
 ## Now
 
+**Joining the public world** (2026-12-30, your request): fixed on this computer and waiting for your approval; not yet on the live server. Players pressed "Public world" and nothing happened: the live server was answering 502 or taking 52 seconds, and the menu said nothing. `npm start` used 621 MB, and the free host is understood to allow 512 MB; its logs were not seen, so that cause is likely, not proven. Now about 390 to 480 MB. Joining shows a message, keeps trying and can be cancelled; a full world opens another; closed tabs free their seat after 20 seconds; everyone starts in a line in Kathmandu; rejoining goes straight back to the road; the Riders panel shows the world's number. Checked with 35 simulated riders and two real browsers.
+
 **Title and home screens** (2026-12-30, your request): built and waiting for your approval. A title screen with pictures of Boudhanath, Basantapur and Swayambhunath from the game, loading progress and "Press any key"; a home screen over a live view of your rider and bike above the Kathmandu valley, where you can change bike and turn the camera; the rider, bike and journey screens in the same style. Measured on a Windows laptop with Intel Iris Xe at 1440 x 810: home screen 60 fps at Low, 29 at Medium, 14 at High. Not tried on a real phone.
 
 **Airport and public buildings** (2026-12-29, your request): Tribhuvan International Airport, Singha Durbar, Federal Parliament, Supreme Court and Shital Niwas are built and waiting for your approval. Details under "Airport and public buildings" below.

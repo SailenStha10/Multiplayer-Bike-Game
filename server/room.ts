@@ -11,7 +11,7 @@ import { applySeat, release, type SeatAction, type Spot } from '../src/shared/se
 import { score, topScores } from './boards'
 import { atDestination, MISSIONS, personAway, startMission, stepMission, type MissionContext, type MissionProgress } from '../src/shared/missions'
 import {
-  cleanName, INVITE_REACH, PUBLIC_LIMIT, CODE_ALPHABET, CODE_LENGTH, DEFAULT_LIMIT, HOLD_SECONDS, MAX_LIMIT, MIN_LIMIT, MORNING, POSE_LENGTH,
+  cleanName, INVITE_REACH, PUBLIC_LIMIT, CODE_ALPHABET, CODE_LENGTH, DEFAULT_LIMIT, HOLD_SECONDS, PUBLIC_HOLD_SECONDS, MAX_LIMIT, MIN_LIMIT, MORNING, POSE_LENGTH,
   type Lobby, type MissionId, type PlayerInfo, type Pose,
 } from '../src/shared/protocol'
 
@@ -72,6 +72,9 @@ export class RideRoom extends Room {
   private sleeping = new Set<string>()
   private journey: Journey | null = null
   private open = false
+  /** Which browser tab each rider came from, so a refreshed page takes its old seat back */
+  private tabs = new Map<string, string>()
+  private held = new Map<string, { reject: Function }>()
   private dests = new Map<string, string>()
   /** Invitations waiting for an answer: who was asked, by whom */
   private invites = new Map<string, Set<string>>()
@@ -81,6 +84,8 @@ export class RideRoom extends Room {
     this.open = !!options?.open
     this.limit = this.open ? PUBLIC_LIMIT : this.clampLimit(options?.limit)
     if (this.open) {
+      // The matchmaker opens another world once this many are in.
+      this.maxClients = PUBLIC_LIMIT
       // Always under way, with no host and no shared journey.
       this.started = true
       this.mission = startMission('none')
@@ -251,9 +256,15 @@ export class RideRoom extends Room {
     this.clock.setInterval(() => this.tick(1 / 15), 1000 / 15)
   }
 
-  onJoin(client: Client, options: { name?: string; bike?: string; character?: string; home?: string; style?: string }) {
+  onJoin(client: Client, options: { name?: string; bike?: string; character?: string; home?: string; style?: string; tab?: string }) {
+    const tab = typeof options?.tab === 'string' ? options.tab.slice(0, 40) : ''
+    if (this.open && tab) for (const [id, from] of [...this.tabs]) if (from === tab && !this.players.get(id)?.connected) {
+      this.remove(id)
+      this.held.get(id)?.reject()
+    }
     if (this.players.size >= this.limit) throw new ServerError(4001, 'Room is full')
     this.players.set(client.sessionId, { id: client.sessionId, name: this.uniqueName(cleanName(options?.name)), bike: bikeId(options?.bike), character: characterId(options?.character), ready: false, home: homeTown(options?.home), style: encodeCustom(decodeCustom(options?.style)), connected: true, group: '', pillion: '', borrowed: '', voice: false })
+    if (tab) this.tabs.set(client.sessionId, tab)
     if (!this.open && !this.players.has(this.hostId)) this.hostId = client.sessionId
     this.sendLobby()
     this.clock.setTimeout(() => this.sendMission(), 300)
@@ -269,7 +280,9 @@ export class RideRoom extends Room {
     this.passHost(client.sessionId)
     this.settleNight()
     // The slot is held; onLeave runs if the rider does not come back in time.
-    this.allowReconnection(client, HOLD_SECONDS).catch(() => {})
+    const seat = this.allowReconnection(client, this.open ? PUBLIC_HOLD_SECONDS : HOLD_SECONDS)
+    this.held.set(client.sessionId, seat)
+    seat.catch(() => {}).finally(() => this.held.delete(client.sessionId))
   }
 
   onReconnect(client: Client) {
@@ -309,6 +322,7 @@ export class RideRoom extends Room {
   }
 
   private remove(id: string) {
+    this.tabs.delete(id)
     if (!this.players.has(id)) return
     this.passHost(id)
     this.players.delete(id)
