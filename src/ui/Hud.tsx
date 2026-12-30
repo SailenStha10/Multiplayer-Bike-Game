@@ -8,7 +8,7 @@ import { useActivity } from '../state/progress'
 import { Jobs } from './Jobs'
 import { ControlBar } from './ControlBar'
 import { Icon } from './Icon'
-import { JourneyHud, PhoneButton } from './JourneyHud'
+import { JourneyHud, PhoneButton, Toast } from './JourneyHud'
 import { Riders } from './Riders'
 import { useArrival } from './Arrival'
 import { Menu } from './Menu'
@@ -16,7 +16,8 @@ import { Locality } from './Locality'
 import { MiniMap } from './MiniMap'
 import { Speedo } from './Speedo'
 import { Subtitles } from './Subtitles'
-import { Panels, Wallet } from './Trip'
+import { isOpen } from '../world/map'
+import { Close, Panels, Wallet } from './Trip'
 
 function Mission() {
   const { id, progress, done, detail } = useMission()
@@ -24,10 +25,9 @@ function Mission() {
   if (!mission || id === 'none') return null
   return (
     <div className={`mission ${done ? 'done' : ''}`}>
-      <b>{done ? '✓ ' : ''}{mission.name}</b>
-      <span>{mission.goal}</span>
+      <b>{mission.name}</b>
       <div className="bar"><div style={{ width: `${progress * 100}%` }} /></div>
-      <small>{detail}</small>
+      <small>{detail || mission.goal}</small>
     </div>
   )
 }
@@ -54,20 +54,20 @@ function Chat() {
 }
 
 export function Hud() {
-  const { menu, solo, worldReady, panel } = useUi()
+  const { menu, solo, worldReady, panel, arriving } = useUi()
   const online = useNet((s) => s.online)
   useArrival()
-  const open = useSettings((s) => s.from.startsWith('d:'))
+  const open = useSettings((s) => isOpen(s.from))
   // Jobs and switches belong to one ride.
   useEffect(() => () => { useActivity.setState({ now: null }); useControls.setState({ engine: true, lamp: 0, indicator: 0 }) }, [])
   return (
     <>
       <div className="rail">
         <div className="railbuttons">
-          <button className="menubutton" onClick={(e) => { e.currentTarget.blur(); useUi.setState({ menu: true }) }} title="Menu (Esc)"><Icon name="menu" />Menu</button>
+          <button className="menubutton" onClick={(e) => { e.currentTarget.blur(); useUi.setState({ menu: true }) }} aria-label="Menu" title="Menu (Esc)"><Icon name="menu" /></button>
           {open && <PhoneButton />}
-          {open && <button className="menubutton" onClick={(e) => { e.currentTarget.blur(); useUi.setState({ panel: panel === 'jobs' ? null : 'jobs' }) }} title="Jobs (J)"><Icon name="star" />Jobs</button>}
-          {!solo && <button className="menubutton" onClick={(e) => { e.currentTarget.blur(); useUi.setState({ panel: panel === 'riders' ? null : 'riders' }) }} title="Riders (O)"><Icon name="riders" />Riders</button>}
+          {open && <button className="menubutton" onClick={(e) => { e.currentTarget.blur(); useUi.setState({ panel: panel === 'jobs' ? null : 'jobs' }) }} aria-label="Jobs" title="Jobs (J)"><Icon name="star" /></button>}
+          {!solo && <button className="menubutton" onClick={(e) => { e.currentTarget.blur(); useUi.setState({ panel: panel === 'riders' ? null : 'riders' }) }} aria-label="Riders" title="Riders (O)"><Icon name="riders" /></button>}
         </div>
         <Mission />
         <div id="turn" />
@@ -80,12 +80,13 @@ export function Hud() {
       <ControlBar />
       <Wallet />
       <Panels />
-      {(panel === 'jobs' || (panel === 'riders' && !solo)) && <div className="overlay clear"><div className="card">{panel === 'jobs' ? <Jobs /> : <RidersPanel />}</div></div>}
+      {(panel === 'jobs' || (panel === 'riders' && !solo)) && <div className="overlay clear"><div className="card shop"><Close />{panel === 'jobs' ? <Jobs /> : <RidersPanel />}</div></div>}
       {!solo && <Invite />}
+      <Toast />
       <Subtitles />
       {!solo && <Chat />}
       {!online && <div className="banner">Connection lost. Reconnecting…</div>}
-      {!worldReady && <div className="banner">Building the road ahead…</div>}
+      {!worldReady && !arriving && <div className="banner">Building the road ahead…</div>}
       {menu && <Menu />}
     </>
   )

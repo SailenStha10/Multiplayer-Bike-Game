@@ -74,19 +74,20 @@ export interface OnBike {
 /**
  * From standing beside the bike (t = 0) to sitting on it ready to ride (t = GET_ON). `seated` is the
  * pose on the saddle, `pitch` the slope the bike stands on. `worn` starts with the helmet already on and
- * takes only REMOUNT.
+ * takes only REMOUNT. `away` is for the side the bike leans away from; `brace` is where along the bike
+ * the far hand steadies itself.
  */
-export function getOn(time: number, bike: Saddle, seated: Pose, pitch = 0, worn = false): OnBike {
+export function getOn(time: number, bike: Saddle, seated: Pose, pitch = 0, worn = false, { away = false, brace = -0.2 } = {}): OnBike {
   const t = worn ? time + 0.55 : dressed(time)
   const seat = bike.hip.y - 0.09
-  const lean = -PARKED * (1 - smooth((t - 2.55) / 0.5))
+  const lean = (away ? PARKED : -PARKED) * (1 - smooth((t - 2.55) / 0.5))
   const turned = new Euler(pitch, 0, -lean, 'YXZ')
   /** A point on the bike, wherever its lean has taken it. */
   const onBike = (p: Vector3) => p.clone().applyEuler(turned)
   const stand = walkingPose(0, 0)
   const { x, z } = BESIDE
   // The foot that kicks the stand goes with it.
-  const folded = smooth((t - 3.05) / 0.3)
+  const folded = smooth((t - (away ? 3.55 : 3.05)) / 0.3)
 
   const left = path([
     [0, x - 0.1, 0.06, z], [0.98, x - 0.1, 0.06, z], [1.14, -0.74, 0.13, 0.06], [1.3, -0.52, 0.06, -0.04],
@@ -121,7 +122,7 @@ export function getOn(time: number, bike: Saddle, seated: Pose, pitch = 0, worn 
 
   // Hands: up to the helmet, then the near grip and the tank, then both grips.
   const reachL = smooth((t - 0.8) / 0.42), reachTank = smooth((t - 0.95) / 0.42), reachR = smooth((t - 2.12) / 0.4)
-  const tank = onBike(v(0.02, seat + 0.17, -0.2))
+  const tank = onBike(v(0.02, seat + (brace < -0.1 ? 0.17 : 0.05), brace))
   const hand = (i: 0 | 1) => {
     const s = i ? 1 : -1
     const free = v(chest.x + s * 0.25, chest.y - 0.59, chest.z - 0.02)
@@ -236,7 +237,8 @@ export class Stroll {
   private speed = 0
   private turning = 0
   private left = 12
-  constructor(private points: { x: number; z: number }[], private heading: number) {}
+  /** `run` for someone in a hurry: they are there as soon as they reach the last point */
+  constructor(private points: { x: number; z: number }[], private heading: number, private run = false) {}
 
   /** True once they are there and standing still. */
   step(dt: number, me: WalkSim, below: (x: number, y: number, z: number) => number | null): boolean {
@@ -257,11 +259,12 @@ export class Stroll {
       else want = me.heading
     }
     const off = Math.atan2(Math.sin(want - me.heading), Math.cos(want - me.heading))
-    const rate = Math.max(-4.5, Math.min(4.5, off * 7))
+    const quick = this.run ? 9 : 4.5
+    const rate = Math.max(-quick, Math.min(quick, off * (this.run ? 11 : 7)))
     this.turning += (rate - this.turning) * (1 - Math.exp(-14 * dt))
     me.heading += this.turning * dt
     // Slower while facing the wrong way, and easing off towards the end.
-    const top = goal ? Math.min(1.55, 0.2 + Math.sqrt(3 * far)) * Math.max(0, Math.cos(off)) ** 2 : 0
+    const top = goal ? Math.min(this.run ? 5.4 : 1.55, 0.2 + Math.sqrt((this.run ? 11 : 3) * far)) * Math.max(this.run ? 0.12 : 0, Math.cos(off)) ** (this.run ? 1 : 2) : 0
     this.speed += (top - this.speed) * (1 - Math.exp(-8 * dt))
     if (goal) {
       const move = Math.min(room, this.speed * dt)
@@ -273,10 +276,103 @@ export class Stroll {
     // Turning on the spot takes little steps too.
     me.speed = Math.max(this.speed, Math.abs(this.turning) * 0.24)
     me.phase += ((me.speed * dt) / strideLength(me.speed)) * Math.PI * 2
+    me.lean = this.run ? Math.min(0.12, this.speed * 0.025) : 0
+    if (this.run) return !this.points.length
     const there = !this.points.length && Math.abs(off) < 0.04 && me.speed < 0.08
     if (there) me.heading = this.heading
     return there
   }
+}
+
+// ---------------------------------------------------------------- on and off in a hurry
+
+/** Which side of the bike the rider is on: -1 left, 1 right */
+export type Side = -1 | 1
+/** Seconds to swing on and be off, helmet and all, and to step down again */
+export const HOP_ON = 1.95, HOP_OFF = 2.1
+/** Into the saddle by this time; the helmet goes on after that */
+const SEATED = 1.12
+/** Where the far hand steadies itself: the nose of the saddle, as the helmet is on the tank */
+const BRACE = -0.02
+
+/** The same pose seen in a mirror, for getting on from the right. */
+export function mirrored(p: Pose): Pose {
+  const m = (a: Vector3) => v(-a.x, a.y, a.z), swap = <T,>([a, b]: [T, T]): [T, T] => [b, a]
+  const pair = ([a, b]: [Vector3, Vector3]): [Vector3, Vector3] => [m(b), m(a)]
+  const turned = (q: Quaternion) => new Quaternion(q.x, -q.y, -q.z, q.w)
+  return {
+    ...p, hip: m(p.hip), chest: m(p.chest), head: m(p.head), hands: pair(p.hands), feet: pair(p.feet),
+    turn: p.turn && -p.turn, twist: p.twist && -p.twist, toes: p.toes && swap(p.toes), grip: p.grip && swap(p.grip),
+    legs: p.legs && pair(p.legs), arms: p.arms && pair(p.arms), trunk: p.trunk && turned(p.trunk),
+    ankles: p.ankles && [turned(p.ankles[1]), turned(p.ankles[0])],
+  }
+}
+
+/** Part of the way from one pose to another. */
+export function blend(from: Pose, to: Pose, k: number): Pose {
+  if (k >= 1) return to
+  const at = (a: Vector3, b: Vector3) => a.clone().lerp(b, k)
+  const both = (a: [Vector3, Vector3], b: [Vector3, Vector3]): [Vector3, Vector3] => [at(a[0], b[0]), at(a[1], b[1])]
+  const n = (a = 0, b = 0) => mix(a, b, k), still = new Quaternion()
+  return {
+    ...to, hip: at(from.hip, to.hip), chest: at(from.chest, to.chest), head: at(from.head, to.head), hands: both(from.hands, to.hands), feet: both(from.feet, to.feet),
+    elbows: at(from.elbows, to.elbows), knees: at(from.knees, to.knees), turn: n(from.turn, to.turn), twist: n(from.twist, to.twist), recline: n(from.recline, to.recline),
+    toes: [n(from.toes?.[0], to.toes?.[0]), n(from.toes?.[1], to.toes?.[1])],
+    trunk: (from.trunk ?? still).clone().slerp(to.trunk ?? still, k),
+  }
+}
+
+/** A pose moved and turned within the directions it is given in. */
+export function shifted(p: Pose, x: number, z: number, yaw: number): Pose {
+  const by = v(x, 0, z), up = v(0, 1, 0), at = (a: Vector3) => a.clone().applyAxisAngle(up, -yaw).add(by)
+  return { ...p, hip: at(p.hip), chest: at(p.chest), head: at(p.head), hands: [at(p.hands[0]), at(p.hands[1])], feet: [at(p.feet[0]), at(p.feet[1])], trunk: new Quaternion().setFromAxisAngle(up, -yaw).multiply(p.trunk ?? new Quaternion()) }
+}
+
+export interface Hop extends OnBike {
+  /** Where the helmet is: 0 on the tank, 1 on the head; it is worn from 1 */
+  carry: number
+}
+
+/**
+ * A quick mount from either side: foot down beside the bike, leg over, weight on, and the helmet off
+ * the tank and on to the head while the stand is kicked away. `rest` is where the helmet sits, in the
+ * bike's own directions.
+ */
+export function hopOn(time: number, side: Side, bike: Saddle, seated: Pose, rest: Vector3, pitch = 0): Hop {
+  // Quickest while the leg swings, so that feet still come down softly.
+  const inner = curve([[0, 0], [0.2, 0.42], [0.52, 1.02], [0.86, 1.86], [SEATED, 2.36], [HOP_ON, REMOUNT]], time)
+  const right = side > 0
+  const move = getOn(inner, bike, right ? mirrored(seated) : seated, pitch, true, { away: right, brace: BRACE })
+  const pose = right ? mirrored(move.pose) : move.pose, lean = right ? -move.lean : move.lean
+  const t = time - SEATED
+  const carry = smooth((t - 0.16) / 0.26)
+  const turned = new Euler(pitch, 0, -lean, 'YXZ')
+  const shell = rest.clone().applyEuler(turned).lerp(pose.head.clone().add(v(0, 0.02, 0)), carry)
+  // Up in an arc in front of the face, not through it.
+  shell.z -= Math.sin(Math.PI * carry) * 0.12
+  const holding = smooth((t + 0.12) / 0.26) * (1 - smooth((t - 0.5) / 0.3))
+  pose.hands.forEach((h, i) => h.lerp(v(shell.x + (i ? 0.145 : -0.145), shell.y + 0.05, shell.z), holding))
+  pose.grip = [(pose.grip?.[0] ?? 0) * (1 - holding), (pose.grip?.[1] ?? 0) * (1 - holding)]
+  pose.elbows = pose.elbows.clone().lerp(v(0.9, -0.7, 0.1), holding)
+  pose.recline = (pose.recline ?? 0) - 0.3 * holding * (1 - carry)
+  return { ...move, pose, lean, carry, helmet: carry >= 1 }
+}
+
+/** The same the other way: helmet off and on to the tank, stand down, leg over, and away. */
+export const hopOff = (t: number, side: Side, bike: Saddle, seated: Pose, rest: Vector3, pitch = 0): Hop => hopOn(HOP_ON * (1 - t / HOP_OFF), side, bike, seated, rest, pitch)
+
+/** How much of the ground beside the bike, rather than under it, the rider stands on during `hopOn`. */
+export const besideHop = (t: number) => 1 - smooth((t - 0.3) / 0.5)
+
+/** The nearer side of the bike, and the points to run through to get there without crossing it. */
+export function approach(x: number, z: number, prefer?: Side): { side: Side; way: { x: number; z: number }[] } {
+  const side: Side = prefer ?? (x < 0 ? -1 : 1)
+  const end = { x: BESIDE.x * -side, z: BESIDE.z }
+  if (x * side > 0.55) return { side, way: [end] }
+  // From in front or behind, round the nearer corner; from the other side, right round the nearer end.
+  const e = Math.abs(z - 1.4) + 1.22 < Math.abs(z + 1.4) + 1.58 ? 1.4 : -1.4
+  const corner = { x: side * 0.9, z: e }
+  return { side, way: x * side < -0.5 && Math.abs(z) < 1.25 ? [{ x: Math.min(-0.8, x * side) * side, z: e }, corner, end] : [corner, end] }
 }
 
 /** Points to walk through to reach the bike's left side, going round it if need be (bike's directions). */

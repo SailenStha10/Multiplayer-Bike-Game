@@ -21,7 +21,8 @@ function setup() {
 
 const cache = new Map<string, string>()
 
-export function thumbnail(kind: 'bike' | 'rider', id: string): string {
+/** A bike, a whole rider, or a rider's face */
+export function thumbnail(kind: 'bike' | 'rider' | 'face', id: string): string {
   const key = `${kind}:${id}`
   const got = cache.get(key)
   if (got) return got
@@ -38,8 +39,8 @@ export function thumbnail(kind: 'bike' | 'rider', id: string): string {
   scene.add(holder)
   // Skinned people report their bounds in their own unposed space, so riders are framed by size.
   const box = new Box3().setFromObject(holder)
-  const centre = kind === 'rider' ? new Vector3(0, 0.9, 0) : box.getCenter(new Vector3())
-  const reach = kind === 'rider' ? 2.3 : box.getSize(new Vector3()).length()
+  const centre = kind === 'face' ? new Vector3(0, characterById(id).female ? 1.6 : 1.7, 0) : kind === 'rider' ? new Vector3(0, 0.9, 0) : box.getCenter(new Vector3())
+  const reach = kind === 'face' ? 0.62 : kind === 'rider' ? 2.3 : box.getSize(new Vector3()).length()
   const from = kind === 'bike' ? new Vector3(1, 0.3, -0.55) : new Vector3(0.32, 0.1, -1)
   camera.position.copy(centre).addScaledVector(from.normalize(), reach * (kind === 'bike' ? 1.65 : 1.75))
   camera.lookAt(centre)

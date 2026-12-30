@@ -1,28 +1,32 @@
 // The home screen: a short menu laid over the live scene in `world/Showroom.tsx`, where the
 // player's own rider and bike are waiting.
-import { useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import { BIKES, bikeById } from '../config/bikes'
+import { characterById } from '../config/characters'
 import { QUALITY, type QualityName } from '../config/quality'
-import { cancelJoin, canRejoin, createRoom, joinPublic, joinRoom, rejoin, useNet } from '../net/client'
+import { cancelJoin, canRejoin, createRoom, joinPublic, joinRoom, leaveRoom, rejoin, useNet } from '../net/client'
+import { newJourney } from '../shared/journey'
 import { levelOf, xpFor } from '../shared/progress'
 import { CODE_LENGTH, DEFAULT_LIMIT } from '../shared/protocol'
 import { useProgress } from '../state/progress'
-import { useSettings, useUi } from '../state/store'
-import { isOpen } from '../world/map'
+import { notify, useJourney, WELCOME } from '../state/journey'
+import { startRiding, useSettings, useUi } from '../state/store'
 import { SCENE, stage } from '../world/Showroom'
 import { Controls } from './Controls'
 import { Icon } from './Icon'
-import { chooseBike } from './Pickers'
-import { limits } from './Screens'
+import { Garage } from './Garage'
+import { limits, Lobby } from './Lobby'
+import { Choice, chooseBike, RideOptions, RiderFaces, Wardrobe } from './Pickers'
 import { Wordmark } from './Title'
 
 const invite = (new URLSearchParams(location.search).get('room') ?? '').replace(/\D/g, '')
-type View = 'menu' | 'create' | 'join' | 'settings'
+type View = 'menu' | 'solo' | 'create' | 'join' | 'settings' | 'garage' | 'rider'
 
 export function Home() {
-  const { name, bikeId, quality, sound, from } = useSettings()
+  const { name, bikeId, characterId, quality, sound } = useSettings()
   const { error, busy, waking } = useNet()
-  const [view, setView] = useState<View>(invite ? 'join' : 'menu')
+  const inRoom = !useUi((s) => s.solo)
+  const [view, setView] = useState<View>(invite && !inRoom ? 'join' : 'menu')
   const [code, setCode] = useState(invite)
   const [limit, setLimit] = useState(DEFAULT_LIMIT)
   const [help, setHelp] = useState(false)
@@ -31,7 +35,16 @@ export function Home() {
 
   const named = name.trim().length > 0
   const start = (go: () => void) => (named ? go() : setWaiting({ go }))
-  const solo = () => useUi.setState({ solo: true, screen: 'setup' })
+  const solo = () => {
+    useUi.setState({ solo: true })
+    useJourney.setState(newJourney(), true)
+    startRiding()
+    notify(WELCOME)
+  }
+  const back = () => setView('menu')
+  // Once in a room, its page takes the place of the one that led there; leaving it shows the menu.
+  const was = useRef(inRoom)
+  useEffect(() => { if (was.current !== inRoom) back(); was.current = inRoom }, [inRoom])
   const join = () => { if (code.length === CODE_LENGTH && !busy) start(() => joinRoom(code)) }
 
   const at = BIKES.findIndex((b) => b.id === bikeById(bikeId).id)
@@ -54,12 +67,12 @@ export function Home() {
 
   const keys = (e: KeyboardEvent<HTMLElement>) => {
     const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement
-    if (e.key === 'Escape') { if (help) setHelp(false); else if (waiting) setWaiting(null); else setView('menu') }
+    if (e.key === 'Escape') { if (help) setHelp(false); else if (waiting) setWaiting(null); else back() }
     if (typing || help || waiting) return
     if (e.key === 'ArrowLeft') turn(-1)
     if (e.key === 'ArrowRight') turn(1)
     if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
-      const all = [...e.currentTarget.querySelectorAll<HTMLButtonElement>('.homemenu button:not(:disabled)')]
+      const all = [...e.currentTarget.querySelectorAll<HTMLButtonElement>('.homemenu button:not(:disabled), .homemenu summary')]
       const now = all.indexOf(document.activeElement as HTMLButtonElement)
       all[(now + (e.key === 'ArrowDown' ? 1 : -1) + all.length) % all.length]?.focus()
       e.preventDefault()
@@ -71,18 +84,28 @@ export function Home() {
       <Wordmark />
 
       <div className="homemenu">
-        {view === 'menu' && (
+        {view === 'menu' && inRoom && <Page title="Your ride" leave="Leave the room" back={leaveRoom}><Lobby /></Page>}
+        {view === 'menu' && !inRoom && (
           <nav aria-label="Main menu">
-            <Item name="Ride solo" about="Your own trip, your own pace" first busy={busy} go={() => start(solo)} />
+            <Item name="Ride solo" about="Your own trip, your own pace" first busy={busy} go={() => setView('solo')} />
             {canRejoin() && <Item name="Rejoin your last ride" about="Your friends may still be out there" busy={busy} go={rejoin} />}
             <Item name="Create a room" about="Get a code and invite your friends" busy={busy} go={() => setView('create')} />
             <Item name="Join friends" about="Enter the code they sent you" busy={busy} go={() => setView('join')} />
-            <Item name="Public world" about="Ride Nepal with whoever is there" busy={busy} go={() => start(joinPublic)} />
+            <Item name="Public world" about="Ride the valley with whoever is there" busy={busy} go={() => start(joinPublic)} />
+            <Item name="Garage" about="Paint, parts and settings of your bike" busy={false} go={() => setView('garage')} />
             <Item name="Settings" about="Graphics and sound" busy={false} go={() => setView('settings')} />
           </nav>
         )}
+        {view === 'solo' && (
+          <Page title="Ride solo" back={back}>
+            <RideOptions />
+            <button className="go" autoFocus onClick={solo}>Start at New Road Gate</button>
+          </Page>
+        )}
+        {view === 'garage' && <Page title="Garage" back={back}><Garage /></Page>}
+        {view === 'rider' && <Page title={characterById(characterId).name} back={back}><Wardrobe /></Page>}
         {view === 'create' && (
-          <Page title="Create a room" back={() => setView('menu')}>
+          <Page title="Create a room" back={back}>
             <label>How many riders?
               <select autoFocus value={limit} onChange={(e) => setLimit(Number(e.target.value))}>{limits.map((n) => <option key={n} value={n}>{n} riders</option>)}</select>
             </label>
@@ -90,7 +113,7 @@ export function Home() {
           </Page>
         )}
         {view === 'join' && (
-          <Page title={invite ? "You're invited" : 'Join friends'} back={() => setView('menu')}>
+          <Page title={invite ? "You're invited" : 'Join friends'} back={back}>
             <label>Room code
               <input className="digits" autoFocus value={code} maxLength={CODE_LENGTH} inputMode="numeric" autoComplete="off" placeholder={'0'.repeat(CODE_LENGTH)} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} onKeyDown={(e) => e.key === 'Enter' && join()} />
             </label>
@@ -98,9 +121,9 @@ export function Home() {
           </Page>
         )}
         {view === 'settings' && (
-          <Page title="Settings" back={() => setView('menu')}>
-            <div className="choice"><span>Graphics</span>{(Object.keys(QUALITY) as QualityName[]).map((q) => <button key={q} aria-pressed={quality === q} onClick={() => useSettings.setState({ quality: q })}>{q[0].toUpperCase() + q.slice(1)}</button>)}</div>
-            <div className="choice"><span>Sound</span>{[true, false].map((on) => <button key={String(on)} aria-pressed={sound === on} onClick={() => useSettings.setState({ sound: on })}>{on ? 'On' : 'Off'}</button>)}</div>
+          <Page title="Settings" back={back}>
+            <Choice label="Graphics" options={(Object.keys(QUALITY) as QualityName[]).map((q) => [q, q[0].toUpperCase() + q.slice(1)] as const)} value={quality} onPick={(q) => useSettings.setState({ quality: q })} />
+            <Choice label="Sound" options={[[true, 'On'], [false, 'Off']] as const} value={sound} onPick={(on) => useSettings.setState({ sound: on })} />
           </Page>
         )}
         {busy && <p className="joining" role="status">{waking ? 'The ride server is waking up. This can take about a minute; you will join by yourself.' : 'Joining…'} <button onClick={cancelJoin}>Cancel</button></p>}
@@ -108,11 +131,11 @@ export function Home() {
       </div>
 
       <Record name={name} rename={() => setWaiting({ go: () => {} })} />
-      <Plate at={at} turn={turn} />
+      <Plate at={at} turn={turn} quiet={view === 'garage'} garage={() => setView('garage')} clothes={() => setView('rider')} />
 
       <footer>
         <button onClick={() => setHelp(true)}>How to play</button>
-        <span>{isOpen(from) ? SCENE.place : 'Kagbeni, Mustang'}</span>
+        <span>{SCENE.place}</span>
         <small>Terrain © DLR/Airbus, Copernicus DEM. Map data © OpenStreetMap contributors. Elevation by Open-Meteo. Textures and sky by Poly Haven (CC0).</small>
       </footer>
 
@@ -138,8 +161,8 @@ const Item = ({ name, about, go, busy, first }: { name: string; about: string; g
   <button autoFocus={first} disabled={busy} onClick={go} onPointerEnter={(e) => e.currentTarget.focus({ preventScroll: true })}><b>{name}</b><small>{about}</small></button>
 )
 
-const Page = ({ title, back, children }: { title: string; back: () => void; children: ReactNode }) => (
-  <section><button className="back" onClick={back}><Icon name="left" size={16} />Back</button><h2>{title}</h2>{children}</section>
+const Page = ({ title, back, leave = 'Back', children }: { title: string; back: () => void; leave?: string; children: ReactNode }) => (
+  <section><button className="back" onClick={back}><Icon name="left" size={16} />{leave}</button><h2>{title}</h2>{children}</section>
 )
 
 /** Who is playing, and how far they have come. */
@@ -155,12 +178,13 @@ function Record({ name, rename }: { name: string; rename: () => void }) {
   )
 }
 
-/** The bike in the scene: its name, its numbers, and the next one along. */
-function Plate({ at, turn }: { at: number; turn: (by: number) => void }) {
+/** The rider and the bike in the scene: who, which, its numbers, and the next one along. */
+function Plate({ at, turn, quiet, garage, clothes }: { at: number; /** Out of the way of a closer look */ quiet: boolean; turn: (by: number) => void; garage: () => void; clothes: () => void }) {
   const bike = BIKES[at]
   const facts: [number, string, string][] = [[bike.speed, 'km/h', 'Top speed'], [bike.torque, 'Nm', 'Torque'], [bike.weight, 'kg', 'Weight'], [bike.mileage, 'km/L', 'Mileage']]
   return (
-    <aside className="plate">
+    <aside className={quiet ? 'plate quiet' : 'plate'}>
+      <div className="who"><button className="plain" onClick={clothes}>Change clothes</button><RiderFaces /></div>
       <div className="swap">
         <button aria-label="Previous bike" onClick={() => turn(-1)}><Icon name="up" size={22} /></button>
         <span>{at + 1} of {BIKES.length}</span>
@@ -168,6 +192,7 @@ function Plate({ at, turn }: { at: number; turn: (by: number) => void }) {
       </div>
       <h2 key={bike.id}>{bike.name}</h2>
       <dl>{facts.map(([n, unit, what]) => <div key={what}><dt>{what}</dt><dd>{n}<small>{unit}</small></dd></div>)}</dl>
+      <button className="plain" onClick={garage}><Icon name="tool" size={16} />Open the garage</button>
     </aside>
   )
 }

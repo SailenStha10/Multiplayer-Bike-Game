@@ -1,9 +1,10 @@
 // The journey as this browser sees it, and the group chat notices that go with it.
 import { create } from 'zustand'
 import { send } from '../net/client'
-import { applyAction, homeOf, inFront, newJourney, type Journey, type JourneyAction } from '../shared/journey'
+import { applyAction, newJourney, type Journey, type JourneyAction } from '../shared/journey'
 import { MAP } from '../world/map'
-import { useSettings, useUi } from './store'
+import { placeOf } from '../shared/region'
+import { useUi } from './store'
 
 export const useJourney = create(() => newJourney())
 
@@ -12,7 +13,10 @@ export const useNotices = create(() => ({ list: [] as Notice[] }))
 let count = 0
 export const notify = (text: string) => useNotices.setState((s) => ({ list: [...s.list.slice(-11), { id: ++count, text, at: Date.now() }] }))
 
-const nameOf = (id: string) => MAP.places.find((p) => p.id === id)?.name ?? id
+/** Said at the start of every ride */
+export const WELCOME = 'Open the map to pick a place, or the group chat to plan a journey.'
+
+const nameOf = (id: string) => placeOf(MAP, id)?.name ?? id
 const label = (j: Journey) => {
   const stop = j.stops[j.next]
   if (stop.kind === 'meet') return `meeting point at ${stop.name}`
@@ -25,22 +29,15 @@ export function setJourney(j: Journey) {
   const was = useJourney.getState()
   useJourney.setState(j, true)
   if (was.stage === j.stage && was.next === j.next && was.dest === j.dest) return
-  if (j.stage === 'plan') notify(was.stage === 'plan' ? 'Where shall we ride? Open the group chat to set the plan.' : 'Home again. Open the group chat to plan the next ride.')
+  if (j.stage === 'plan') notify(was.stage === 'plan' ? WELCOME : 'Back where you set off. Open the group chat to plan the next ride.')
   else if (j.stage === 'meet') notify(`Plan set: meet at ${nameOf(j.meet)}, then ride to ${nameOf(j.dest)}. Next stop: ${label(j)}.`)
   else if (j.stage === 'ride') notify(`${was.stage === 'ride' || was.stage === 'meet' ? 'Everyone is here! ' : ''}Next stop: ${label(j)}.`)
   else if (j.stage === 'stay') notify('You have all arrived! Check in at the marked hotel to rest.')
-  else if (j.stage === 'decide') notify('Good morning! Ride home, or carry the journey on? Open the group chat.')
-  else notify('Back where you started. Now ride to your own door.')
+  else notify('Good morning! Ride back, or carry the journey on? Open the group chat.')
 }
 
 /** A choice made in the group chat. */
 export function act(action: JourneyAction) {
   if (useUi.getState().solo) setJourney(applyAction(MAP, useJourney.getState(), action))
   else send('journey', action)
-}
-
-/** This rider's house, given their place in the group. */
-export function myHome(slot: number) {
-  const home = homeOf(MAP, useSettings.getState().home, slot)
-  return home && { stop: home, door: inFront(home, 0, -3.6) }
 }

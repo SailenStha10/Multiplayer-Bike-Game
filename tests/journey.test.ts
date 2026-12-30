@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { DESTINATIONS } from '../src/shared/destinations'
-import { applyAction, homeOf, morningAfter, newJourney, stepJourney, type Journey, type RiderSpot } from '../src/shared/journey'
+import { DESTINATIONS, START, VALLEY_PLACES } from '../src/shared/destinations'
+import { applyAction, morningAfter, newJourney, stepJourney, type Journey, type RiderSpot } from '../src/shared/journey'
 import { buildNepal } from '../src/shared/nepal'
 
 const world = buildNepal(JSON.parse(readFileSync('public/world/nepal.json', 'utf8')))
@@ -9,8 +9,7 @@ const at = (j: Journey): RiderSpot => ({ x: j.stops[j.next].x, z: j.stops[j.next
 const far: RiderSpot = { x: 1e6, z: 1e6 }
 
 describe('journeys', () => {
-  it('has ten houses in every home town, and a mark on a road for every plan', () => {
-    for (const d of DESTINATIONS) expect(new Set(Array.from({ length: 10 }, (_, i) => homeOf(world, d.id, i)?.id)).size, d.name).toBe(10)
+  it('has a mark on a road for every plan', () => {
     for (const d of DESTINATIONS.slice(1)) {
       const j = applyAction(world, newJourney(), { type: 'plan', meet: 'd:kathmandu', dest: d.id })
       expect(j.stops[0].kind).toBe('meet')
@@ -19,7 +18,7 @@ describe('journeys', () => {
     }
   })
 
-  it('moves on only when every rider has arrived, then sleeps, and goes home', () => {
+  it('moves on only when every rider has arrived, then sleeps, and rides back', () => {
     let j = applyAction(world, newJourney(), { type: 'plan', meet: 'd:kathmandu', dest: 'd:kaski' })
     j = stepJourney(j, new Map([['a', at(j)], ['b', far]]))
     expect(j.next).toBe(0)
@@ -33,10 +32,22 @@ describe('journeys', () => {
     j = applyAction(world, morningAfter(j), { type: 'return' })
     expect([j.stage, j.dest, j.returning]).toEqual(['ride', 'd:kathmandu', true])
     while (j.stage === 'ride') j = stepJourney(j, new Map([['a', at(j)]]))
-    expect(j.stage).toBe('home')
-    const door = { x: 10, z: 10 }
-    j = stepJourney(j, new Map([['a', { ...door, home: door }]]))
     expect(j.stage).toBe('plan')
+  })
+
+  it('runs between any two landmarks of the valley, on its roads and inside it', () => {
+    const v = world.valley!
+    for (const d of VALLEY_PLACES.filter((p) => p.id !== START)) {
+      const j = applyAction(world, newJourney(), { type: 'plan', meet: START, dest: d.id })
+      expect([j.stage, j.stops[0].place, j.stops[j.stops.length - 1].place]).toEqual(['meet', START, d.id])
+      for (const s of j.stops) {
+        expect(world.net.nearest(s.x, s.z, 4)!.dist, `${d.name} ${s.name}`).toBeLessThan(45)
+        expect(Math.abs(s.x - v.x) < v.halfX && Math.abs(s.z - v.z) < v.halfZ, `${d.name} ${s.name} is outside`).toBe(true)
+      }
+      // The road itself must not leave the valley either, or a rider would be turned back on the way.
+      const a = world.sights!.find((p) => p.id === START)!, b = world.sights!.find((p) => p.id === d.id)!
+      for (const [x, , z] of world.net.route(a.x, a.z, world.net.nodeAt(b.x, b.z)).points) expect(Math.min(v.halfX - Math.abs(x - v.x), v.halfZ - Math.abs(z - v.z)), d.name).toBeGreaterThan(95)
+    }
   })
 
   it('extends the journey from the destination', () => {

@@ -1,7 +1,8 @@
 // What there is to do and earn: levels, achievements, challenges, time trials, deliveries and the
 // story. Pure data and rules; the browser keeps the player's own record of it.
 import { inFront } from './journey'
-import type { Region } from './region'
+import { CHOICES, VALLEY_ONLY } from './destinations'
+import { placeOf, type Region } from './region'
 
 export interface Stats {
   km: number
@@ -25,7 +26,7 @@ export type Stat = keyof Stats
 /** These keep the best ever; everything else adds up. */
 export const PEAKS: Stat[] = ['topKmh', 'towns']
 
-export const ACHIEVEMENTS: { id: string; name: string; goal: string; stat: Stat; target: number; xp: number }[] = [
+const EVERY_BADGE: { id: string; name: string; goal: string; stat: Stat; target: number; xp: number }[] = [
   { id: 'first', name: 'Off we go', goal: 'Ride 1 km', stat: 'km', target: 1, xp: 50 },
   { id: 'fifty', name: 'Long hauler', goal: 'Ride 50 km', stat: 'km', target: 50, xp: 300 },
   { id: 'quick', name: 'Wind in the face', goal: 'Reach 100 km/h', stat: 'topKmh', target: 100, xp: 100 },
@@ -39,9 +40,12 @@ export const ACHIEVEMENTS: { id: string; name: string; goal: string; stat: Stat;
   { id: 'racer', name: 'Against the clock', goal: 'Finish 3 time trials', stat: 'trials', target: 3, xp: 200 },
   { id: 'story', name: 'The whole road', goal: 'Finish every story chapter', stat: 'chapters', target: 6, xp: 600 },
   { id: 'nights', name: 'Sleeps anywhere', goal: 'Spend 3 nights in hotels', stat: 'nights', target: 3, xp: 150 },
-  { id: 'towns', name: 'Knows everybody', goal: 'Pass through 15 towns', stat: 'towns', target: 15, xp: 300 },
+  { id: 'towns', name: 'Knows everybody', goal: VALLEY_ONLY ? `See ${CHOICES.length} landmarks of the valley` : 'Pass through 15 towns', stat: 'towns', target: 15, xp: 300 },
   { id: 'snow', name: 'Above the snow line', goal: 'Ride 1 km on snow', stat: 'snow', target: 1, xp: 250 },
 ]
+
+/** The snows are far outside the valley, so that badge waits until the rest of Nepal is open. */
+export const ACHIEVEMENTS = EVERY_BADGE.filter((a) => !VALLEY_ONLY || a.stat !== 'snow')
 
 export const levelOf = (xp: number) => 1 + Math.floor(Math.sqrt(xp / 150))
 export const xpFor = (level: number) => (level - 1) ** 2 * 150
@@ -72,20 +76,23 @@ export const weeklyFor = (week: number) => [0, 1].map((i) => WEEKLY[(week + i * 
 export interface Point { x: number; y: number; z: number; name: string }
 /** Outside the restaurant of a town, a spot every map has and a road reaches. */
 export function placePoint(world: Region, id: string): Point | null {
-  const place = world.places.find((p) => p.id === id)
+  const sight = world.sights?.find((p) => p.id === id)
+  if (sight) return { x: sight.x, y: world.net.snap(sight.x, sight.z).y, z: sight.z, name: sight.name }
+  const place = placeOf(world, id)
   if (!place) return null
   const stop = world.stops.filter((s) => s.kind === 'restaurant').sort((a, b) => Math.hypot(a.x - place.x, a.z - place.z) - Math.hypot(b.x - place.x, b.z - place.z))[0]
   return stop ? { ...inFront(stop, 0, -3.5), name: place.name } : null
 }
 
-/** The nearest towns to a place, closest first. */
+/** The nearest towns to a place, closest first; landmarks while only the valley is open. */
 export function neighbours(world: Region, x: number, z: number, count: number) {
-  return world.places.filter((p) => Math.hypot(p.x - x, p.z - z) > 120).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z)).slice(0, count)
+  return (VALLEY_ONLY && world.sights?.length ? world.sights : world.places).filter((p) => Math.hypot(p.x - x, p.z - z) > (VALLEY_ONLY ? 500 : 120)).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z)).slice(0, count)
 }
 
-export const TRIALS = ['d:kathmandu', 'd:kaski', 'd:chitwan', 'd:rupandehi', 'd:ilam', 'd:mustang']
+export const TRIALS = VALLEY_ONLY ? ['v:new-road', 'v:swayambhu', 'v:boudha', 'v:patan', 'v:airport', 'v:kalanki'] : ['d:kathmandu', 'd:kaski', 'd:chitwan', 'd:rupandehi', 'd:ilam', 'd:mustang']
 
-export const STORY: { title: string; text: string; place: string }[] = [
+interface Chapter { title: string; text: string; place: string }
+const ALL_NEPAL: Chapter[] = [
   { title: '1 · The first ride', text: 'Hajurama’s parcel must reach the old city. Ride to Bhaktapur.', place: 'd:bhaktapur' },
   { title: '2 · Valley of chiya', text: 'Your friend swears the best chiya is out west. Ride to Dhading.', place: 'd:dhading' },
   { title: '3 · By the lake', text: 'Everyone is meeting beside Phewa. Ride to Pokhara.', place: 'd:kaski' },
@@ -93,6 +100,16 @@ export const STORY: { title: string; text: string; place: string }[] = [
   { title: '5 · The dry valley', text: 'Turn north, where the wind never stops. Ride to Jomsom.', place: 'd:mustang' },
   { title: '6 · Home again', text: 'The parcel of stories is full. Ride back to Kathmandu.', place: 'd:kathmandu' },
 ]
+
+const IN_THE_VALLEY: Chapter[] = [
+  { title: '1 · The first ride', text: 'Hajurama’s parcel must reach the old square. Ride to Basantapur.', place: 'v:basantapur' },
+  { title: '2 · Round the stupa', text: 'She asked for a butter lamp at the great dome. Ride to Boudhanath.', place: 'v:boudha' },
+  { title: '3 · City of stone', text: 'Your friend swears the best chiya is in Patan. Ride to its Durbar Square.', place: 'v:patan' },
+  { title: '4 · The hill of monkeys', text: 'Up where the whole valley shows. Ride to Swayambhunath.', place: 'v:swayambhu' },
+  { title: '5 · Out east', text: 'Fresh curd, red brick and a long straight road. Ride to Bhaktapur.', place: 'v:bhaktapur' },
+  { title: '6 · Back to the gate', text: 'The parcel of stories is full. Ride back to New Road.', place: 'v:new-road' },
+]
+export const STORY = VALLEY_ONLY ? IN_THE_VALLEY : ALL_NEPAL
 
 /** Parts to earn: free from the level shown, or bought earlier with coins. Keyed `choice:value`. */
 export const UNLOCKS: Record<string, { level: number; coins: number }> = {

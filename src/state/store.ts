@@ -2,7 +2,8 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import type { OutfitId } from '../config/characters'
 import { START_FUEL } from '../config/economy'
-import { isDestination } from '../shared/destinations'
+import { START, VALLEY_ONLY, isDestination } from '../shared/destinations'
+import { riderFor } from '../config/characters'
 import { setClock } from './clock'
 import type { QualityName } from '../config/quality'
 import type { Surface } from '../config/surfaces'
@@ -34,8 +35,6 @@ interface Settings {
   quality: QualityName
   from: string
   to: string
-  /** The town the rider lives in, on the open map */
-  home: string
   mission: MissionId
   /** Change gear yourself */
   manual: boolean
@@ -44,13 +43,12 @@ interface Settings {
 }
 
 export const useSettings = create<Settings>()(
-  persist((): Settings => ({ name: '', bikeId: 'himalayan450', characterId: 'aasha', outfit: 'real', outfitColor: '', startTime: 1000, budget: 3000, camera: 'classic', sound: true, bikeVolume: 0.6, worldVolume: 0.5, voiceVolume: 0.9, quality: 'medium', from: 'd:kathmandu', to: 'd:kaski', home: 'd:kathmandu', mission: 'none', manual: false, style: '' }), {
-    name: 'chunari-settings-v4', version: 2,
+  persist((): Settings => ({ name: '', bikeId: 'himalayan450', characterId: 'dawa', outfit: 'suit', outfitColor: '', startTime: 1000, budget: 3000, camera: 'classic', sound: true, bikeVolume: 0.6, worldVolume: 0.5, voiceVolume: 0.9, quality: 'medium', from: START, to: 'v:boudha', mission: 'none', manual: false, style: '' }), {
+    name: 'chunari-settings-v4', version: 3,
     migrate: (old) => {
-      const s = { ...(old as Settings), outfit: 'real' as const }
-      // Journeys now run between the ten places on offer.
-      if (s.from?.startsWith('d:') && !isDestination(s.from)) s.from = 'd:kathmandu'
-      if (s.to?.startsWith('d:') && !isDestination(s.to)) s.to = 'd:kaski'
+      const s = { ...(old as Settings), characterId: riderFor((old as Settings).characterId), outfit: 'suit' as const }
+      if (!isDestination(s.from) || VALLEY_ONLY) s.from = START
+      if (!isDestination(s.to) || s.to === s.from) s.to = 'v:boudha'
       return s
     },
   }),
@@ -59,10 +57,12 @@ export const useSettings = create<Settings>()(
 export const useUi = create(() => ({
   /** The title screen, shown once when the game is opened */
   title: true,
-  screen: 'home' as 'home' | 'setup' | 'ride',
+  screen: 'home' as 'home' | 'ride',
   solo: true,
   menu: false,
   bigMap: false,
+  /** Where the rider is being put down, shown until the streets there are laid */
+  arriving: '',
   /** A place picked on the full map to be shown the way to */
   pin: null as null | { x: number; z: number; name: string },
   chatting: false,
@@ -97,9 +97,7 @@ export const cycleCamera = () =>
 
 export const startRiding = () => {
   useTrip.setState({ money: useSettings.getState().budget, fuel: START_FUEL, energy: 100, meal: '', spent: 0, km: 0, damage: 0, room: 0 })
-  // In a group the server keeps the time. The open map begins around your own home.
-  const { from, home } = useSettings.getState()
-  if (from.startsWith('d:')) useSettings.setState({ from: home })
+  // In a group the server keeps the time.
   if (useUi.getState().solo) setClock(useSettings.getState().startTime)
-  useUi.setState((s) => ({ screen: 'ride', menu: false, bigMap: false, mode: 'riding', panel: null, prompt: '', night: false, crashed: false, spawn: s.spawn + 1 }))
+  useUi.setState((s) => ({ screen: 'ride', menu: false, bigMap: false, pin: null, arriving: 'New Road Gate', mode: 'riding', panel: null, prompt: '', night: false, crashed: false, spawn: s.spawn + 1 }))
 }

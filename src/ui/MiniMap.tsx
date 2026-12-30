@@ -9,6 +9,7 @@ import { useActivity } from '../state/progress'
 import { currentTarget } from '../state/target'
 import { MAP, routeTo } from '../world/map'
 import { FullMap } from './FullMap'
+import { Icon } from './Icon'
 import { drawMap, mapSpots } from './mapDraw'
 
 const metres = (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.max(0, Math.round(m / 5) * 5)} m`)
@@ -33,12 +34,12 @@ export function MiniMap() {
   const route = routeTo(hud.x, hud.z, target ?? { x: hud.x, z: hud.z })
   // No turns to give while the plan is being made.
   const job = useActivity((s) => s.now)
-  const idle = MAP.kind === 'open' && !job && (!target || stage === 'plan' || stage === 'decide')
+  const idle = MAP.kind === 'open' && !job && (!target || (target.kind !== 'place' && target.kind !== 'destination' && (stage === 'plan' || stage === 'decide')))
 
   useEffect(() => {
     const c = small.current!
     // It turns with you, so left on the map is left on the road.
-    drawMap(c, { x: hud.x, z: hud.z, scale: c.width / 380, turn: -hud.heading, at: [c.width / 2, c.height * 0.62] }, route, { spots, ratio: c.width / 214, big: false })
+    drawMap(c, { x: hud.x, z: hud.z, scale: c.width / 420, turn: -hud.heading, at: [c.width / 2, c.height * 0.62] }, route, { spots, ratio: c.width / 190, big: false })
   }, [hud, stage, spots])
 
   // Arrived at the place picked on the map: stop pointing at it.
@@ -55,29 +56,25 @@ export function MiniMap() {
   const type: Turn['type'] = behind ? 'back' : route.length < 25 ? 'arrive' : shown.type
   nav.turn = type === 'arrive' ? undefined : { type, metres: shown.at }
   const rail = document.getElementById('turn')
-  const town = route.checkpoints.find((c) => c.at > 30 && c.at < route.length - 30)
+  const map = () => useUi.setState({ bigMap: true })
 
   return (
     <>
       <div className="minimap">
-        <div className="dial" onClick={() => useUi.setState({ bigMap: true })} title="Open the map (M)">
+        <button className="dial" onClick={(e) => { e.currentTarget.blur(); map() }} aria-label="Open the map" title="Map (M)">
           <canvas ref={small} width={428} height={428} />
-          <i className="north" style={{ transform: `rotate(${-hud.heading}rad)` }}><b>N</b></i>
-          <span className="open">⤢ Map</span>
-        </div>
-        <div className="nav">
-          <b>{idle ? 'No plan yet' : target?.name}</b>
-          <span>{idle ? 'Press P for the group chat' : route.length < 25 ? 'You have arrived' : `${metres(route.length)} to go`}</span>
-          {town && <span>Through {town.name} · {metres(town.at)}</span>}
-          <span>Altitude {Math.round(MAP.altitude(hud.x, hud.z)).toLocaleString('en-US')} m</span>
-        </div>
+          <i style={{ transform: `rotate(${-hud.heading}rad)` }}><b>N</b></i>
+        </button>
+        <button className="whereto" onClick={(e) => { e.currentTarget.blur(); map() }}>
+          {idle ? <><Icon name="search" size={17} /><span>Where to?</span></> : <><b>{target?.name}</b><span>{route.length < 25 ? 'You are here' : metres(route.length)}</span></>}
+        </button>
       </div>
       {!big && !idle && rail && createPortal(
-        <div className={`direction ${type}`}>
-          <svg viewBox="0 0 24 24"><path d={ARROW[type]} /></svg>
+        <div className="direction">
+          <svg viewBox="0 0 24 24" aria-hidden><path d={ARROW[type]} /></svg>
           <div>
-            <b>{type === 'back' ? 'Turn around' : type !== 'arrive' ? SAY[type] : route.length < 25 ? 'You are here' : route.length < 250 ? 'Arriving' : 'Follow the road'}</b>
-            <span>{type === 'back' ? 'The way is behind you' : type === 'arrive' ? (route.length < 250 ? `${metres(route.length)} straight ahead` : `${metres(route.length)} to go`) : `in ${metres(shown.at)}`}</span>
+            <b>{type === 'arrive' ? (route.length < 25 ? 'You are here' : metres(route.length)) : type === 'back' ? 'Turn around' : metres(shown.at)}</b>
+            <span>{type === 'back' ? 'The way is behind you' : type !== 'arrive' ? SAY[type] : route.length < 250 ? 'Arriving' : 'Follow the road'}</span>
           </div>
         </div>, rail
       )}

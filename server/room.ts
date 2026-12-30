@@ -3,9 +3,10 @@ import { readFileSync } from 'node:fs'
 import { networkInterfaces } from 'node:os'
 import { BIKES } from '../src/config/bikes'
 import { decodeCustom, encodeCustom } from '../src/config/custom'
-import { isDestination } from '../src/shared/destinations'
-import { appearanceKey, characterById } from '../src/config/characters'
-import { applyAction, homeOf, inFront, morningAfter, newJourney, stepJourney, type Journey, type JourneyAction, type RiderSpot } from '../src/shared/journey'
+import { isDestination, START, VALLEY_ONLY } from '../src/shared/destinations'
+import { placeOf } from '../src/shared/region'
+import { appearanceKey, characterById, riderFor } from '../src/config/characters'
+import { applyAction, morningAfter, newJourney, stepJourney, type Journey, type JourneyAction, type RiderSpot } from '../src/shared/journey'
 import { buildNepal, type National } from '../src/shared/nepal'
 import { applySeat, release, type SeatAction, type Spot } from '../src/shared/seats'
 import { score, topScores } from './boards'
@@ -19,9 +20,10 @@ interface Place { id: string; name: string; x: number; z: number }
 const read = (file: string) => JSON.parse(readFileSync(new URL(`../public/world/${file}`, import.meta.url), 'utf8'))
 const KAGBENI: Place[] = read('kagbeni/manifest.json').places
 const NEPAL = buildNepal(read('nepal.json') as National)
-const isDistrict = (id: unknown) => NEPAL.places.some((p) => p.id === id)
+const isPlace = (id: unknown): id is string => typeof id === 'string' && !!placeOf(NEPAL, id)
 const isLocal = (id: unknown) => KAGBENI.some((p) => p.id === id)
-const homeTown = (id: unknown) => (typeof id === 'string' && isDestination(id) ? id : 'd:kathmandu')
+/** Where a ride goes before anyone has chosen */
+const FIRST = 'v:boudha'
 
 /** Where each mission happens, for either kind of map. */
 function missionContext(places: Place[], to: string): MissionContext {
@@ -32,10 +34,10 @@ function missionContext(places: Place[], to: string): MissionContext {
 
 /** The towns, plus the halfway point of this trip for the viewpoint mission. */
 function tripPlaces(from: string, to: string): Place[] {
-  const a = NEPAL.places.find((p) => p.id === from)!, b = NEPAL.places.find((p) => p.id === to)!
+  const a = placeOf(NEPAL, from)!, b = placeOf(NEPAL, to)!
   const route = NEPAL.net.route(a.x, a.z, NEPAL.net.nodeAt(b.x, b.z))
   const mid = route.points[Math.floor(route.points.length / 2)]
-  return [...NEPAL.places, { id: 'view', name: 'Halfway viewpoint', info: '', x: mid[0], z: mid[2] }]
+  return [...NEPAL.places, ...NEPAL.sights!, { id: 'view', name: 'Halfway viewpoint', info: '', x: mid[0], z: mid[2] }]
 }
 
 const LAN = Object.values(networkInterfaces()).flat().find((n) => n && n.family === 'IPv4' && !n.internal)?.address ?? ''
@@ -53,18 +55,20 @@ const bikeId = (id: unknown) => (BIKES.some((b) => b.id === id) ? (id as string)
 /** Keep only a known rider, outfit and colour. */
 const characterId = (value: unknown) => {
   const c = characterById(typeof value === 'string' ? value : '')
-  return appearanceKey({ characterId: c.id, outfit: c.outfit!, outfitColor: c.jacket })
+  return appearanceKey({ characterId: riderFor(c.id), outfit: c.outfit!, outfitColor: c.jacket })
 }
 
 export class RideRoom extends Room {
+  /** Keep rides inside the Kathmandu valley */
+  static valleyOnly = VALLEY_ONLY
   maxClients = 64 // the host's limit is enforced in onJoin
   private players = new Map<string, PlayerInfo>()
   private poses = new Map<string, Pose>()
   private hostId = ''
   private limit = DEFAULT_LIMIT
-  private from = 'd:kathmandu'
-  private to = 'd:kaski'
-  private places: Place[] = tripPlaces('d:kathmandu', 'd:kaski')
+  private from = START
+  private to = FIRST
+  private places: Place[] = tripPlaces(START, FIRST)
   private clockSet = { minutes: 8 * 60, at: Date.now() }
   private mission: MissionProgress = startMission('arrive')
   private started = false
@@ -91,14 +95,13 @@ export class RideRoom extends Room {
       this.mission = startMission('none')
     } else this.setPrivate()
 
-    this.onMessage('profile', (client, m: { name?: string; bike?: string; character?: string; ready?: boolean; home?: string; style?: string }) => {
+    this.onMessage('profile', (client, m: { name?: string; bike?: string; character?: string; ready?: boolean; style?: string }) => {
       const p = this.players.get(client.sessionId)
       if (!p) return
       if (m.name !== undefined) p.name = cleanName(m.name)
       if (m.bike !== undefined) p.bike = bikeId(m.bike)
       if (m.character !== undefined) p.character = characterId(m.character)
       if (m.ready !== undefined) p.ready = !!m.ready
-      if (m.home !== undefined) p.home = homeTown(m.home)
       if (m.style !== undefined) p.style = encodeCustom(decodeCustom(m.style))
       this.sendLobby()
     })
@@ -108,9 +111,9 @@ export class RideRoom extends Room {
       this.sendLobby()
     })
     this.onHost('route', (m: { from: string; to: string }) => {
-      // Both ends must be districts, or both places in the Kagbeni valley.
-      const journey = isDistrict(m.from) && isDistrict(m.to)
-      if (m.from === m.to || !(journey || (isLocal(m.from) && isLocal(m.to)))) return
+      // Both ends must be on the open map, or both places in the Kagbeni valley.
+      const journey = this.mayRide(m.from) && this.mayRide(m.to)
+      if (m.from === m.to || !(journey || (!RideRoom.valleyOnly && isLocal(m.from) && isLocal(m.to)))) return
       this.from = m.from
       this.to = m.to
       this.places = journey ? tripPlaces(m.from, m.to) : KAGBENI
@@ -136,7 +139,7 @@ export class RideRoom extends Room {
       this.started = true
       this.arrived.clear()
       this.sleeping.clear()
-      this.journey = isDistrict(this.from) ? newJourney() : null
+      this.journey = isPlace(this.from) ? newJourney() : null
       this.mission = startMission(this.mission.id)
       this.sendLobby()
       this.broadcast('start')
@@ -160,6 +163,8 @@ export class RideRoom extends Room {
       if (!this.journey || !action) return
       // Nobody is ridden away from while they sleep.
       if ((this.journey.stage === 'stay' || this.journey.stage === 'decide') && this.sleeping.size) return
+      if ('dest' in action && !this.mayRide(action.dest)) return
+      if ('meet' in action && !this.mayRide(action.meet)) return
       const next = applyAction(NEPAL, this.journey, action)
       if (next !== this.journey) this.moveOn(next)
     })
@@ -218,7 +223,7 @@ export class RideRoom extends Room {
     this.onMessage('dest', (client, m: { place?: string }) => {
       const me = this.players.get(client.sessionId)
       if (!me?.group) return
-      if (isDistrict(m?.place)) this.dests.set(me.group, m.place!)
+      if (this.mayRide(m?.place)) this.dests.set(me.group, m.place!)
       else this.dests.delete(me.group)
       this.sendLobby()
     })
@@ -256,14 +261,14 @@ export class RideRoom extends Room {
     this.clock.setInterval(() => this.tick(1 / 15), 1000 / 15)
   }
 
-  onJoin(client: Client, options: { name?: string; bike?: string; character?: string; home?: string; style?: string; tab?: string }) {
+  onJoin(client: Client, options: { name?: string; bike?: string; character?: string; style?: string; tab?: string }) {
     const tab = typeof options?.tab === 'string' ? options.tab.slice(0, 40) : ''
     if (this.open && tab) for (const [id, from] of [...this.tabs]) if (from === tab && !this.players.get(id)?.connected) {
       this.remove(id)
       this.held.get(id)?.reject()
     }
     if (this.players.size >= this.limit) throw new ServerError(4001, 'Room is full')
-    this.players.set(client.sessionId, { id: client.sessionId, name: this.uniqueName(cleanName(options?.name)), bike: bikeId(options?.bike), character: characterId(options?.character), ready: false, home: homeTown(options?.home), style: encodeCustom(decodeCustom(options?.style)), connected: true, group: '', pillion: '', borrowed: '', voice: false })
+    this.players.set(client.sessionId, { id: client.sessionId, name: this.uniqueName(cleanName(options?.name)), bike: bikeId(options?.bike), character: characterId(options?.character), ready: false, style: encodeCustom(decodeCustom(options?.style)), connected: true, group: '', pillion: '', borrowed: '', voice: false })
     if (tab) this.tabs.set(client.sessionId, tab)
     if (!this.open && !this.players.has(this.hostId)) this.hostId = client.sessionId
     this.sendLobby()
@@ -302,6 +307,11 @@ export class RideRoom extends Room {
 
   private onHost<T>(type: string, handler: (message: T) => void) {
     this.onMessage(type, (client, message: T) => client.sessionId === this.hostId && handler(message ?? ({} as T)))
+  }
+
+  /** A place on the open map that is not locked */
+  private mayRide(id: unknown): id is string {
+    return isPlace(id) && (!RideRoom.valleyOnly || isDestination(id))
   }
 
   private clampLimit(n: unknown) {
@@ -421,23 +431,22 @@ export class RideRoom extends Room {
     if (planned) {
       this.from = next.meet
       this.to = next.dest
-      this.places = tripPlaces(this.from === this.to ? 'd:kaski' : this.from, this.to)
+      this.places = tripPlaces(this.from === this.to ? (this.to === START ? FIRST : START) : this.from, this.to)
       this.mission = startMission(this.mission.id)
       this.sendMission()
     }
     this.sendLobby()
   }
 
-  /** Where each rider still here is, and the door they would go home to. */
+  /** Where each rider still here is. */
   private riderSpots() {
     const spots = new Map<string, RiderSpot>()
-    ;[...this.players.values()].forEach((p, slot) => {
+    ;[...this.players.values()].forEach((p) => {
       // A passenger arrives when their driver does.
       const pose = this.poses.get(p.pillion || p.id)
       if (!p.connected) return
-      const home = homeOf(NEPAL, p.home, slot)
       // Someone whose position is not in yet has not arrived anywhere.
-      spots.set(p.id, { x: pose ? pose[pose[8] ? 9 : 0] : 1e9, z: pose ? pose[pose[8] ? 11 : 2] : 1e9, walking: !!pose?.[8], home: home && inFront(home, 0, -3.6) })
+      spots.set(p.id, { x: pose ? pose[pose[8] ? 9 : 0] : 1e9, z: pose ? pose[pose[8] ? 11 : 2] : 1e9, walking: !!pose?.[8] })
     })
     return spots
   }

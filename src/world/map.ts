@@ -5,7 +5,7 @@ import { kagbeniRegion } from '../shared/kagbeni'
 import { buildNepal, SNOW_Y, type National, type Nepal } from '../shared/nepal'
 import { snowFree, snowLine } from './snow'
 import type { Route } from '../shared/network'
-import type { Place, Region } from '../shared/region'
+import { placeOf, type Place, type Region } from '../shared/region'
 
 export type { Place, Region, Route }
 export type Scatter = [number, number, number, number, number]
@@ -22,7 +22,7 @@ export async function loadData() {
   ;[KAGBENI, NATIONAL] = await Promise.all(['/world/kagbeni/manifest.json', '/world/nepal.json'].map(async (url) => (await fetch(url)).json()))
 }
 
-export const isOpen = (from: string) => from.startsWith('d:')
+export const isOpen = (from: string) => /^[dv]:/.test(from)
 export const regionKey = (from: string) => (isOpen(from) ? 'nepal' : 'kagbeni')
 
 export function activateRegion(from: string): Region {
@@ -33,7 +33,7 @@ export function activateRegion(from: string): Region {
   return MAP
 }
 
-export const placeById = (id: string): Place => MAP.places.find((p) => p.id === id) ?? MAP.places[0]
+export const placeById = (id: string): Place => placeOf(MAP, id) ?? MAP.places[0]
 
 export const nearestRoad = (x: number, z: number) => MAP.net.snap(x, z)
 
@@ -64,7 +64,7 @@ export function routeTo(x: number, z: number, place: string | { x: number; z: nu
   if (typeof place === 'string') place = placeById(place)
   const route = MAP.net.route(x, z, MAP.net.nodeAt(place.x, place.z))
   // Towns passed on the way.
-  for (const p of MAP.places) {
+  for (const p of [...MAP.places, ...(MAP.sights ?? [])]) {
     let best = Infinity, at = 0
     for (let i = 0; i < route.points.length; i += 3) {
       const d = Math.hypot(route.points[i][0] - p.x, route.points[i][2] - p.z)
@@ -101,5 +101,7 @@ export function roadside(x: number, z: number, facing: number) {
   const a = chain.points[n.i], b = chain.points[n.i + 1]
   let heading = Math.atan2(b[0] - a[0], -(b[2] - a[2]))
   if (Math.cos(heading - facing) < 0) heading += Math.PI
-  return { x: n.x - Math.cos(heading) * 1.5, y: n.y + 1, z: n.z - Math.sin(heading) * 1.5, heading }
+  // In the left lane; nearer the middle of a narrow one, clear of its walls.
+  const aside = Math.min(1.5, chain.half * 0.4)
+  return { x: n.x - Math.cos(heading) * aside, y: n.y + 1, z: n.z - Math.sin(heading) * aside, heading }
 }

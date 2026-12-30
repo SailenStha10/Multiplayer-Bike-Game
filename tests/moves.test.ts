@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { Vector3 } from 'three'
-import { BEFORE_SEAT, BESIDE, GET_OFF, GET_ON, getOff, getOn, PARKED, sitDown, sitTime, Stroll, wayToBike, wayToSeat } from '../src/game/moves'
+import { approach, BEFORE_SEAT, BESIDE, GET_OFF, GET_ON, HOP_OFF, HOP_ON, hopOff, hopOn, getOff, getOn, PARKED, sitDown, sitTime, Stroll, wayToBike, wayToSeat } from '../src/game/moves'
 import { ridingPose, sittingPose, walkingPose, type Pose } from '../src/game/rider'
 import { WalkSim } from '../src/physics/walkSim'
 import { SEATS } from '../src/world/structures'
@@ -60,6 +60,44 @@ describe('getting on and off', () => {
   }
 })
 
+describe('getting on and off in a hurry', () => {
+  for (const side of [-1, 1] as const) for (const bike of bikes) {
+    const seated = ridingPose(bike as unknown as Model, 0, 1), rest = v(0, bike.hip.y + 0.12, -0.17)
+    const at = (t: number) => hopOn(t, side, bike, seated, rest)
+    it(`from the ${side < 0 ? 'left' : 'right'}, saddle ${(bike.hip.y - 0.09).toFixed(2)} m${bike.box ? ', top box' : ''}: beside the bike to ready to ride in under two seconds`, () => {
+      expect(HOP_ON).toBeLessThan(2)
+      const stand = walkingPose(0, 0)
+      for (const p of parts(stand)) p.add(v(BESIDE.x * -side, 0, BESIDE.z))
+      expect(apart(at(0).pose, stand)).toBeLessThan(0.1)
+      expect(at(0)).toMatchObject({ helmet: false, carry: 0, stand: 1 })
+      expect(at(0).lean).toBeCloseTo(-PARKED)
+      expect(apart(at(HOP_ON).pose, seated)).toBeLessThan(0.01)
+      expect(at(HOP_ON)).toMatchObject({ helmet: true, stand: 0 })
+      expect(at(HOP_ON).lean).toBeCloseTo(0)
+      expect(apart(hopOff(0, side, bike, seated, rest).pose, seated)).toBeLessThan(0.01)
+      expect(hopOff(HOP_OFF, side, bike, seated, rest)).toMatchObject({ helmet: false, carry: 0 })
+    })
+    it(`from the ${side < 0 ? 'left' : 'right'}, ${(bike.hip.y - 0.09).toFixed(2)} m${bike.box ? ', top box' : ''}: no foot slides, no leg stretches, nothing jumps`, () => {
+      let before = at(0).pose, lean = at(0).lean
+      for (const t of times(HOP_ON).slice(1)) {
+        const move = at(t), p = move.pose
+        const slid = p.feet.map((f, i) => Math.hypot(f.x - before.feet[i].x, f.z - before.feet[i].z))
+        p.feet.forEach((f, i) => {
+          expect(f.y).toBeGreaterThan(0.049)
+          if (f.y < 0.061 && Math.abs(f.y - before.feet[i].y) < 1e-4) expect(slid[i], `foot ${i} slides at ${t}`).toBeLessThan(0.006)
+        })
+        expect(reach(p), `leg at ${t}`).toBeLessThan(0.87)
+        expect(apart(p, before), `jump at ${t}`).toBeLessThan(0.16)
+        expect(Math.abs(move.lean - lean)).toBeLessThan(0.02)
+        const over = p.feet[side < 0 ? 1 : 0]
+        if (Math.abs(over.x) < 0.15 && over.z > -0.2) expect(over.y).toBeGreaterThan(bike.hip.y + 0.04)
+        before = p
+        lean = move.lean
+      }
+    })
+  }
+})
+
 describe('sitting down', () => {
   for (const swivel of [0, Math.PI / 2, -Math.PI / 2]) {
     it(`goes smoothly from standing to seated, turning ${swivel.toFixed(1)}`, () => {
@@ -82,10 +120,10 @@ describe('sitting down', () => {
 })
 
 describe('walking there by themselves', () => {
-  const walk = (x: number, z: number, points: { x: number; z: number }[], heading: number, seen?: (p: Vector3) => void) => {
+  const walk = (x: number, z: number, points: { x: number; z: number }[], heading: number, seen?: (p: Vector3) => void, run = false) => {
     const me = new WalkSim()
     me.place(x, 0, z, 1)
-    const stroll = new Stroll(points, heading)
+    const stroll = new Stroll(points, heading, run)
     let t = 0
     while (!stroll.step(1 / 60, me, () => 0)) { seen?.(me.position); t += 1 / 60 }
     return { me, t }
@@ -97,6 +135,16 @@ describe('walking there by themselves', () => {
       expect(Math.hypot(me.position.x - BESIDE.x, me.position.z - BESIDE.z)).toBeLessThan(0.05)
       expect(me.heading).toBe(0)
       expect(t).toBeLessThan(7.5)
+    }
+  })
+  it('runs up to the nearer side from any direction, round the bike and never through it', () => {
+    for (const far of [1.9, 5, 14]) for (let a = 0; a < 6.28; a += 0.2) {
+      const x = Math.sin(a) * far, z = Math.cos(a) * far
+      const { side, way } = approach(x, z)
+      const { me, t } = walk(x, z, way, 0, (p) => expect(Math.abs(p.x) < 0.38 && Math.abs(p.z) < 0.95, `through the bike from ${a}, ${far} m`).toBe(false), true)
+      expect(Math.hypot(me.position.x - BESIDE.x * -side, me.position.z - BESIDE.z), `${a}, ${far} m`).toBeLessThan(0.3)
+      if (Math.abs(x) > 0.3) expect(side).toBe(Math.sign(x))
+      expect(t, `${a}, ${far} m`).toBeLessThan(1.4 + far / 4)
     }
   })
   it('goes round the counter of a stall, not over it', () => {

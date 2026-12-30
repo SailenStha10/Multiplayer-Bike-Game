@@ -1,5 +1,6 @@
 import { newJourney } from '../shared/journey'
-import { notify, setJourney, useJourney } from '../state/journey'
+import { START } from '../shared/destinations'
+import { notify, setJourney, useJourney, WELCOME } from '../state/journey'
 import { Client, type Room } from '@colyseus/sdk'
 import { create } from 'zustand'
 import { appearanceKey } from '../config/characters'
@@ -47,7 +48,7 @@ function attach(r: Room) {
   const saveToken = () => sessionStorage.setItem(TOKEN, r.reconnectionToken)
   saveToken()
   useNet.setState({ myId: r.sessionId, busy: false, waking: false, error: '', online: true, chat: [], invite: null, muted: [] })
-  useUi.setState({ solo: false, screen: 'setup', menu: false })
+  useUi.setState({ solo: false, screen: 'home', menu: false })
 
   r.onMessage('lobby', (lobby: Lobby) => {
     useNet.setState({ lobby })
@@ -76,7 +77,7 @@ function attach(r: Room) {
     const lobby = useNet.getState().lobby
     useJourney.setState(lobby?.journey ?? { ...newJourney(), stage: lobby?.open ? 'free' : 'plan' }, true)
     startRiding()
-    if (useNet.getState().lobby?.journey?.stage === 'plan') notify('Where shall we ride? Open the group chat to set the plan.')
+    if (useNet.getState().lobby?.journey?.stage === 'plan') notify(WELCOME)
   })
   r.onMessage('morning', () => wake())
   r.onMessage('boards', (boards: Record<string, { name: string; value: number }[]>) => useNet.setState({ boards }))
@@ -148,7 +149,7 @@ function tab() {
   if (!id) sessionStorage.setItem(TAB, (id = Math.random().toString(36).slice(2) + Date.now().toString(36)))
   return id
 }
-const profile = () => ({ name: useSettings.getState().name, bike: useSettings.getState().bikeId, character: appearanceKey(useSettings.getState()), home: useSettings.getState().home, style: useSettings.getState().style })
+const profile = () => ({ name: useSettings.getState().name, bike: useSettings.getState().bikeId, character: appearanceKey(useSettings.getState()), style: useSettings.getState().style })
 export const createRoom = (limit: number) => connect(async () => {
   const r = await client().create(ROOM, { ...profile(), limit })
   const { from, to, mission } = useSettings.getState()
@@ -159,7 +160,7 @@ export const createRoom = (limit: number) => connect(async () => {
 })
 async function enterPublic() {
   const r = await client().joinOrCreate(ROOM, { ...profile(), open: true, tab: tab() })
-  useSettings.setState({ from: useSettings.getState().home, to: 'd:kaski', mission: 'none' })
+  useSettings.setState({ from: START, to: 'v:boudha', mission: 'none' })
   hello(r)
   return r
 }

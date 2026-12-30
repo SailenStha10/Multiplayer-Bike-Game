@@ -269,6 +269,10 @@ export interface Rider {
   /** Where the right hand really is, in world space; false if the figure cannot say. */
   rightHand?(out: Vector3): boolean
   setHelmet(on: boolean): void
+  /** A second helmet like the one worn, to leave on the bike */
+  spareHelmet(): Object3D
+  /** Where the worn helmet sits, in the figure's own directions */
+  headAt(position: Vector3, turn: Quaternion): void
   /** Hide the head and torso so the rider's own view is not blocked */
   setFirstPerson(on: boolean): void
 }
@@ -454,6 +458,16 @@ export function buildRider(c: Character): Rider {
         if (p.ankles) part.foot.quaternion.copy(p.ankles[i])
         else part.foot.rotation.set(-(p.toes?.[i] ?? 0), 0, 0)
       })
+    },
+    spareHelmet: () => {
+      const spare = face.helmet.clone()
+      spare.scale.multiplyScalar(face.group.scale.x)
+      return spare
+    },
+    headAt(position, turn) {
+      face.helmet.getWorldPosition(position)
+      group.worldToLocal(position)
+      face.helmet.getWorldQuaternion(turn).premultiply(group.getWorldQuaternion(new Quaternion()).invert())
     },
     setHelmet(on) {
       face.helmet.visible = on

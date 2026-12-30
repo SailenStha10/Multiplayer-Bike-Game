@@ -48,6 +48,11 @@ export const CHARACTERS: Character[] = [
   { id: 'tenzing', name: 'Tenzing', blurb: 'Weatherproof gear and backpack', skin: '#ad7750', hair: '#100d0b', hairStyle: 'bun', jacket: '#e07b1f', accent: '#22262c', trousers: '#2b3038', boots: '#1e1a17', gloves: '#22262c', helmet: 'modular', helmetColor: '#2f343c', build: 1.04, height: 1.01, backpack: true },
 ]
 
+/** The two people players can ride as. The others are met on the road. */
+export const RIDERS = ['dawa', 'aasha'].map((id) => CHARACTERS.find((c) => c.id === id)!)
+/** Whoever a player chose before there were two riders becomes the one most like them. */
+export const riderFor = (id: string) => (CHARACTERS.find((c) => c.id === id)?.female ? 'aasha' : 'dawa')
+
 /**
  * A rider and what they wear, from "id" or "id|outfit|colour". This one string is what players
  * send each other.

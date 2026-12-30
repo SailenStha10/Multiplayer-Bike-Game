@@ -1,94 +1,91 @@
-import { useState } from 'react'
+// The menu during a ride: the same short list as the home screen, with one page at a time beside it.
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { QUALITY, type QualityName } from '../config/quality'
 import { leaveRoom, send, useNet } from '../net/client'
 import { CAMERAS, startRiding, useSettings, useUi } from '../state/store'
 import { Controls } from './Controls'
-import { Icon } from './Icon'
-import { BikePicker, RoutePicker } from './Pickers'
-import { limits } from './Screens'
+import { Garage } from './Garage'
+import { limits } from './Lobby'
+import { BikeGrid, Choice, RideOptions } from './Pickers'
 
-const TABS = { main: ['play', 'Ride'], bike: ['bike', 'Change bike'], journey: ['map', 'Journey'], riders: ['riders', 'Riders'], controls: ['keys', 'Controls'] } as const
+type Page = 'garage' | 'bike' | 'journey' | 'riders' | 'settings' | 'controls'
+const TITLES: Record<Page, string> = { garage: 'Garage', bike: 'Change bike', journey: 'Journey', riders: 'Riders', settings: 'Settings', controls: 'Controls' }
 
 export function Menu() {
   const settings = useSettings()
-  const { camera, quality, sound } = settings
   const solo = useUi((s) => s.solo)
   const { lobby, myId } = useNet()
-  const [tab, setTab] = useState<keyof typeof TABS>('main')
+  const [page, setPage] = useState<Page | null>(null)
+  const list = useRef<HTMLElement>(null)
   const host = !!lobby && lobby.hostId === myId
-  const close = () => useUi.setState({ menu: false })
+  const go = (change: Partial<ReturnType<typeof useUi.getState>>) => () => useUi.setState({ menu: false, ...change })
+  useEffect(() => list.current?.querySelector('button')?.focus(), [])
+
+  const keys = (e: KeyboardEvent) => {
+    if ((e.key !== 'ArrowUp' && e.key !== 'ArrowDown') || !list.current?.contains(document.activeElement)) return
+    const all = [...list.current.querySelectorAll('button')]
+    all[(all.indexOf(document.activeElement as HTMLButtonElement) + (e.key === 'ArrowDown' ? 1 : -1) + all.length) % all.length].focus()
+    e.preventDefault()
+  }
+  const open = (p: Page) => <button aria-pressed={page === p} onClick={() => setPage(p)}>{TITLES[p]}</button>
 
   return (
-    <div className="overlay">
-      <div className="card menu">
-        <nav>
-          <h2>{solo ? 'Paused' : 'Menu'}</h2>
-          {!solo && <small>The group keeps riding.</small>}
-          {(Object.keys(TABS) as (keyof typeof TABS)[]).filter((t) => t !== 'riders' || !solo).map((t) => (
-            <button key={t} className={tab === t ? 'picked' : ''} onClick={() => setTab(t)}><Icon name={TABS[t][0]} />{TABS[t][1]}</button>
-          ))}
-          <span className="spacer" />
-          <button className="danger" onClick={() => (solo ? useUi.setState({ screen: 'home', menu: false }) : leaveRoom())}>{solo ? 'Quit to main menu' : 'Exit room'}</button>
-        </nav>
-        <div className="page">
-          {tab === 'main' && (
+    <div className="pause" role="dialog" aria-label="Menu" onKeyDown={keys}>
+      <nav ref={list}>
+        <p>{solo ? 'Paused' : 'The group keeps riding'}</p>
+        <button onClick={go({})}>Resume</button>
+        <button onClick={go({ bigMap: true })}>Map</button>
+        {open('journey')}{open('garage')}{open('bike')}{!solo && open('riders')}{open('settings')}{open('controls')}
+        <button className="leave" onClick={() => (solo ? useUi.setState({ screen: 'home', menu: false, arriving: '' }) : leaveRoom())}>{solo ? 'Quit to home' : 'Leave the room'}</button>
+      </nav>
+      {page && (
+        <section key={page}>
+          <h2>{TITLES[page]}</h2>
+          {page === 'garage' && <Garage />}
+          {page === 'bike' && <BikeGrid />}
+          {page === 'controls' && <Controls />}
+          {page === 'journey' && (
             <>
-              <button className="primary big" onClick={close}><Icon name="play" />Resume ride</button>
-              <section>
-              <h3>Camera</h3>
-              <div className="row">{CAMERAS.map((c, i) => <button key={c.id} className={camera === c.id ? 'picked' : ''} onClick={() => useSettings.setState({ camera: c.id })}>{i + 1} · {c.name}</button>)}</div>
-              </section>
-              <section>
-              <h3>Graphics</h3>
-              <div className="row">{(Object.keys(QUALITY) as QualityName[]).map((q) => <button key={q} className={quality === q ? 'picked' : ''} onClick={() => useSettings.setState({ quality: q })}>{q[0].toUpperCase() + q.slice(1)}</button>)}</div>
-              </section>
-              <section>
-              <h3>Sound and voices</h3>
-              <div className="row">{[true, false].map((on) => <button key={String(on)} className={sound === on ? 'picked' : ''} onClick={() => useSettings.setState({ sound: on })}>{on ? 'On' : 'Off'}</button>)}</div>
-              {sound && ([['bikeVolume', 'Bike engine and horn'], ['worldVolume', 'River, road and traffic'], ['voiceVolume', 'People talking']] as const).map(([key, label]) => (
-                <label key={key} className="volume">{label}
+              <div className="actions">
+                <button className="go" onClick={go({ panel: 'phone' })}>Plan a journey</button>
+                <button onClick={go({ panel: 'jobs' })}>Jobs and challenges</button>
+              </div>
+              <h3>Start again</h3>
+              <RideOptions locked={!solo && !host} />
+              <button onClick={startRiding}>Start again at New Road Gate</button>
+            </>
+          )}
+          {page === 'settings' && (
+            <>
+              <Choice label="Camera" options={CAMERAS.map((c) => [c.id, c.name] as const)} value={settings.camera} onPick={(camera) => useSettings.setState({ camera })} />
+              <Choice label="Graphics" options={(Object.keys(QUALITY) as QualityName[]).map((q) => [q, q[0].toUpperCase() + q.slice(1)] as const)} value={settings.quality} onPick={(quality) => useSettings.setState({ quality })} />
+              <Choice label="Sound" options={[[true, 'On'], [false, 'Off']] as const} value={settings.sound} onPick={(sound) => useSettings.setState({ sound })} />
+              {settings.sound && ([['bikeVolume', 'Engine and horn'], ['worldVolume', 'Surroundings'], ['voiceVolume', 'People talking']] as const).map(([key, label]) => (
+                <label key={key} className="volume"><span>{label}</span>
                   <input type="range" min={0} max={1} step={0.05} value={settings[key]} onChange={(e) => useSettings.setState({ [key]: Number(e.target.value) })} />
-                  <span>{Math.round(settings[key] * 100)}%</span>
+                  <em>{Math.round(settings[key] * 100)}%</em>
                 </label>
               ))}
-              </section>
-              <section>
-              <h3>Journey</h3>
-              <button onClick={startRiding}><Icon name="reset" />Restart from the start point</button>
-              </section>
             </>
           )}
-          {tab === 'bike' && <BikePicker compact />}
-          {tab === 'journey' && (
+          {page === 'riders' && lobby && (
             <>
-              <RoutePicker locked={!solo && !host} />
-              <button className="primary" onClick={startRiding}>Set off on this journey</button>
-            </>
-          )}
-          {tab === 'riders' && lobby && (
-            <>
-              <h3>Room {lobby.code} · {lobby.players.length}/{lobby.limit}</h3>
-              {host && (
-                <label>Room limit
-                  <select value={lobby.limit} onChange={(e) => send('limit', { limit: Number(e.target.value) })}>
-                    {limits.map((n) => <option key={n} value={n} disabled={n < lobby.players.length}>{n}</option>)}
-                  </select>
-                </label>
-              )}
+              <div className="roomcode"><b>{lobby.code}</b><span>{lobby.players.length} of {lobby.limit} riders</span>
+                {host && <select value={lobby.limit} aria-label="Room limit" onChange={(e) => send('limit', { limit: Number(e.target.value) })}>{limits.map((n) => <option key={n} value={n} disabled={n < lobby.players.length}>Up to {n}</option>)}</select>}
+              </div>
               <ul className="players">
                 {lobby.players.map((p) => (
                   <li key={p.id}>
-                    <span><b>{p.name}</b>{p.id === lobby.hostId && ' ★'}</span>
-                    <em>{p.connected ? '' : 'reconnecting'}</em>
+                    <span><b>{p.name}</b>{p.id === lobby.hostId && <small>Host</small>}</span>
+                    {!p.connected && <em>Reconnecting</em>}
                     {host && p.id !== myId && <button onClick={() => send('kick', { id: p.id })}>Remove</button>}
                   </li>
                 ))}
               </ul>
             </>
           )}
-          {tab === 'controls' && <Controls />}
-        </div>
-      </div>
+        </section>
+      )}
     </div>
   )
 }

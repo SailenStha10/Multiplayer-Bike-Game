@@ -1,6 +1,7 @@
 // Builds open Nepal from the national road data. Pure and deterministic, so the server and every
 // player get the same roads, towns and buildings.
 import { DESTINATIONS } from './destinations'
+import { LANDMARKS } from './landmarks'
 import { LAKES, RIVERS } from './geography'
 import { withPass } from './pass'
 import { addValleyRoads, groundOf, inValley, MARGIN, pushOut, type Valley, type ValleyData } from './valley'
@@ -912,9 +913,24 @@ export function buildNepal(data: National): Nepal {
     info: `${t.town.district} · ${Math.round(t.y / RISE).toLocaleString('en-US')} m`,
   }))
 
+  const sights: Place[] = !valley || !vd ? [] : LANDMARKS.map((l) => {
+    const x = valley.x + (l.lon - vd.lon) * 111320 * Math.cos((vd.lat * Math.PI) / 180), z = valley.z - (l.lat - vd.lat) * 110540
+    let road: { x: number; z: number } = net.snap(x, z), chain = net.chains[net.snap(x, z).chain]
+    // A landmark set back behind an alley is reached by the nearest proper road, if there is one by it.
+    if (chain.half < 3 && Math.hypot(road.x - x, road.z - z) > 5) {
+      let best = 75
+      for (chain of net.chains) if (chain.half >= 3) for (const p of chain.points) {
+        if (Math.abs(p[0] - x) > best || Math.abs(p[2] - z) > best) continue
+        const d = Math.hypot(p[0] - x, p[2] - z)
+        if (d < best) { best = d; road = { x: p[0], z: p[2] } }
+      }
+    }
+    return { id: l.id, name: l.name, info: l.about, x: road.x, z: road.z, toward: [x, z] as [number, number] }
+  })
+
   return {
     styleAt: (x, z) => (valley && inValley(valley, x, z) ? undefined : towns.find((t) => Math.abs(t.x - x) < t.radius && Math.abs(t.z - z) < t.radius)?.style),
-    kind: 'open', title: 'Nepal', net, rivers, lakes, valley, place: (lat, lon) => (valley ? pushOut(valley, ...project(lat, lon)) : project(lat, lon)), valleyOrigin: vd && { lat: vd.lat, lon: vd.lon }, buildings: [], places, stops, area, towns, buildingSites, height, shore, zone,
+    kind: 'open', title: 'Nepal', net, rivers, lakes, valley, place: (lat, lon) => (valley ? pushOut(valley, ...project(lat, lon)) : project(lat, lon)), valleyOrigin: vd && { lat: vd.lat, lon: vd.lon }, buildings: [], places, sights, stops, area, towns, buildingSites, height, shore, zone,
     altitude: (x, z) => (valley && inValley(valley, x, z) ? VALLEY_ALT + valley.ground(x, z) - valley.y : (net.nearest(x, z, 2)?.y ?? base(x, z)) / RISE),
     paved: (x, z) => !!(valley && inValley(valley, x, z)) || towns.some((t) => Math.abs(t.x - x) < t.radius && Math.abs(t.z - z) < t.radius),
   }

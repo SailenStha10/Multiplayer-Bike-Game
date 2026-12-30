@@ -3,7 +3,7 @@
 const boards = new Map<string, Map<string, number>>()
 
 export function score(board: unknown, name: string, value: unknown) {
-  if (typeof board !== 'string' || !/^(level|d:[a-z]+>d:[a-z]+)$/.test(board) || typeof value !== 'number' || !Number.isFinite(value)) return
+  if (typeof board !== 'string' || !/^(level|[dv]:[a-z-]+>[dv]:[a-z-]+)$/.test(board) || typeof value !== 'number' || !Number.isFinite(value)) return
   const level = board === 'level'
   if (level ? value < 1 || value > 100 : value < 5 || value > 36000) return
   let rows = boards.get(board)

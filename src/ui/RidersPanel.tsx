@@ -1,10 +1,9 @@
 // The other riders: invite them, pick where the group goes, talk or mute.
 import { send, useNet } from '../net/client'
 import { startVoice, stopVoice, useVoice } from '../net/voice'
-import { DESTINATIONS } from '../shared/destinations'
+import { CHOICES } from '../shared/destinations'
 import { INVITE_REACH } from '../shared/protocol'
 import { myPose, remotePoses } from '../state/live'
-import { useUi } from '../state/store'
 
 export function RidersPanel() {
   const { lobby, myId, muted } = useNet()
@@ -16,8 +15,9 @@ export function RidersPanel() {
     return r ? Math.hypot(r.pose[r.pose[8] ? 9 : 0] - myPose[myPose[8] ? 9 : 0], r.pose[r.pose[8] ? 11 : 2] - myPose[myPose[8] ? 11 : 2]) : Infinity
   }
   return (
-    <div className="shop jobs">
-      <h3>{lobby.open ? `Public world ${lobby.code}` : `Room ${lobby.code}`} <small>{lobby.players.filter((p) => p.connected).length} riding</small></h3>
+    <div className="jobs">
+      <h2>{lobby.open ? `Public world ${lobby.code}` : `Room ${lobby.code}`}</h2>
+      <p>{lobby.players.filter((p) => p.connected).length} riding</p>
       <label className="tick"><input type="checkbox" checked={voice.on} onChange={(e) => (e.target.checked ? startVoice() : stopVoice())} /> Voice chat {voice.on && <small>{voice.talking} connected</small>}</label>
       {voice.on && (
         <select value={voice.mode} onChange={(e) => useVoice.setState({ mode: e.target.value as 'nearby' | 'group' })}>
@@ -31,7 +31,7 @@ export function RidersPanel() {
           <label>Group destination
             <select value={lobby.dests[me.group] ?? ''} onChange={(e) => send('dest', { place: e.target.value })}>
               <option value="">None</option>
-              {DESTINATIONS.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+              {CHOICES.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
             </select>
           </label>
           <button onClick={() => send('leave-group')}>Leave the group</button>
@@ -47,7 +47,6 @@ export function RidersPanel() {
         ))}
       </ul>
       {lobby.players.filter((p) => p.connected).length < 2 && <p>Nobody else is here yet.{lobby.open && ' Friends in this world see the same world number.'}</p>}
-      <button onClick={() => useUi.setState({ panel: null })}>Close</button>
     </div>
   )
 }

@@ -4,6 +4,8 @@ import { send } from '../net/client'
 import { MORNING } from '../shared/protocol'
 import { arrivalNow, seen } from './arrival'
 import { setClock } from './clock'
+import { morningAfter } from '../shared/journey'
+import { setJourney, useJourney } from './journey'
 import { record } from './progress'
 import { useTrip, useUi } from './store'
 
@@ -31,7 +33,10 @@ export function checkOut() {
 export function wake() {
   record('nights', 1)
   const ui = useUi.getState()
-  if (ui.solo) setTimeout(() => setClock(MORNING), 900)
+  if (ui.solo) {
+    setTimeout(() => setClock(MORNING), 900)
+    setJourney(morningAfter(useJourney.getState()))
+  }
   useTrip.setState({ energy: 100, room: 0 })
   if (ui.panel === 'asleep') {
     // The sun comes up over the hotel, then the choices for the new day.

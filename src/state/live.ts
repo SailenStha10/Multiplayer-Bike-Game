@@ -11,6 +11,9 @@ export const myPose: Pose = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
 export const distant = new Set<Object3D>()
 export const orbit = { yaw: 0, pitch: 0.3, distance: 7 }
 
+/** Is the valley's solid ground laid within this many metres of a spot? The ride waits for it. */
+export const valleyFloor = { laid: (_x: number, _z: number, _reach: number): boolean => true }
+
 /** Lets a test put the bike somewhere (used in development only). */
 export const debug: { gl?: import('three').WebGLRenderer; scene?: import('three').Scene; teleport?: { x: number; y: number; z: number; heading: number }; vehicle?: { x: number; y: number; z: number; heading: number; kind: string }; crash?: boolean } = {}
 
@@ -20,11 +23,11 @@ export const indoors = { id: '', kind: '' as '' | 'home' | 'hotel', x: 0, y: 0, 
 /** What the road is doing to the bike: speed to keep after a knock (1 = untouched). */
 export const bump = { keep: 1 }
 
-/** Set when the bike must jump somewhere: a borrowed bike, or the handlebar passed over. */
+/** Set when the bike must jump somewhere: a borrowed bike, the handlebar passed over, or a place picked on the map. */
 export const rideFrom: { at: null | { x: number; y: number; z: number; heading: number } } = { at: null }
 
 /** Climbing on or off behind someone: watched from the side, like getting on one's own bike. */
-export const climbing = { on: false }
+export const climbing = { on: false, /** Getting on or off the bike on its left (-1) or right (1) */ side: -1 }
 
 /** How far the picture is bent like an action camera's, 0..1. */
 export const lens = { bend: 0 }

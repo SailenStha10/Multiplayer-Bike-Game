@@ -1,4 +1,4 @@
-// Marks that can be seen from a long way off: the next stop, the destination and home. Also the
+// Marks that can be seen from a long way off: the next stop and the destination. Also the
 // roofs of the riders' houses, which lift away while you are inside yours.
 import { useFrame } from '@react-three/fiber'
 import { useMemo, useRef } from 'react'
@@ -11,7 +11,7 @@ import { MAP } from '../world/map'
 import { Builder, std } from './builder'
 
 const LOOK: Record<Target['kind'], [string, string]> = {
-  meet: ['#ffb03a', '☕ Meeting point'], checkpoint: ['#4fe08a', '⛺ Checkpoint'], destination: ['#ff5252', '🏁 Destination'], home: ['#6cc6ff', '🏠 Home'], place: ['#ff5252', '🏁 Destination'],
+  meet: ['#ffb03a', 'Meet here'], checkpoint: ['#4fe08a', 'Checkpoint'], destination: ['#ff5252', 'Destination'], place: ['#ff5252', 'Destination'],
 }
 
 function buildMark() {
@@ -44,7 +44,7 @@ function buildMark() {
     glow.color.set(color)
     solid.color.set(color)
     ring.scale.setScalar(1 + Math.sin(time * 3) * 0.12)
-    const next = `${label} · ${target.name === 'Home' ? 'yours' : target.name}`
+    const next = `${label} · ${target.name}`
     if (next !== text) {
       text = next
       const g = canvas.getContext('2d')!
@@ -84,9 +84,9 @@ export function Marks() {
   useFrame(({ clock }) => {
     const j = useJourney.getState()
     const target = currentTarget()
-    // Nothing to point at while the plan is being made, or once you are standing at home.
+    // Nothing to point at while the plan is being made, unless a place was picked on the map.
     const job = !!useActivity.getState().now
-    const shown = !job && (j.stage === 'plan' || j.stage === 'decide') && target?.kind !== 'destination' ? null : target
+    const shown = !job && (j.stage === 'plan' || j.stage === 'decide') && target?.kind !== 'destination' && target?.kind !== 'place' ? null : target
     next.update(shown, clock.elapsedTime)
     // The destination shows too, while there are still checkpoints before it.
     const end = j.stage === 'ride' || j.stage === 'meet' ? j.stops[j.stops.length - 1] : undefined

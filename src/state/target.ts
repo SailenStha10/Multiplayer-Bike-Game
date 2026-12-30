@@ -2,11 +2,11 @@
 import { useNet } from '../net/client'
 import { placePoint } from '../shared/progress'
 import { MAP, placeById } from '../world/map'
-import { myHome, useJourney } from './journey'
+import { useJourney } from './journey'
 import { activityPoint } from './progress'
 import { useSettings, useUi } from './store'
 
-export interface Target { x: number; y: number; z: number; name: string; title: string; kind: 'meet' | 'checkpoint' | 'destination' | 'home' | 'place' }
+export interface Target { x: number; y: number; z: number; name: string; title: string; kind: 'meet' | 'checkpoint' | 'destination' | 'place' }
 
 export function currentTarget(): Target | null {
   if (MAP.kind !== 'open') {
@@ -30,8 +30,6 @@ export function currentTarget(): Target | null {
     const title = stop.kind === 'meet' ? `Meeting point, ${stop.name}` : stop.kind === 'destination' ? stop.name : `Checkpoint ${between.indexOf(stop) + 1} of ${between.length}, ${stop.name}`
     return { ...stop, title }
   }
-  const { lobby, myId } = useNet.getState()
-  const home = myHome(Math.max(0, lobby?.players.findIndex((p) => p.id === myId) ?? 0))
   if (j.stage === 'decide' && j.stops.length) return { ...j.stops[j.stops.length - 1], title: j.stops[j.stops.length - 1].name }
-  return home ? { ...home.door, name: 'Home', title: 'your home', kind: 'home' } : null
+  return null
 }

@@ -8,6 +8,8 @@ import { CODE_ALPHABET, ROOM, type Lobby, type MissionState, type Pose } from '.
 const PORT = 2599
 const server = new Server({ transport: new WebSocketTransport(), greet: false })
 beforeAll(async () => {
+  // These rides use the rest of Nepal and Kagbeni; the lock has its own test.
+  RideRoom.valleyOnly = false
   server.define(ROOM, RideRoom).filterBy(['open'])
   await server.listen(PORT)
 })
@@ -183,8 +185,8 @@ describe('rooms', () => {
   })
 
   it('runs a journey: any rider sets the plan, and it moves on only when all have ridden in', async () => {
-    const host = watch(await client().create(ROOM, { name: 'Asha', limit: 3, home: 'd:kathmandu' }))
-    const friend = watch(await client().joinById(host.room.roomId, { name: 'Bikash', home: 'd:kaski' }))
+    const host = watch(await client().create(ROOM, { name: 'Asha', limit: 3 }))
+    const friend = watch(await client().joinById(host.room.roomId, { name: 'Bikash' }))
     host.room.send('start')
     await sleep(300)
     expect(host.lobby!.journey!.stage).toBe('plan')
@@ -201,6 +203,28 @@ describe('rooms', () => {
     expect([friend.lobby!.journey!.stage, friend.lobby!.journey!.next]).toEqual(['ride', 1])
     await host.room.leave()
     await friend.room.leave()
+  })
+
+  it('keeps rides inside the Kathmandu valley while the rest is locked', async () => {
+    RideRoom.valleyOnly = true
+    try {
+      const host = await create(2)
+      await sleep(150)
+      expect(host.lobby).toMatchObject({ from: 'v:new-road', to: 'v:boudha' })
+      host.room.send('route', { from: 'south', to: 'village' })
+      host.room.send('route', { from: 'd:kathmandu', to: 'd:kaski' })
+      host.room.send('start')
+      await sleep(200)
+      host.room.send('journey', { type: 'plan', meet: 'v:new-road', dest: 'd:kaski' })
+      await sleep(300)
+      expect(host.lobby).toMatchObject({ from: 'v:new-road', to: 'v:boudha', journey: { stage: 'plan' } })
+      host.room.send('journey', { type: 'plan', meet: 'v:new-road', dest: 'v:patan' })
+      await sleep(400)
+      expect(host.lobby!.journey).toMatchObject({ stage: 'meet', dest: 'v:patan' })
+      await host.room.leave()
+    } finally {
+      RideRoom.valleyOnly = false
+    }
   })
 
   it('holds a dropped rider’s slot and lets them back in', async () => {

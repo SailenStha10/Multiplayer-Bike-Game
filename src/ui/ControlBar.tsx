@@ -13,7 +13,7 @@ import { Icon, type IconName } from './Icon'
 export function KeyButton({ code, hint, className, title, children }: { code: string; hint: string; className?: string; title?: string; children: ReactNode }) {
   const up = () => press(code, false)
   return (
-    <button className={`key ${className ?? ''}`} title={title} onPointerDown={(e) => { e.preventDefault(); press(code, true) }} onPointerUp={up} onPointerLeave={up} onPointerCancel={up}>
+    <button className={`key ${className ?? ''}`} aria-label={title} onPointerDown={(e) => { e.preventDefault(); press(code, true) }} onPointerUp={up} onPointerLeave={up} onPointerCancel={up}>
       {children}
       <kbd>{hint}</kbd>
     </button>
@@ -29,14 +29,14 @@ function Control({ code, hint, icon, label, on }: { code: string; hint: string; 
   )
 }
 
-const KEYS: Record<string, string> = { E: 'KeyE', F: 'KeyF', G: 'KeyG', I: 'KeyI' }
+const KEYS: Record<string, string> = { E: 'KeyE', F: 'KeyF', G: 'KeyG', I: 'KeyI', R: 'KeyR' }
 
 /** The line of choices at the bottom: each "F  Get off" part is a button, the rest is advice. */
 function Prompt({ text }: { text: string }) {
   return (
     <div className="prompt">
       {text.split('·').map((part) => {
-        const [, key, label] = /^([EFGI]) {2}(.+)$/.exec(part.trim()) ?? []
+        const [, key, label] = /^([EFGIR]) {2}(.+)$/.exec(part.trim()) ?? []
         return key ? <KeyButton key={part} code={KEYS[key]} hint={key}>{label}</KeyButton> : <span key={part}>{part.trim()}</span>
       })}
     </div>
@@ -70,27 +70,26 @@ export function ControlBar() {
           <Control code="Digit7" hint="7" icon="wave" label="Thumbs up" />
           <Control code="Digit8" hint="8" icon="wave" label="Follow me" />
           {riding && <Control code="KeyF" hint="F" icon="bike" label="Get off" />}
-          <Control code="KeyR" hint="R" icon="reset" label="Back to road" />
+          <Control code="KeyR" hint="R" icon="reset" label="Reset on the bike" />
+          {riding && <Control code="KeyT" hint="T" icon="gears" label={manual ? 'Use auto gears' : 'Use manual gears'} />}
         </div>
       )}
       <div className="deck">
         {riding && (
           <>
-            <Control code="Comma" hint="," icon="left" label="Left" on={indicator < 0 ? 'blink' : ''} />
-            <Control code="KeyI" hint="I" icon="power" label={engine ? 'Engine on' : 'Engine off'} on={engine ? 'on' : 'off'} />
+            <Control code="Comma" hint="," icon="left" label="Left indicator" on={indicator < 0 ? 'blink' : ''} />
+            <Control code="KeyI" hint="I" icon="power" label={engine ? 'Engine on' : 'Engine off'} on={engine ? '' : 'off'} />
             <Control code="KeyL" hint="L" icon="lamp" label={['Light auto', 'Low beam', 'High beam'][lamp]} on={lamp ? 'on' : ''} />
-            <Control code="KeyT" hint="T" icon="gears" label={manual ? 'Manual' : 'Auto gear'} />
             {manual && <Control code="KeyQ" hint="Q" icon="up" label="Gear up" />}
             {manual && <Control code="KeyZ" hint="Z" icon="down" label="Gear down" />}
             <Control code="KeyH" hint="H" icon="horn" label="Horn" />
           </>
         )}
         <Control code="KeyC" hint="C" icon="camera" label="Camera" />
-        <Control code="KeyM" hint="M" icon="map" label="Map" />
-        <button className={`key ${more ? 'on' : ''}`} onPointerDown={(e) => e.preventDefault()} onClick={() => setMore(!more)}>
+        <button className={`key ${more ? 'on' : ''}`} aria-label="More controls" aria-expanded={more} onPointerDown={(e) => e.preventDefault()} onClick={() => setMore(!more)}>
           <Icon name="more" /><span>More</span>
         </button>
-        {riding && <Control code="Period" hint="." icon="right" label="Right" on={indicator > 0 ? 'blink' : ''} />}
+        {riding && <Control code="Period" hint="." icon="right" label="Right indicator" on={indicator > 0 ? 'blink' : ''} />}
       </div>
     </div>
   )

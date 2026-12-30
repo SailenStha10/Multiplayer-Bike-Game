@@ -12,7 +12,7 @@ import { characterById } from '../config/characters'
 import { buildAvatar } from './avatar'
 import { suspension } from './suspension'
 import { fall, fallBehind } from './crash'
-import { getOff, getOn, PARKED, sitDown, sitTime } from './moves'
+import { hopOff, hopOn, PARKED, sitDown, sitTime, type Side } from './moves'
 import { signals } from './signals'
 import { decodeCustom } from '../config/custom'
 import { withGesture } from './gestures'
@@ -51,7 +51,7 @@ function Remote({ player, color, owner, lent }: { player: PlayerInfo; color: str
   const flash = useMemo(() => signals(bikeById(bikeId)), [bikeId])
   const gait = useRef({ phase: 0, x: 0, z: 0, at: 0, vx: 0, vz: 0, speed: 0, air: 0, on: false })
   const pace = useRef(0)
-  const move = useRef({ mode: 0, t: 0, load: 1 })
+  const move = useRef({ mode: 0, t: 0, load: 1, side: -1 as Side })
   /** Whose bike they sit behind on, remembered while they climb off, and what kind it is */
   const perch = useRef({ id: '', bike: '', seat: perchOf(bikeId, style) })
   const tag = useMemo(() => {
@@ -88,6 +88,7 @@ function Remote({ player, color, owner, lent }: { player: PlayerInfo; color: str
     const known = Math.abs(crash || since) + Math.min(0.2, (performance.now() - remote.at) / 1000)
     move.current.t = move.current.mode === clockMode ? move.current.t + dt + (known - move.current.t - dt) * Math.min(1, dt * 6) : known
     move.current.mode = clockMode
+    if ((mode === 5 || mode === 6) && since) move.current.side = since < 0 ? -1 : 1
     const atBike = mode === 5 || mode === 6, sitting = mode === 2 || mode === 7 || mode === 8
     const switches = unpackFlags(flags)
     // Carry on along the heading between updates, then ease toward that point.
@@ -110,6 +111,8 @@ function Remote({ player, color, owner, lent }: { player: PlayerInfo; color: str
     if (!sitting && !behind) model.setSteer(steer * (0.07 + 0.45 / (1 + Math.abs(speed) * 0.35)))
     model.wheels.forEach((w, i) => (w.rotation.x -= ((speed + (i && switches.spin ? 5 : 0)) * dt) / 0.32))
     rider.setHelmet(mode === 0 || mode === 4)
+    // Taken off, it waits on the tank of their own bike.
+    avatar.helmet.show(mode === 0 || behind || lent ? null : 0)
     // Their own bike is out with whoever borrowed it.
     model.group.visible = !(lent && mode !== 0)
     // Friends can be heard when they are near.
@@ -173,7 +176,7 @@ function Remote({ player, color, owner, lent }: { player: PlayerInfo; color: str
       gait.current.on = false
     } else if (atBike) {
       if (rider.group.parent !== walker.current) walker.current!.add(rider.group)
-      const now = (mode === 5 ? getOn : getOff)(move.current.t, model, ridingPose(model, steer, 1), pitch)
+      const now = (mode === 5 ? hopOn : hopOff)(move.current.t, move.current.side, model, ridingPose(model, steer, 1), avatar.helmet.rest, pitch)
       tilt.current!.rotation.z = -lean - now.lean
       model.setStand(now.stand)
       move.current.load = now.load
@@ -182,6 +185,7 @@ function Remote({ player, color, owner, lent }: { player: PlayerInfo; color: str
       rider.group.rotation.set(0, -heading, 0)
       rider.group.updateWorldMatrix(true, false)
       rider.pose(now.pose)
+      avatar.helmet.show(now.helmet ? null : now.carry)
       gait.current.on = false
     } else if (sitting) {
       if (rider.group.parent !== walker.current) walker.current!.add(rider.group)

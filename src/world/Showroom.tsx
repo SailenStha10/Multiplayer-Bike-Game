@@ -32,7 +32,10 @@ export interface Scene {
 export const SCENE: Scene = { place: 'Above the Kathmandu valley', x: 4067, z: 5297, heading: 142, lift: 0.06, round: 38, away: 10.5, up: 1.45, fov: 23, aim: 1.25, aside: 0.55, minutes: 14 * 60 + 50 }
 
 /** What the player has done with the camera, and (in development) a scene to try instead. */
-export const stage = { turn: 0, rise: 0, held: false, scene: SCENE, empty: false }
+export const stage = { turn: 0, rise: 0, held: false, scene: SCENE, empty: false, /** What the garage is working on, for a closer look */ closeup: '' }
+
+/** Degrees round from the nose, metres away, and the height looked at, for each part of the bike */
+const CLOSE: Record<string, [number, number, number]> = { paint: [58, 7.2, 0.95], decal: [72, 6.4, 0.85], rim: [66, 6.2, 0.6], tyre: [48, 6, 0.55], exhaust: [118, 6.2, 0.6], parts: [40, 7, 0.95], setup: [70, 7, 0.8], rider: [30, 6, 1.35] }
 
 const LEAN = 0.1
 const at = new Vector3(), aim = new Vector3()
@@ -41,7 +44,7 @@ export function Showroom() {
   const camera = useThree((s) => s.camera) as PerspectiveCamera
   const bikeId = useSettings((s) => s.bikeId), style = useSettings((s) => s.style), look = useSettings(appearanceKey), from = useSettings((s) => s.from)
   const holder = useRef<Group>(null), tilt = useRef<Group>(null)
-  const eased = useRef({ turn: 0, rise: 0 })
+  const eased = useRef({ turn: 0, rise: 0, round: SCENE.round, away: SCENE.away, aim: SCENE.aim })
 
   const avatar = useMemo(() => {
     const bike = bikeById(bikeId)
@@ -84,14 +87,18 @@ export function Showroom() {
     if (!stage.held) { stage.turn *= 1 - k * 0.12; stage.rise *= 1 - k * 0.12 }
     e.turn += (stage.turn - e.turn) * k
     e.rise += (stage.rise - e.rise) * k
+    const [round0, away, aimAt] = CLOSE[stage.closeup] ?? [s.round, s.away, s.aim], slow = 1 - Math.exp(-3.2 * Math.min(dt, 0.1))
+    e.round += (round0 - e.round) * slow
+    e.away += (away - e.away) * slow
+    e.aim += (aimAt - e.aim) * slow
     const sway = Math.sin(clock.elapsedTime * 0.13) * 0.05
-    const round = heading + (s.round * Math.PI) / 180 + e.turn + sway
-    at.set(x + Math.sin(round) * s.away, y + Math.max(0.35, s.up + e.rise + Math.sin(clock.elapsedTime * 0.21) * 0.05), z - Math.cos(round) * s.away)
+    const round = heading + (e.round * Math.PI) / 180 + e.turn + sway
+    at.set(x + Math.sin(round) * e.away, y + Math.max(0.35, s.up + e.rise + Math.sin(clock.elapsedTime * 0.21) * 0.05), z - Math.cos(round) * e.away)
     camera.position.copy(at)
     camera.up.set(0, 1, 0)
     // To the left as the camera sees it. A narrow window has no room beside the menu.
-    const aside = s.aside * Math.min(1, Math.max(0, (camera.aspect - 0.9) / 0.8))
-    aim.set(x + Math.cos(round) * aside, y + s.aim, z + Math.sin(round) * aside)
+    const aside = s.aside * (e.away < s.away - 0.5 ? 0.55 : 1) * Math.min(1, Math.max(0, (camera.aspect - 0.9) / 0.8))
+    aim.set(x + Math.cos(round) * aside, y + e.aim, z + Math.sin(round) * aside)
     camera.lookAt(aim)
     if (camera.fov !== s.fov) { camera.fov = s.fov; camera.updateProjectionMatrix() }
   })

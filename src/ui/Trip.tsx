@@ -10,28 +10,25 @@ import { clockText, period, useClock } from '../state/clock'
 import { useSettings, useTrip, useUi } from '../state/store'
 import { MAP } from '../world/map'
 import { Arrived, Night } from './Arrival'
+import { Icon, type IconName } from './Icon'
 
-/** Money, petrol and energy at a glance. */
+/** The time, money, and what is left of petrol, energy and the bike. */
 export function Wallet() {
-  const { money, fuel, energy, km, damage } = useTrip()
+  const { money, fuel, energy, damage } = useTrip()
   const minutes = useClock((s) => s.minutes)
-  const meter = (label: string, value: number, text: string) => (
-    <div className="meter">
-      <span>{label}</span>
-      <div><div className={value < 0.2 ? 'low' : ''} style={{ width: `${value * 100}%` }} /></div>
-      <em>{text}</em>
+  const bike = bikeById(useSettings((s) => s.bikeId))
+  const meter = (icon: IconName, what: string, value: number, text: string) => (
+    <div className={value < 0.25 ? 'meter low' : 'meter'} title={what} aria-label={`${what}: ${text}`}>
+      <Icon name={icon} size={17} /><div><i style={{ transform: `scaleX(${value})` }} /></div><span>{text}</span>
     </div>
   )
-  const bike = bikeById(useSettings((s) => s.bikeId))
-  const tank = bike.fuel
   return (
     <div className="wallet">
-      <div className="clock"><b>{clockText(minutes)}</b><span>{period(minutes)} {minutes > 330 && minutes < 1125 ? '☀' : '☾'}</span></div>
-      <b>Rs {money.toLocaleString('en-US')}</b>
-      {meter('⛽', fuel, `${(fuel * tank).toFixed(1)} L`)}
-      <small>{bike.mileage} km/L · about {Math.round(fuel * tank * bike.mileage)} km left · ridden {km.toFixed(1)} km</small>
-      {meter('🍛', energy / 100, energy < 25 ? 'Take a break' : `${Math.round(energy)}%`)}
-      {meter('🔧', 1 - damage, damage > 0.45 ? 'Needs repair' : `${Math.round((1 - damage) * 100)}%`)}
+      <p><b>{clockText(minutes)}</b> {period(minutes)}</p>
+      <p><b>Rs {money.toLocaleString('en-US')}</b></p>
+      {meter('fuel', `Petrol, about ${Math.round(fuel * bike.fuel * bike.mileage)} km left`, fuel, `${(fuel * bike.fuel).toFixed(1)} L`)}
+      {meter('food', 'Your energy', energy / 100, energy < 25 ? 'Take a break' : `${Math.round(energy)}%`)}
+      {meter('tool', 'Condition of the bike', 1 - damage, damage > 0.45 ? 'Needs repair' : `${Math.round((1 - damage) * 100)}%`)}
     </div>
   )
 }
@@ -107,7 +104,7 @@ function Fuel() {
         filled()
         useUi.setState({ panel: null })
       }}>{room <= 0 ? 'Tank is full' : affordable <= 0 ? 'Not enough money' : 'Fill up'}</button>
-      <p>🔧 Mechanic: {damage > 0 ? `your bike is ${Math.round(damage * 100)}% damaged.` : 'your bike is in good shape.'}</p>
+      <p>Mechanic: {damage > 0 ? `your bike is ${Math.round(damage * 100)}% damaged.` : 'your bike is in good shape.'}</p>
       {damage > 0 && (
         <button disabled={money < Math.min(repair, 100)} onClick={() => {
           const price = Math.min(money, repair)
@@ -117,6 +114,8 @@ function Fuel() {
     </>
   )
 }
+
+export const Close = () => <button className="close" aria-label="Close" title="Close (Esc)" onClick={() => useUi.setState({ panel: null })}><Icon name="close" /></button>
 
 export function Panels() {
   const panel = useUi((s) => s.panel)
@@ -129,8 +128,8 @@ export function Panels() {
       {(panel === 'food' || panel === 'fuel' || panel === 'hotel' || panel === 'phone') && (
         <div className="overlay clear">
           <div className={`card shop ${panel === 'phone' ? 'phone' : ''}`}>
+            <Close />
             {panel === 'food' ? <Food /> : panel === 'fuel' ? <Fuel /> : panel === 'phone' ? <Phone /> : <Hotel />}
-            <button onClick={() => useUi.setState({ panel: null })}>Close (Esc)</button>
           </div>
         </div>
       )}

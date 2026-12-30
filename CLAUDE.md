@@ -5,6 +5,7 @@ Browser-based 3D multiplayer motorcycle travel adventure set in Nepal. Relaxed a
 ## Working rules
 
 - Build one phase at a time. After each, explain how to run and test it, then wait for approval.
+- For now only the Kathmandu valley is open (`VALLEY_ONLY` in `src/shared/destinations.ts`, the user's wish, 2026-12-30): places outside are shown locked, journeys stay inside, and a rider at the edge is put back. The lines below about the rest of Nepal hold again when it is switched off.
 - Two maps: one open world of all Nepal (`src/shared/nepal.ts`; ride anywhere, no locked places, directions only guide) and the real-terrain 2 km Kagbeni stretch. Ask before building more real terrain or streets.
 - On the open map Kathmandu, Lalitpur and Bhaktapur are the whole real valley from OpenStreetMap at life size, on its real hills (`src/shared/valley.ts`, drawn by `src/world/valley/`); the rest of Nepal stays shrunk and is pushed outward round it. The user asked for this in place of the made-up towns.
 - Review and adapt existing code; do not rewrite from scratch.
@@ -24,20 +25,22 @@ Browser-based 3D multiplayer motorcycle travel adventure set in Nepal. Relaxed a
 - Low, Medium, High and Ultra must look clearly different (`src/config/quality.ts`). Ultra (every Retina pixel, the old High) is never the default. High and Ultra are never lowered automatically; Low and Medium may drop resolution a little (`src/world/Adaptive.tsx`). Effects that need depth (ambient occlusion, haze, sun shafts, motion blur) are one pass in `src/world/Effects.tsx`; keep Medium at 60 fps and avoid multisampling, which halved High.
 - Traffic stays light and slower than any bike, and follows from the game clock so friends see the same vehicles.
 - Road surfaces and furniture differ by place (`src/world/roadside.ts`); flyovers and tunnels are set in `src/shared/nepal.ts`.
-- Open-map rides are journeys (`src/shared/journey.ts`): wake at home, plan in the phone group chat (P), gather, ride checkpoint to checkpoint, sleep, then go home or further. The server owns it in a group; the browser runs the same rules solo.
+- Open-map rides are journeys (`src/shared/journey.ts`): start on the bike at New Road Gate (`START`; nobody has a home), plan in the phone group chat (P), gather, ride checkpoint to checkpoint, sleep, then ride back or further. The server owns it in a group; the browser runs the same rules solo.
 - Each journey has at least three checkpoints where the road allows: towns or highway service areas, with food and petrol. The group moves on only when every connected rider has arrived on their bike.
 - Falls damage the bike; petrol pumps repair it.
-- Journeys are planned between ten places (`src/shared/destinations.ts`); every other town stays rideable. A rider can also pick any named place on the full map (M) to be shown the way (`src/ui/FullMap.tsx`).
+- Journeys are planned between the valley's 15 landmarks (`src/shared/landmarks.ts`), or ten places across Nepal when that is open (`src/shared/destinations.ts`). On the full map (M) any place or tapped spot offers "Ride there" or "Spawn there" (`src/ui/FullMap.tsx`). A ride or jump waits for the valley's solid ground (`valleyFloor` in `src/state/live.ts`).
 - Snow lies above `SNOW_ALT` (`src/shared/nepal.ts`); the Thorong La road (`src/shared/pass.ts`) is added so riders can reach it.
 - Each of the ten places has a big hotel; a night ends for a group only when every rider has checked in.
-- Hard knocks throw the rider and whoever sits behind (`src/game/crash.ts`): both lie, get up through hands and knees and walk back; the rider lifts the bike. Friends see it from the pose's last number (`tests/crash.test.ts`).
+- Hard knocks throw the rider and whoever sits behind (`src/game/crash.ts`): both lie, get up through hands and knees and walk back; the rider lifts the bike. Friends see it from the pose's last number (`tests/crash.test.ts`). R skips all of it: from anywhere but the pillion seat it puts the rider on the bike at once.
 - Climbing on and off behind someone is in `src/game/pillion.ts` (modes 9 and 10); the bike is held still meanwhile.
 - Walking feet must not slide (`tests/gait.test.ts`).
+- Riders get on and off from either side and quickly (`hopOn`, `hopOff`), running to the bike from any direction; the helmet rests on the tank meanwhile (`tankHelmet` in `src/game/avatar.ts`).
 - Getting on, getting off and sitting are worked out from a clock in `src/game/moves.ts`, so friends see the same; planted feet stay put and legs never stretch (`tests/moves.test.ts`).
 - Room codes are six digits. `npm run play` serves the built game and rooms on one port.
-- The title screen (`src/ui/Title.tsx`) shows pictures taken in the game (`public/title/`) and moves by CSS alone, so it stays smooth while the map loads. The home screen (`src/ui/Home.tsx`) lies over a live scene, the player's own rider and bike on a hill road (`src/world/Showroom.tsx`, `SCENE`); its fixed light comes from `holdClock`. Their look, and that of the setup screens, is in `src/ui/home.css`.
+- The title screen (`src/ui/Title.tsx`) shows pictures taken in the game (`public/title/`) and moves by CSS alone, so it stays smooth while the map loads. The home screen (`src/ui/Home.tsx`) lies over a live scene, the player's own rider and bike on a hill road (`src/world/Showroom.tsx`, `SCENE`); its fixed light comes from `holdClock`. Everything before the ride is on that one page: rider, bike, Garage (`src/ui/Garage.tsx`), settings and a room's lobby (`src/ui/Lobby.tsx`); there are no setup pages. Their look is in `src/ui/home.css`.
+- Menus, map and buttons are minimal: dark ink panels, white text, marigold for the one main action (`src/ui/styles.css`).
 - Every control is also a button on screen (`src/ui/ControlBar.tsx`, and the prompts). The written controls help is shown only before the ride and in the menu.
-- Riders: 6 characters, each with a choice of clothes and colour. Each ride has a player-chosen budget in rupees for food and petrol.
+- Riders: two to choose from, a man and a woman (`RIDERS` in `src/config/characters.ts`), each with a choice of clothes and colour. Each ride has a player-chosen budget in rupees for food and petrol.
 - The handlebar has ignition, auto or manual gears, indicators, headlight, wheelie, stoppie and gestures (`src/state/controls.ts`).
 - Stunts are worked out from torque and gravity in `src/physics/bikeSim.ts` (`balance`, `pivot`): wheelie (B), stoppie and stoppie turn (V), elephant turn (K), burnout (U), bunny hop (N). The rider balances by themselves while the key is held; only a boost throws a wheelie over. Friends see the spinning wheel and smoke from a flag in the pose (`src/world/TyreSmoke.tsx`).
 - Ground lies `SUNK` (8 cm) under roads and plots, footpaths ramp down where they end, and junctions have tarmac under them, so there are no pits. No speed breakers or potholes: the user had them removed.
@@ -45,7 +48,7 @@ Browser-based 3D multiplayer motorcycle travel adventure set in Nepal. Relaxed a
 - First person is an action camera: wide lens, bent in `Effects.tsx`, with a near plane that leaves out the rider's own chest. Mirrors face the rider's eye.
 - Road rules and furniture follow from the map (`src/shared/street.ts`); there are no speed limits or fines (the user had them removed).
 - Besides invite-only rooms there is one kind of public room (`open: true`, up to 30), with groups, invites and no host. The user asked for it, so strangers can meet there although rider and bike names were chosen for friends.
-- The public world: a full one (30) makes the matchmaker open another; everyone sets off from one place in Kathmandu, whatever their home; a dropped seat is held 20 seconds, and a refreshed tab takes its own back (`tests/multiplayer.test.ts`).
+- The public world: a full one (30) makes the matchmaker open another; everyone sets off from New Road Gate; a dropped seat is held 20 seconds, and a refreshed tab takes its own back (`tests/multiplayer.test.ts`).
 - The hosted ride server must stay well under 512 MB (it was 621 MB, over the free plan): `npm start` bundles it and caps the heap. Measure all its processes after changing the world data. Joining waits for a sleeping server, with a message and Cancel (`connect` in `src/net/client.ts`).
 - Pillion, bike sharing and seat swaps are decided by the server (`src/shared/seats.ts`). Voice chat is WebRTC between browsers, off until switched on, with STUN only.
 - XP, coins, unlocks, badges, challenges, story and trial times stay in the browser (`src/state/progress.ts`). Leaderboards live in server memory and reset when it restarts.

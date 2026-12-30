@@ -11,7 +11,7 @@ import { useHud } from '../state/store'
 import { MAP } from './map'
 
 const COUNT = 8
-const WOMEN = new Set(['didi', 'bahini', 'aasha'])
+const WOMEN = new Set(['didi', 'bahini', 'sabina'])
 interface Walker { female: boolean; /** Stopped to talk until this time, ms */ held: number; /** How far the drawn ground is from the estimate, and when to look again */ lift: number; check: number; rider: Rider; chain: number; i: number; t: number; way: 1 | -1; side: 1 | -1; pace: number; phase: number }
 
 const from = new Vector3(), down = new Vector3(0, -1, 0)

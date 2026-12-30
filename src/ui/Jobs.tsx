@@ -24,14 +24,15 @@ export function Jobs() {
   }
   const list = trials()
   return (
-    <div className="shop jobs">
-      <h3>Level {level} <small>{p.xp} XP (next at {xpFor(level + 1)}) · {p.coins} coins</small></h3>
+    <div className="jobs">
+      <h2>Jobs</h2>
+      <p>Level {level} · {p.xp} of {xpFor(level + 1)} XP · {p.coins} coins</p>
       <nav>{TABS.map((t) => <button key={t} className={t === tab ? 'on' : ''} onClick={() => setTab(t)}>{t}</button>)}</nav>
       {tab === 'Ride' && (
         <>
           <button className={now ? '' : 'on'} onClick={() => { freeRide(); close() }}>Free ride · no objectives</button>
           <button onClick={() => { startStory(); close() }}>Story · {STORY[p.chapter % STORY.length].title}</button>
-          <button onClick={() => { const { x, z } = useHud.getState(); startDelivery(x, z); close() }}>Delivery · carry a parcel to a nearby town</button>
+          <button onClick={() => { const { x, z } = useHud.getState(); startDelivery(x, z); close() }}>Delivery · carry a parcel to somewhere near</button>
           <p>Time trials</p>
           {list.map((t) => <button key={t.id} onClick={() => { startTrial(t.id); close() }}>{t.name} <small>par {t.par} s{p.best[t.id] ? ` · your best ${p.best[t.id]} s` : ''}</small></button>)}
         </>
@@ -42,7 +43,7 @@ export function Jobs() {
           <p>This week</p><ul>{weeklyFor(weekNumber(Date.now())).map(challenge)}</ul>
         </>
       )}
-      {tab === 'Badges' && <ul>{ACHIEVEMENTS.map((a) => <li key={a.id} className={p.earned.includes(a.id) ? 'done' : ''}>{p.earned.includes(a.id) ? '🏅 ' : '○ '}{a.name} <small>{a.goal}</small></li>)}</ul>}
+      {tab === 'Badges' && <ul>{ACHIEVEMENTS.map((a) => <li key={a.id} className={p.earned.includes(a.id) ? 'done' : ''}>{a.name} <small>{a.goal}</small></li>)}</ul>}
       {tab === 'Leaders' && (
         solo ? <p>Join a room or the public world to compare with other riders. Your own best times are on the Ride tab.</p>
           : Object.keys(boards).length === 0 ? <p>No scores on this server yet.</p>
@@ -53,7 +54,6 @@ export function Jobs() {
               </div>
             ))
       )}
-      <button onClick={close}>Close</button>
     </div>
   )
 }

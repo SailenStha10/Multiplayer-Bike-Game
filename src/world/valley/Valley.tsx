@@ -13,7 +13,7 @@ import { townsfolk } from './townsfolk'
 import { VALLEY_SUNK, type Nepal } from '../../shared/nepal'
 import { inValley, type Valley } from '../../shared/valley'
 import { gameMinutes } from '../../state/clock'
-import { distant, focus } from '../../state/live'
+import { distant, focus, valleyFloor } from '../../state/live'
 import { useSettings, useUi } from '../../state/store'
 import { MAP } from '../map'
 import { parkedVehicle } from '../vehicles'
@@ -183,6 +183,14 @@ export function ValleyWorld() {
     const city = valley && shared.current ? makeCity(valley, MAP.net, shared.current.newar, name, (x, z) => !!models && (models.covered(x, z) || models.paved(x, z) || models.busy(x, z))) : null
     const s = { city, models: models ?? null, cleared: 0, far: makeFar(quality.normalMaps), kit, plain: new Map<string, Plain>(), full: new Map<string, Full>() }
     state.current = s
+    if (valley) valleyFloor.laid = (x, z, reach) => {
+      if (!inValley(valley, x, z)) return true
+      const x0 = valley.x - valley.halfX, z0 = valley.z - valley.halfZ, at = (v: number) => Math.floor(v / TILE)
+      for (let a = at(x - x0 - reach); a <= at(x - x0 + reach); a++) for (let b = at(z - z0 - reach); b <= at(z - z0 + reach); b++) {
+        if (a >= 0 && b >= 0 && a * TILE < valley.halfX * 2 && b * TILE < valley.halfZ * 2 && !s.full.has(`${a},${b}`)) return false
+      }
+      return true
+    }
     if (models) holder.add(models.root)
     if (city) holder.add(city.root)
     const warmth = valley ? specks(kit, s.far) : null
@@ -200,6 +208,7 @@ export function ValleyWorld() {
     })
     crowd.current = { walkers }
     return () => {
+      valleyFloor.laid = () => true
       job.current = null
       for (const t of s.plain.values()) drop(t.group)
       for (const t of s.full.values()) t.dispose()

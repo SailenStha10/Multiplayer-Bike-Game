@@ -12,7 +12,7 @@ import { translucent } from '../world/shading'
 import { whileShown } from '../world/still'
 const RIGHT_X = new Vector3(1, 0, 0)
 
-export const PASSERS = ['didi', 'bahini', 'dai', 'suman', 'tenzing', 'aasha', 'bikash']
+export const PASSERS = ['didi', 'bahini', 'dai', 'suman', 'tenzing', 'sabina', 'bikash']
 const IDS = ['aasha', 'bikash', 'dawa', 'sabina', 'suman', 'tenzing', 'didi', 'bahini', 'dai']
 const models = new Map<string, Object3D>()
 const skinLit = new WeakSet<MeshStandardMaterial>()
@@ -265,6 +265,12 @@ export function buildPerson(who: Character): Rider {
       const hand = bones.get('R_Finger2') ?? get('R_Hand')
       hand.getWorldPosition(out)
       return true
+    },
+    spareHelmet: () => helmetFor(who, skull),
+    headAt(position, turn) {
+      get('Head').getWorldPosition(position)
+      group.worldToLocal(position)
+      get('Head').getWorldQuaternion(turn).multiply(headRest).premultiply(group.getWorldQuaternion(turned).invert())
     },
     setHelmet(on) {
       if (on && !helmet) {

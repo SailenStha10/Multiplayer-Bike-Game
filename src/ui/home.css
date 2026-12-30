@@ -1,73 +1,84 @@
-/* The title and home screens. The picture does the colouring: type is white, and marigold marks
-   only what will happen if you press Enter. */
-@font-face { font-family: Anek; src: url(./fonts/anek-latin.woff2) format('woff2'); font-weight: 100 800; font-stretch: 75% 125%; font-display: block; unicode-range: U+0-B6, U+B8-2FF, U+2000-22FF; }
-@font-face { font-family: Anek; src: url(./fonts/anek-nepali.woff2) format('woff2'); font-weight: 100 800; font-stretch: 75% 125%; font-display: block; unicode-range: U+0900-097F; }
-
-.title, .home { position: fixed; inset: 0; overflow: hidden; font-family: Anek, "Segoe UI", system-ui, sans-serif; font-size: 17px; --edge-x: clamp(20px, 4.6vw, 88px); --edge-y: clamp(18px, 5vh, 56px); }
+/* The opening screen and the home screen. */
+.title, .home { position: fixed; inset: 0; overflow: hidden; font-size: 17px; --edge-x: clamp(20px, 4.6vw, 88px); --edge-y: clamp(18px, 5vh, 56px); }
 .title button, .home button, .title input, .home input, .home select { font-family: inherit; }
 
-.wordmark { text-shadow: 0 2px 30px #0006; pointer-events: none; }
-.wordmark span { display: block; font-weight: 600; line-height: 1; }
-.wordmark h1 { margin: 0; font-weight: 800; font-stretch: 75%; line-height: .74; letter-spacing: -.02em; text-transform: uppercase; }
+.wordmark { pointer-events: none; }
+.wordmark h1 { font-weight: 800; font-stretch: 75%; line-height: .74; letter-spacing: -.02em; text-transform: uppercase; }
+.wordmark h1 span { display: block; }
 .wordmark b { display: block; font-weight: 600; font-stretch: 125%; line-height: 1; }
 
-/* Title */
-.title { z-index: 20; background: #0d0f12; cursor: pointer; transition: opacity .65s ease-in; }
+/* The opening: one left edge for the name, the road and the words under it. */
+.title { z-index: 20; background: var(--ink); cursor: pointer; transition: opacity .55s ease-in .15s; }
 .title.leaving { opacity: 0; pointer-events: none; }
 .title figure { position: absolute; inset: 0; margin: 0; opacity: 0; animation: shot 21s linear infinite; }
-.title figure:first-child { z-index: 0; }
-.title figure img { width: 100%; height: 100%; object-fit: cover; animation: drift 21s linear infinite; }
-.title figcaption { position: absolute; z-index: 1; right: var(--edge-x); bottom: var(--edge-y); font-weight: 500; text-shadow: 0 1px 10px #000a; }
-.title figure::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(to top, #0b0d10d9 0%, #0b0d1066 26%, transparent 52%), linear-gradient(to right, #0b0d1080, transparent 55%); }
+.title figure > img { width: 100%; height: 100%; object-fit: cover; animation: drift 21s linear infinite; }
+.title figure::after { content: ''; position: absolute; inset: 0; background: linear-gradient(to top, #0b0f13 0%, #0b0f13e6 13%, #0b0f1359 38%, transparent 62%); }
+.title figcaption { position: absolute; z-index: 1; right: var(--edge-x); bottom: var(--edge-y); line-height: 28px; color: var(--soft); }
 @keyframes shot { 0% { opacity: 0 } 5%, 34% { opacity: 1 } 40%, 100% { opacity: 0 } }
 @keyframes drift { 0% { transform: scale(1.02) } 40%, 100% { transform: scale(1.12) translateX(-1.2%) } }
-.title .wordmark { position: absolute; z-index: 1; left: var(--edge-x); bottom: calc(var(--edge-y) + 84px); }
-.title .wordmark span { font-size: clamp(20px, 2.6vw, 44px); margin-bottom: .75em; }
-.title .wordmark h1 { font-size: clamp(76px, min(14vw, 27vh), 280px); }
-.title .wordmark b { font-size: clamp(19px, 2.5vw, 46px); margin-top: .1em; }
-.opening { position: absolute; z-index: 1; left: var(--edge-x); bottom: var(--edge-y); width: min(420px, 60vw); height: 44px; display: flex; flex-direction: column; justify-content: center; gap: 10px; }
-.opening .bar { height: 3px; background: #ffffff38; overflow: hidden; }
-.opening .bar i { display: block; height: 100%; background: #fff; transform-origin: left; transition: transform .9s cubic-bezier(.2, .7, .2, 1); }
-button.begin, button.begin:not(:disabled):hover { align-self: flex-start; background: none; border: 0; border-radius: 0; padding: 6px 0; font-size: 21px; font-weight: 600; color: var(--gold); animation: breathe 2.4s ease-in-out infinite; }
+.title .wordmark { position: absolute; z-index: 1; left: var(--edge-x); bottom: calc(var(--edge-y) + 142px); }
+.title .wordmark h1 { font-size: clamp(64px, min(12vw, 23vh), 230px); margin-left: -.03em; }
+/* Each line comes up from behind the one below. */
+.title .wordmark h1 span { overflow: hidden; padding-top: .1em; margin-top: -.1em; clip-path: inset(0 0 -4% 0); animation: up .8s cubic-bezier(.2, .8, .2, 1) backwards; }
+.title .wordmark h1 span + span { animation-delay: .1s; }
+.title .wordmark b { font-size: clamp(17px, 2.1vw, 36px); margin-top: .35em; animation: arrive .8s ease-out .5s backwards; }
+@keyframes up { from { transform: translateY(60%); opacity: 0 } }
+.road { position: absolute; z-index: 1; left: var(--edge-x); right: var(--edge-x); bottom: calc(var(--edge-y) + 42px); height: 2px; background: #ffffff40; }
+.road > i, .road > div { transition: transform 1.6s cubic-bezier(.3, .3, .3, 1); }
+.road > i { position: absolute; inset: 0; background: var(--gold); transform-origin: left; }
+.road > div { position: absolute; left: 0; bottom: 0; width: 100%; height: 0; }
+.road img { position: absolute; bottom: 0; left: -4px; width: 88px; display: block; }
+.road.rolling img { animation: roll .34s ease-in-out infinite alternate; transform-origin: 20% 100%; }
+/* The last stretch is the long one. */
+.road.rolling > :is(i, div) { transition-duration: 7s; transition-timing-function: cubic-bezier(.15, .6, .3, 1); }
+.title.leaving .road > :is(i, div) { transition: transform .7s cubic-bezier(.5, 0, .9, .6); }
+@keyframes roll { from { transform: none } to { transform: translateY(-1.2px) rotate(-.7deg) } }
+.opening { position: absolute; z-index: 1; left: var(--edge-x); bottom: var(--edge-y); height: 28px; line-height: 28px; }
+.opening span { display: block; animation: arrive .5s ease-out; }
+button.begin, button.begin:not(:disabled):hover { background: none; border: 0; padding: 0; line-height: 28px; font-size: 20px; font-weight: 600; color: var(--gold); animation: arrive .5s ease-out; }
 button.begin:focus-visible { outline: none; }
-@keyframes breathe { 50% { opacity: .55 } }
+
+/* While the streets round a new place are laid */
+.arriving { position: fixed; inset: 0; z-index: 15; display: flex; flex-direction: column; justify-content: flex-end; gap: 20px; padding: clamp(18px, 7vh, 72px) clamp(20px, 4.600vw, 88px); box-sizing: border-box; background: var(--ink); opacity: 0; visibility: hidden; transition: opacity .5s, visibility 0s .5s; }
+.arriving.on { opacity: 1; visibility: visible; transition: none; }
+.arriving h2 { font-size: clamp(44px, 9vw, 130px); font-weight: 800; font-stretch: 75%; line-height: .85; letter-spacing: -.02em; }
+.arriving .line { height: 2px; background: #ffffff33; overflow: hidden; } .arriving .line i { display: block; height: 100%; width: 28%; background: var(--gold); animation: along 1.5s linear infinite; }
+@keyframes along { from { transform: translateX(-100%) } to { transform: translateX(360%) } }
 
 /* Home */
 .home { cursor: grab; touch-action: none; animation: arrive .8s ease-out; }
 .home:active { cursor: grabbing; }
-@keyframes arrive { from { opacity: 0 } }
 .home::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(to right, #08131fc7 0%, #08131f80 22%, transparent 46%), linear-gradient(to top, #08131f8c, transparent 24%); }
 .home > * { position: absolute; }
 .home > .wordmark { left: var(--edge-x); top: var(--edge-y); }
-.home .wordmark span { display: none; }
 .home .wordmark h1 { font-size: clamp(38px, 7.4vh, 68px); }
 .home .wordmark b { font-size: clamp(11px, 1.95vh, 18px); margin-top: .55em; }
 
-.homemenu { left: var(--edge-x); top: 53%; transform: translateY(-50%); width: min(400px, calc(100vw - 2 * var(--edge-x))); cursor: default; }
-.homemenu nav { display: flex; flex-direction: column; align-items: flex-start; }
-.homemenu nav button { flex-direction: column; align-items: flex-start; gap: 0; width: 100%; text-align: left; border: 0; border-radius: 0; background: none; padding: clamp(3px, .7vh, 7px) 0; color: #fff; }
-.homemenu nav button b { font-size: clamp(27px, 5vh, 44px); font-weight: 700; font-stretch: 78%; line-height: 1; letter-spacing: -.01em; transition: transform .18s ease-out, color .12s; transform-origin: left; }
+.homemenu { left: var(--edge-x); top: calc(var(--edge-y) + clamp(100px, 17vh, 150px)); bottom: calc(var(--edge-y) + 26px); width: min(430px, calc(100vw - 2 * var(--edge-x))); display: flex; flex-direction: column; justify-content: center; cursor: default; }
+.homemenu > nav { display: flex; flex-direction: column; align-items: flex-start; }
+.homemenu > nav button { flex-direction: column; align-items: flex-start; gap: 0; width: 100%; text-align: left; border: 0; border-radius: 0; background: none; padding: clamp(3px, .7vh, 7px) 0; color: #fff; }
+.homemenu > nav button b { font-size: clamp(25px, 4.700vh, 42px); font-weight: 700; font-stretch: 78%; line-height: 1; letter-spacing: -.01em; transition: transform .18s ease-out, color .12s; transform-origin: left; }
 /* What it does is told only for the one you are on. */
-.homemenu nav button small { font-size: 16px; font-weight: 500; color: #ffffffd9; height: 0; opacity: 0; overflow: hidden; transition: height .18s ease-out, opacity .18s; }
-.homemenu nav button:focus { outline: none; }
-.homemenu nav button:focus b { color: var(--gold); transform: translateX(6px); }
-.homemenu nav button:focus small { height: 24px; opacity: 1; transform: translateX(6px); }
-.homemenu nav button:not(:disabled):hover { background: none; }
-.homemenu nav button:not(:disabled):active { transform: none; }
+.homemenu > nav button small { font-size: 16px; font-weight: 500; color: #ffffffd9; height: 0; opacity: 0; overflow: hidden; transition: height .18s ease-out, opacity .18s; }
+.homemenu > nav button:focus { outline: none; }
+.homemenu > nav button:focus b { color: var(--gold); transform: translateX(6px); }
+.homemenu > nav button:focus small { height: 24px; opacity: 1; transform: translateX(6px); }
+.homemenu > nav button:not(:disabled):hover { background: none; }
+.homemenu > nav button:not(:disabled):active { transform: none; }
 
-.homemenu section { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; }
+.homemenu section { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; max-height: 100%; overflow: auto; padding: 4px 6px; margin: 0 -6px; scrollbar-width: thin; animation: arrive .2s ease-out; }
+.homemenu section > * { flex: none; }
+.lobby { display: flex; flex-direction: column; gap: 16px; width: 100%; }
+.lobby details[open] summary { margin-bottom: 14px; } .lobby details .choice { margin-bottom: 12px; } summary { cursor: pointer; }
 .homemenu section h2 { margin: 0; font-size: clamp(32px, 5.6vh, 50px); font-weight: 700; font-stretch: 78%; line-height: 1; }
 .home label { font-size: 16px; color: #ffffffd9; }
-.homemenu section label, .homemenu section select, .homemenu section input { width: 100%; box-sizing: border-box; }
-.home input, .home select { font-size: 19px; padding: 12px 14px; border-radius: 6px; background: #0b0d10b3; border-color: #ffffff4d; }
+.homemenu section > label { width: 100%; } .homemenu section > label > * { width: 100%; margin-top: 6px; }
+.homemenu section > label select, .home input { font-size: 19px; padding: 12px 14px; background: #0b0f13b3; border-color: #ffffff4d; }
+.homemenu :is(.choice, .options, .roomcode, .actions) button:not([aria-pressed=true], .go) { background: #0b0f1399; }
 .home input.digits { font-size: 40px; font-weight: 600; font-stretch: 100%; font-variant-numeric: tabular-nums; letter-spacing: .22em; padding: 8px 14px 4px; }
 .home input::placeholder { color: #ffffff59; }
-.home button.go, .home button.go:not(:disabled):hover { background: var(--gold); border-color: transparent; border-radius: 6px; color: #1d1206; font-size: 20px; font-weight: 700; padding: 11px 26px 9px; }
+.home button.go { font-size: 19px; }
 .home button.back, .home button.back:not(:disabled):hover { background: none; border: 0; padding: 4px 0; font-size: 16px; font-weight: 500; }
-.choice { display: flex; align-items: center; gap: 8px; }
-.choice span { width: 88px; }
-.home .choice button { border-radius: 6px; font-size: 17px; background: #0b0d1080; border-color: #ffffff40; }
-.home .choice button[aria-pressed=true] { background: #fff; border-color: #fff; color: #14171b; }
 .home .joining { margin-top: 18px; max-width: 380px; color: #fff; text-shadow: 0 1px 8px #000; }
 .home .joining button { margin-left: 8px; }
 .home .error { margin-top: 18px; max-width: 380px; color: #ffb3b3; text-shadow: 0 1px 8px #000; }
@@ -83,6 +94,14 @@ button.begin:focus-visible { outline: none; }
 
 .plate { right: var(--edge-x); bottom: calc(var(--edge-y) + 34px); text-align: right; cursor: default; text-shadow: 0 1px 14px #000b; }
 .plate h2 { margin: 6px 0 12px; font-size: clamp(38px, 7.6vh, 72px); font-weight: 800; font-stretch: 75%; line-height: .86; letter-spacing: -.02em; animation: swapin .28s ease-out; }
+.plate .who { display: flex; align-items: center; justify-content: flex-end; gap: 16px; margin-bottom: 22px; }
+.faces { display: flex; gap: 10px; }
+.home .faces button, .home .faces button:not(:disabled):hover { width: 66px; height: 66px; padding: 0; border-radius: 50%; overflow: hidden; background: #2c353d; border: 2px solid #ffffff4d; opacity: .72; }
+.home .faces button:hover { opacity: 1 !important; }
+.home .faces button[aria-pressed=true], .home .faces button[aria-pressed=true]:not(:disabled):hover { border-color: var(--gold); opacity: 1; }
+.faces img { height: 100%; aspect-ratio: 4 / 3; object-fit: cover; flex: none; }
+.plate > .plain { margin-top: 12px; text-shadow: inherit; color: #fff; } .plate .who .plain { color: #fff; }
+.plate.quiet :is(.who, dl, .plain) { display: none; }
 @keyframes swapin { from { opacity: 0; transform: translateX(18px) } }
 .plate dl { display: flex; justify-content: flex-end; gap: clamp(16px, 2vw, 32px); margin: 0; }
 .plate dt { font-size: 15px; }
@@ -108,9 +127,10 @@ button.begin:focus-visible { outline: none; }
 .home footer button, .home footer span { flex: none; white-space: nowrap; }
 @media (max-width: 1240px) { .home footer span { display: none; } }
 @media (max-width: 820px), (max-aspect-ratio: 1/1) {
+  .plate .who { margin-bottom: 8px; } .home .faces button, .home .faces button:not(:disabled):hover { width: 44px; height: 44px; }
   .home::before { background: linear-gradient(to top, #0b0d10f0 0%, #0b0d10c7 38%, transparent 66%), linear-gradient(to bottom, #0b0d1099, transparent 22%); }
-  .homemenu { top: auto; bottom: calc(var(--edge-y) + 44px); transform: none; }
-  .homemenu nav button b { font-size: 30px; }
+  .homemenu { top: 40%; justify-content: flex-end; }
+  .homemenu > nav button b { font-size: 30px; }
   .plate { bottom: auto; top: calc(var(--edge-y) + 84px); }
   .plate dl { display: none; }
   .plate h2 { font-size: 30px; }
@@ -119,31 +139,11 @@ button.begin:focus-visible { outline: none; }
 /* Little height: keep the menu clear of the name above it. */
 @media (max-height: 560px) {
   .home .wordmark b, .plate dl { display: none; }
-  .homemenu nav button b { font-size: 25px; }
-  .homemenu nav button:focus small { height: 20px; font-size: 14px; }
+  .homemenu > nav button b { font-size: 25px; }
+  .homemenu > nav button:focus small { height: 20px; font-size: 14px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .title figure img, button.begin, .plate h2, .home { animation: none; }
-  .homemenu nav button b, .homemenu nav button small { transition: none; }
+  .title figure img, .title .wordmark *, .road img, .plate h2, .home { animation: none; }
+  .homemenu > nav button b, .homemenu > nav button small { transition: none; }
 }
 
-/* Choosing the rider, bike and journey: the same type and colours, over the same world. */
-.setup { color-scheme: dark; font-family: Anek, "Segoe UI", system-ui, sans-serif; font-size: 16px; background: linear-gradient(#0c131bf2, #0c131be0 60%, #0c131bf7); }
-.setup button, .setup input, .setup select { font-family: inherit; border-radius: 6px; }
-.setup h2 { font-size: 40px !important; font-weight: 800; font-stretch: 75%; line-height: .9; letter-spacing: -.015em; }
-.setup h3 { font-size: 17px; font-weight: 600; letter-spacing: 0; text-transform: none; color: #fff; }
-.setup p, .setup small, .setup label, .setup .group { color: #ffffffc4; }
-.setup header nav { gap: 26px; }
-.setup header nav button, .setup header nav button:not(:disabled):hover { background: none; border: 0; border-radius: 0; padding: 4px 0; font-size: 25px; font-weight: 700; font-stretch: 78%; color: #ffffffb8; }
-.setup header nav button.picked, .setup header nav button.picked:not(:disabled):hover { background: none; color: var(--gold); box-shadow: 0 3px 0 var(--gold); }
-.setup header nav i { display: none; }
-.setup button.picked:not(nav *) { background: #ffc53d24; }
-.setup button.primary, .setup button.primary:not(:disabled):hover { background: var(--gold); box-shadow: none; font-size: 19px; font-weight: 700; padding: 11px 28px 9px; }
-.setup .tile, .setup .preview, .setup .slots { border-radius: 10px; }
-.setup .tile { background: #ffffff0d; }
-.setup .tile.picked { background: #ffc53d1f; }
-.setup .preview { background: radial-gradient(circle at 50% 35%, #3a4753, #10161d 75%); }
-.setup .stat > div > div { background: #fff; }
-.setup .stage .garage, .setup .journey > .fields, .setup .journey > label, .setup .journey > div:not(.segmented, .nepalmap, .fields) { background: #ffffff0a; border-radius: 10px; }
-.setup .roomcode { font-family: inherit; font-size: 46px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: .1em; line-height: 1; }
-.setup .tiles.riders { background: none; border: 0; box-shadow: none; padding: 2px; }

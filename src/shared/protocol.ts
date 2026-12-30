@@ -33,8 +33,6 @@ export interface PlayerInfo {
   voice: boolean
   /** How the bike is done up, see config/custom */
   style: string
-  /** The town this rider lives in */
-  home: string
   connected: boolean
 }
 

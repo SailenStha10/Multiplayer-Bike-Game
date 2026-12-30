@@ -56,9 +56,9 @@ export function useCameraRig({ avatar, view, root, tilt, foot }: Props) {
     if (state !== 'riding') {
       const me = foot.current!
       const eating = state === 'eating'
-      // Getting on and off is watched from behind the rider's left shoulder, where the leg shows.
+      // Getting on and off is watched from behind the rider's outer shoulder, where the leg shows.
       const moving = state === 'mounting' || state === 'dismounting' || (state === 'pillion' && climbing.on)
-      const a = me.heading + (eating ? 2.4 : moving ? 0.6 : 0) + orbit.yaw * (mode === 'orbit' ? 1 : 0)
+      const a = me.heading + (eating ? 2.4 : moving ? -0.6 * climbing.side : 0) + orbit.yaw * (mode === 'orbit' ? 1 : 0)
       const inside = indoors.kind === 'home', lobby = indoors.kind === 'hotel'
       const back = inside ? 1 : eating ? 2.6 : 3.4
       // Follows a jump only partly, so that the person is seen to leave the ground.

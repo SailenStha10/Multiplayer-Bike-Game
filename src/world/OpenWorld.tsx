@@ -13,7 +13,7 @@ import { still } from './still'
 import { OLD_TOWNS } from './valley/tones'
 import { noise, UNDER, type Building, type Nepal } from '../shared/nepal'
 import type { Stop } from '../shared/region'
-import { distant, focus } from '../state/live'
+import { distant, focus, valleyFloor } from '../state/live'
 import { useSettings, useUi } from '../state/store'
 import { BAKED, bake, buildBuilding, footprint, type Baked } from './architecture'
 import { loadParts } from './geometry'
@@ -606,7 +606,7 @@ export function OpenWorld() {
       const d = distance(chunk.cx, chunk.cz)
       if (d > view + 180) { dispose(chunk); s.chunks.delete(k) } else if (d >= view) chunk.group.visible = false
     }
-    const ready = waiting === 0
+    const ready = waiting === 0 && valleyFloor.laid(focus.x, focus.z, useUi.getState().worldReady ? 2 : 12)
     if (ready !== useUi.getState().worldReady) useUi.setState({ worldReady: ready })
   })
 

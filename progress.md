@@ -4,7 +4,19 @@ Updated after every piece of work. Newest state first; history at the bottom.
 
 ## Now
 
-**Joining the public world** (2026-12-30, your request): fixed on this computer and waiting for your approval; not yet on the live server. Players pressed "Public world" and nothing happened: the live server was answering 502 or taking 52 seconds, and the menu said nothing. `npm start` used 621 MB, and the free host is understood to allow 512 MB; its logs were not seen, so that cause is likely, not proven. Now about 390 to 480 MB. Joining shows a message, keeps trying and can be cancelled; a full world opens another; closed tabs free their seat after 20 seconds; everyone starts in a line in Kathmandu; rejoining goes straight back to the road; the Riders panel shows the world's number. Checked with 35 simulated riders and two real browsers.
+**One home page, valley only, new look** (2026-12-30, your request): built, not committed, waiting for your approval.
+
+- *Home:* the rider and bike setup pages are gone. Two riders, a man and a woman, with sharper skin and cloth; picked on the home page beside the bike, whose picker is unchanged. A Garage holds paint, stickers, rims, tyres, exhaust, parts and gears. A room's lobby is on the home page too.
+- *Valley only:* places outside the Kathmandu valley show as locked and journeys stay between 15 valley places. A rider who reaches the edge is put back on the road inside. One switch, `VALLEY_ONLY`, opens the rest again.
+- *Start:* on the bike at New Road Gate, at once; no homes. On the map any place or tapped spot offers "Ride there" or "Spawn there".
+- *R* puts you straight back on the bike, also on foot or after a fall. Without R the fall plays as before.
+- *Getting on:* from either side, front or behind, running the last metres; about 2 to 3.5 seconds with the run. The helmet rests on the tank while you are off.
+- *Look:* title and loading page, menus, map, search, minimap, buttons and cards redrawn in one plain style.
+- *Fixed on the way:* the bike could drop through the ground when a ride started on a busy computer; the ride now waits for the valley's ground.
+- *Checked:* 60 fps standing and riding on this Mac at Medium, 1440 x 810 Retina; 11 landmark spawns on solid ground in 0.7 to 1.6 s; two browsers in one room; one browser in the public world; ride server 477 MB just after starting, nobody connected. All 250 tests passed, one of them (the world build) only when run again by itself: it ran past its 5 seconds while other jobs were running.
+- *Not checked:* a night in a valley hotel, a passenger's helmet, a real phone, a slower laptop. A friend's helmet on their tank was not seen clearly.
+
+**Joining the public world** (2026-12-30, your request): fixed, pushed and live on the ride server; waiting for your approval. Live test: 6 riders at once, 3 runs on the new version, all joined in under a second and stayed connected. Players pressed "Public world" and nothing happened: the live server was answering 502 or taking 52 seconds, and the menu said nothing. `npm start` used 621 MB, and the free host is understood to allow 512 MB; its logs were not seen, so that cause is likely, not proven. Now about 390 to 480 MB. Joining shows a message, keeps trying and can be cancelled; a full world opens another; closed tabs free their seat after 20 seconds; everyone starts in a line in Kathmandu; rejoining goes straight back to the road; the Riders panel shows the world's number. Checked with 35 simulated riders and two real browsers.
 
 **Title and home screens** (2026-12-30, your request): built and waiting for your approval. A title screen with pictures of Boudhanath, Basantapur and Swayambhunath from the game, loading progress and "Press any key"; a home screen over a live view of your rider and bike above the Kathmandu valley, where you can change bike and turn the camera; the rider, bike and journey screens in the same style. Measured on a Windows laptop with Intel Iris Xe at 1440 x 810: home screen 60 fps at Low, 29 at Medium, 14 at High. Not tried on a real phone.
 

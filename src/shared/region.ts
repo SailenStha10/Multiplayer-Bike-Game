@@ -1,7 +1,10 @@
 // Shape of a rideable area, whether it is the detailed Kagbeni build or open Nepal.
 import type { Network } from './network'
 
-export interface Place { id: string; name: string; info: string; x: number; z: number }
+export interface Place {
+  /** The middle of a landmark whose x and z are at the road beside it */
+  toward?: [number, number]
+ id: string; name: string; info: string; x: number; z: number }
 export type StopKind = 'restaurant' | 'stall' | 'petrol' | 'hotel' | 'home' | 'house'
 export interface Stop {
   id: string
@@ -24,11 +27,16 @@ export interface Region {
   rivers: River[]
   buildings: [number, number][][]
   places: Place[]
+  /** The valley's landmarks, each at the roadside where a rider arrives */
+  sights?: Place[]
   stops: Stop[]
   area: number[]
   /** Real altitude in metres at a position */
   altitude(x: number, z: number): number
 }
+
+/** A town or a landmark. */
+export const placeOf = (world: Region, id: string) => world.places.find((p) => p.id === id) ?? world.sights?.find((p) => p.id === id)
 
 /** A stop at `offset` metres to one side of a road point; side -1 is the left of travel. */
 export function beside(p: number[], heading: number, side: number, offset: number, kind: StopKind, id: string, name: string, variant = 0): Stop {

@@ -1,12 +1,12 @@
 // A group journey: plan it in the group chat, gather at the meeting point, ride from checkpoint to
 // checkpoint together, sleep at the destination, then head home or carry on. The server runs this for
 // a group and the browser runs the same rules for a solo rider.
-import type { Region, Stop } from './region'
+import { placeOf, type Region, type Stop } from './region'
 
 export type Stage =
   /** The public world, where there is no shared journey */
   | 'free'
-  /** At home, choosing where to meet and where to go */
+  /** Choosing where to meet and where to go */
   | 'plan'
   /** Riding to the meeting point, then on from checkpoint to checkpoint */
   | 'meet' | 'ride'
@@ -14,8 +14,6 @@ export type Stage =
   | 'stay'
   /** A new morning: go home or go further */
   | 'decide'
-  /** Back where the trip started, each riding to their own door */
-  | 'home'
 
 export interface Waypoint { place: string; name: string; kind: 'meet' | 'checkpoint' | 'destination'; x: number; y: number; z: number }
 
@@ -42,14 +40,8 @@ export function inFront(stop: Stop, x: number, z: number) {
   return { x: stop.x + c * x - s * z, y: stop.y, z: stop.z + s * x + c * z }
 }
 
-/** Each rider in a town has their own house. */
-export function homeOf(world: Region, place: string, slot: number): Stop | undefined {
-  const homes = world.stops.filter((s) => s.kind === 'home' && s.name === `home:${place}`)
-  return homes[slot % Math.max(1, homes.length)]
-}
-
 function nearestStop(world: Region, placeId: string, kind: Stop['kind']): Stop | undefined {
-  const place = world.places.find((p) => p.id === placeId)
+  const place = placeOf(world, placeId)
   if (!place) return
   let best: Stop | undefined, distance = 260
   for (const s of world.stops) {
@@ -62,8 +54,9 @@ function nearestStop(world: Region, placeId: string, kind: Stop['kind']): Stop |
 const townNear = (world: Region, x: number, z: number) => [...world.places].sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0].name
 
 function waypoint(world: Region, placeId: string, kind: Waypoint['kind']): Waypoint {
-  const place = world.places.find((p) => p.id === placeId)!
-  const stop = nearestStop(world, placeId, kind === 'destination' ? 'hotel' : 'restaurant')
+  const place = placeOf(world, placeId)!
+  // At a landmark riders gather at the landmark itself.
+  const stop = kind === 'meet' && world.sights?.includes(place) ? undefined : nearestStop(world, placeId, kind === 'destination' ? 'hotel' : 'restaurant')
   const at = stop ? inFront(stop, 0, kind === 'destination' ? -5 : -3.5) : { x: place.x, y: world.net.snap(place.x, place.z).y, z: place.z }
   const name = stop && kind === 'destination' ? `${stop.name}, ${place.name}` : place.name
   return { place: placeId, name, kind, ...at }
@@ -71,7 +64,7 @@ function waypoint(world: Region, placeId: string, kind: Waypoint['kind']): Waypo
 
 /** Places to pull in along the way, evenly spread: towns, or a highway service area with a pump. */
 function checkpoints(world: Region, from: string, to: string): Waypoint[] {
-  const a = world.places.find((p) => p.id === from)!, b = world.places.find((p) => p.id === to)!
+  const a = placeOf(world, from)!, b = placeOf(world, to)!
   const route = world.net.route(a.x, a.z, world.net.nodeAt(b.x, b.z))
   /** Distance along the route to the closest point, if it passes within `reach`. */
   const passes = (x: number, z: number, reach: number) => {
@@ -93,7 +86,7 @@ function checkpoints(world: Region, from: string, to: string): Waypoint[] {
   for (const s of world.stops) {
     if (s.kind !== 'restaurant') continue
     const at = passes(s.x, s.z, 40)
-    if (at >= 0 && pumps.some((p) => Math.hypot(p.x - s.x, p.z - s.z) < 160)) options.push({ at, town: false, make: () => ({ place: s.id, name: `${s.name} near ${townNear(world, s.x, s.z)}`, kind: 'checkpoint', ...inFront(s, 0, -3.5) }) })
+    if (at >= 0 && pumps.some((p) => Math.hypot(p.x - s.x, p.z - s.z) < 160)) options.push({ at, town: false, make: () => ({ place: s.id, name: s.name.startsWith('Highway') ? `${s.name} near ${townNear(world, s.x, s.z)}` : s.name, kind: 'checkpoint', ...inFront(s, 0, -3.5) }) })
   }
   const count = Math.max(3, Math.min(6, Math.round(route.length / 2200)))
   const gap = route.length / (count + 1)
@@ -113,7 +106,7 @@ const leg = (world: Region, from: string, to: string) => [...checkpoints(world, 
 
 /** The journey after someone's choice, or the same one if the choice does not fit this moment. */
 export function applyAction(world: Region, j: Journey, action: JourneyAction): Journey {
-  const known = (id: string) => world.places.some((p) => p.id === id)
+  const known = (id: string) => !!placeOf(world, id)
   if (action.type === 'plan' && j.stage === 'plan' && known(action.meet) && known(action.dest) && action.meet !== action.dest) {
     return { ...newJourney(), stage: 'meet', meet: action.meet, dest: action.dest, stops: [waypoint(world, action.meet, 'meet'), ...leg(world, action.meet, action.dest)] }
   }
@@ -123,26 +116,26 @@ export function applyAction(world: Region, j: Journey, action: JourneyAction): J
     return { ...j, stage: 'ride', dest: action.dest, stops: leg(world, j.dest, action.dest), next: 0, arrived: [], returning: false }
   }
   if (action.type === 'return' && j.stage === 'decide') {
-    if (j.dest === j.meet) return { ...j, stage: 'home', arrived: [] }
+    if (j.dest === j.meet) return newJourney()
     return { ...j, stage: 'ride', dest: j.meet, stops: leg(world, j.dest, j.meet), next: 0, arrived: [], returning: true }
   }
   return j
 }
 
-export interface RiderSpot { x: number; z: number; /** Not on the bike, so not yet arrived anywhere on the road */ walking?: boolean; /** This rider's own front door */ home?: { x: number; z: number } }
+export interface RiderSpot { x: number; z: number; /** Not on the bike, so not yet arrived anywhere on the road */ walking?: boolean }
 
 /** Move the journey on as riders arrive. Returns the same object if nothing changed. */
 export function stepJourney(j: Journey, riders: Map<string, RiderSpot>): Journey {
-  if (riders.size === 0 || (j.stage !== 'meet' && j.stage !== 'ride' && j.stage !== 'home')) return j
+  if (riders.size === 0 || (j.stage !== 'meet' && j.stage !== 'ride')) return j
   const goal = j.stops[j.next]
-  const there = (r: RiderSpot) => (j.stage === 'home' ? !!r.home && Math.hypot(r.x - r.home.x, r.z - r.home.z) < 9 : !r.walking && Math.hypot(r.x - goal.x, r.z - goal.z) < (goal.kind === 'meet' ? 18 : 40))
+  const there = (r: RiderSpot) => !r.walking && Math.hypot(r.x - goal.x, r.z - goal.z) < (goal.kind === 'meet' ? 18 : 40)
   const fresh = [...riders].filter(([id, r]) => !j.arrived.includes(id) && there(r)).map(([id]) => id)
   const arrived = fresh.length ? [...j.arrived, ...fresh] : j.arrived
   if (![...riders.keys()].every((id) => arrived.includes(id))) return fresh.length ? { ...j, arrived } : j
-  if (j.stage === 'home') return newJourney()
   const next = j.next + 1
   if (next < j.stops.length) return { ...j, stage: 'ride', next, arrived: [] }
-  return { ...j, stage: j.returning ? 'home' : 'stay', arrived: [] }
+  // Back where it began: time to plan the next one.
+  return j.returning ? newJourney() : { ...j, stage: 'stay', arrived: [] }
 }
 
 /** Everyone has slept. */

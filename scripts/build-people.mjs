@@ -16,6 +16,9 @@ const PEOPLE = {
   // Passers-by
   didi: 'Female_Adult_07', bahini: 'Female_Adult_09', dai: 'Male_Adult_05',
 }
+/** The two people players ride as: kept at full sharpness, with shine. `-- aasha dawa` rebuilds those named. */
+const RIDERS = ['aasha', 'dawa']
+const again = process.argv.slice(2)
 const RAW = 'https://raw.githubusercontent.com/microsoft/Microsoft-Rocketbox/master/Assets/Avatars/Adults'
 const API = 'https://api.github.com/repos/microsoft/Microsoft-Rocketbox/contents/Assets/Avatars/Adults'
 const BLENDER = process.env.BLENDER ?? '/Applications/Blender.app/Contents/MacOS/Blender'
@@ -32,16 +35,17 @@ const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies(
 mkdirSync('public/people', { recursive: true })
 for (const [id, avatar] of Object.entries(PEOPLE)) {
   const out = `public/people/${id}.glb`
-  if (existsSync(out)) continue
+  if (again.length ? !again.includes(id) : existsSync(out)) continue
+  const hero = RIDERS.includes(id)
   const dir = join(tmpdir(), 'chunari-people', avatar)
   mkdirSync(dir, { recursive: true })
   await download(`${RAW}/${avatar}/Export/${avatar}.fbx`, join(dir, 'a.fbx'))
   const list = await (await fetch(`${API}/${avatar}/Textures`)).json()
-  for (const f of list) if (/_(color|normal)\.tga$/.test(f.name) && !f.name.includes('wrinkle')) await download(f.download_url, join(dir, f.name))
+  for (const f of list) if (/_(color|normal|specular)\.tga$/.test(f.name) && !f.name.includes('wrinkle')) await download(f.download_url, join(dir, f.name))
   const raw = join(dir, 'raw.glb')
-  execFileSync(BLENDER, ['-b', '--factory-startup', '--python-exit-code', '1', '-P', 'scripts/people.py', '--', dir, raw], { stdio: 'pipe' })
+  execFileSync(BLENDER, ['-b', '--factory-startup', '--python-exit-code', '1', '-P', 'scripts/people.py', '--', dir, raw, hero ? '2048' : '1024'], { stdio: 'pipe' })
   const doc = await io.read(raw)
-  await doc.transform(textureCompress({ encoder: sharp, targetFormat: 'webp', quality: 82 }), meshopt({ encoder: MeshoptEncoder, level: 'medium' }))
+  await doc.transform(textureCompress({ encoder: sharp, targetFormat: 'webp', quality: hero ? 86 : 82 }), meshopt({ encoder: MeshoptEncoder, level: 'medium' }))
   await io.write(out, doc)
   console.log(id, avatar, 'done')
 }

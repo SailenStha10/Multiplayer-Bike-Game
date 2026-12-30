@@ -1,16 +1,17 @@
 // Reaching the destination of a group ride: where to next, or a night in the hotel.
 import { useEffect, useState } from 'react'
 import { send, useNet } from '../net/client'
-import { DESTINATIONS } from '../shared/destinations'
+import { CHOICES, VALLEY_ONLY } from '../shared/destinations'
 import { arrivalNow, seen } from '../state/arrival'
 import { act, useJourney } from '../state/journey'
 import { checkIn, checkOut, ROOM_PRICE } from '../state/night'
 import { useTrip, useUi } from '../state/store'
 import { KAGBENI, placeById } from '../world/map'
 import { NepalMap } from './NepalMap'
+import { PlaceMap } from './PlaceMap'
 
 const close = () => useUi.setState({ panel: null })
-const nameOf = (id: string) => DESTINATIONS.find((d) => d.id === id)?.name ?? placeById(id).name
+const nameOf = (id: string) => CHOICES.find((d) => d.id === id)?.name ?? placeById(id).name
 
 function useArrivalNow() {
   useNet((s) => s.lobby)
@@ -43,7 +44,7 @@ function Onward({ back }: { back: () => void }) {
   const host = lobby.hostId === myId
   const here = placeById(place)
   const options = journey
-    ? DESTINATIONS.filter((d) => d.id !== place).map((d) => ({ id: d.id, label: `${d.name}: ${d.about}` }))
+    ? CHOICES.filter((d) => d.id !== place).map((d) => ({ id: d.id, label: `${d.name}: ${d.about}` }))
     // Somewhere to ride to, not just across the street.
     : KAGBENI.places.filter((p) => Math.hypot(p.x - here.x, p.z - here.z) > 60).map((p) => ({ id: p.id, label: p.name }))
   const pick = (id: string) => options.some((o) => o.id === id) && setTo(id)
@@ -57,11 +58,12 @@ function Onward({ back }: { back: () => void }) {
     <div className="card arrival wide">
       <h2>Choose a new destination</h2>
       <p>{decides ? 'The whole group rides on from here. Money, petrol and energy carry over.' : 'The host decides where the group goes. Pick a place and suggest it to everyone.'}</p>
-      {journey && <NepalMap from={place} to={to} disabled={false} onward onPick={(_, id) => pick(id)} labels={['You are in', 'Ride on to']} />}
-      <select value={to} aria-label="New destination" onChange={(e) => pick(e.target.value)}>
+      {journey && VALLEY_ONLY && <PlaceMap from={place} to={to} onward onPick={(_, id) => pick(id)} labels={['You are at', 'Ride on to']} />}
+      {journey && !VALLEY_ONLY && <NepalMap from={place} to={to} disabled={false} onward onPick={(_, id) => pick(id)} labels={['You are in', 'Ride on to']} />}
+      {!(journey && VALLEY_ONLY) && <select value={to} aria-label="New destination" onChange={(e) => pick(e.target.value)}>
         <option value="" disabled>Pick from the list…</option>
         {options.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
-      </select>
+      </select>}
       {note && <small>{note}</small>}
       <div className="row between">
         <button onClick={back}>Back</button>
@@ -87,19 +89,19 @@ export function Arrived() {
   const asleep = riders.filter((p) => lobby.sleeping.includes(p.id)).map((p) => p.name)
   const price = `Rs ${Math.min(money, ROOM_PRICE).toLocaleString('en-US')}`
   return (
-    <div className="overlay" role="dialog" aria-label="Destination Reached">
+    <div className="overlay" role="dialog" aria-label="You have arrived">
       {choosing ? <Onward back={() => setChoosing(false)} /> : (
         <div className="card arrival">
           <span className="kicker">{nameOf(place)}</span>
-          <h1>Destination Reached</h1>
+          <h1>You have arrived</h1>
           <p>{rested ? 'You are rested.' : `${here.length} of ${riders.length} riders are here.`} What next?</p>
           {asleep.length > 0 && <p>Checked in to the hotel: {asleep.join(', ')}.</p>}
-          <button className="primary big" onClick={() => setChoosing(true)}>Choose new destination and continue the journey</button>
+          <button className="primary big" onClick={() => setChoosing(true)}>Ride on to somewhere new</button>
           <button className="big" onClick={() => { checkIn(); useUi.setState({ panel: 'asleep' }) }}>
             Stay in the hotel for a night
             <small>{money < ROOM_PRICE ? `${price}, all you have` : price} · wake rested at 6:30, once everyone has checked in</small>
           </button>
-          {journey && rested && <button className="big" disabled={asleep.length > 0} onClick={() => { act({ type: 'return' }); close() }}>Ride home by way of {nameOf(meet)}</button>}
+          {journey && rested && <button className="big" disabled={asleep.length > 0} onClick={() => { act({ type: 'return' }); close() }}>Ride back to {nameOf(meet)}</button>}
           <button className="link" onClick={close}>Look around first</button>
         </div>
       )}
@@ -115,7 +117,7 @@ export function Night() {
   const waking = useUi((s) => s.panel === 'dawn')
   const [sign] = useState(() => {
     const { place } = arrivalNow()
-    return DESTINATIONS.find((d) => d.id === place)?.hotel ?? (place ? `Hotel ${nameOf(place)}` : 'Hotel')
+    return CHOICES.find((d) => d.id === place)?.hotel ?? (place ? `Hotel ${nameOf(place)}` : 'Hotel')
   })
   const booked = !!lobby?.sleeping.includes(myId)
   const riders = lobby?.players.filter((p) => p.connected) ?? []

@@ -1,8 +1,12 @@
-// The full map: drag and zoom anywhere, search any place, and be shown the way there.
+// The full map: drag and zoom, search any place, then ride there or start from there.
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
 import { useHud, useUi } from '../state/store'
-import { MAP, type Route } from '../world/map'
-import { drawMap, KINDS, toScreen, toWorld, type Kind, type Spot, type View } from './mapDraw'
+import { rideFrom } from '../state/live'
+import { MAP, roadside, type Route } from '../world/map'
+import type { Nepal } from '../shared/nepal'
+import { VALLEY_ONLY } from '../shared/destinations'
+import { Icon } from './Icon'
+import { closed, drawMap, toScreen, toWorld, type Spot, type View } from './mapDraw'
 
 const MIN = 0.004, MAX = 3
 const far = (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.round(m / 10) * 10} m`)
@@ -18,7 +22,7 @@ export function FullMap({ route, spots }: { route: Route; spots: Spot[] }) {
   const [size, setSize] = useState([0, 0])
   const [picked, setPicked] = useState<Spot | null>(null)
   const [find, setFind] = useState('')
-  const [show, setShow] = useState(() => new Set<Kind>(['town', 'sight']))
+  const [listing, setListing] = useState(false)
   const drag = useRef<{ x: number; y: number; far: number; pinch?: number } | null>(null)
   const pointers = useRef(new Map<number, [number, number]>())
   const ratio = Math.min(2, window.devicePixelRatio)
@@ -62,8 +66,8 @@ export function FullMap({ route, spots }: { route: Route; spots: Spot[] }) {
     const v = view.current
     if (first.current) { first.current = false; v.scale = 0.45 * ratio }
     v.at = [c.width / 2, c.height / 2]
-    drawMap(c, v, route, { spots, show, picked, ratio, big: true })
-  }, [size, moved, spots, show, picked, pin, hud])
+    drawMap(c, v, route, { spots, picked, ratio, big: true })
+  }, [size, moved, spots, picked, pin, hud])
 
   const goTo = (s: { x: number; z: number }, scale = 0.6) => {
     Object.assign(view.current, { x: s.x, z: s.z, scale: scale * ratio })
@@ -71,10 +75,12 @@ export function FullMap({ route, spots }: { route: Route; spots: Spot[] }) {
   }
   const choose = (s: Spot) => {
     setPicked(s)
-    setShow((now) => new Set(now).add(s.kind))
+    setFind('')
     goTo(s, s.kind === 'town' ? 0.2 : 0.8)
   }
   const overview = () => {
+    const v = (MAP as Nepal).valley
+    if (VALLEY_ONLY && v) return goTo({ x: v.x, z: v.z }, Math.min(canvas.current!.width / (v.halfX * 2.1), canvas.current!.height / (v.halfZ * 2.1)) / ratio)
     const xs = MAP.places.map((p) => p.x), zs = MAP.places.map((p) => p.z)
     const c = canvas.current!
     goTo({ x: (Math.min(...xs) + Math.max(...xs)) / 2, z: (Math.min(...zs) + Math.max(...zs)) / 2 }, Math.min(c.width / (Math.max(...xs) - Math.min(...xs) + 1500), c.height / (Math.max(...zs) - Math.min(...zs) + 1500)) / ratio)
@@ -82,13 +88,13 @@ export function FullMap({ route, spots }: { route: Route; spots: Spot[] }) {
 
   const results = useMemo(() => {
     const q = find.trim().toLowerCase()
-    const list = q ? spots.filter((s) => s.name.toLowerCase().includes(q)) : spots.filter((s) => show.has(s.kind))
+    const list = q ? spots.filter((s) => s.name.toLowerCase().includes(q)) : spots.filter((s) => !s.locked)
     // What begins with the words comes first, then the better known, then the nearest.
     return list
       .map((s) => ({ s, d: Math.hypot(s.x - hud.x, s.z - hud.z) }))
-      .sort((a, b) => (q ? Number(!a.s.name.toLowerCase().startsWith(q)) - Number(!b.s.name.toLowerCase().startsWith(q)) || a.s.rank - b.s.rank : 0) || a.d - b.d)
-      .slice(0, 60)
-  }, [find, spots, show, Math.round(hud.x / 50), Math.round(hud.z / 50)])
+      .sort((a, b) => Number(!!a.s.locked) - Number(!!b.s.locked) || (q ? Number(!a.s.name.toLowerCase().startsWith(q)) - Number(!b.s.name.toLowerCase().startsWith(q)) || a.s.rank - b.s.rank : 0) || a.d - b.d)
+      .slice(0, 40)
+  }, [find, spots, Math.round(hud.x / 50), Math.round(hud.z / 50)])
 
   const local = (e: PointerEvent): [number, number] => {
     const r = sheet.current!.getBoundingClientRect()
@@ -129,54 +135,80 @@ export function FullMap({ route, spots }: { route: Route; spots: Spot[] }) {
     const [x, y] = local(e)
     let best: Spot | null = null, gap = 18 * ratio
     for (const s of spots) {
-      if (!show.has(s.kind)) continue
       const [sx, sy] = toScreen(view.current, s.x, s.z)
       const away = Math.hypot(sx - x * ratio, sy - y * ratio)
       if (away < gap) { gap = away; best = s }
     }
     const [wx, wz] = toWorld(view.current, x * ratio, y * ratio)
-    setPicked(best ?? { name: 'Marked spot', kind: 'other', x: wx, z: wz, rank: 0 })
+    setPicked(best ?? { name: 'Marked spot', kind: 'other', x: wx, z: wz, rank: 0, about: 'The nearest road to where you tapped', locked: closed(wx, wz) })
+    setListing(false)
   }
 
   const close = () => useUi.setState({ bigMap: false })
+  const chosen = picked ?? (pin && { ...pin, about: 'You are riding there now', locked: false })
+  const riding = !!pin && !!chosen && pin.x === chosen.x && pin.z === chosen.z
+  const passenger = useUi((s) => s.mode === 'pillion')
+  const ride = () => {
+    useUi.setState({ pin: { x: chosen!.x, z: chosen!.z, name: chosen!.name } })
+    close()
+  }
+  /** Straight there, seated on the bike at the roadside. */
+  const spawn = () => {
+    // Facing what they came to see, as far as the road allows.
+    const look = picked?.toward, x = chosen!.x, z = chosen!.z
+    const at = roadside(x, z, look && Math.hypot(look[0] - x, look[1] - z) > 3 ? Math.atan2(look[0] - x, z - look[1]) : hud.heading)
+    useUi.setState({ arriving: chosen!.name === 'Marked spot' ? 'On your way' : chosen!.name, pin: null })
+    rideFrom.at = at
+    close()
+  }
   return (
     <div className="atlas">
-      <aside>
-        <div className="row between"><h2>Map</h2><button onClick={close}>Close (M)</button></div>
-        <input type="search" placeholder="Search a town or landmark: Pokhara, Boudhanath…" value={find} onChange={(e) => setFind(e.target.value)} />
-        <div className="kinds">
-          {(['town', 'sight'] as Kind[]).map((k) => (
-            <button key={k} className={show.has(k) ? 'picked' : ''} onClick={() => setShow((now) => { const next = new Set(now); if (!next.delete(k)) next.add(k); return next })}>
-              <span style={{ color: KINDS[k].color }}>{KINDS[k].icon}</span>{KINDS[k].label}
-            </button>
-          ))}
-        </div>
-        <ul>
-          {results.map(({ s, d }, i) => (
-            <li key={`${s.name}-${i}`}>
-              <button onClick={() => choose(s)}><span><span style={{ color: KINDS[s.kind].color }}>{KINDS[s.kind].icon}</span> {s.name}</span><small>{far(d)}</small></button>
-            </li>
-          ))}
-          {!results.length && <li><small>Nothing by that name.</small></li>}
-        </ul>
-        <span className="credit">Drag to move, scroll to zoom, click a place. Map data © OpenStreetMap contributors</span>
-      </aside>
       <div className="sheet" ref={sheet}>
         <canvas ref={canvas} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} />
-        <div className="tools">
-          <button onClick={() => zoom(1.6)} title="Zoom in">+</button>
-          <button onClick={() => zoom(1 / 1.6)} title="Zoom out">−</button>
-          <button onClick={() => goTo({ x: hud.x, z: hud.z })} title="Where am I">◎</button>
-          <button onClick={overview} title="All of Nepal">⛶</button>
-        </div>
-        {(picked || pin) && (
-          <div className="card pick">
-            <div><b>{(picked ?? pin)!.name}</b><br /><small>{far(Math.hypot((picked ?? pin)!.x - hud.x, (picked ?? pin)!.z - hud.z))} away in a straight line</small></div>
-            {picked && <button className="primary" onClick={() => { useUi.setState({ pin: { x: picked.x, z: picked.z, name: picked.name } }); close() }}>Show me the way</button>}
-            {pin && <button onClick={() => { useUi.setState({ pin: null }); setPicked(null) }}>Clear my marker</button>}
-          </div>
+      </div>
+
+      <div className="finder" onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setListing(false)}>
+        <label><Icon name="search" /><input type="search" placeholder="Where to?" aria-label="Search for a place" value={find} onFocus={() => setListing(true)} onChange={(e) => { setFind(e.target.value); setListing(true) }}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') { e.currentTarget.blur(); if (!find) close(); setFind('') }
+            if (e.key === 'Enter' && results[0] && !results[0].s.locked) { choose(results[0].s); setListing(false); e.currentTarget.blur() }
+          }} /></label>
+        {listing && (
+          <ul>
+            {results.map(({ s, d }, i) => (
+              <li key={`${s.name}-${i}`}>
+                <button disabled={s.locked} onClick={() => { choose(s); setListing(false) }}>
+                  <Icon name={s.locked ? 'lock' : 'pin'} size={17} /><span><b>{s.name}</b>{s.about && <small>{s.locked ? 'Locked for now' : s.about}</small>}</span><em>{far(d)}</em>
+                </button>
+              </li>
+            ))}
+            {!results.length && <li className="none">Nothing by that name.</li>}
+          </ul>
         )}
       </div>
+
+      <button className="close" aria-label="Close the map" title="Close (M)" onClick={close}><Icon name="close" /></button>
+      <div className="tools">
+        <button onClick={() => zoom(1.6)} aria-label="Zoom in" title="Zoom in"><Icon name="plus" /></button>
+        <button onClick={() => zoom(1 / 1.6)} aria-label="Zoom out" title="Zoom out"><Icon name="minus" /></button>
+        <button onClick={() => goTo({ x: hud.x, z: hud.z })} aria-label="Where am I" title="Where am I"><Icon name="aim" /></button>
+        <button onClick={overview} aria-label="The whole valley" title="The whole valley"><Icon name="fit" /></button>
+      </div>
+
+      {chosen ? (
+        <div className="pick" key={chosen.name + chosen.x}>
+          <h2>{chosen.name}</h2>
+          <p>{chosen.locked ? 'Outside the Kathmandu valley. Locked for now.' : `${far(Math.hypot(chosen.x - hud.x, chosen.z - hud.z))} away · ${chosen.about ?? ''}`}</p>
+          {!chosen.locked && (
+            <div className="actions">
+              {riding ? <button className="go" onClick={close}>Keep riding</button> : <button className="go" onClick={ride}>Ride there</button>}
+              <button disabled={passenger} title={passenger ? 'Not while you sit behind someone' : undefined} onClick={spawn}>Spawn there</button>
+              {riding && <button className="plain" onClick={() => { useUi.setState({ pin: null }); setPicked(null) }}>Stop guiding me</button>}
+            </div>
+          )}
+        </div>
+      ) : <p className="tip">Tap anywhere on the map to ride or spawn there</p>}
+      <small className="credit">Map data © OpenStreetMap contributors</small>
     </div>
   )
 }
