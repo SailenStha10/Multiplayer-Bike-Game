@@ -1,13 +1,14 @@
 // Roadside buildings. Each is modelled with its front toward local -Z (the road).
 import { CanvasTexture, DoubleSide, Group, Mesh, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace } from 'three'
 import { Builder, lacquer, MAT, std, type V3 } from '../game/builder'
+import { buildStation, STATION_SOLIDS } from './station'
 import type { Stop } from '../shared/region'
 
 /** Solid boxes for physics: [centre, half extents] in the stop's local space. */
 export const SOLIDS: Record<Stop['kind'], [V3, V3][]> = {
   restaurant: [[[0, 1.6, 2.85], [3.6, 1.6, 1.65]], [[0.6, 0.55, 0.55], [1.5, 0.55, 0.25]], ...[-4.6, -3.1, -1.6, 3, 4.5].map((x): [V3, V3] => [[x, 0.36, -1.05], [0.55, 0.36, 0.35]])],
   stall: [[[0, 0.55, 0.6], [1.2, 0.55, 0.6]]],
-  petrol: [[[-1.6, 0.8, -0.6], [0.35, 0.8, 0.25]], [[1.6, 0.8, -0.6], [0.35, 0.8, 0.25]], [[0, 1.3, 3.2], [2, 1.3, 1.2]]],
+  petrol: STATION_SOLIDS,
   house: [[[0, 2, 0], [3, 2, 2.4]]],
   // Four walls with a doorway, and the bed
   home: [[[0, 1.35, 2.7], [3.1, 1.35, 0.1]], [[-3, 1.35, 0], [0.1, 1.35, 2.7]], [[3, 1.35, 0], [0.1, 1.35, 2.7]], [[-1.95, 1.35, -2.7], [1.15, 1.35, 0.1]], [[1.95, 1.35, -2.7], [1.15, 1.35, 0.1]], [[-2.05, 0.3, 1.45], [0.75, 0.3, 1.05]]],
@@ -152,26 +153,7 @@ export function buildStop(stop: Stop): Group {
     }
     place(sign(stop.name, 'चिया · Tea & snacks', '#1f5f50', 2.6), 0, 2.75, -0.25)
   } else if (stop.kind === 'petrol') {
-    pad(b, 12, -5.4, 4.8)
-    for (const x of [-3.4, 3.4]) b.box([x, 2.1, -0.6], [0.28, 4.2, 0.28], WHITE)
-    b.box([0, 4.35, -0.6], [8.6, 0.45, 4], WHITE)
-    b.box([0, 4.35, -2.62], [8.62, 0.36, 0.05], lacquer('#c4201d'))
-    for (const x of [-1.6, 1.6]) {
-      b.box([x, 0.08, -0.6], [1.1, 0.16, 0.8], STONE)
-      b.box([x, 0.88, -0.6], [0.7, 1.45, 0.45], lacquer('#c4201d'))
-      b.box([x, 1.68, -0.6], [0.76, 0.18, 0.5], WHITE)
-      b.box([x, 1.25, -0.835], [0.44, 0.3, 0.02], std('#0b1b12', 0.2, 0.3, { emissive: '#1d6b3a' }))
-      b.tube([[x + 0.36, 1.2, -0.6], [x + 0.62, 0.55, -0.7], [x + 0.52, 0.45, -0.85], [x + 0.38, 0.95, -0.85]], 0.028, MAT.rubber)
-      b.box([x + 0.38, 1.02, -0.85], [0.09, 0.16, 0.09], MAT.black)
-      for (const s of [-1, 1]) b.rod([x + s * 0.7, 0, -0.6], [x + s * 0.7, 0.6, -0.6], 0.05, std('#e8b12d', 0.3, 0.5))
-    }
-    b.box([0, 1.3, 3.2], [4, 2.6, 2.4], WHITE)
-    b.box([0, 2.68, 3.2], [4.3, 0.18, 2.7], OCHRE)
-    windows(b, 1.5, 1.95, [-1, 1])
-    place(sign(stop.name, 'पेट्रोल · Petrol · डिजेल', '#a3150f', 5.2), 0, 4.95, -2.6)
-    const price = sign('Rs 170 / L', 'Petrol', '#123c6b', 1.8)
-    place(price, -5.2, 2, -3.2)
-    b.rod([-5.2, 0, -3.18], [-5.2, 1.8, -3.18], 0.07, MAT.alloy)
+    buildStation(b, stop.name, stop.variant, place)
   } else if (stop.kind === 'home') {
     const wall = [WHITE, MUD, std('#e6d3a8', 0, 0.9)][stop.variant]
     // Ground and floor

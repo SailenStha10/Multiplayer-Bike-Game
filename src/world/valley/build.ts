@@ -20,7 +20,7 @@ export interface Soup { pos: number[]; uv: number[]; col: number[] }
 export interface Placed { x: number; y: number; z: number; turn: number; sx: number; sy: number; sz: number; color: string; tilt: number }
 export interface Tile { surfaces: Partial<Record<Surface, Soup>>; parts: Partial<Record<Part, Placed[]>> }
 export interface Spot { x: number; z: number; turn: number }
-export interface Built { tile: Tile; solid: number[]; wires: number[]; poles: [number, number][]; shops: Spot[] }
+export interface Built { tile: Tile; solid: number[]; wires: number[]; poles: [number, number][]; shops: Spot[]; /** Where somebody sells: x, y, z and the way they face */ sellers: [number, number, number, number][] }
 
 const hash = (a: number, b: number, c = 0) => { const s = Math.sin(a * 12.9898 + b * 78.233 + c * 37.719) * 43758.5453; return s - Math.floor(s) }
 const pick = <T,>(list: T[], r: number) => list[Math.floor(r * list.length) % list.length]

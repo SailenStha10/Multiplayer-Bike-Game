@@ -51,6 +51,14 @@ function Remote({ player, color, owner, lent }: { player: PlayerInfo; color: str
   const flash = useMemo(() => signals(bikeById(bikeId)), [bikeId])
   const gait = useRef({ phase: 0, x: 0, z: 0, at: 0, vx: 0, vz: 0, speed: 0, air: 0, rate: 0, on: false })
   const pace = useRef(0)
+  /** Pushing their bike backwards with their feet */
+  const backing = useRef({ paddle: 0, back: 0 })
+  const paddle = (speed: number, dt: number) => {
+    const b = backing.current
+    b.paddle += ((speed < -0.12 ? 1 : 0) - b.paddle) * Math.min(1, dt * 7)
+    b.back += Math.max(0, -speed) * dt
+    return b
+  }
   const move = useRef({ mode: 0, t: 0, load: 1, side: -1 as Side })
   /** Whose bike they sit behind on, remembered while they climb off, and what kind it is */
   const perch = useRef({ id: '', bike: '', seat: perchOf(bikeId, style) })
@@ -125,7 +133,7 @@ function Remote({ player, color, owner, lent }: { player: PlayerInfo; color: str
       if (rider.group.parent !== avatar.group) avatar.group.add(rider.group)
       rider.group.position.set(0, 0, 0)
       rider.group.rotation.set(0, 0, 0)
-      const seated = withGesture(ridingPose(model, steer, Math.abs(speed) < 0.6 ? 1 : 0, { speed, lean, pitch, brake: Math.min(1, Math.max(0, -gained / 40)) }), gesture)
+      const seated = withGesture(ridingPose(model, steer, speed < 0.6 ? 1 : 0, { speed, lean, pitch, brake: Math.min(1, Math.max(0, -gained / 40)), ...paddle(speed, dt) }), gesture)
       if (crash) {
         const f = fall(move.current.t, Math.sign(crash), model, seated, pitch)
         const cos = Math.cos(heading), sin = Math.sin(heading)

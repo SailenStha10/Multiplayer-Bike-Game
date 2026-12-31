@@ -7,6 +7,7 @@
 - Kathmandu valley ground: the same Copernicus DEM GLO-30 (tile N27 E085), cleaned and graded by `scripts/build-valley.mjs`.
 - Reference photos (looked at while building, not shipped): Wikimedia Commons; each photo's author and licence are in `references/SOURCES.md`.
 - Roads, rivers, buildings and place names: © OpenStreetMap contributors, [ODbL](https://www.openstreetmap.org/copyright).
+- Places and names of the valley's petrol pumps: © OpenStreetMap contributors, ODbL (`scripts/extract-fuel.py`). The stations' look and colours are made up.
 - Kathmandu, Lalitpur and Bhaktapur: streets, building outlines, temples, rivers and place names © OpenStreetMap contributors, [ODbL](https://www.openstreetmap.org/copyright), fetched by `scripts/download-valley.mjs` and turned into `public/world/valley/` by `scripts/build-valley.mjs`. Building heights are OSM's where given, else from Open Buildings (below), else made up; temples and palaces are drawn by the game, not measured. Shop names on the signboards are invented.
 - Building heights in the Kathmandu valley: [Google Open Buildings 2.5D Temporal](https://sites.research.google/gr/open-buildings/temporal/) (2023), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); reduced to whole floors per building by `scripts/build-city.mjs`. Includes Copernicus Sentinel-2 data.
 - National road shapes between district headquarters: routed with [OSRM](https://project-osrm.org/) on OpenStreetMap data (ODbL).
@@ -40,7 +41,7 @@
 
 ## People
 
-The lifelike riders and passers-by are avatars from [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), © 2020 Microsoft Corporation, [MIT licence](https://github.com/microsoft/Microsoft-Rocketbox/blob/master/LICENSE.md): Female_Adult_03, 07, 09, 12 and Male_Adult_05, 06, 07, 09, 10. Textures were resized and compressed.
+The lifelike riders and passers-by are avatars from [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), © 2020 Microsoft Corporation, [MIT licence](https://github.com/microsoft/Microsoft-Rocketbox/blob/master/LICENSE.md): Female_Adult_01, 03, 07, 09, 12 and Male_Adult_02, 05, 06, 07, 09, 10, 13, 17. Textures were resized and compressed.
 
 The rider Sailen was made for this game in Blender. His body is based on the Blender Studio Human Base Meshes, public domain ([CC0](https://creativecommons.org/publicdomain/zero/1.0/)); hair, clothes and textures are our own.
 

@@ -86,7 +86,12 @@ function checkpoints(world: Region, from: string, to: string): Waypoint[] {
   for (const s of world.stops) {
     if (s.kind !== 'restaurant') continue
     const at = passes(s.x, s.z, 40)
-    if (at >= 0 && pumps.some((p) => Math.hypot(p.x - s.x, p.z - s.z) < 160)) options.push({ at, town: false, make: () => ({ place: s.id, name: s.name.startsWith('Highway') ? `${s.name} near ${townNear(world, s.x, s.z)}` : s.name, kind: 'checkpoint', ...inFront(s, 0, -3.5) }) })
+    if (at >= 0 && pumps.some((p) => Math.hypot(p.x - s.x, p.z - s.z) < 400)) options.push({ at, town: false, make: () => ({ place: s.id, name: s.name.startsWith('Highway') ? `${s.name} near ${townNear(world, s.x, s.z)}` : s.name, kind: 'checkpoint', ...inFront(s, 0, -3.5) }) })
+  }
+  // In the valley the real pumps lie along every main road, and serve where no such area does.
+  for (const s of pumps) {
+    const at = passes(s.x, s.z, 24)
+    if (at >= 0) options.push({ at, town: false, make: () => ({ place: s.id, name: s.name, kind: 'checkpoint', ...inFront(s, 0, -3.5) }) })
   }
   const count = Math.max(3, Math.min(6, Math.round(route.length / 2200)))
   const gap = route.length / (count + 1)

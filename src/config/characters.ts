@@ -23,7 +23,7 @@ export interface Character {
   female?: boolean
   /** For passers-by: a shade over the face and hair, and things worn, so that few faces go further. */
   tone?: string
-  wears?: ('topi' | 'cap' | 'shawl' | 'jhola' | 'pack' | 'shopping' | 'glasses')[]
+  wears?: ('topi' | 'cap' | 'shawl' | 'jhola' | 'pack' | 'shopping' | 'glasses' | 'mask')[]
   /** Cloth: 0 plain, 1 checked, 2 striped, 3 small flowers */
   print?: number
   outfit?: OutfitId
@@ -53,6 +53,14 @@ export const CHARACTERS: Character[] = [
   { id: 'suman', name: 'Suman', blurb: 'Retro jacket, open-face helmet', skin: '#b67c55', hair: '#1c130d', hairStyle: 'swept', jacket: '#3d5a80', accent: '#d9c7a0', trousers: '#2e3b52', boots: '#5a3a22', gloves: '#6b4426', helmet: 'open', helmetColor: '#d9c7a0', build: 1, height: 1, beard: true },
   { id: 'tenzing', name: 'Tenzing', blurb: 'Weatherproof gear and backpack', skin: '#ad7750', hair: '#100d0b', hairStyle: 'bun', jacket: '#e07b1f', accent: '#22262c', trousers: '#2b3038', boots: '#1e1a17', gloves: '#22262c', helmet: 'modular', helmetColor: '#2f343c', build: 1.04, height: 1.01, backpack: true },
   { id: 'aayush', name: 'Sailen', blurb: 'Brown wool jacket and striped shirt', skin: '#c18e6c', hair: '#120f0e', hairStyle: 'swept', jacket: '#5a4030', accent: '#d9c7a0', trousers: '#1b1c20', boots: '#17181b', gloves: '#1d1a18', helmet: 'full', helmetColor: '#1b1c20', build: 1, height: 0.996, hem: 0.885, fits: ['real', 'suit', 'leather', 'hoodie'] },
+  // Only met on the road. Without a line here they would all come out as Aasha.
+  { id: 'didi', female: true, name: 'Didi', blurb: 'Met on the road', skin: '#b98259', hair: '#17100d', hairStyle: 'long', jacket: '#3d5a80', accent: '#d9c7a0', trousers: '#2e3b52', boots: '#3a2b20', gloves: '#b98259', helmet: 'open', helmetColor: '#d9c7a0', build: 0.92, height: 0.95 },
+  { id: 'bahini', female: true, name: 'Bahini', blurb: 'Met on the road', skin: '#c08a62', hair: '#17100d', hairStyle: 'ponytail', jacket: '#3d5a80', accent: '#d9c7a0', trousers: '#2e3b52', boots: '#3a2b20', gloves: '#c08a62', helmet: 'open', helmetColor: '#d9c7a0', build: 0.88, height: 0.93 },
+  { id: 'dai', name: 'Dai', blurb: 'Met on the road', skin: '#a8734e', hair: '#0e0b0a', hairStyle: 'short', jacket: '#3d5a80', accent: '#d9c7a0', trousers: '#2e3b52', boots: '#3a2b20', gloves: '#a8734e', helmet: 'open', helmetColor: '#d9c7a0', build: 1.04, height: 1.0 },
+  { id: 'kiran', name: 'Kiran', blurb: 'Met on the road', skin: '#c39270', hair: '#17110e', hairStyle: 'swept', jacket: '#3d5a80', accent: '#d9c7a0', trousers: '#2e3b52', boots: '#3a2b20', gloves: '#c39270', helmet: 'open', helmetColor: '#d9c7a0', build: 1, height: 1 },
+  { id: 'hari', name: 'Hari', blurb: 'Met on the road', skin: '#b98a6a', hair: '#3a2a20', hairStyle: 'cropped', jacket: '#3d5a80', accent: '#d9c7a0', trousers: '#2e3b52', boots: '#3a2b20', gloves: '#b98a6a', helmet: 'open', helmetColor: '#d9c7a0', build: 1.02, height: 0.98 },
+  { id: 'rohan', name: 'Rohan', blurb: 'Met on the road', skin: '#a8734e', hair: '#0e0b0a', hairStyle: 'short', jacket: '#3d5a80', accent: '#d9c7a0', trousers: '#2e3b52', boots: '#3a2b20', gloves: '#a8734e', helmet: 'open', helmetColor: '#d9c7a0', build: 1.02, height: 1.0, beard: true },
+  { id: 'clara', female: true, name: 'Clara', blurb: 'Met on the road', skin: '#e0b698', hair: '#b98d54', hairStyle: 'ponytail', jacket: '#3d5a80', accent: '#d9c7a0', trousers: '#2e3b52', boots: '#3a2b20', gloves: '#e0b698', helmet: 'open', helmetColor: '#d9c7a0', build: 0.9, height: 0.97 },
 ]
 
 /** The people players can ride as. The others are met on the road. */

@@ -1,5 +1,7 @@
 // Kathmandu, Lalitpur and Bhaktapur on screen, streamed a square at a time: plain blocks far off,
 // the full street close by with its colliders, and people and parked bikes about the rider.
+import { inside } from './dwelling'
+import { OPEN_GROUNDS } from './known'
 import { useFrame } from '@react-three/fiber'
 import { useRapier } from '@react-three/rapier'
 import { useEffect, useRef } from 'react'
@@ -52,6 +54,7 @@ interface Plain { group: Group; blocks: Object3D }
 interface Full {
   group: Group; colliders: { handle: number }[]; dispose(): void
   /** Repeated parts, thinned out with distance */ thins: Thin[]
+  sellers: [number, number, number, number][]
   /** Everything to be sent to the graphics card, a little a frame, before any of it is shown; then null */ coming: Object3D[] | null
 }
 
@@ -153,6 +156,9 @@ function loader(world: Nepal, valley: Valley) {
   }
 }
 
+/** Where people sell near by: in the shops' doorways and behind the stalls. Vendors.tsx fills them. */
+export const selling: { spots: () => [number, number, number, number][][] } = { spots: () => [] }
+
 export function ValleyWorld() {
   const name = useSettings((s) => s.quality)
   const root = useRef<Group>(null)
@@ -188,7 +194,7 @@ export function ValleyWorld() {
     const far = makeFar(quality.normalMaps), models = valley && makeModels(kit, valley, collide, quality.normalMaps, far.road)
     const crossings = valley ? makeCrossings(kit, MAP.net, valley, collide) : null
     const places = valley ? makePlaces(kit, valley, quality.normalMaps, collide, MAP.net) : null
-    const city = valley && shared.current ? makeCity(valley, MAP.net, shared.current.newar, name, (x, z) => !!models && (models.covered(x, z) || models.paved(x, z) || models.busy(x, z)) || !!places?.cleared(x, z, 1) || ['pitch', 'parking', 'pond', 'field'].includes(landOf(valley.x, valley.z).at(x, z) ?? '')) : null
+    const city = valley && shared.current ? makeCity(valley, MAP.net, shared.current.newar, name, (x, z) => OPEN_GROUNDS.some((ring) => inside(x - valley.x, z - valley.z, ring)) || !!models && (models.covered(x, z) || models.paved(x, z) || models.busy(x, z)) || !!places?.cleared(x, z, 1) || ['pitch', 'parking', 'pond', 'field'].includes(landOf(valley.x, valley.z).at(x, z) ?? '')) : null
     const s = { city, models: models ?? null, places, crossings, cleared: 0, far, kit, plain: new Map<string, Plain>(), full: new Map<string, Full>(), beside: new Map<string, Beside>(), age: 0 }
     state.current = s
     if (valley) valleyFloor.laid = (x, z, reach) => {
@@ -218,7 +224,9 @@ export function ValleyWorld() {
       return { rider, stroll: i >= RANGE[name].people, to: [0, 0], path: null, along: 0, way: (i % 3 ? 1 : -1) as 1 | -1, pace: 1.1, still: 0, doing: 'look' as const, with: i < RANGE[name].people && i % 4 === 3 ? i - 1 : -1, room: 0, phase: i * 1.7 }
     })
     crowd.current = { walkers }
+    selling.spots = () => [...s.full.values()].filter((f) => !f.coming).map((f) => f.sellers).concat([...s.beside.values()].map((b) => b.made.built.sellers))
     return () => {
+      selling.spots = () => []
       valleyFloor.laid = () => true
       job.current = null
       for (const t of s.plain.values()) drop(t.group)
@@ -345,7 +353,7 @@ export function ValleyWorld() {
       colliders.push(world.createCollider(rapier.ColliderDesc.trimesh(solid, Uint32Array.from({ length: solid.length / 3 }, (_, i) => i))))
     }
     return {
-      group: still(group), colliders, thins, coming: [...group.children],
+      group: still(group), colliders, thins, sellers: built.sellers, coming: [...group.children],
       dispose() {
         small.forEach((o) => distant.delete(o))
         colliders.forEach((c) => world.removeCollider(c as Parameters<typeof world.removeCollider>[0], false))

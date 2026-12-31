@@ -133,7 +133,7 @@ export function Bike() {
   const view = useRef<View>({ heading: 0, lean: 0, pitch: 0, slope: 0, speed: 0, boosting: false, pivoting: false })
   const turned = useRef(new Quaternion())
   const used = useRef({ km: 0, fuel: 0, energy: 0 })
-  const motion = useRef({ speed: 0, brake: 0, drive: 0, rough: 0, lean: 0, pitch: 0, hop: 0 })
+  const motion = useRef({ speed: 0, brake: 0, drive: 0, rough: 0, lean: 0, pitch: 0, hop: 0, paddle: 0, back: 0 })
   /** For counting stunts: whether a hop is under way, and the heading a frame ago */
   const stunts = useRef({ flying: false, heading: 0 })
   const crash = useRef({ t: 0, side: 1 })
@@ -448,6 +448,9 @@ export function Bike() {
       m.lean = s.lean
       m.pitch = s.slope
       m.hop += ((s.flying ? 1 : 0) - m.hop) * Math.min(1, dt * 12)
+      // Backwards the bike is walked, both feet on the ground.
+      m.paddle += ((s.speed < -0.12 && !s.flying ? 1 : 0) - m.paddle) * Math.min(1, dt * 7)
+      m.back += Math.max(0, -s.speed) * dt
       return ridingPose(model, s.steer, stopped.current, m)
     }
     if (ui.mode === 'pillion') {

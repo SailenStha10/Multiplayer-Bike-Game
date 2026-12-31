@@ -5,6 +5,7 @@
 //   node scripts/build-valley.mjs <folder of downloads>
 // Map data © OpenStreetMap contributors, ODbL. Elevation: Copernicus DEM GLO-30, © DLR e.V. 2010-2014
 // and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA.
+import { pumps } from './make-pumps.mjs'
 import { readFile, writeFile, readdir, mkdir, rm } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { fromFile } from 'geotiff'
@@ -270,6 +271,6 @@ for (const p of [...places.values()].filter((p) => inside(p.at)).sort((a, b) => 
 await writeFile('public/world/valley/places.json', JSON.stringify(list))
 
 const national = JSON.parse(await readFile('public/world/nepal.json', 'utf8'))
-national.valley = { lat: LAT, lon: LON, halfX: Math.round(HALF_X), halfZ: Math.round(HALF_Z), file: FILE, files: [...files.keys()].sort(), nodes, roads, ground: { step: GRID, cols, rows, data: Buffer.from(heights.buffer).toString('base64') } }
+national.valley = { lat: LAT, lon: LON, halfX: Math.round(HALF_X), halfZ: Math.round(HALF_Z), pumps: pumps(HALF_X, HALF_Z), file: FILE, files: [...files.keys()].sort(), nodes, roads, ground: { step: GRID, cols, rows, data: Buffer.from(heights.buffer).toString('base64') } }
 await writeFile('public/world/nepal.json', JSON.stringify(national))
 console.log('roads', roads.length, 'road points', nodes.length / 2, 'buildings', count, 'temples', temples, 'dropped', dropped, 'places', list.length, 'files', files.size)

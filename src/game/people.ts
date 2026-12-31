@@ -14,8 +14,8 @@ const RIGHT_X = new Vector3(1, 0, 0)
 /** From where a pose puts a foot up to the ankle joint */
 const ANKLE = 0.045
 
-export const PASSERS = ['didi', 'bahini', 'dai', 'suman', 'tenzing', 'sabina', 'bikash']
-const IDS = ['aasha', 'bikash', 'dawa', 'sabina', 'suman', 'tenzing', 'didi', 'bahini', 'dai', 'aayush']
+export const PASSERS = ['didi', 'bahini', 'dai', 'suman', 'tenzing', 'sabina', 'bikash', 'rohan', 'hari']
+const IDS = ['aasha', 'bikash', 'dawa', 'sabina', 'suman', 'tenzing', 'didi', 'bahini', 'dai', 'aayush', 'kiran', 'hari', 'rohan', 'clara']
 const models = new Map<string, Object3D>()
 const skinLit = new WeakSet<MeshStandardMaterial>()
 

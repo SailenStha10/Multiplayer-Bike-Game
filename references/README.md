@@ -37,6 +37,7 @@ close-up of materials is ideal. Do not use Google Maps or Street View images.
 | - | Stadium and cricket ground | The main gate, the roofed stand, the outside | Gate, which side the roof is on, outside walls |
 | - | Kathmandu Fun Park and Ratna Park | The gate, a view over all the rides, each ride | Where each ride stands, sizes, Ratna Park today |
 | - | Narayanhiti and Garden of Dreams | The west side and back; the garden's pavilions close up | Sides, backs, smaller buildings |
+| - | Petrol pumps and Tundikhel | A few pumps from the road; Tundikhel's wall, gates and pavilion | The look of every pump; wall, furniture and heights at Tundikhel |
 | - | Overhead bridges | Each from the footpath, with a person for scale; Babarmahal and Maitighar close up | All widths, heights and colours; which carry advertisements; whether Babarmahal has opened; Shantinagar (not built here) |
 | - | Bhat-Bhateni stores | Outside of Patan, Satdobato and Tokha; the compound and gate of each | Heights, gates, bays, sides and backs; Tokha's outline |
 | - | Labim, Eyeplex, Civil, City Square, City Centre | Fronts of City Square and City Centre; the parking entrance of each | Heights, where cars go in, backs; City Square's outline |

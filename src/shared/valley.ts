@@ -9,6 +9,8 @@ export interface ValleyData {
   lat: number; lon: number
   /** Half the width and depth, metres */
   halfX: number; halfZ: number
+  /** Real petrol pumps: x, z from the middle, name (scripts/make-pumps.mjs) */
+  pumps?: [number, number, string][]
   /** Side of one square file of buildings, and which squares have any */
   file: number; files: string[]
   /** x, z in decimetres from the middle, one pair after another */

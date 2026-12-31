@@ -9,7 +9,7 @@ import { noise } from '../../shared/nepal'
 import { ADS, hang } from './art'
 import { cornersOf, cutsOf, type Corner } from './corners'
 import { besideRoad } from './zebras'
-import { BOARDS, noParking } from './known'
+import { BOARDS, noParking, OPEN_GROUNDS } from './known'
 import { standing } from './footing'
 import { dwelling, hash, inside, pick, quarterAt } from './dwelling'
 import { SCALE, type Surface } from './kit'
@@ -139,6 +139,8 @@ export const walked = (c: Chain) => !!c.valley && !c.grade && !c.under && (c.hal
 export function* dressSteps(set: Setting, chains: number[], area: [number, number, number, number]): Generator<void, Dressed> {
   const { net, land, works, ground, stops } = set, crowded = crowdedBy(set.houses), campus = (x: number, z: number) => !!set.campus?.(x, z)
   const own = (x: number, z: number) => set.own(x, z) || campus(x, z)
+  /** Whether a landmark, or its grounds, lies `far` metres off on any side. */
+  const beside = (x: number, z: number, far: number, what = own) => [0, 1, 2, 3, 4, 5, 6, 7].some((k) => what(x + Math.cos((k * Math.PI) / 4) * far, z + Math.sin((k * Math.PI) / 4) * far))
   const town = (x: number, z: number, wide = false) => crowded(x, z, wide) || set.town(x, z)
   /** The thick of a bazaar or an old quarter, where nothing grows but in pots. */
   const bazaar = (x: number, z: number) => TREELESS.some(([a, b, r]) => Math.hypot(x - set.x - a, z - set.z - b) < r) || crowded(x, z, false, 42) || quarterAt(x - set.x, z - set.z) === 'busy' && crowded(x, z, false, 26)
@@ -242,6 +244,8 @@ export function* dressSteps(set: Setting, chains: number[], area: [number, numbe
     put('drum', -1.55, 0, -0.2, 0.5, 0.8, 0.5, pick(['#2f5f9a', '#3a3d42', '#8a4a32'], hash(seed, 4)))
     put('sack', 0.5, 0, -0.55, 1, 1, 1, '#cbbb98')
     built.poles.push(at(-1.1, 0.1), at(1.1, 0.1), at(0, 0.1))
+    const [sx, sz] = at(-0.3, -0.62)
+    built.sellers.push([sx, y + ground(sx, sz), sz, Math.atan2(-s, -c)])
   }
   /** A sign on its post, facing the traffic on its side of the road. */
   const parkingSign = (x: number, z: number, y: number, s: Station, side: number, what: 's:no' | 's:park') => {
@@ -403,7 +407,7 @@ export function* dressSteps(set: Setting, chains: number[], area: [number, numbe
           if (!i || wide[i - 1] || wide[i] || twin[i - 1] || twin[i] || turning((a.s + b.s) / 2) || Math.hypot(b.x - (x0 + x1) / 2, b.z - (z0 + z1) / 2) > 170) return [null, false]
           const [px, pz] = spot(a, side, half + reach), [qx, qz] = spot(b, side, half + reach), [mx, mz] = [(px + qx) / 2, (pz + qz) / 2]
           // The line itself is free: no house, road, stream, pump, monument or wall of its own there.
-          if ([[px, pz], [mx, mz], [qx, qz]].some(([x, z]) => gap(x, z) < 0.3 || net.covered(x, z, c, 0.6) || net.covered(x, z, -1, 0.25) || wet(x, z, 4) || works.dug(x, z, 1.5) || own(x, z) || nearStop(x, z)) || own(...spot(b, side, half + 5)) || mapped(mx, mz)) return [null, false]
+          if ([[px, pz], [mx, mz], [qx, qz]].some(([x, z]) => gap(x, z) < 0.3 || net.covered(x, z, c, 0.6) || net.covered(x, z, -1, 0.25) || wet(x, z, 4) || works.dug(x, z, 1.5) || own(x, z) || nearStop(x, z)) || own(...spot(b, side, half + 5)) || beside(mx, mz, 6) || beside(mx, mz, 22) || beside(mx, mz, 38) || mapped(mx, mz)) return [null, false]
           const roomy = [1, 2.6, 4.6].every((d) => [a, b].every((s) => gap(...spot(s, side, half + reach + d)) > 1.4)), use = land.at(...spot(b, side, half + reach + 3))
           if (!roomy) return [null, true]
           return [use === 'park' || use === 'pitch' ? 'park' : use === 'grounds' ? 'grounds' : !use && yards && town(b.x, b.z, cls >= 3) ? 'yard' : null, true]
@@ -458,7 +462,7 @@ export function* dressSteps(set: Setting, chains: number[], area: [number, numbe
             // A square of earth held in by a low curb of brick.
             const e = 0.5, [cx, cz] = [b.rx * e, b.rz * e], [dx, dz] = [-b.rz * e, b.rx * e], y = KERB + 0.01, soil = tint('#8a7458')
             quad('soil', [[ex - cx - dx, y, ez - cz - dz], [ex + cx - dx, y, ez + cz - dz], [ex + cx + dx, y, ez + cz + dz], [ex - cx + dx, y, ez - cz + dz]].reverse() as [V, V, V, V], [[0, 0], [0.2, 0], [0.2, 0.2], [0, 0.2]], [soil, soil, soil, soil])
-          } else if (trade > (busy(b) ? 26 : 62) && w > 2 && gap(...spot(b, side, half + 1.5)) > 0.9) {
+          } else if (busy(b) && trade > 30 && w > 2 && ![1, 5, 11].some((d) => campus(...spot(b, side, half + w + d))) && gap(...spot(b, side, half + 1.5)) > 0.9) {
             const [x, z] = spot(b, side, half + 1.55)
             if (free(x, z, 1.5)) { trade = 0; stall(x, z, inward, KERB, i * 7 + c); claim(x, z, 1.7) }
           } else if (seat > 44 && w > 1.7) {
@@ -657,6 +661,7 @@ export function* dressSteps(set: Setting, chains: number[], area: [number, numbe
   }
   yield
   // ---------------------------------------------------------------- mapped walls, hedges, fences and trees
+  const besideCampus = (x: number, z: number) => beside(x, z, 5.5, campus)
   for (const line of near) {
     // Piece by piece, then drawn as whole runs: short leftovers between houses are not built.
     const pieces: { p: [P2, P2]; ok: boolean }[] = []
@@ -665,7 +670,8 @@ export function* dressSteps(set: Setting, chains: number[], area: [number, numbe
       for (let k = 0; k < n; k++) {
         const p = [0, 1].map((e) => [a[0] + ((b[0] - a[0]) * (k + e)) / n, a[1] + ((b[1] - a[1]) * (k + e)) / n] as P2) as [P2, P2], mx = (p[0][0] + p[1][0]) / 2, mz = (p[0][1] + p[1][1]) / 2
         const tight = line.kind === 0 || line.kind === 2
-        pieces.push({ p, ok: [...p, [mx, mz] as P2].every(([x, z]) => (tight ? !own(x, z) && gap(x, z) > 0.14 && !net.covered(x, z, -1, 0.2) && !wet(x, z, 0.4) && !works.dug(x, z, 0.5) && !nearStop(x, z, 9) : open(x, z, 0.5))) })
+        // A walled campus has its own wall drawn; the map's line of it would stand before it as a second one.
+        pieces.push({ p, ok: !besideCampus(mx, mz) && [...p, [mx, mz] as P2].every(([x, z]) => (tight ? !own(x, z) && gap(x, z) > 0.14 && !net.covered(x, z, -1, 0.2) && !wet(x, z, 0.4) && !works.dug(x, z, 0.5) && !nearStop(x, z, 9) : open(x, z, 0.5))) })
       }
     }
     const size = (q: { p: [P2, P2] }) => Math.hypot(q.p[1][0] - q.p[0][0], q.p[1][1] - q.p[0][1])
@@ -688,7 +694,8 @@ export function* dressSteps(set: Setting, chains: number[], area: [number, numbe
       i = j
     }
   }
-  for (const [x, z] of land.trees) if (here(x, z) && open(x, z, 0.7) && free(x, z, 1)) { plant('tree', x, z, -0.1, 1.2 + hash(x, z) * 0.7); claim(x, z, 1.5) }
+  const bare = (x: number, z: number) => OPEN_GROUNDS.some((ring) => inside(x - set.x, z - set.z, ring))
+  for (const [x, z] of land.trees) if (here(x, z) && !bare(x, z) && open(x, z, 0.7) && free(x, z, 1)) { plant('tree', x, z, -0.1, 1.2 + hash(x, z) * 0.7); claim(x, z, 1.5) }
   yield
 
   // ---------------------------------------------------------------- open ground, by what it is used for
@@ -700,11 +707,12 @@ export function* dressSteps(set: Setting, chains: number[], area: [number, numbe
       const g = gap(x, z)
       if (g < 0.9 || net.covered(x, z, -1, 1.1) || wet(x, z, 1.2) || works.dug(x, z, 1) || nearStop(x, z)) continue
       const flower = (n: number) => { for (let k = 0; k < n; k++) place('bush', x + Math.cos(k * 1.26) * 0.8, -0.12, z + Math.sin(k * 1.26) * 0.8, k, 1.1, 0.9, 1.1, pick(['#e58ab0', '#f2c24a', '#e8e2f0', '#d8506a', '#a98ae0'], h(60 + k))) }
-      const roomy = open(x, z, 3.1) && free(x, z, 2.6), use: Use | 'yard' | 'country' = campus(x, z) || [0, 1, 2, 3, 4, 5, 6, 7].some((k) => campus(x + Math.cos((k * Math.PI) / 4) * 7, z + Math.sin((k * Math.PI) / 4) * 7)) ? 'grounds' : land.at(x, z) ?? (town(x, z) || g < 6 ? 'yard' : 'country')
+      const roomy = open(x, z, 3.1) && free(x, z, 2.6), use: Use | 'yard' | 'country' = campus(x, z) || beside(x, z, 7, campus) || beside(x, z, 9) || beside(x, z, 20) ? 'grounds' : land.at(x, z) ?? (town(x, z) || g < 6 ? 'yard' : 'country')
       /** Grass over much of this cell, `n` patches of it; a few have flowers. */
       const tufts = (n: number, size: number) => { for (let k = 0; k < n; k++) { const u = x + (h(20 + k) - 0.5) * GRID * 1.1, v = z + (h(40 + k) - 0.5) * GRID * 1.1; if (gap(u, v) > 0.75 && [-2.5, 2.5].every((d) => land.at(u + d, v + d) === land.at(x, z) && land.at(u + d, v - d) === land.at(x, z)) && !net.covered(u, v, -1, 0.75) && !wet(u, v, 0.6)) plants[h(70 + k) < 0.13 ? 'meadow' : 'grass'].push([u, -0.09, v, size * (0.8 + h(80 + k) * 0.5)]) } }
       const tree = (chance: number, kind: Plant = 'tree', size = 1.2) => { if (h(3) < chance && g > 2 && free(x, z, 2.2) && !net.covered(x, z, -1, 2)) { plant(kind, x, z, -0.12, size + h(4) * 0.8); claim(x, z, 1.7); return true } return false }
-      if (use === 'wood') { tree(0.75, h(5) < 0.12 ? 'bamboo' : h(5) > 0.93 ? 'jacaranda' : 'tree', 1.4); tufts(7, 1.15); if (h(6) < 0.4) plants.shrub.push([x + 2, -0.1, z + 1, 1 + h(7)]) }
+      if (bare(x, z)) { if (h(3) < 0.4) tufts(5, 0.5) }
+      else if (use === 'wood') { tree(0.75, h(5) < 0.12 ? 'bamboo' : h(5) > 0.93 ? 'jacaranda' : 'tree', 1.4); tufts(7, 1.15); if (h(6) < 0.4) plants.shrub.push([x + 2, -0.1, z + 1, 1 + h(7)]) }
       else if (use === 'park') {
         if (!tree(0.32, h(5) < 0.24 ? 'blossom' : h(5) < 0.42 ? 'jacaranda' : 'tree') && h(8) < 0.14) flower(5)
         else if (h(3) >= 0.32 && h(8) < 0.3) { for (let k = 0; k < 5; k++) plants.shrub.push([x + Math.cos(k * 1.26) * 0.7, -0.08, z + Math.sin(k * 1.26) * 0.7, 0.7 + h(k + 9) * 0.4]) }
@@ -737,7 +745,7 @@ export function* dressSteps(set: Setting, chains: number[], area: [number, numbe
     const k = h(10), turn = h(11) * 6.28, c = Math.cos(turn), s = Math.sin(turn)
     // Trodden earth in the bazaars; grass wherever people leave it be.
     const grass = (n: number, size: number) => { if (!bazaar(x, z) && noise(x / 17 + 3, z / 17) < 0.5) tufts(n, size) }
-    if (!roomy) { if (k < 0.2) plants.shrub.push([x, -0.1, z, 0.7 + h(7) * 0.7]); else if (k < 0.27) plants.bougain.push([x, -0.1, z, 0.8 + h(7) * 0.5]); else if (k < 0.5) potted(x, z, -0.05, x); if (k > 0.45) grass(5, 0.7); return }
+    if (!roomy) { if (k < 0.2) plants.shrub.push([x, -0.1, z, 0.7 + h(7) * 0.7]); else if (k < 0.27) plants.bougain.push([x, -0.1, z, 0.8 + h(7) * 0.5]); else if (k < 0.36 && gap(x, z) < 1.4) potted(x, z, -0.05, x); if (k > 0.45) grass(5, 0.7); return }
     if (k < 0.24) {
       // A kitchen garden behind a low edge of bricks.
       const w = 2.1, d = 1.9, at = (u: number, v: number): V => [x + u * c + v * s, 0.02, z - u * s + v * c], e = tint('#a98a68')
@@ -746,14 +754,15 @@ export function* dressSteps(set: Setting, chains: number[], area: [number, numbe
       const tone = pick(['#5f9a3a', '#86a944', '#3f7f3a', '#7fae52'], h(12))
       for (let i = 0; i < 30; i++) { const q = at(-w + 0.35 + (i % 6) * 0.7, -d + 0.35 + Math.floor(i / 6) * 0.8); place('crop', q[0], 0, q[2], i, 1.3, 0.7 + h(12) * 0.8, 1.3, tone) }
       claim(x, z, 2.6)
-    } else if (k < 0.34) {
+    } else if (k < 0.26 && offRoad(x, z) > 6) {
+      // Bricks and sand where somebody is building, well back from the street and seldom.
       for (let i = 0; i < 4; i++) place('box', x, 0.14 + i * 0.28, z, turn, 2.2 - i * 0.08, 0.27, 0.95, i % 2 ? '#8e4b38' : '#9a5541')
       place('heap', x + 2.2 * c, -0.1, z - 2.2 * s, turn, 1.1, 1.1, 1, pick(['#d6c49a', '#a9a59c'], h(12)))
       for (let i = 0; i < 3; i++) place('sack', x - 1.7 * c + i * 0.4 * s, 0, z + 1.7 * s + i * 0.4 * c, i, 1, 1, 1, '#b5b2a8')
       hardBox(x, z, 1.4)
       claim(x, z, 2.7)
       grass(8, 0.8)
-    } else if (k < 0.44) {
+    } else if (k > 0.35 && k < 0.44) {
       const at = (u: number): P2 => [x + u * c, z - u * s]
       for (const u of [-1.7, 1.7]) { const [a, b] = at(u); place('drum', a, 0, b, 0, 0.07, 2, 0.07, '#a98a55'); built.poles.push([a, b]) }
       place('box', x, 1.95, z, turn, 3.4, 0.015, 0.015, '#d8d8d0')
@@ -762,9 +771,9 @@ export function* dressSteps(set: Setting, chains: number[], area: [number, numbe
       grass(8, 0.75)
     } else if (k < 0.5 && offRoad(x, z) > 7) { cars.push([x, z, turn, Math.floor(h(12) * 6), -0.04]); hardBox(x, z, 1.7); claim(x, z, 2.5) }
     else if (k > 0.53 && k < 0.57 && offRoad(x, z) > 6) { for (let i = 0; i < 3; i++) { const a = x + i * 0.8 - 0.8; if (gap(a, z) > 0.7) bikes.push([a, z, h(13), Math.floor(hash(i, x) * 6), -0.04]) } claim(x, z, 1.7); grass(4, 0.7) }
-    else if (k < 0.65) { place('tank', x, 0, z, 0, 1.2, 1.1, 1.2, pick(['#17181b', '#1f5a96'], h(12))); place('drum', x + 1.2, 0, z, 0, 0.45, 0.6, 0.45, '#c43a3a'); hardBox(x, z, 0.8); claim(x, z, 1.6); grass(8, 0.8) }
+    else if (k > 0.62 && k < 0.65 && offRoad(x, z) > 9 && gap(x, z) < 4) { place('tank', x, 0, z, 0, 1.2, 1.1, 1.2, pick(['#17181b', '#1f5a96'], h(12))); place('drum', x + 1.2, 0, z, 0, 0.45, 0.6, 0.45, '#c43a3a'); hardBox(x, z, 0.8); claim(x, z, 1.6); grass(8, 0.8) }
     else if (tree(bazaar(x, z) ? 0.05 : 0.5, h(5) < 0.08 ? 'bamboo' : h(5) < 0.24 ? 'blossom' : h(5) < 0.32 ? 'jacaranda' : 'tree', 1)) grass(10, 0.85)
-    else if (bazaar(x, z)) { if (k > 0.8) potted(x, z, -0.05, x) }
+    else if (bazaar(x, z)) { if (k > 0.8 && gap(x, z) < 1.4) potted(x, z, -0.05, x) }
     else { for (let i = 0; i < 3; i++) plants.shrub.push([x + Math.cos(i * 2.1) * 1.2, -0.1, z + Math.sin(i * 2.1) * 1.2, 0.8 + hash(i, x) * 0.8]); if (k > 0.85) plants.bougain.push([x, -0.1, z, 0.9 + h(7) * 0.5]); grass(12, 0.9) }
   }
   // ---------------------------------------------------------------- where people walk

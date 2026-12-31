@@ -1,6 +1,6 @@
 // What stands beside the valley's roads and in its places: nothing solid on a carriageway, the same for
 // everyone; the underpass and flyover on their own levels; ponds level, with their water below the edge.
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { buildNepal, type Nepal } from '../src/shared/nepal'
 import { outside, PADS } from '../src/shared/pads'
@@ -12,19 +12,31 @@ import { setBack } from '../src/world/valley/setback'
 import { cutsOf } from '../src/world/valley/corners'
 import { noParking } from '../src/world/valley/known'
 import { makeZebras } from '../src/world/valley/zebras'
+import { LANDMARKS } from '../src/shared/landmarks'
 
 let world: Nepal
 const land = () => makeLand(JSON.parse(readFileSync('public/world/valley/land.json', 'utf8')), world.valley!.x, world.valley!.z)
 
-function dress(x: number, z: number): Dressed {
+type Ring = [number, number][]
+const within = (ring: Ring, x: number, z: number) => { let odd = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const [ax, az] = ring[i], [bx, bz] = ring[j]; if (az > z !== bz > z && x < ((bx - ax) * (z - az)) / (bz - az) + ax) odd = !odd } return odd }
+/** What Blender built, as the game knows it: walled campuses, and the footprints it cleared. */
+const made3d = (JSON.parse(readFileSync('public/models/valley/manifest.json', 'utf8')) as { landmarks: { campus?: Ring[]; clears: Ring[] }[] }).landmarks
+const campuses = made3d.flatMap((l) => l.campus ?? []), cleared = made3d.flatMap((l) => l.clears)
+const inAny = (rings: Ring[]) => {
+  const boxes = rings.map((r) => ({ r, x0: Math.min(...r.map((p) => p[0])), x1: Math.max(...r.map((p) => p[0])), z0: Math.min(...r.map((p) => p[1])), z1: Math.max(...r.map((p) => p[1])) }))
+  return (x: number, z: number) => { const u = x - world.valley!.x, w = z - world.valley!.z; return boxes.some((b) => u >= b.x0 && u <= b.x1 && w >= b.z0 && w <= b.z1 && within(b.r, u, w)) }
+}
+
+function dress(x: number, z: number, models = false): Dressed {
   const v = world.valley!, x0 = v.x - v.halfX, z0 = v.z - v.halfZ, i = Math.floor((x + v.halfX) / v.file), j = Math.floor((z + v.halfZ) / v.file)
   const a = Math.floor((x + v.halfX) / TILE), b = Math.floor((z + v.halfZ) / TILE), area = [x0 + a * TILE, z0 + b * TILE, x0 + (a + 1) * TILE, z0 + (b + 1) * TILE] as [number, number, number, number]
-  const houses = (JSON.parse(readFileSync(`public/world/valley/t/${i}_${j}.json`, 'utf8')) as number[][]).flatMap(([levels, kind, ...q]): House[] => {
+  const file = `public/world/valley/t/${i}_${j}.json`
+  const houses = (JSON.parse(existsSync(file) ? readFileSync(file, 'utf8') : '[]') as number[][]).flatMap(([levels, kind, ...q]): House[] => {
     const p = setBack(world.net, Array.from({ length: q.length / 2 }, (_, s) => [x0 + i * v.file + q[s * 2] / 10, z0 + j * v.file + q[s * 2 + 1] / 10] as [number, number]))
     return p ? [{ p, kind, levels }] : []
   })
   const chains = world.net.chains.flatMap((c, k) => (c.points.some((p) => p[0] >= area[0] && p[0] < area[2] && p[2] >= area[1] && p[2] < area[3]) ? [k] : []))
-  const steps = dressSteps({ net: world.net, land: land(), works: world.works!, houses, ground: v.ground, town: () => true, own: () => false, stops: [], x: v.x, z: v.z, zebras: makeZebras(world.net, land()) }, chains, area)
+  const steps = dressSteps({ net: world.net, land: land(), works: world.works!, houses, ground: v.ground, town: () => true, own: models ? inAny(cleared) : () => false, campus: models ? inAny(campuses) : undefined, stops: [], x: v.x, z: v.z, zebras: makeZebras(world.net, land()) }, chains, area)
   for (;;) { const s = steps.next(); if (s.done) return s.value }
 }
 const made: Dressed[] = []
@@ -133,4 +145,30 @@ describe('ponds and levelled ground', () => {
     const v = world.valley!
     for (const p of PADS) if (p.pool) for (const [x, z] of p.water ?? p.ring) expect(world.net.covered(v.x + x, v.z + z, -1, 0.5)).toBe(false)
   })
+})
+
+describe('the way into every landmark', () => {
+  it('is open: no street wall, stall or post between its gate and the road', () => {
+    const v = world.valley!, shut: string[] = []
+    for (const l of LANDMARKS) {
+      const x = v.x + (l.lon - 85.365) * 111320 * Math.cos((27.69 * Math.PI) / 180), z = v.z - (l.lat - 27.69) * 110540
+      const road = world.net.nearest(x, z, 60)
+      if (!road) continue
+      const d = dress(x - v.x, z - v.z, true), way = Array.from({ length: 41 }, (_, i) => [x + ((road.x - x) * i) / 40, z + ((road.z - z) * i) / 40])
+      for (let i = 0; i < d.solid.length; i += 9) {
+        const s = d.solid.slice(i, i + 9), cx = (s[0] + s[3] + s[6]) / 3, cz = (s[2] + s[5] + s[8]) / 3
+        if (Math.max(s[1], s[4], s[7]) < v.ground(cx, cz) + 0.45) continue
+        if (way.some(([a, b]) => Math.hypot(cx - a, cz - b) < 1.2)) { shut.push(`${l.name} at ${(cx - v.x).toFixed(0)}, ${(cz - v.z).toFixed(0)}: ${[0, 3, 6].map((k) => `${(s[k] - v.x).toFixed(1)} ${(s[k + 1] - v.ground(cx, cz)).toFixed(1)} ${(s[k + 2] - v.z).toFixed(1)}`).join(', ')}`); break }
+      }
+      // And no street wall runs along a campus's own, hiding it and its gate.
+      const edge = (px: number, pz: number) => Math.min(...campuses.flatMap((r) => r.map((p, i) => { const q = r[(i + 1) % r.length], dx = q[0] - p[0], dz = q[1] - p[1], k = Math.max(0, Math.min(1, ((px - p[0]) * dx + (pz - p[1]) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(px - p[0] - dx * k, pz - p[1] - dz * k) })))
+      for (let i = 0; i < d.solid.length; i += 9) {
+        const s = d.solid.slice(i, i + 9), xs = [s[0], s[3], s[6]], ys = [s[1], s[4], s[7]], zs = [s[2], s[5], s[8]]
+        if (Math.max(...ys) - Math.min(...ys) < 1.2 || Math.hypot(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs)) < 2.5) continue
+        const mx = (Math.max(...xs) + Math.min(...xs)) / 2 - v.x, mz = (Math.max(...zs) + Math.min(...zs)) / 2 - v.z
+        if (edge(mx, mz) < 4) { shut.push(`${l.name}: a street wall along its own at ${mx.toFixed(0)}, ${mz.toFixed(0)}`); break }
+      }
+    }
+    expect(shut).toEqual([])
+  }, 60_000)
 })

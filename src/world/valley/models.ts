@@ -83,6 +83,7 @@ const COURTS: { id: string; at: [number, number]; ring: [number, number][]; sell
   { id: 'swayambhu', at: [-7354, -2756], ring: circle(-7354.3, -2755.9, 27), sellers: 5, talkers: 3, flags: 0 },
   { id: 'bhadrakali', at: [-4757, -1019], ring: [[-4775, -1026], [-4737, -1026], [-4736, -1004], [-4775, -1003]], sellers: 5, talkers: 3, shrines: 1, flags: 0 },
   { id: 'ratnapark', at: [-4906, -1772], ring: [[-4975, -1828], [-4915, -1806], [-4860, -1786], [-4845, -1715], [-4900, -1732], [-4975, -1755]], sellers: 5, talkers: 7, shrines: 0, flags: 0 },
+  { id: 'tundikhel', at: [-4920, -1440], ring: [[-5020, -1400], [-4825, -1400], [-4825, -1530], [-5000, -1530]], sellers: 4, talkers: 8, shrines: 0, flags: 0 },
   { id: 'funpark', at: [-4482, -1230], ring: [[-4512, -1300], [-4452, -1290], [-4446, -1200], [-4460, -1182], [-4510, -1190]], sellers: 7, talkers: 6, shrines: 0, flags: 2 },
   { id: 'dreams', at: [-4943, -2663], ring: [[-4990, -2690], [-4915, -2690], [-4915, -2645], [-4990, -2645]], sellers: 0, talkers: 5, shrines: 0, flags: 0 },
   { id: 'narayanhiti', at: [-4640, -2690], ring: [[-4675, -2715], [-4590, -2705], [-4600, -2640], [-4670, -2640]], sellers: 0, talkers: 4, shrines: 0, flags: 0 },

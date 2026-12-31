@@ -4,6 +4,24 @@ Updated after every piece of work. Newest state first; history at the bottom.
 
 ## Now
 
+**Entrances, Garden of Dreams, Narayanhiti, Tundikhel, real petrol pumps, sellers, helmets, walking the bike back** (2026-12-31, your request with two screenshots): built, not committed, waiting for your approval. The two screenshots could not be opened (macOS had deleted them), so the wall and the things to remove are our best guess.
+
+- *The wall:* the map's own line of the Garden of Dreams' wall was drawn as a second brick wall across its gate. Street walls no longer run along a landmark's own (`beside` in `src/world/valley/dress.ts`). A new test looks at the way into all 35 landmarks; it also found a yard wall before the Federal Parliament, now gone, and Norvic's marker in a back alley, now at its gate.
+- *Removed from open places:* water tanks, drums, brick heaps, lone pots and unattended stalls; the leaf lumps on the garden's wall; every tree and stall in the middle of Tundikhel.
+- *Garden of Dreams* (`scripts/blender/royal.py`): gate with half columns, keystone, lanterns, urns and a readable name; creepers and bougainvillea; pavilions with panelled doors, fanlights, corner blocks, chequered floors.
+- *Narayanhiti:* sloping tiled roofs with brackets, piers, sunshades, sills, balustrades, better lodges, one lawn.
+- *Tundikhel* (`parks.py`): pavilion with seats to climb, white lattice wall with gates, running path, cricket strips, goals, flag, lamps, benches.
+- *Dasharath Stadium:* a true 400 m track, eight lanes of 1.22 m, with staggered starts, finish line and lane numbers.
+- *Homes:* the small houses riders once started from are gone.
+- *Petrol pumps:* 81 of the 84 in OpenStreetMap, on average within some 10 m, with new stations and two attendants (`src/world/station.ts`). Not placed, for want of room by the road: Sita (north-west), Jawalakhel, Shree Taleju Bhawani Diesel Service.
+- *People:* 18 faces in the streets; three were missing before and one woman stood in for them all. Sellers in open shops and at stalls (`Vendors.tsx`).
+- *Minimap:* roads are drawn by where they really run, and small lanes show when near.
+- *Reversing:* the rider walks the bike back, boots planted by turns. *Helmets:* new shells, visors, trim and painted stripes.
+- *Speed,* this Mac, 1440 x 810 Retina, Medium, frame limit lifted, standing / riding: Narayanhiti 145 / 133 fps, Garden of Dreams 117 / 115, Bagbazar 113 / 97, Tundikhel 130 / 122, stadium 108 / 103, a pump 102 / 96; the slowest 1% while riding fell to 32 to 34 at the pump and in Bagbazar. Measured before the last small wall changes.
+- *Files* (target 2.5 MB): Narayanhiti 5.3 MB, twice the target; Tundikhel 2.6, Garden of Dreams 2.55, stadium 1.2. Ride server alone: 286 MB.
+- *Estimates:* the look of every petrol station; palace roofs, brackets and lodges; the garden gate's ornaments; Tundikhel's furniture, wall and heights.
+- *Not checked:* two players side by side, a slower laptop, a phone.
+
 **TU cricket ground's gate opened** (2026-12-31, your report): the boundary wall ran across the drive 6 m in front of the gate. The gate now stands in the wall, with the wall open there (`CRICKET_GATE` in `scripts/blender/arena.py`). A new test in `tests/models.test.ts` checks the way through the gates of the new places and the three hospitals.
 
 **Eight new places, three better hospitals, better buses and bus parks** (2026-12-31, your request): built, not committed, waiting for your approval. Photos beside ours: `references/compare/places/side-by-side.jpg` (photo left, game right); more of ours in `game.jpg` there.

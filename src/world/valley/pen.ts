@@ -12,7 +12,7 @@ export interface Hole { u0: number; u1: number; y0: number; y1: number }
 
 export function makePen(ground: (x: number, z: number) => number) {
   const tile: Tile = { surfaces: {}, parts: {} }
-  const built: Built = { tile, solid: [], wires: [], poles: [], shops: [] }
+  const built: Built = { tile, solid: [], wires: [], poles: [], shops: [], sellers: [] }
   const soup = (s: Surface): Soup => (tile.surfaces[s] ??= { pos: [], uv: [], col: [] })
   const pen = {
     built,

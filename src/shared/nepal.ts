@@ -736,16 +736,48 @@ export function buildNepal(data: National): Nepal {
     const stay = DESTINATIONS.find((d) => d.id === t.town.id)
     if (stay && !plant(chains, 3, 'hotel', stay.hotel, n % 3)) plant(net.nodes[t.node].links, 0, 'hotel', stay.hotel, n % 3)
     plant(chains, 0, 'restaurant', `${t.town.name} ${foods[t.style === 'newar' ? 5 : n % 5]}`, n % 3)
-    plant(chains, 1, 'petrol', `${t.town.name} Petrol Pump`, 0)
+    if (!isValley(t)) plant(chains, 1, 'petrol', `${t.town.name} Petrol Pump`, 0)
     plant(chains, 2, 'stall', 'Chiya Pasal', n % 3)
-    // The towns riders can call home have a house for each of them.
-    if (stay) for (let k = 0; k < 10; k++) if (!plant(chains, k, 'home', `home:${t.town.id}`, k % 3)) plant(net.nodes[t.node].links, k, 'home', `home:${t.town.id}`, k % 3)
   })
-  // And at the big junctions between the three cities.
+  // The valley's petrol pumps stand where the real ones do: on their own side of the road they face.
+  const pumps: Stop[] = []
+  if (valley) for (const [px, pz, name] of data.valley!.pumps ?? []) {
+    const x = valley.x + px, z = valley.z + pz
+    const roads = valleyChains.filter((c) => net.chains[c].half >= 2.4 && !net.chains[c].tunnel && !net.chains[c].raised && !net.chains[c].grade).flatMap((c) => {
+      const p = net.chains[c].points
+      let best = { d: 55, c, at: 0, side: 1 }, along = 0
+      for (let i = 1; i < p.length; i++) {
+        const dx = p[i][0] - p[i - 1][0], dz = p[i][2] - p[i - 1][2], l = Math.hypot(dx, dz) || 1
+        const t = Math.max(0, Math.min(1, ((x - p[i - 1][0]) * dx + (z - p[i - 1][2]) * dz) / l / l))
+        const d = Math.hypot(x - p[i - 1][0] - dx * t, z - p[i - 1][2] - dz * t)
+        // To the right of the way the road runs is side 1, as in `beside`.
+        if (d < best.d) best = { d, c, at: along + l * t, side: (x - p[i - 1][0]) * -dz + (z - p[i - 1][2]) * dx >= 0 ? 1 : -1 }
+        along += l
+      }
+      return best.d < 55 ? [best] : []
+    // A wide road is what a pump faces, a lane only when nothing else is near.
+    }).sort((a, b) => a.d - net.chains[a.c].half * 4 - (b.d - net.chains[b.c].half * 4))
+    settle: for (const slip of [0, 6, -6, 12, -12, 20, -20, 30, -30, 42, -42, 56, -56, 72, -72]) for (const r of roads.slice(0, 4)) {
+      const chain = net.chains[r.c], p = chain.points
+      let left = r.at + slip, i = 1
+      if (left < 6 || left > chain.length - 6) continue
+      while (i < p.length - 1) { const l = Math.hypot(p[i][0] - p[i - 1][0], p[i][2] - p[i - 1][2]); if (left <= l) break; left -= l; i++ }
+      const a = p[i - 1], b = p[i], l = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1, t = Math.min(1, left / l)
+      const at = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]
+      const stop = beside(at, Math.atan2(b[0] - a[0], -(b[2] - a[2])), r.side, chain.half + 6.4, 'petrol', `petrol-${stops.length}`, name, pumps.length % 4)
+      if (!clear(stop.x, stop.z, 6.5, 2.6) || blocksRoad(stop, 0, 0.4, 6, 5)) continue
+      stops.push(stop)
+      pumps.push(stop)
+      claim(stop.x, stop.z, 8)
+      break settle
+    }
+  }
+  // Somewhere to eat at the big junctions between the three cities, by a pump where there is one.
   if (valley) JUNCTIONS.forEach(([name, lat, lon], n) => {
-    const chains = streetsNear(...real(lat, lon), 3.5)
+    const [jx, jz] = real(lat, lon), away = (s: Stop) => Math.hypot(s.x - jx, s.z - jz)
+    const pump = pumps.filter((s) => away(s) < 700).sort((a, b) => away(a) - away(b))[0]
+    const chains = pump ? streetsNear(pump.x, pump.z, 2.5).slice(0, 8) : streetsNear(jx, jz, 3.5)
     plant(chains, 0, 'restaurant', `${name} ${foods[n % 6]}`, n % 3)
-    plant(chains, 1, 'petrol', `${name} Petrol Pump`, 0)
     plant(chains, 2, 'stall', 'Chiya Pasal', n % 3)
   })
   // Service areas along the highways: somewhere to eat, fill up and have chiya, side by side.
@@ -755,7 +787,7 @@ export function buildNepal(data: National): Nepal {
     since += chain.length
     if (since < 600 || chain.length < 80) return
     if (!plant([c], 0, 'restaurant', `Highway ${foods[along % 5]}`, along % 3)) return
-    plant([c], 6, 'petrol', 'Highway Petrol Pump', 0)
+    if (!chain.valley && !(valley && inValley(valley, chain.points[0][0], chain.points[0][2]))) plant([c], 6, 'petrol', 'Highway Petrol Pump', 0)
     plant([c], 3, 'stall', 'Chiya Pasal', along % 3)
     since = 0
     along++

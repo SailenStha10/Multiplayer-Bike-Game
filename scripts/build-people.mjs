@@ -15,6 +15,7 @@ const PEOPLE = {
   suman: 'Male_Adult_06', tenzing: 'Male_Adult_09',
   // Passers-by
   didi: 'Female_Adult_07', bahini: 'Female_Adult_09', dai: 'Male_Adult_05',
+  kiran: 'Male_Adult_02', hari: 'Male_Adult_13', rohan: 'Male_Adult_17', clara: 'Female_Adult_01',
 }
 /** The two people players ride as: kept at full sharpness, with shine. `-- aasha dawa` rebuilds those named. */
 const RIDERS = ['aasha', 'dawa']

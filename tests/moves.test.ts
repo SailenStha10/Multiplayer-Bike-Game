@@ -164,3 +164,23 @@ describe('walking there by themselves', () => {
     }
   })
 })
+
+describe('going backwards by foot', () => {
+  it('walks the bike back: a planted boot stays on its spot of ground, the other comes forward over it', () => {
+    for (const bike of bikes.slice(0, 3)) {
+      // The ground moves forward under a bike going back; the pose is in the bike's own space.
+      const at = (back: number) => ridingPose(bike as unknown as Model, 0, 1, { paddle: 1, back } as never)
+      let down = 0
+      for (let k = 1; k < 300; k++) {
+        const a = at((k - 1) * 0.01), b = at(k * 0.01)
+        for (const i of [0, 1]) if (a.feet[i].y < 0.0505 && b.feet[i].y < 0.0505) { down++; expect(Math.abs(b.feet[i].z - a.feet[i].z + 0.01), `foot ${i} at ${k}`).toBeLessThan(0.002) }
+        // On a tall bike the heel comes up and the toe stays down, which a foot can do up to about 7 cm.
+        expect(Math.min(...b.feet.map((f) => f.y))).toBeLessThan(0.05 + 0.07)
+        expect(Math.max(...b.feet.map((f) => f.y))).toBeLessThan(0.21)
+        // On a tall bike the leg is almost straight, as it is for a real rider.
+        expect(reach(b)).toBeLessThan(1.02)
+      }
+      if (bike.hip.y < 0.95) expect(down).toBeGreaterThan(200)
+    }
+  })
+})

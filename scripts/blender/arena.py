@@ -54,6 +54,68 @@ def horseshoe(segments, n):
     return out
 
 
+# The measures of every 400 m track (World Athletics): straights of 84.39 m, an inner edge of 36.5 m
+# radius, lanes 1.22 m wide. The oval fits inside the mapped outline with 5 m to spare all round.
+STRAIGHT, RADIUS, LANE, MIDST = 84.39 / 2, 36.5, 1.22, (0.65, -1.35)
+
+
+def oval(r, n):
+    """Round the track at one distance from its bends' middles: the far bend, then the near one."""
+    bend = lambda s: [(s * (STRAIGHT + r * math.sin(a)), s * -r * math.cos(a)) for a in [k * math.pi / n for k in range(n + 1)]]
+    return [(MIDST[0] + u, MIDST[1] + v) for u, v in bend(1) + bend(-1)]
+
+
+DIGITS = {1: 'bc', 2: 'abged', 3: 'abgcd', 4: 'fgbc', 5: 'afgcd', 6: 'afgedc', 7: 'abc', 8: 'abcdefg'}
+
+
+def running_track(b, at, e, n, y, detail):
+    """The lawn inside, the lanes' lines, the finish, the staggered starts and the lanes' numbers."""
+    def lay(mat, pts, h, tone):
+        q = [at(*p) for p in pts]
+        flat(b, mat, q if turn(q) < 0 else q[::-1], h, tone)
+    arcs = (40, 20, 10)[detail]
+    lay('lawn', oval(RADIUS - 0.35, arcs), y + 0.1, '#f2f2e6')
+    if detail == 2:
+        return
+    white = '#f1ebe2'
+    for k in range(9):
+        r, t = RADIUS + k * LANE, 0.16 if k in (0, 8) else 0.09
+        a, c = oval(r - t / 2, arcs), oval(r + t / 2, arcs)
+        for i in range(len(a)):
+            j = (i + 1) % len(a)
+            lay('marking', [a[i], a[j], c[j], c[i]], y + 0.1, white)
+    # Runners go anticlockwise seen from above, and finish at the end of the straight before the great stand.
+    d = 1 if e[0] * n[1] - e[1] * n[0] > 0 else -1
+    end = MIDST[0] + d * STRAIGHT
+    side = lambda r: MIDST[1] + r
+    out = RADIUS + 8 * LANE
+    across = lambda u, t: lay('marking', [(u, side(RADIUS)), (u + t, side(RADIUS)), (u + t, side(out)), (u, side(out))], y + 0.105, white)
+    across(end, 0.16)
+    # A hundred metres back the lanes run straight on past the bend, to the sprinters' start.
+    start = end - d * 100
+    across(start, 0.12)
+    for k in range(9):
+        v = side(RADIUS + k * LANE)
+        lay('marking', [(MIDST[0] - d * STRAIGHT, v - 0.045), (start - d * 1.5, v - 0.045), (start - d * 1.5, v + 0.045), (MIDST[0] - d * STRAIGHT, v + 0.045)], y + 0.103, white)
+    for k in range(8):
+        # Each outer lane starts further round the bend by what it is longer.
+        r0, r1 = RADIUS + k * LANE + 0.05, RADIUS + (k + 1) * LANE - 0.05
+        a = math.tau * k * LANE / (RADIUS + k * LANE + 0.3)
+        spot = lambda r, w: (end + d * r * math.sin(w), MIDST[1] + r * math.cos(w))
+        w = 0.1 / r0
+        lay('marking', [spot(r0, a), spot(r1, a), spot(r1, a + w), spot(r0, a + w)], y + 0.106, white)
+        if detail:
+            continue
+        # Its number, read by a runner coming up behind it: before the finish and at the sprint start.
+        for base in (end - d * 3.4, start + d * 1.0):
+            mid = (r0 + r1) / 2
+            # u runs up the figure, v across it.
+            box = {'a': (1.5, 1.62, -0.28, 0.28), 'g': (0.75, 0.87, -0.28, 0.28), 'd': (0, 0.12, -0.28, 0.28), 'f': (0.81, 1.62, -0.28, -0.17), 'e': (0, 0.81, -0.28, -0.17), 'b': (0.81, 1.62, 0.17, 0.28), 'c': (0, 0.81, 0.17, 0.28)}
+            for s in DIGITS[k + 1]:
+                u0, u1, v0, v1 = box[s]
+                lay('marking', [(base + d * u0, side(mid + v0)), (base + d * u1, side(mid + v0)), (base + d * u1, side(mid + v1)), (base + d * u0, side(mid + v1))], y + 0.106, white)
+
+
 def stadium(detail, ground, solid, data, world, lists):
     b = Build()
     s = Site(b, solid, ground, (-4940, -553), 0.0, detail)
@@ -61,25 +123,15 @@ def stadium(detail, ground, solid, data, world, lists):
     s.segments = segments
     track, pitch = outline_of('stadium', 8895748), outline_of('stadium', 172474075)
     y = FIELD
-    # ---- the track: brick red, with white lines between eight lanes ----
-    c = middle(track)
-    lanes = walk(track, (110, 60, 30)[detail], True)[:-1]
-    if turn(lanes) > 0:
-        lanes = lanes[::-1]
-    from ground import band
-    flat(b, 'render', lanes, y + 0.05, CLAY)
-    if detail < 2:
-        for k in range(9):
-            band(b, 'marking', lanes, -0.6 - k * 1.16, -0.68 - k * 1.16, y + 0.1, '#eee6dc', True)
+    # ---- the track: brick red to the mapped edge, and on it a true 400 m oval of eight lanes ----
+    flat(b, 'render', track if turn(track) < 0 else track[::-1], y + 0.05, CLAY)
     # ---- the field inside: mown in stripes, with the lines of a football pitch ----
     e = ((pitch[1][0] - pitch[0][0]) / math.dist(*pitch[:2]), (pitch[1][1] - pitch[0][1]) / math.dist(*pitch[:2]))
     long, wide = math.dist(pitch[0], pitch[1]), math.dist(pitch[1], pitch[2])
     m = middle(pitch)
     n = ((pitch[2][0] - pitch[1][0]) / wide, (pitch[2][1] - pitch[1][1]) / wide)
     at = lambda u, v: (m[0] + e[0] * u + n[0] * v, m[1] + e[1] * u + n[1] * v)
-    grass = [mix(p, c, 0.0) for p in walk(outline_of('stadium', 8895748), 60, True)[:-1]]
-    infield = [(c[0] + (p[0] - c[0]) * (1 - 11.0 / math.dist(p, c)), c[1] + (p[1] - c[1]) * (1 - 11.0 / math.dist(p, c))) for p in grass]
-    flat(b, 'lawn', infield, y + 0.1, '#f2f2e6')
+    running_track(b, at, e, n, y, detail)
     L, W = 50.0, 32.5
     stripes = 14 if detail < 2 else 1
     for k in range(stripes):
@@ -127,11 +179,11 @@ def stadium(detail, ground, solid, data, world, lists):
                 l = Wall(b, a, d, y + 0.1)
                 l.quad('paint', 0.5, l.length - 0.5, 0.3, 0.6, 0.04, '#ffffff' if k % 5 != 2 else '#c8202a')
         for u in (-9, 9):
-            p = at(u, W + 4.2)
+            p = at(u, W + 1.45)
             yaw = math.atan2(-e[1], e[0])
-            b.box('clear', (p[0], y + 1.1, p[1]), (5.2, 2.0, 1.4), '#cfe6ea', yaw)
-            b.box('paint', (p[0], y + 2.15, p[1]), (5.4, 0.12, 1.6), '#1d4fa0', yaw)
-        flat(b, 'render', [at(L + 9, -6), at(L + 12, -6), at(L + 12, 3), at(L + 9, 3)], y + 0.14, '#d8c08c')
+            b.box('clear', (p[0], y + 1.1, p[1]), (5.2, 2.0, 1.2), '#cfe6ea', yaw)
+            b.box('paint', (p[0], y + 2.15, p[1]), (5.4, 0.12, 1.4), '#1d4fa0', yaw)
+        flat(b, 'render', [at(L + 16, -9), at(L + 19, -9), at(L + 19, 0), at(L + 16, 0)], y + 0.14, '#d8c08c')
     # ---- the horseshoe of terraces ----
     N = (84, 42, 28)[detail]
     stations = horseshoe(segments, N)

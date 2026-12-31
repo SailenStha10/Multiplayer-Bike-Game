@@ -45,6 +45,11 @@ export function drawShops(pen: Pen, wall: Wall, { n, e, bays, frame, fresh, mark
       put('box', u, my, inn, w, y1 - y0, 0.06, '#6b4a34')
       for (const s of [-0.24, 0.24]) for (const y of [0.32, 0.72]) put('box', u + s * w, y0 + (y1 - y0) * y, inn + 0.035, w * 0.36, (y1 - y0) * 0.32, 0.03, '#80593f')
     } else {
+      if (what === 'open' && pen.built.sellers.length < 240) {
+        // Whoever keeps the shop: just inside, to one side of the doorway, or before it where it is only drawn.
+        const s = at(u + (g < 0.5 ? -1 : 1) * Math.min(0.55, w * 0.27), deep ? y0 : 0, deep ? -0.48 : ledge + 0.3), o = at(u, 0, 0), f = at(u, 0, 1)
+        pen.built.sellers.push([s[0], s[1] + pen.lift(s[0], s[2]), s[2], Math.atan2(o[0] - f[0], o[2] - f[2])])
+      }
       sheet('room', u0, u1, y0, y1, back, k % ROOM_COLS, Math.floor(k / ROOM_COLS), ROOM_COLS, ROOM_ROWS)
       if (deep) {
         const lit: RGBA = [0.17, 0.13, 0.09, 1], dim: RGBA = [0.05, 0.04, 0.03, 1], flat: [number, number][] = [[0, 0], [1, 0], [1, 1], [0, 1]]

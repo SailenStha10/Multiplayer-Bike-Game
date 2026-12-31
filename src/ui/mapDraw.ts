@@ -47,21 +47,23 @@ export function closed(x: number, z: number) {
 
 // ---------------------------------------------------------------- the roads, ready to draw
 const CELL = 1500
-const CLASSES = ['main', 'highway'] as const
+const CLASSES = ['lane', 'main', 'highway'] as const
 type Class = (typeof CLASSES)[number]
-let built: { map: unknown; cells: Map<string, { x: number; z: number; paths: Partial<Record<Class, Path2D>> }> } | null = null
+interface Cell { paths: Partial<Record<Class, Path2D>>; /** What its roads really cover: a long one reaches far out of its square */ box: [number, number, number, number] }
+let built: { map: unknown; cells: Map<string, Cell> } | null = null
 
 function cells() {
   if (built?.map === MAP) return built.cells
-  const out = new Map<string, { x: number; z: number; paths: Partial<Record<Class, Path2D>> }>()
+  const out = new Map<string, Cell>()
   for (const chain of MAP.net.chains) {
     const p = chain.points, mid = p[p.length >> 1]
     const x = Math.floor(mid[0] / CELL), z = Math.floor(mid[2] / CELL), key = `${x},${z}`
-    const cell = out.get(key) ?? out.set(key, { x, z, paths: {} }).get(key)!
-    // Major roads only. In the valley OpenStreetMap says which those are.
-    if (chain.valley ? (chain.cls ?? 0) < 2 : chain.kind !== 'highway' && chain.half < 4) continue
-    const kind: Class = chain.kind === 'highway' || (chain.cls ?? 0) >= 4 ? 'highway' : 'main'
+    const cell = out.get(key) ?? out.set(key, { paths: {}, box: [Infinity, Infinity, -Infinity, -Infinity] }).get(key)!
+    // In the valley OpenStreetMap says which roads are major. The rest are lanes, shown only close up.
+    const lane = chain.valley ? (chain.cls ?? 0) < 2 : chain.kind !== 'highway' && chain.half < 4
+    const kind: Class = lane ? 'lane' : chain.kind === 'highway' || (chain.cls ?? 0) >= 4 ? 'highway' : 'main'
     const path = (cell.paths[kind] ??= new Path2D())
+    for (const [x, , z] of p) cell.box = [Math.min(cell.box[0], x), Math.min(cell.box[1], z), Math.max(cell.box[2], x), Math.max(cell.box[3], z)]
     path.moveTo(p[0][0], p[0][2])
     for (let i = 1; i < p.length; i++) path.lineTo(p[i][0], p[i][2])
   }
@@ -69,9 +71,12 @@ function cells() {
   return out
 }
 
+/** Pixels per metre from which lanes are drawn */
+const LANES_FROM = 0.3
 const STYLE: Record<Class, { color: string; casing: string; px: number; wide: number }> = {
-  main: { color: '#5b6671', casing: '#12171c', px: 1.3, wide: 8 },
-  highway: { color: '#97a2ac', casing: '#12171c', px: 2, wide: 10 },
+  lane: { color: '#46505a', casing: '#12171c', px: 1.1, wide: 5 },
+  main: { color: '#7c8892', casing: '#12171c', px: 1.3, wide: 8 },
+  highway: { color: '#b4bec7', casing: '#12171c', px: 2, wide: 10 },
 }
 
 export interface View { x: number; z: number; /** Pixels per metre */ scale: number; /** Turn of the map, radians */ turn: number; /** Where the view's middle sits on the canvas */ at: [number, number] }
@@ -147,8 +152,10 @@ export function drawMap(canvas: HTMLCanvasElement, view: View, route: Route, ext
   }
 
   // Roads: casings first, then fills, small under large.
-  const seen = [...cells().values()].filter((c) => near((c.x + 0.5) * CELL, (c.z + 0.5) * CELL))
-  for (const casing of [true, false]) for (const kind of CLASSES) {
+  const seen = [...cells().values()].filter(({ box }) => box[0] < view.x + reach && box[2] > view.x - reach && box[1] < view.z + reach && box[3] > view.z - reach)
+  // Lanes, as soon as they can be told apart.
+  const shown = CLASSES.filter((c) => c !== 'lane' || view.scale / ratio > LANES_FROM)
+  for (const casing of [true, false]) for (const kind of shown) {
     const style = STYLE[kind]
     const wide = Math.max(px(style.px), style.wide)
     g.strokeStyle = casing ? style.casing : style.color

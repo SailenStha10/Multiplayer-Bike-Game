@@ -510,6 +510,9 @@ export interface Motion {
   pitch: number
   /** 0..1, up on the pegs in the air */
   hop: number
+  /** 0..1, pushing the bike backwards with the feet, and how far it has gone, metres */
+  paddle: number
+  back: number
 }
 
 /** On a tall saddle a foot may not reach the ground flat: up on the toes, instead of a stretched leg. */
@@ -526,9 +529,20 @@ export function tiptoe(p: Pose): Pose {
   return p
 }
 
+/** Metres the bike rolls back while each foot makes one step, and the share of that the foot stands still on the ground. */
+const PADDLE = 0.62, PLANTED = 0.6
+/** Where a foot is in its step: how far behind its middle place (+), and off the ground. */
+function paddling(back: number, i: 0 | 1, pace: number) {
+  const t = (((back / pace + i * 0.5) % 1) + 1) % 1
+  // On the ground it stays while the bike rolls back over it, so it moves forward as the rider sees it.
+  if (t < PLANTED) return { z: pace * (PLANTED / 2 - t), y: 0 }
+  const u = (t - PLANTED) / (1 - PLANTED)
+  return { z: pace * PLANTED * (smooth(u) - 0.5), y: 0.085 * Math.sin(u * Math.PI) }
+}
+
 /** `steer` -1..1 turns the head into the corner; `stopped` 0..1 puts the left foot down. */
 export function ridingPose(model: Seat, steer = 0, stopped = 0, motion: Partial<Motion> = {}): Pose {
-  const { speed = 0, lean: roll = 0, brake = 0, drive = 0, rough = 0, pitch = 0, hop = 0 } = motion
+  const { speed = 0, lean: roll = 0, brake = 0, drive = 0, rough = 0, pitch = 0, hop = 0, paddle = 0, back = 0 } = motion
   const moving = 1 - stopped
   const now = performance.now() / 1000
   const tuck = smooth((Math.abs(speed) - 12) / 26) // crouch behind the screen at speed
@@ -542,17 +556,33 @@ export function ridingPose(model: Seat, steer = 0, stopped = 0, motion: Partial<
   // The foot goes down on the side the bike leans to, as high up the bike as the ground is there.
   const right = smooth((roll - 0.04) / 0.12), ground = 0.05 + 0.38 * Math.tan(Math.min(0.6, Math.abs(roll)))
   const down = (i: 0 | 1, much: number) => model.pegs[i].clone().lerp(v(i ? 0.38 : -0.38, ground, model.pegs[i].z + 0.02), much)
+  // On a tall bike the rider sits lower into the saddle, slides forward and steps shorter, feet close in.
+  const tall = Math.max(0, Math.min(1, (model.hip.y - 0.87) / 0.14)), wide = 0.37 - 0.1 * tall, pace = PADDLE * (1 - tall * 0.35)
+  hip.y -= paddle * tall * 0.055
+  chest.y -= paddle * tall * 0.055
+  /** Both feet down, pushing by turns, each at the height of the ground on its own side. */
+  const foot = (i: 0 | 1) => {
+    const at = down(i, stopped * (i ? right : 1 - right))
+    if (paddle <= 0) return at
+    const step = paddling(back, i, pace)
+    return at.lerp(v(i ? wide : -wide, 0.05 + (i ? 0.38 : -0.38) * Math.tan(Math.max(-0.6, Math.min(0.6, roll))) + step.y, model.pegs[i].z * (1 - tall) + model.hip.z * tall - 0.06 + step.z), paddle)
+  }
+  // The body rocks with the push, and the rider glances back over the shoulder.
+  const push = paddle * Math.cos((back / pace) * Math.PI * 4)
+  hip.z += push * 0.012
+  chest.z += push * 0.03 - paddle * 0.03
+  chest.x += paddle * 0.03
   return tiptoe({
     hip,
     chest,
     head: v(chest.x * 0.9, chest.y + 0.21 - tuck * 0.02, chest.z - 0.04 - lean * 0.05),
     hands: [model.grips[0].clone().add(v(0, 0.022, 0.012)), model.grips[1].clone().add(v(0, 0.022, 0.012))],
-    feet: [down(0, stopped * (1 - right)), down(1, stopped * right)],
+    feet: [foot(0), foot(1)],
     // Elbows bend out further when braced under braking or tucked in.
     elbows: v(0.8 + brake * 0.3 - tuck * 0.3, -0.6, 0.2),
     // The inside knee opens out through a corner; knees hug the tank otherwise.
     knees: v(0.25 + stopped * 0.2 + Math.abs(into) * 0.35 - tuck * 0.1, 0.3, -1),
-    turn: -steer * 0.45,
+    turn: -steer * 0.45 - paddle * 0.55,
   })
 }
 

@@ -39,6 +39,59 @@ def deck_roof(b, ring, y, over, rise, detail, colour='#4d6660', soffit='#8a4a36'
     return inn, y + rise
 
 
+def offset(ring, by):
+    """An outline moved square to its sides: out where `by` is positive. Its corners stay matched."""
+    n, s, out = len(ring), 1 if turn(ring) > 0 else -1, []
+    for i in range(n):
+        a, p, c = ring[i - 1], ring[i], ring[(i + 1) % n]
+        l0, l1 = math.dist(a, p) or 1, math.dist(p, c) or 1
+        n0, n1 = ((p[1] - a[1]) / l0 * s, -(p[0] - a[0]) / l0 * s), ((c[1] - p[1]) / l1 * s, -(c[0] - p[0]) / l1 * s)
+        k = by / max(0.45, 1 + n0[0] * n1[0] + n0[1] * n1[1])
+        out.append((p[0] + (n0[0] + n1[0]) * k, p[1] + (n0[1] + n1[1]) * k))
+    return out
+
+
+def pitched(b, ring, y, eave, detail, colour='#8a6a5e', rise=0.52, under='#e8c8b8'):
+    """A tiled roof sloping up from deep eaves on every side to a low flat crown, so that a wing is no box."""
+    room = 2 * area(ring) / sum(math.dist(p, q) for p, q in zip(ring, ring[1:] + ring[:1]))
+    deep = min(3.4, room * 0.4)
+    out, inn = offset(ring, eave), offset(ring, -deep)
+    if turn(ring) > 0:
+        out, inn = out[::-1], inn[::-1]
+    top = y + (eave + deep) * rise
+    for k in range(len(out)):
+        n = (k + 1) % len(out)
+        l = math.dist(out[k], out[n])
+        if l < 0.05:
+            continue
+        f = [(out[k][0], y, out[k][1]), (out[n][0], y, out[n][1]), (inn[n][0], top, inn[n][1]), (inn[k][0], top, inn[k][1])]
+        b.face('tiles', f, colour, uv=[(0, 0), (l / 2, 0), (l / 2, (eave + deep) / 2), (0, (eave + deep) / 2)])
+        w = Wall(b, out[k], out[n], y)
+        w.quad('wood', 0, l, -0.26, 0.02, 0, '#6b4030')
+        if detail < 2:
+            beam(b, 'tiles', (out[k][0], y + 0.07, out[k][1]), (inn[k][0], top + 0.07, inn[k][1]), 0.2, '#6f5148')
+            beam(b, 'tiles', (inn[k][0], top + 0.05, inn[k][1]), (inn[n][0], top + 0.05, inn[n][1]), 0.2, '#6f5148')
+    flat(b, 'render', out, y - 0.26, under, True)
+    flat(b, 'tiles', inn, top, '#7b5f55')
+    return top
+
+
+def creeper(b, x, y, z, w, wide, drop, seed, bloom=False):
+    """Leaves trailing over the top of a wall and down its face, thinning out toward the tips."""
+    for k in range(int(34 * wide)):
+        u, f = (chance(seed, k) - 0.5) * wide, chance(k, seed, 2) ** 1.5
+        long = drop * (0.35 + 0.65 * abs(math.sin(u * 2.3 + seed)))
+        o = 0.17 + 0.1 * chance(k, 3, seed) * (1 - f)
+        h = y + 0.16 - f * long
+        side = 0.22 * (1 - f * 0.4)
+        px, pz = x + w.e[0] * u + w.n[0] * o, z + w.e[1] * u + w.n[1] * o
+        a = (chance(k, seed, 5) - 0.5) * 2.2
+        c, s = math.cos(a) * side, math.sin(a) * side
+        at = lambda i, j, d: (px + w.e[0] * (i * c - j * s) + w.n[0] * d, h + i * s + j * c, pz + w.e[1] * (i * c - j * s) + w.n[1] * d)
+        tone = ('#d23f86', '#e05a9c', '#b8307a')[k % 3] if bloom and k % 3 else ('#4a7434', '#3b6029', '#5a8a3e', '#456d31')[k % 4]
+        b.face('foliage', [at(-0.12, -0.55, 0.03), at(0.36, 0.0, 0.08), at(0.0, 0.6, 0.0), at(-0.36, 0.05, 0.07)], tone)
+
+
 def spire(b, solid, x, z, y, detail):
     """The slim stepped tower: a cross in plan, drawing in as it climbs, under a small crown."""
     steps = [(2.5, 0, 9), (2.15, 9, 17), (1.8, 17, 24), (1.45, 24, 30), (1.1, 30, 34.5)]
@@ -141,6 +194,8 @@ def narayanhiti(detail, ground, solid, data, world, lists):
         p = off_road(plan_of(ident), segments, 0.8)
         plans.append(p)
         o = Block(s, p, floors, rise, 'render', colour)
+        # What a visitor walks past; the staff blocks behind are plainer.
+        fine = ident in (PALACE, STATE, 169443992)
         if ident == 169443994:
             # The room over the lane, joining the two wings.
             y = ground(-4573, -2751) + 4.7
@@ -165,11 +220,29 @@ def narayanhiti(detail, ground, solid, data, world, lists):
                     if detail < 2:
                         w.slab('paint', u - min(1.25, w.length / k / 2 - 0.2), u + min(1.25, w.length / k / 2 - 0.2), f * rise + 0.8, f * rise + rise - 0.55, 0.05, DEEP)
                     panes(w, u, f * rise + 1.0, min(2.0, w.length / k - 0.8), rise - 1.75, detail, 3, '#5b3a30', out=0.09)
-        if eave:
+                    if detail < 2:
+                        # A sunshade over the window and a stone sill under it.
+                        wide = min(2.0, w.length / k - 0.8) / 2 + 0.22
+                        w.slab('render', u - wide, u + wide, f * rise + rise - 0.72, f * rise + rise - 0.6, 0.55, PALE)
+                        w.slab('render', u - wide, u + wide, f * rise + 0.84, f * rise + 0.97, 0.22, PALE)
+                        if detail == 0 and fine:
+                            for sg in (-1, 1):
+                                v = u + sg * (wide - 0.12)
+                                w.slab('render', v - 0.05, v + 0.05, f * rise + rise - 0.98, f * rise + rise - 0.72, 0.3, PALE)
+                if detail < (2 if fine else 1) and f == 0:
+                    # Piers from the ground to the eaves between the bays, on a stepped foot.
+                    for i in range(k + 1):
+                        u = min(w.length - 0.24, max(0.24, w.length * i / k))
+                        w.slab('render', u - 0.24, u + 0.24, min(0, o.low), floors * rise - 0.3, 0.3, colour)
+                        w.slab('render', u - 0.32, u + 0.32, 0.0, 0.55, 0.38, PALE)
+                        w.slab('render', u - 0.33, u + 0.33, floors * rise - 0.62, floors * rise - 0.3, 0.4, PALE)
+        # Brackets under the eaves, then the roof itself.
+        if detail == 0 and fine:
             for w in o.walls:
-                w.slab('tiles', -eave * 0.7, w.length + eave * 0.7, o.high, o.high + 0.22, eave, EAVE, -0.3)
-        if roof:
-            o.roof(seed, 1, 1, cabin=False)
+                for i in range(int(w.length / 1.9)):
+                    u = (i + 0.5) * w.length / max(1, int(w.length / 1.9))
+                    beam(b, 'wood', w.at(u, o.high - 0.75, 0.1), w.at(u, o.high - 0.08, max(0.5, eave * 0.85)), 0.11, '#6b4030', sides=(0, 1, 2))
+        o.crown = pitched(b, o.ring, o.y + o.high + 0.2, max(0.6, eave), detail)
         return o
     # ---- the palace: two storeys either side, the hall and the tower in the middle ----
     o = house(PALACE, 2, 4.6, seed=71, roof=False)
@@ -201,7 +274,17 @@ def narayanhiti(detail, ground, solid, data, world, lists):
         n = max(3, round(w.length / 1.9))
         for k in range(n + 1 if detail < 2 else 0):
             u = 0.35 + (w.length - 0.7) * k / n
-            w.slab('render', u - 0.11, u + 0.11, min(0, o.low), 4.2, 1.45, PALE, 1.2)
+            w.slab('render', u - 0.13, u + 0.13, min(0, o.low), 4.2, 1.47, PALE, 1.2)
+            w.slab('render', u - 0.2, u + 0.2, 3.85, 4.2, 1.54, PALE, 1.13)
+            w.slab('render', u - 0.2, u + 0.2, 0, 0.3, 1.54, PALE, 1.13)
+        if detail < 2:
+            # Balustrades between the posts below, and along the balcony over them.
+            for h in (0.0, 4.5):
+                w.slab('render', 0.35, w.length - 0.35, h + 0.82, h + 0.95, 1.42, PALE, 1.24)
+                for i in range(int(w.length / (0.44 if detail == 0 else 1.6))):
+                    u = 0.5 + i * (0.44 if detail == 0 else 1.6)
+                    if u < w.length - 0.4:
+                        w.slab('render', u - 0.05, u + 0.05, h, h + 0.82, 1.37, PALE, 1.29)
     x, z = f.at(u0 + 13.5, 0, -6)[::2]
     spire(b, solid, x, z, o.y + 6.5, detail)
     # Low roofs with skylights over the halls behind.
@@ -227,8 +310,8 @@ def narayanhiti(detail, ground, solid, data, world, lists):
         house(ident, 2, 3.4, '#ecdccb', seed=75 + i, eave=0.7)
     # ---- the forecourt: lawns, hedges, the double row of flagpoles, the round pool in the wood ----
     front = get(199309172)
-    for r in (front, get(206874131), get(206874135), get(206874132)):
-        lawn(b, r, ground, segments, clearance, detail, 3.0, 0.3)
+    # One lawn from the palace to the gate, right up to the drives' kerbs.
+    lawn(b, [(-4745, -2764), (-4562, -2764), (-4562, -2596), (-4600, -2594), (-4664, -2602), (-4742, -2614)], ground, segments, clearance, detail, 1.5, 0.12)
     court = [(-4653.4, -2717.4), (-4604.2, -2711.1), (-4602.5, -2723.5), (-4655.2, -2730)]
     for q in (get(802349380),):
         flat(b, 'tarmac', q, lambda x, z: ground(x, z) + 0.09, '#ffffff')
@@ -279,14 +362,19 @@ def narayanhiti(detail, ground, solid, data, world, lists):
     for ident in (239546404, 680355308):
         p = off_road(get(ident), segments, 0.6)
         plans.append(p)
-        q = Block(s, p, 1, 3.6, 'brick', '#caa99b')
+        q = Block(s, p, 1, 3.6, 'render', '#ecdccb')
         for w in q.walls:
             k = max(1, round(w.length / 3.2))
             for i in range(k):
                 if w.length > 2.6:
                     panes(w, w.length * (i + 0.5) / k, 1.0, 1.3, 1.5, detail, 2, '#efe9dc')
-            w.slab('tiles', -0.8, w.length + 0.8, 3.6, 3.85, 1.0, '#5c5450', -0.3)
-        q.roof(ident % 71, 0, 0, cabin=False)
+            if detail < 2:
+                for i in range(k + 1):
+                    u = min(w.length - 0.2, max(0.2, w.length * i / k))
+                    w.slab('render', u - 0.2, u + 0.2, min(0, q.low), 3.5, 0.16, PALE)
+                w.slab('render', -0.05, w.length + 0.05, 0.0, 0.7, 0.1, DEEP)
+                w.slab('render', -0.1, w.length + 0.1, 3.28, 3.5, 0.24, PALE)
+        pitched(b, q.ring, q.y + 3.72, 1.0, detail, '#7d6a64')
     # ---- the wall right round the palace grounds, 1.5 km of it, and the old trees inside ----
     yard = outline_of('narayanhiti', 24758025)
     gates = [(NARA_GATE[0] - 0.5, NARA_GATE[1] + 12, 13), (-4563.8, -3091.5, 5), (-4436, -2632, 9)]
@@ -423,6 +511,37 @@ def pavilion(b, solid, ground, x, z, face, detail, wide=8.6, deep=5.2, key=None,
         column(b, p[0], y, p[1], 0.24, high, detail, STUCCO, TRIM)
         if detail == 0:
             solid.box('collision', (p[0], y + 1.6, p[1]), (0.5, 3.2, 0.5), yaw=face)
+    if detail < 2:
+        # Chequered paving under the columns, a lamp on its chain, blocks cut in the corners.
+        for i in range(int(wide / 0.6)):
+            for j in range(int((deep / 2 - 0.2) / 0.6)):
+                if (i + j) % 2:
+                    u, v = -wide / 2 + 0.3 + i * 0.6, 0.15 + j * 0.6
+                    flat(b, 'paint', [at(u, v), at(u + 0.6, v), at(u + 0.6, v + 0.6), at(u, v + 0.6)], y + 0.012, '#6d6f70')
+        p = at(0, deep / 4)
+        b.tube('metal', (p[0], y + high - 0.9, p[1]), 0.012, 0.012, 0.9, 4, '#2b3135')
+        b.tube('lamp', (p[0], y + high - 1.25, p[1]), 0.11, 0.17, 0.36, 8, '#f4ecd2')
+        for a, d in zip(room, room[1:] + room[:1]):
+            w = Wall(b, a, d, y)
+            for j in range(9):
+                for u0 in (0.0, w.length - (0.62 if j % 2 else 0.42)):
+                    w.slab('render', u0, u0 + (0.62 if j % 2 else 0.42), j * 0.43 + 0.02, j * 0.43 + 0.4, 0.14, STUCCO)
+            w.slab('render', 0, w.length, 0, 0.34, 0.16, TRIM)
+        # Leaves and panels of the doors, a fanlight over each.
+        w = Wall(b, room[0], room[1], y)
+        for u in ((0.5,) if wide < 6 else (0.2, 0.5, 0.8)):
+            m = w.length * u
+            for sg in (-1, 1):
+                for h0, h1 in ((0.25, 0.95), (1.05, 1.85)):
+                    w.slab('wood', m + sg * 0.32 - 0.22, m + sg * 0.32 + 0.22, h0, h1, 0.15, '#6b5340', 0.1)
+                w.quad('metal', m + sg * 0.06 - 0.02, m + sg * 0.06 + 0.02, 0.9, 1.1, 0.17, '#c9a14a')
+            for k in range(5):
+                a = (k + 0.5) * math.pi / 5
+                beam(b, 'wood', w.at(m, 2.02, 0.12), w.at(m + 0.6 * math.cos(a), 2.02 + 0.6 * math.sin(a), 0.12), 0.035, '#d8cdb4')
+        # Urns over the corners.
+        for sg in (-1, 1):
+            p = at(sg * (wide / 2 - 0.1), deep / 2 - 0.1)
+            urn(b, p[0], y + high + 0.7, p[1], 0.6, detail, STUCCO, planted=False)
     # Entablature, dentils, pediment, a low roof behind it.
     roof = grown(q, 0.35)
     for i, (a, d) in enumerate(zip(q, q[1:] + q[:1])):
@@ -715,7 +834,14 @@ def dreams(detail, ground, solid, data, world, lists):
         if detail == 0:
             for k in range(90):
                 p = (px + (chance(k, 3) - 0.5) * wide, h + 3.0 + 0.25 * chance(k, 5), pz + (chance(k, 7) - 0.5) * 3.4)
-                b.blob('foliage', p, 0.2 + 0.18 * chance(k), ('#4a7d34', '#3a6a2a', '#5c8f40')[k % 3], seed=k, squash=0.6) if k < 46 else flowers(b, p[0], p[1] - 0.2, p[2], 0.3, ('#c878c0', '#d890d0'), 8, k)
+                if k % 2:
+                    flowers(b, p[0], p[1] - 0.2, p[2], 0.3, ('#c878c0', '#d890d0'), 8, k)
+                else:
+                    for q in range(14):
+                        a = chance(k, q) * math.tau
+                        r = 0.55 * math.sqrt(chance(q, k, 2))
+                        x, z, h2 = p[0] + r * math.cos(a), p[2] + r * math.sin(a), p[1] - 0.05 - 0.35 * chance(q, k, 4) ** 2
+                        b.face('foliage', [(x - 0.13, h2, z), (x, h2 + 0.07, z - 0.08 - 0.05 * math.sin(a)), (x + 0.15, h2 - 0.03, z + 0.03), (x, h2 - 0.05, z + 0.1)], ('#4a7d34', '#3a6a2a', '#5c8f40')[q % 3])
         bench(b, solid, px, h, pz - 0.7 if pz > -2660 else pz + 0.7, math.pi if pz > -2660 else 0.0, detail, '#f4f2ea', 2.2)
     # ---- the maze of clipped hedges, urns on plinths, benches, white lamps ----
     for o in PLACES['dreams']:
@@ -757,11 +883,13 @@ def dreams(detail, ground, solid, data, world, lists):
     runs = compound(s, yard, segments, [(gx, gz + 1.5, 3.4)], [], detail, 3.0, 'render', STUCCO, TRIM)
     if detail == 0:
         for i, (p, q) in enumerate(runs):
-            for k in range(3):
-                r = mix(p, q, chance(i, k))
-                if chance(i, k, 8) > 0.35:
-                    d = Wall(b, p, q, 0)
-                    b.blob('foliage', (r[0] + d.n[0] * 0.1, max(ground(*p), ground(*q)) + 2.9 - 0.9 * chance(k, i), r[1] + d.n[1] * 0.1), 0.55 + 0.4 * chance(i, k, 2), ('#3a6a2a', '#4a7d34', '#2f5a24')[k], seed=i + k, squash=0.9)
+            d = Wall(b, p, q, 0)
+            for sg in (1, -1):
+                if chance(i, sg, 8) > 0.45 and d.length > 1.6:
+                    # Over the street side and the garden side in turn.
+                    v = d if sg > 0 else Wall(b, q, p, 0)
+                    r = mix(p, q, 0.5)
+                    creeper(b, r[0], max(ground(*p), ground(*q)) + 3.05, r[1], v, min(2.6, d.length), 0.8 + 0.8 * chance(i, 5), i * 7 + sg, bloom=i % 4 == 1)
     apron(b, (gx, gz, 1.0, 0.16, 3.0), ground, segments, (-0.16, 1.0), detail)
     dream_gate(b, solid, ground, gx, gz, detail)
     return b
@@ -819,7 +947,38 @@ def dream_gate(b, solid, ground, x, z, detail):
         w.slab('render', 0, 9.2, 4.6, 5.5, 0.0, STUCCO, -0.6)
         w.gable('render', 2.4, 6.8, 5.6, 1.2, 0.06, STUCCO, TRIM, -0.5)
         if detail < 2:
-            board(w, 4.6, 4.68, 6.4, 0.76, 0.08, '#f1ece0', [('dreamsEn', 0.42, '#7a5a26')], detail)
+            # Its name on a panel that stands clear of the cornice below it.
+            board(w, 4.6, 4.7, 5.6, 0.66, 0.56, '#f1ece0', [('dreamsEn', 0.42, '#7a5a26')], detail)
+            # Courses cut in the piers, half columns, a keystone, a ring moulding round the arch.
+            for u0, u1 in ((0, 3.1), (6.1, 9.2)):
+                for h in (0.55, 1.05, 1.55, 2.05, 2.55, 3.05):
+                    w.quad('paint', u0 + 0.6, u1 - 0.6, h, h + 0.04, 0.02, '#c9bda2')
+                w.slab('render', u0 - 0.05, u1 + 0.05, -0.4, 0.42, 0.2, TRIM)
+                w.slab('render', u0, u1, 3.72, 3.9, 0.2, TRIM)
+            for k in range(14):
+                a0, a1 = k * math.pi / 14, (k + 1) * math.pi / 14
+                f = lambda r, a, o: w.at(4.6 + r * math.cos(a), 2.6 + r * math.sin(a), o)
+                b.face('render', [f(1.5, a0, 0.12), f(1.82, a0, 0.12), f(1.82, a1, 0.12), f(1.5, a1, 0.12)], TRIM)
+                b.face('render', [f(1.82, a0, 0.12), f(1.82, a0, 0), f(1.82, a1, 0), f(1.82, a1, 0.12)], TRIM)
+            w.slab('render', 4.36, 4.84, 3.95, 4.4, 0.3, STUCCO)
+            for u in (0.36, 2.75, 6.45, 8.84):
+                p = w.at(u, 0, 0.32)
+                column(b, p[0], y + 0.42, p[2], 0.17, 3.4, detail, STUCCO, TRIM)
+            for u in (0.4, 8.8):
+                p = w.at(u, 4.6, -0.3)
+                if face == 0:
+                    urn(b, p[0], p[1], p[2], 0.85, detail, STUCCO, seed=int(u))
+            # Lanterns on brackets beside the way in.
+            for u in (2.3, 6.9):
+                p, q = w.at(u, 3.0, 0.42), w.at(u, 3.2, 0.0)
+                beam(b, 'metal', q, (p[0], p[1] + 0.3, p[2]), 0.05, '#2b3135')
+                b.tube('lamp', (p[0], p[1] - 0.16, p[2]), 0.1, 0.14, 0.34, 6, '#f4ecd2')
+                b.tube('metal', (p[0], p[1] + 0.18, p[2]), 0.18, 0.02, 0.16, 6, '#2b3135')
+            # A wreath in the pediment.
+            for k in range(16):
+                a0, a1 = k * math.tau / 16, (k + 1) * math.tau / 16
+                f = lambda r, a: w.at(4.6 + r * math.cos(a), 6.02 + r * math.sin(a), 0.14)
+                b.face('render', [f(0.2, a0), f(0.3, a0), f(0.3, a1), f(0.2, a1)], TRIM)
     for u in (-1.5, 1.5):
         v = Wall(b, s.p(u, 0.6), s.p(u, -0.6), y) if u < 0 else Wall(b, s.p(u, -0.6), s.p(u, 0.6), y)
         for t in (v, Wall(b, v.at(v.length, 0)[::2], v.a, y)):

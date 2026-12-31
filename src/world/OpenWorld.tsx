@@ -5,7 +5,7 @@ import { useRapier } from '@react-three/rapier'
 import { useEffect, useRef } from 'react'
 import { BufferAttribute, BufferGeometry, DoubleSide, Group, InstancedMesh, Mesh, MeshStandardMaterial, Object3D, Quaternion, Vector3, type Material } from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { CHARACTERS } from '../config/characters'
+import { characterById, CHARACTERS } from '../config/characters'
 import { QUALITY } from '../config/quality'
 import { Builder, std } from '../game/builder'
 import { buildRider, walkingPose } from '../game/rider'
@@ -26,11 +26,14 @@ import { materials, planarUv } from './materials'
 import { DRIVABLE, quad, roadsideFor, SURFACES, type Block } from './roadside'
 import { FAR_PLANTS, PLANTS } from './plants'
 import { retire } from './retire'
+import { SERVERS } from './station'
 import { buildStop, SOLIDS } from './structures'
 import { flowing, muddy, water, waterTime } from './water'
 import { instances } from './World'
 
 const SIZE = 128
+/** What the people at a pump wear, by its paint (station.ts) */
+const PUMP_SHIRT = ['#a82a22', '#1f4f8f', '#1f6b47', '#1c6f78']
 const UP = new Vector3(0, 1, 0)
 const chunkKey = (x: number, z: number) => `${Math.floor(x / SIZE)},${Math.floor(z / SIZE)}`
 const rand = (x: number, z: number) => { const s = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; return s - Math.floor(s) }
@@ -530,18 +533,25 @@ export function OpenWorld() {
     if (chunk.gone || chunk.keepers) return
     const keepers = new Group()
     for (const stop of state.current!.contents.get(`${chunk.cx},${chunk.cz}`)?.stops ?? []) {
-      if (stop.kind !== 'restaurant' && stop.kind !== 'stall') continue
+      if (stop.kind !== 'restaurant' && stop.kind !== 'stall' && stop.kind !== 'petrol') continue
       const n = Math.abs(Math.round(stop.x))
       const who = CHARACTERS[n % CHARACTERS.length]
-      // Men, to match the shopkeeper's recorded voice.
-      const keeper = buildRider({ ...who, id: ['dai', 'suman', 'tenzing', 'bikash'][n % 4], outfit: 'real', backpack: false, gloves: who.skin, boots: '#3a2b20', jacket: ['#7a3b69', '#2f6b5a', '#8c5a2b'][n % 3] })
-      keeper.setHelmet(false)
-      keeper.pose(walkingPose(0, 0))
       const holder = new Group()
       holder.position.set(stop.x, stop.y, stop.z)
       holder.rotation.y = -stop.facing
-      keeper.group.position.set(0.6, 0, stop.kind === 'stall' ? 1.45 : 1)
-      holder.add(keeper.group)
+      // Men, to match the shopkeeper's recorded voice. At a pump two people in its colours serve.
+      const spots: [number, number, number][] = stop.kind === 'petrol' ? SERVERS : [[0.6, stop.kind === 'stall' ? 1.45 : 1, 0]]
+      spots.forEach(([x, z, turn], i) => {
+        const id = ['dai', 'suman', 'tenzing', 'bikash'][(n + i) % 4], shirt = PUMP_SHIRT[stop.variant % 4]
+        const keeper = stop.kind === 'petrol'
+          ? buildRider({ ...characterById(`${id}|tshirt`), jacket: shirt, accent: shirt, trousers: '#23272f', backpack: false, gloves: who.skin, boots: '#17181a', wears: ['cap'] })
+          : buildRider({ ...who, id, outfit: 'real', backpack: false, gloves: who.skin, boots: '#3a2b20', jacket: ['#7a3b69', '#2f6b5a', '#8c5a2b'][n % 3] })
+        keeper.setHelmet(false)
+        keeper.pose(walkingPose(0, 0))
+        keeper.group.position.set(x, 0, z)
+        keeper.group.rotation.y = turn
+        holder.add(keeper.group)
+      })
       keepers.add(holder)
       yield
     }

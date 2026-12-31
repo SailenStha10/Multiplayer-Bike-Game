@@ -55,6 +55,16 @@ def dharahara_park(world, data, meta, landmark):
         meta[key] += items
 
 
+def tundikhel_ground(world, data, meta, landmark):
+    solid, lists = Build(), {'trees': []}
+    lods = [parks.tundikhel(k, world.ground, solid, data, world, lists) for k in (0, 1, 2)]
+    lods[0].subdivide(3.5)
+    lods[0].bake(world.ground, rays=8)
+    landmark('tundikhel', lods, solid, [-5070, -1750, -4780, -1040], [data['shapes'][str(k)] for k in parks.STANDS] + [data['grounds'][str(parks.MEMORIAL)]])
+    meta['landmarks'][-1].update(brings=lists, sweep=[-5070, -1750, -4780, -1040])
+    meta['trees'] += lists['trees']
+
+
 def swayambhu_hill(world, data, meta, landmark):
     solid, lists = Build(), {'flocks': [], 'trees': []}
     lods = [swayambhu.swayambhu(k, world.ground, solid, data, world, lists) for k in (0, 1, 2)]
@@ -132,6 +142,8 @@ def main(out, only=None):
             public_buildings(world, meta, landmark, only)
             if 'swayambhu' in only:
                 swayambhu_hill(world, data, meta, landmark)
+            if 'tundikhel' in only:
+                tundikhel_ground(world, data, meta, landmark)
             if 'boudha' in only:
                 boudha_stupa(world, data, meta, landmark)
             if 'dharahara' in only:
@@ -159,15 +171,7 @@ def main(out, only=None):
     landmark('basantapur', lods, solid, [-5860, -1710, -5570, -1490], temples.footprints(data['shapes']))
 
     dharahara_park(world, data, meta, landmark)
-    for name, make, rect, clears, tall in (
-            ('tundikhel', parks.tundikhel, [-5070, -1750, -4780, -1040], [data['shapes'][str(k)] for k in parks.STANDS] + [data['grounds'][str(parks.MEMORIAL)]], False),):
-        solid, lists = Build(), {'trees': []}
-        lods = [make(k, world.ground, solid, data, world, lists) for k in (0, 1, 2)]
-        lods[0].subdivide(3.5)
-        lods[0].bake(world.ground, rays=8)
-        landmark(name, lods, solid, rect, clears)
-        meta['landmarks'][-1]['tall'] = tall
-        meta['trees'] += lists['trees']
+    tundikhel_ground(world, data, meta, landmark)
     meta['paved'].append(data['grounds'][str(parks.PARK)])
 
     boudha_stupa(world, data, meta, landmark)
