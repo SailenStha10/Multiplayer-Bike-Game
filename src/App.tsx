@@ -32,6 +32,7 @@ import { Stops } from './world/Stops'
 import { KagbeniWorld } from './world/World'
 import { Ponds } from './world/Ponds'
 import { ValleyWorld } from './world/valley/Valley'
+import { Airport } from './world/valley/Airport'
 import { Shoppers } from './world/valley/Shoppers'
 import { Vendors } from './world/valley/Vendors'
 
@@ -74,7 +75,7 @@ export function App() {
           <Adaptive />
           {/* Solo rides pause with the menu; a group ride never does. */}
           <Physics timeStep={1 / 60} paused={riding && (!ready || (solo && (menu || !!panel)))}>
-            {region.kind === 'open' ? <><OpenWorld key={key} /><Crowd key={`crowd-${key}`} /><Traffic key={`traffic-${key}`} /><Street key={`street-${key}`} /><ValleyWorld key={`valley-${key}`} /><Shoppers key={`shoppers-${key}`} /><Vendors key={`vendors-${key}`} /><Ponds key={`ponds-${key}`} /><Snowfall flakes={quality.occlusion ? 4000 : quality.effects ? 2200 : 900} /></> : (
+            {region.kind === 'open' ? <><OpenWorld key={key} /><Crowd key={`crowd-${key}`} /><Traffic key={`traffic-${key}`} /><Street key={`street-${key}`} /><ValleyWorld key={`valley-${key}`} /><Shoppers key={`shoppers-${key}`} /><Vendors key={`vendors-${key}`} /><Airport key={`airport-${key}`} /><Ponds key={`ponds-${key}`} /><Snowfall flakes={quality.occlusion ? 4000 : quality.effects ? 2200 : 900} /></> : (
               <>
                 <KagbeniWorld key={key} />
                 <Stops />

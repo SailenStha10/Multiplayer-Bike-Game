@@ -3,7 +3,7 @@
 // shapes, colours and material names; the look comes from here, out of the same textures as the
 // generated streets.
 import {
-  BufferAttribute, BufferGeometry, Color, DoubleSide, Group, InstancedMesh, Material, Matrix4, Mesh, MeshStandardMaterial, Object3D, Quaternion, Vector3,
+  BufferAttribute, BufferGeometry, Color, DoubleSide, Group, InstancedMesh, Material, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, Quaternion, Vector3,
 } from 'three'
 import { noParking } from './known'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
@@ -15,7 +15,9 @@ import { PLANTS } from '../plants'
 import { stained, mottled, weathered } from '../shading'
 import { still } from '../still'
 import { parkedVehicle } from '../vehicles'
+import { chainlink, granite } from './airside'
 import { asRoad } from './far'
+import { boudhaArt } from './boudhaart'
 import { makeBirds, type Birds } from './birds'
 import { farCopy } from './coarse'
 import { SCALE, type Kit, type Surface } from './kit'
@@ -66,19 +68,25 @@ interface Model {
 /** How near a tile must be for each level of detail */
 const DETAIL = { low: [40, 170], medium: [85, 260], high: [160, 420], ultra: [160, 420] }
 /** Shut in by houses, two squares side by side: each at its finest only from within or close by */
-const ENCLOSED = /bhaktapur|taumadhi/
+const ENCLOSED = /bhaktapur|taumadhi|patan|boudha-/
 /** Too small in those squares for a shadow of their own */
 const SMALL = new Set(['gilt', 'lattice', 'metal', 'cloth', 'dark'])
 /** Ground surfaces and thin things throw no shadow worth drawing */
-const FLAT = new Set(['concrete', 'paving', 'road', 'sign', 'glass', 'lit', 'string', 'lamp', 'tarmac', 'marking', 'lawn', 'slabs', 'herring', 'clear', 'blueglass'])
+const FLAT = new Set(['concrete', 'paving', 'road', 'sign', 'glass', 'lit', 'string', 'lamp', 'tarmac', 'marking', 'lawn', 'slabs', 'herring', 'clear', 'blueglass', 'panel', 'stonefloor', 'chain'])
 
 /** A round outline. */
 const circle = (x: number, z: number, r: number): [number, number][] => Array.from({ length: 20 }, (_, k) => [x + Math.cos((k * Math.PI) / 10) * r, z + Math.sin((k * Math.PI) / 10) * r])
+/** The ring people walk round Boudhanath (OpenStreetMap), and the ground beside it: outwards, then back along the inner edge */
+const KORA: [number, number][] = [[-238.2, -3460.4], [-254.6, -3439], [-269.7, -3428.7], [-292.4, -3423.2], [-307.3, -3424.3], [-325, -3429.7], [-341.6, -3442.7], [-349.9, -3458.9], [-351.1, -3483.2], [-349.3, -3495.3], [-345.8, -3503.4], [-334.9, -3517.3], [-317.9, -3527.7], [-297.8, -3533], [-284.3, -3532.7], [-269.5, -3528.5], [-263.4, -3522.7], [-256.3, -3509.9], [-251.5, -3492], [-243.3, -3484.4]]
+const around = (line: [number, number][], out: number, back: number) => {
+  const off = (by: number) => [...line, line[0]].map(([x, z]): [number, number] => { const d = Math.hypot(x + 300, z + 3480); return [x + ((x + 300) / d) * by, z + ((z + 3480) / d) * by] })
+  return [...off(out), ...off(back).reverse()]
+}
 /** The old squares besides Basantapur: where people sell and gather, from the valley's middle. The numbers are estimates. */
 const COURTS: { id: string; at: [number, number]; ring: [number, number][]; sellers: number; talkers: number; shrines?: number; rickshaws?: number; flags?: number; /** How far off its stalls and people are drawn, metres from the middle: less where houses hide them */ reach?: number; bollards?: [number, number, number, number][]; /** Taken by something that is no model and no house */ blocked?(x: number, z: number): boolean }[] = [
   ...WAITING,
-  { id: 'patan', at: [-3932, 1862], ring: [[-3963, 1781], [-3907, 1781], [-3901, 1850], [-3904, 1944], [-3957, 1944], [-3963, 1870]], sellers: 8, talkers: 5, rickshaws: 2, bollards: [[-3961, 1784, -3909, 1784], [-3956, 1941, -3906, 1941]] },
-  { id: 'boudha', at: [-295, -3480], ring: circle(-295, -3480, 49), sellers: 7, talkers: 5, shrines: 2, flags: 0 },
+  { id: 'patan', at: [-3932, 1862], ring: [[-3944, 1770], [-3916, 1777], [-3908, 1798], [-3919.5, 1812], [-3933, 1866], [-3944, 1914], [-3952, 1899], [-3990, 1870], [-3978, 1850], [-3966, 1822], [-3958, 1802], [-3948, 1784]], sellers: 8, talkers: 5, rickshaws: 2, shrines: 0, flags: 0, reach: 125, bollards: [[-3924, 1792, -3913.5, 1795]] },
+  { id: 'boudha', at: [-295, -3480], ring: around(KORA, 6.5, -5), sellers: 7, talkers: 5, shrines: 0, flags: 0 },
   { id: 'pashupati', at: [-1610, -2262], ring: [[-1690, -2330], [-1545, -2330], [-1545, -2195], [-1690, -2195]], sellers: 8, talkers: 5, shrines: 2, flags: 1 },
   { id: 'swayambhu', at: [-7354, -2756], ring: circle(-7354.3, -2755.9, 27), sellers: 5, talkers: 3, flags: 0 },
   { id: 'bhadrakali', at: [-4757, -1019], ring: [[-4775, -1026], [-4737, -1026], [-4736, -1004], [-4775, -1003]], sellers: 5, talkers: 3, shrines: 1, flags: 0 },
@@ -198,6 +206,52 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boo
     herring: laid(redone.herring, 3),
     slabs: laid(own.slabs, 3),
   }
+  /** Swayambhu's: greyer stone, worn flags laid over the hill, and Bhaktapur's browner timber and tiles. */
+  const swayambhu = {
+    stone: lifted(own.stone, [1, 0.95, 0.87], 0.1),
+    slabs: laid(own.slabs, 3),
+    wood: bhaktapur.wood,
+    tiles: bhaktapur.tiles,
+  }
+  /** The airport's own: orange terracotta brick, signs that shine by themselves, a polished floor and wire fences. */
+  const airport = {
+    brick: mottled(warmed(kit.surfaces.brick, 2.7, 1.3, 0.62), 0.2, '#8a5a40'),
+    render: redone.render,
+    tiles: redone.tiles,
+    tarmac: own.apron,
+    panel: new MeshBasicMaterial({ vertexColors: true }),
+    stonefloor: flat({ roughness: 0.28, metalness: 0.05, map: granite(), envMapIntensity: 0.7 }),
+    chain: flat({ roughness: 0.6, metalness: 0.3, map: chainlink(), alphaTest: 0.32, side: DoubleSide }),
+  }
+  /** Boudhanath's own: the painted sheet, terraces of red-brown wash with years of rain in them, streaks of lime, and the ring's brick floor. */
+  const art = boudhaArt(maps ? 2 : 1)
+  const boudha = {
+    render: lifted(redone.render, [2.3, 2.18, 1.98], 0),
+    boudhaart: flat({ roughness: 0.7, map: art, emissive: new Color('#ffffff'), emissiveMap: art, emissiveIntensity: 0.04 }),
+    concrete: mottled(weathered(flat({ roughness: 0.92, map: plaster.map, color: new Color(1.95, 1.9, 1.82), normalMap: plaster.normalMap, aoMap: plaster.aoMap }), 0.4), 0.3, '#5a3c32'),
+    marking: flat({ roughness: 0.95, map: plaster.map, color: new Color(2.4, 2.3, 2.1), polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 }),
+    wood: lifted(kit.surfaces.wood, [2.3, 1.95, 1.7], 0.12),
+    brick: lifted(redone.brick, [2.7, 1.95, 1.6], 0.16),
+    tiles: lifted(redone.tiles, [0.72, 0.72, 0.68], 0.05),
+    herring: laid(redone.herring, 3),
+    slabs: laid(own.slabs, 3),
+  }
+  /** Patan's: orange-brown tiles, red brick, dark weathered stone and a tan brick floor. */
+  const patan = {
+    stone: lifted(own.stone, [0.82, 0.73, 0.62], 0.12),
+    wood: lifted(kit.surfaces.wood, [2.0, 1.62, 1.3], 0.42),
+    tiles: lifted(redone.tiles, [1.05, 1.24, 0.96], 0.08),
+    brick: lifted(redone.brick, [2.45, 1.7, 1.45], 0.62),
+    oldbrick: lifted(redone.oldbrick, [2.45, 1.7, 1.45], 0.62),
+    herring: laid(redone.herring, 3),
+    paving: laid(redone.paving, 0),
+    gilt: laid(own.gilt, 0),
+  }
+  // Gilt copper in the palace's shade, warm rather than green.
+  patan.gilt.emissive.set('#6b3d0c')
+  patan.gilt.emissiveIntensity = 0.5
+  patan.paving.color.setRGB(0.62, 0.55, 0.45)
+  patan.herring.color.setRGB(0.62, 0.55, 0.45)
   // After dark the palace is lit warmly, as monuments are: its own colours, faintly glowing, and the
   // carved windows a little more, as from lamps behind them. The strengths are estimates.
   const glow = Object.entries({ render: 0.05, brick: 0.3, oldbrick: 0.3, lattice: 0.6 }).map(([name, strength]) => {
@@ -214,7 +268,8 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boo
   const night = (dark: number) => { for (const g of glow) g.material.emissiveIntensity = g.strength * dark }
   const BASANTAPUR = /basantapur|bhadrakali|patan|bhaktapur|taumadhi|boudha|pashupati|swayambhu|tiles\/15_2[45]/
   const airside = (file: string) => /airport|airfield/.test(file)
-  const look = (name: string, file: string): Material => name === 'tarmac' && airside(file) ? own.apron : name === 'render' && file.includes('army') ? own.whitewash : (/bhaktapur|taumadhi/.test(file) ? (bhaktapur as Record<string, Material>)[name] : undefined)
+  const look = (name: string, file: string): Material => (airside(file) ? (airport as Record<string, Material>)[name] : undefined) ?? (name === 'render' && file.includes('army') ? own.whitewash : /bhaktapur|taumadhi/.test(file) ? (bhaktapur as Record<string, Material>)[name] : /patan/.test(file) ? (patan as Record<string, Material>)[name] : /boudha/.test(file) ? (boudha as Record<string, Material>)[name] : undefined)
+    ?? (/landmarks\/swayambhu/.test(file) ? (swayambhu as Record<string, Material>)[name] : undefined)
     ?? (BASANTAPUR.test(file) ? (redone as Record<string, Material>)[name] : undefined)
     ?? (own as Record<string, Material>)[name] ?? kit.surfaces[name as Surface] ?? own.paint
   const plants = materials(maps)
@@ -240,7 +295,7 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boo
   const groundAt = (x: number, z: number) => valley.ground(x, z)
 
   function furnish(m: Manifest) {
-    const size = new Vector3(), at = new Vector3(), turn = new Quaternion(), up = new Vector3(0, 1, 0), matrix = new Matrix4()
+    const size = new Vector3(), at = new Vector3(), turn = new Quaternion(), up = new Vector3(0, 1, 0), matrix = new Matrix4(), shade = new Color()
     const plant = (all: [number, number, number][], kind: 'tree' | 'shrub', y: number) => {
       const model = PLANTS[kind]
       const blocks = new Map<string, [number, number, number][]>()
@@ -255,6 +310,8 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boo
           const wx = valley.x + x, wz = valley.z + z
           matrix.compose(at.set(wx, groundAt(wx, wz) + y, wz), turn.setFromAxisAngle(up, i * 2.4), size.setScalar(s))
           meshes.forEach((mesh) => mesh.setMatrixAt(i, matrix))
+          // The old wood on Swayambhu's hill is darker than the town's trees, and no two crowns are alike.
+          if (Math.hypot(x + 7290, z + 2750) < 260) meshes[0].setColorAt(i, shade.setRGB(0.4 + ((i * 7) % 10) * 0.024, 0.46 + ((i * 3) % 10) * 0.024, 0.36 + ((i * 7) % 10) * 0.012))
         })
         for (const mesh of meshes) {
           mesh.computeBoundingSphere()
@@ -327,7 +384,7 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boo
         o.material = look(name, model.file)
         if (name === 'lawn') asGrass(o)
         if (name === 'road' || (name === 'tarmac' && !airside(model.file))) asRoad(o)
-        o.castShadow = !FLAT.has(name) && !(ENCLOSED.test(model.file) && SMALL.has(name))
+        o.castShadow = !FLAT.has(name) && !((ENCLOSED.test(model.file) || /boudha/.test(model.file)) && SMALL.has(name))
         o.receiveShadow = name !== 'lamp' && name !== 'string'
       })
       model.lods = [0, 1, 2].map((k) => group.getObjectByName(`lod${k}`)!).filter(Boolean)
@@ -431,7 +488,8 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boo
       own.string.emissiveIntensity = night * 2.4
       for (const wall of [own.brick, own.oldbrick]) (wall as MeshStandardMaterial).emissiveIntensity = 0.2 * (1 - night)
       // By day light thrown up from the floor; by night the temples stand in lamplight, as in photos.
-      for (const [m, day, dark] of [[bhaktapur.stone, 0.13, 0.2], [bhaktapur.wood, 0.1, 0.09], [bhaktapur.tiles, 0.03, 0.015]] as const) m.emissiveIntensity = day + (dark - day) * night
+      for (const [m, day, dark] of [[bhaktapur.stone, 0.13, 0.2], [bhaktapur.wood, 0.1, 0.09], [bhaktapur.tiles, 0.03, 0.015], [patan.stone, 0.12, 0.2], [patan.wood, 0.42, 0.14], [patan.tiles, 0.08, 0.03], [patan.brick, 0.62, 0.24], [patan.oldbrick, 0.62, 0.24], [boudha.render, 0, 0.07], [boudha.wood, 0.12, 0.09], [boudha.brick, 0.16, 0.14], [boudha.tiles, 0.06, 0.02]] as const) m.emissiveIntensity = day + (dark - day) * night
+      boudha.boudhaart.emissiveIntensity = 0.04 + night * 0.5
       for (const wall of [redone.brick, redone.oldbrick]) wall.emissiveIntensity = 0.06 * (1 - night)
       square?.update(x, z)
       statue?.update(x, z)
@@ -487,6 +545,7 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boo
       long.map.dispose()
       long.normalMap.dispose()
       worn.dispose()
+      art.dispose()
       screen.dispose()
       brickway.map.dispose()
       brickway.normalMap.dispose()
@@ -498,7 +557,7 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boo
       }
       root.traverse((o) => { if (o instanceof InstancedMesh) o.dispose() })
       birds?.dispose()
-      for (const material of [...Object.values(own), ...Object.values(redone), ...Object.values(bhaktapur)]) material.dispose()
+      for (const material of [...Object.values(own), ...Object.values(redone), ...Object.values(bhaktapur), ...Object.values(swayambhu), ...Object.values(airport), ...Object.values(boudha), ...Object.values(patan)]) material.dispose()
       root.removeFromParent()
     },
   }

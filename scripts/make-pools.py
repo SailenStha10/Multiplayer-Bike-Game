@@ -6,7 +6,7 @@ sys.path.insert(0, f'{ROOT}/scripts/blender')
 from common import Map, inside, seg_distance
 
 path = f'{ROOT}/src/shared/pads.json'
-hand = [p for p in json.load(open(path)) if p['name'] in ('rani-pokhari', 'swayambhu', 'sundhara', 'rangasala', 'tu-ground', 'dreams')]
+hand = [p for p in json.load(open(path)) if p['name'] in ('rani-pokhari', 'swayambhu', 'sundhara', 'rangasala', 'tu-ground', 'dreams', 'airport-forecourt', 'airport-domestic')]
 world = Map()
 world.pads = []
 ponds = [[(a[i] / 10, a[i + 1] / 10) for i in range(1, len(a), 2)] for a in json.load(open(f'{ROOT}/public/world/valley/land.json'))['areas'] if a[0] == 5]

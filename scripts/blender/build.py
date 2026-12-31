@@ -5,12 +5,13 @@ import importlib, json, os, sys
 import bpy  # first: outside Blender itself, its other modules exist only after this
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import airport, arena, army, bhaktapur, boudha, campus, civic, common, dharahara, facade, funpark, gate, ground, kanya, parks, pashupati, patan, royal, shital, swayambhu, telecom, temples, tile
+import airfield, airgate, airparts, airport, arena, army, bhaktapur, boudha, boudha_ring, campus, civic, common, dharahara, facade, funpark, gate, ground, kanya, parks, pashupati, patan, royal, shital, swayambhu, telecom, temples, tile
 # A live Blender keeps modules between runs.
-for module in (common, gate, parks, facade, temples, ground, shital, civic, campus, kanya, telecom, arena, army, funpark, royal, dharahara, airport, boudha, swayambhu, pashupati, patan, temples, tile, bhaktapur):
+for module in (common, gate, parks, facade, temples, ground, shital, civic, campus, kanya, telecom, arena, army, funpark, royal, dharahara, airparts, airport, airfield, airgate, boudha, swayambhu, pashupati, patan, temples, tile, bhaktapur, boudha_ring):
     importlib.reload(module)
 from common import DATA, GATE, TILES, Build, Map, export, tile_rect
 
+AIRPORT = {name: module for module in (airport, airfield, airgate) for name, *_ in module.SITES}
 CAMPUSES = {'thapathali': campus, 'pulchowk': campus, 'padmakanya': kanya, 'teaching': campus, 'norvic': campus, 'grande': campus}
 PLACES = {'stadium': arena, 'cricket': arena, 'army': army, 'bhadrakali': army, 'narayanhiti': royal, 'dreams': royal, 'ratnapark': funpark, 'funpark': funpark}
 CAMPUSES.update(PLACES)
@@ -24,7 +25,7 @@ def box(x0, z0, x1, z1):
 
 def public_buildings(world, meta, landmark, only=None):
     """The airport and the government's buildings; each entry says which trees and flocks it brings."""
-    made = [(name, make, rect, civic.clears(name)) for name, make, rect in civic.SITES] + [(name, make, rect, airport.clears(name)) for name, make, rect in airport.SITES] + [(name, make, rect, campus.clears(name)) for module in (campus, kanya, telecom) for name, make, rect in module.SITES] + [(name, make, rect, module.clears(name)) for module in (arena, army, funpark, royal) for name, make, rect in module.SITES]
+    made = [(name, make, rect, civic.clears(name)) for name, make, rect in civic.SITES] + [(name, make, rect, module.clears(name)) for module in (airport, airfield, airgate) for name, make, rect in module.SITES] + [(name, make, rect, campus.clears(name)) for module in (campus, kanya, telecom) for name, make, rect in module.SITES] + [(name, make, rect, module.clears(name)) for module in (arena, army, funpark, royal) for name, make, rect in module.SITES]
     for name, make, rect, clears in made:
         if only and name not in only:
             continue
@@ -34,11 +35,14 @@ def public_buildings(world, meta, landmark, only=None):
             lods[0].subdivide(5)
             lods[0].bake(world.ground, rays=8)
         landmark(name, lods, solid, rect, clears)
-        meta['landmarks'][-1].update(tall=True, brings=lists, grounds=airport.grounds(name) if name in ('airport', 'airfield') else PLACES[name].grounds(name) if name in PLACES else campus.grounds(name) if name in campus.BUILDINGS else civic.grounds(name))
+        meta['landmarks'][-1].update(tall=True, brings=lists, grounds=AIRPORT[name].grounds(name) if name in AIRPORT else PLACES[name].grounds(name) if name in PLACES else campus.grounds(name) if name in campus.BUILDINGS else civic.grounds(name))
         # A walled campus is a world of its own: no street clutter inside, only trees and grass, and
         # nothing at all on its drives.
         if name in CAMPUSES:
             meta['landmarks'][-1].update(campus=PLACES[name].grounds(name) if name in PLACES else campus.grounds(name), clears=clears + CAMPUSES[name].drives(name))
+        # Nor do they stand on the airport's forecourt.
+        if name in AIRPORT and AIRPORT[name].yards(name):
+            meta['landmarks'][-1].update(campus=AIRPORT[name].yards(name))
         for key, items in lists.items():
             meta[key] += items
 
@@ -66,37 +70,58 @@ def tundikhel_ground(world, data, meta, landmark):
 
 
 def swayambhu_hill(world, data, meta, landmark):
-    solid, lists = Build(), {'flocks': [], 'trees': []}
+    solid, lists = Build(), {'flocks': [], 'trees': [], 'shrubs': [], 'lions': []}
     lods = [swayambhu.swayambhu(k, world.ground, solid, data, world, lists) for k in (0, 1, 2)]
     lods[0].subdivide(3.5)
     lods[0].bake(world.ground, rays=8)
+    for lod in lods:
+        lod.soften(('render', 'stone', 'metal'))
+        lod.soften(('paint', 'gilt'), 75)
     landmark('swayambhu', lods, solid, [-7420, -2870, -7060, -2690], swayambhu.clears(data))
     # Its wood reaches past its own square: what stood there before goes when it is built again.
-    meta['landmarks'][-1].update(tall=True, brings=lists, sweep=[-7640, -2980, -7060, -2540])
+    meta['landmarks'][-1].update(tall=True, lions=lists.pop('lions'), brings=lists, sweep=[-7640, -2980, -7060, -2540])
     for key, items in lists.items():
         meta[key] = meta[key] + items
 
 
-def boudha_stupa(world, data, meta, landmark):
-    solid, lists = Build(), {'flocks': []}
-    lods = [boudha.boudha(k, world.ground, solid, data, lists) for k in (0, 1, 2)]
-    lods[0].subdivide(3.5)
-    lods[0].bake(world.ground, rays=8)
-    ring = data['grounds'][str(boudha.WALL)]
-    landmark('boudha', lods, solid, [-352, -3536, -238, -3424], [ring])
-    meta['landmarks'][-1]['tall'] = True
-    meta['paved'].append(ring)
-    meta['flocks'] = meta['flocks'] + lists['flocks']
+def boudha_stupa(world, data, meta, landmark, only=None):
+    """The stupa within its wall, and the ring of houses round it in four quarters."""
+    if not only or 'boudha' in only:
+        solid, lists = Build(), {'flocks': [], 'shrubs': []}
+        lods = [boudha.boudha(k, world.ground, solid, data, lists) for k in (0, 1, 2)]
+        lods[0].subdivide(6)
+        lods[0].bake(world.ground, rays=8, floor=0.62)
+        ring = data['grounds'][str(56688296)]
+        path = boudha_ring.path_ring(boudha.outlines())
+        landmark('boudha', lods, solid, [-352, -3536, -238, -3424], [ring])
+        # No street poles or wires round the ring.
+        meta['landmarks'][-1].update(tall=True, brings=lists, grounds=[boudha_ring.reach_ring(boudha.outlines())])
+        meta['paved'] += [ring, path]
+        for key, items in lists.items():
+            meta[key] = meta[key] + items
+    for name in boudha_ring.QUARTERS:
+        if only and name not in only:
+            continue
+        solid, lists = Build(), {'flocks': []}
+        lods = [boudha_ring.quarter(name, k, world.ground, solid, data, world, lists) for k in (0, 1, 2)]
+        lods[0].subdivide(6)
+        lods[0].bake(world.ground, rays=8, floor=0.55)
+        landmark(name, lods, solid, boudha_ring.rect(name), boudha_ring.clears(name))
+        meta['landmarks'][-1].update(tall=True, brings=lists)
+        meta['flocks'] = meta['flocks'] + lists['flocks']
 
 
 def patan_square(world, data, meta, landmark):
-    solid, lists = Build(), {'flocks': []}
+    solid, lists = Build(), {'flocks': [], 'trees': [], 'lions': []}
     lods = [patan.patan(k, world.ground, solid, data, world, lists) for k in (0, 1, 2)]
-    lods[0].subdivide(3.5)
-    lods[0].bake(world.ground, rays=8)
-    landmark('patan', lods, solid, [-3990, 1775, -3860, 1945], patan.clears(data))
+    lods[0].subdivide(6)
+    lods[0].bake(world.ground, rays=8, floor=0.58)
+    landmark('patan', lods, solid, [-3994, 1766, -3880, 1928], patan.clears(data))
+    lions = lists.pop('lions')
+    meta['landmarks'][-1].update(tall=True, brings=lists, lions=lions)
     meta['paved'].append(patan.PAVED)
-    meta['flocks'] = meta['flocks'] + lists['flocks']
+    for key, items in lists.items():
+        meta[key] = meta[key] + items
 
 
 def bhaktapur_squares(world, meta, landmark, only=None):
@@ -144,8 +169,8 @@ def main(out, only=None):
                 swayambhu_hill(world, data, meta, landmark)
             if 'tundikhel' in only:
                 tundikhel_ground(world, data, meta, landmark)
-            if 'boudha' in only:
-                boudha_stupa(world, data, meta, landmark)
+            if any(name.startswith('boudha') for name in only):
+                boudha_stupa(world, data, meta, landmark, only)
             if 'dharahara' in only:
                 dharahara_park(world, data, meta, landmark)
             if 'patan' in only:

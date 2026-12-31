@@ -54,7 +54,7 @@ else {
 }
 
 /** Surfaces with a texture, which need their coordinates. Kept in step with src/world/valley/models.ts */
-const TEXTURED = new Set(['brick', 'oldbrick', 'plaster', 'concrete', 'wood', 'tiles', 'paving', 'sign', 'road', 'render', 'stone', 'lattice', 'tarmac', 'slabs', 'herring'])
+const TEXTURED = new Set(['brick', 'oldbrick', 'plaster', 'concrete', 'wood', 'tiles', 'paving', 'sign', 'road', 'render', 'stone', 'lattice', 'tarmac', 'slabs', 'herring', 'stonefloor', 'chain', 'boudhaart'])
 
 await MeshoptEncoder.ready
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder })

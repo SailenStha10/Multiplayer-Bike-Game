@@ -5,6 +5,7 @@ import {
   BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Color, DataTexture, Float32BufferAttribute, Group, IcosahedronGeometry, InstancedBufferAttribute,
   InstancedMesh, Matrix4, Mesh, MeshLambertMaterial, NearestFilter, Quaternion, RedFormat, SRGBColorSpace, Vector3, type Material,
 } from 'three'
+import { CLEARWAY } from './flights'
 import type { Network } from '../../shared/network'
 import type { Valley } from '../../shared/valley'
 import { landOf } from './land'
@@ -65,6 +66,8 @@ export function makeCity(
       for (let k = 0; k <= n; k++) take(a[0] + ((b[0] - a[0]) * k) / n, a[2] + ((b[2] - a[2]) * k) / n, c.half + 3)
     }
   }
+  // Nor on the airfield.
+  for (const [line, reach] of CLEARWAY) line.slice(1).forEach((b, i) => { const a = line[i], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 20); for (let k = 0; k <= n; k++) take(valley.x + a[0] + ((b[0] - a[0]) * k) / n, valley.z + a[1] + ((b[1] - a[1]) * k) / n, reach) })
 
   // ---- buildings ----
   const walls = new MeshLambertMaterial()

@@ -27,6 +27,11 @@ const SIGNS = {
   narayanhiti: 'नारायणहिटी दरबार संग्रहालय', narayanhitiEn: 'NARAYANHITI PALACE MUSEUM', ticketNe: 'टिकट काउन्टर', dreams: 'स्वप्न बगैंचा', dreamsEn: 'GARDEN OF DREAMS', cafe: 'CAFE', basanta: 'BASANTA', barkha: 'BARKHA',
   opd: 'बहिरङ्ग विभाग', opdEn: 'OUT PATIENT DEPARTMENT', emergencyNe: 'आकस्मिक कक्ष', ambulance: 'AMBULANCE', ambulanceNe: 'एम्बुलेन्स', bloodBank: 'BLOOD BANK', laboratory: 'LABORATORY', radiology: 'RADIOLOGY', noHorn: 'NO HORN', parking: 'PARKING', iom: 'INSTITUTE OF MEDICINE, MAHARAJGUNJ',
   norvicNe: 'नर्भिक अन्तर्राष्ट्रिय अस्पताल', grandeNe: 'ग्राण्डी अन्तर्राष्ट्रिय अस्पताल', grandeFull: 'GRANDE INTERNATIONAL HOSPITAL', wayIn: 'IN', wayOut: 'OUT',
+  // Tribhuvan airport (airport.py): its own wording, and the figures and letters of the stand numbers
+  intl: 'INTERNATIONAL TERMINAL', intlNe: 'अन्तर्राष्ट्रिय टर्मिनल', departure: 'DEPARTURE', departureNe: 'प्रस्थान', arrivalNe: 'आगमन', domesticNe: 'आन्तरिक टर्मिनल',
+  checkIn: 'CHECK-IN', prepaidTaxi: 'PREPAID TAXI SERVICE', moneyExchange: 'MONEY EXCHANGE', info: 'INFORMATION', baggageClaim: 'BAGGAGE CLAIM', customs: 'CUSTOMS', immigration: 'IMMIGRATION', security: 'SECURITY CHECK',
+  welcomeNepal: 'WELCOME TO NEPAL', welcomeNe: 'नेपालमा स्वागत छ', stop: 'STOP', exit: 'EXIT', entry: 'ENTRY', gates: 'GATES', cargo: 'CARGO', cargoNe: 'कार्गो', taxi: 'TAXI', simCards: 'SIM CARDS', waiting: 'VISITORS WAITING AREA', passengersOnly: 'PASSENGERS ONLY', payHere: 'PAY HERE', noSmoking: 'NO SMOKING',
+  ...Object.fromEntries([...'0123456789ABCDH'].map((c) => [`glyph${c}`, c])),
 }
 // With --buses it letters the buses instead, into src/world/busart.json: places on the route boards, made-up
 // firms, the sayings painted on them, and number plates.

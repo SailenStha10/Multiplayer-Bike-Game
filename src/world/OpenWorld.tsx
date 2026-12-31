@@ -143,6 +143,10 @@ const USES: Record<Use, { tint: number[]; soil?: number; grit?: number }> = {
   park: { tint: [0.42, 0.92, 0.42] }, grass: { tint: [0.5, 0.94, 0.46] }, wood: { tint: [0.34, 0.66, 0.36] }, field: { tint: [0.56, 0.96, 0.46] }, pitch: { tint: [0.54, 0.98, 0.5] },
   pond: { tint: [0.34, 0.5, 0.36] }, parking: { tint: [0.7, 0.92, 1.14], grit: 0.5 }, riverside: { tint: [0.5, 0.86, 0.5] }, grounds: { tint: [0.6, 0.98, 0.6], grit: 0.05 },
 }
+/** Swayambhu's hill, from the valley's middle: under its old trees lie leaves and bare earth, not lawn. */
+const FOREST = [-7462, -2892, -7074, -2615]
+const inForest = (x: number, z: number) => x > FOREST[0] && z > FOREST[1] && x < FOREST[2] && z < FOREST[3]
+const FLOOR = { tint: [0.27, 0.42, 0.21], soil: 0, grit: 0.05 }
 function* ground(world: Nepal, cx: number, cz: number, cell: number): Generator<void, BufferGeometry> {
   const n = SIZE / cell + 1, w = n + 2
   const h = new Float32Array(w * w)
@@ -181,7 +185,7 @@ function* ground(world: Nepal, cx: number, cz: number, cell: number): Generator<
     const use = city && !brick ? landOf(world.valley!.x, world.valley!.z).at(x, z) : null
     if (use) {
       // Fields lie in small plots, some green and some freshly dug.
-      const { tint: shade, soil = 0, grit = 0 } = USES[use], plot = rand(Math.floor((x + z * 0.3) / 17), Math.floor((z - x * 0.3) / 11)), dug = use === 'field' && plot < 0.35 ? 1 : soil
+      const { tint: shade, soil = 0, grit = 0 } = ['wood', 'grass', 'park', 'grounds'].includes(use) && inForest(x - world.valley!.x, z - world.valley!.z) ? FLOOR : USES[use], plot = rand(Math.floor((x + z * 0.3) / 17), Math.floor((z - x * 0.3) / 11)), dug = use === 'field' && plot < 0.35 ? 1 : soil
       const tone = use === 'field' ? 0.82 + plot * 0.4 : 0.92 + noise(x / 26, z / 26) * 0.2
       color.push(dug, Math.max(0, Math.min(1, (1 - (2 * cell) / l - 0.16) / 0.2)), grit)
       tint.push(...shade.map((v) => v * tone))

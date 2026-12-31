@@ -12,7 +12,7 @@ from common import DATA, Build, Map, chance, clearance, inside, seg_distance
 from facade import GLASS, Site, Wall, boundary, column, flag, flowers, norfolk, outline, pane, sprig, tree
 from parks import lathe
 
-PLAN = json.load(open(f'{DATA}/campus.json'))
+PLAN = json.load(open(f'{DATA}/campus.json', encoding='utf-8'))
 RED, ORANGE, CREAM, CONCRETE, WHITE = '#ffffff', '#f6d9c8', '#e6dcc0', '#c9c4b8', '#f1eee6'
 FRAME, TEAL, DARK = '#e8e6de', '#2c5b50', '#2b2e31'
 
@@ -55,7 +55,7 @@ def bored(outer, holes):
 
 
 PASS = 3.1
-SIGNS = json.load(open(f'{DATA}/signs.json'))
+SIGNS = json.load(open(f'{DATA}/signs.json', encoding='utf-8'))
 
 
 def crossings(a, c, lanes):

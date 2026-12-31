@@ -229,3 +229,42 @@ export function ambience(a: { speed: number; surface: string; braking: boolean; 
   loops.water.set(k * a.water * 0.025)
   loops.town.set(k * (a.town ? 0.015 : 0))
 }
+
+/** What of an aircraft can be heard: `power` and `spin` 0..1, `away` and `high` in metres */
+export interface Flying { key: string; kind: 'atr' | 'twin' | 'narrow' | 'wide' | 'heli'; away: number; power: number; spin: number; high: number }
+/** Aircraft near by or passing over, the nearest three, kept quiet: a rush of air and a whine for jets, a hum for propellers, a beat for a helicopter. */
+export function aircraftSound() {
+  type Voice = { key: string; rush: ReturnType<typeof loop>; tone: OscillatorNode; second: OscillatorNode; level: GainNode; chop: OscillatorNode; depth: GainNode; was: number; at: number }
+  const voices: (Voice | null)[] = [null, null, null]
+  const make = (): Voice => {
+    const ctx = audio(), level = ctx.createGain(), tone = ctx.createOscillator(), second = ctx.createOscillator(), chop = ctx.createOscillator(), depth = ctx.createGain(), beat = ctx.createGain()
+    level.gain.value = 0; depth.gain.value = 0; beat.gain.value = 1; tone.type = 'triangle'; second.type = 'sine'
+    tone.connect(level); second.connect(level); chop.connect(depth).connect(beat.gain); level.connect(beat).connect(buses.world)
+    for (const o of [tone, second, chop]) o.start()
+    return { key: '', rush: loop(noise, 'lowpass', 500), tone, second, level, chop, depth, was: 0, at: 0 }
+  }
+  return {
+    set(list: Flying[]) {
+      if (!context || context.state !== 'running') return
+      const t = context.currentTime
+      voices.forEach((v, i) => {
+        const a = list[i]
+        // Heard out to about a kilometre and a half, further with the engines at full power.
+        const far = a ? (300 + 1500 * a.power) * (a.kind === 'twin' || a.kind === 'heli' ? 0.7 : 1) : 1, k = a ? Math.max(0, 1 - a.away / far) ** 2 * Math.max(0.15, a.spin) : 0
+        if (!v) { if (!k) return; v = voices[i] = make() }
+        if (!a || !k) { v.rush.set(0); v.level.gain.setTargetAtTime(0, t, 0.4); return }
+        // Higher as it comes, lower as it goes.
+        const same = v.key === a.key && t - v.at < 1, speed = same && t > v.at ? (v.was - a.away) / (t - v.at) : 0, shift = 1 + Math.max(-0.22, Math.min(0.22, speed / 340))
+        v.key = a.key; v.was = a.away; v.at = t
+        const jet = a.kind === 'narrow' || a.kind === 'wide', base = { atr: 100, twin: 88, narrow: 1450, wide: 980, heli: 62 }[a.kind]
+        v.rush.set(k * (jet ? 0.05 + a.power * 0.11 : 0.02 + a.power * 0.035), (jet ? 380 + a.power * 900 : 420 + a.power * 300) * (0.4 + 0.6 * Math.min(1, k * 4)))
+        v.tone.frequency.setTargetAtTime(base * (jet ? 0.55 + a.power * 0.6 : 0.8 + a.power * 0.25) * a.spin ** 0.5 * shift, t, 0.15)
+        v.second.frequency.setTargetAtTime(base * (jet ? 1.1 + a.power : 2.02) * shift, t, 0.15)
+        v.level.gain.setTargetAtTime(k * (jet ? 0.0035 * (1 - a.power * 0.6) : 0.028), t, 0.2)
+        v.chop.frequency.setTargetAtTime(a.kind === 'heli' ? 19 : a.kind === 'wide' ? 0.7 : 7, t, 0.2)
+        v.depth.gain.setTargetAtTime(a.kind === 'heli' ? 0.7 : jet ? 0 : 0.25, t, 0.2)
+      })
+    },
+    stop() { for (const v of voices) if (v) { v.rush.stop(); v.tone.stop(); v.second.stop(); v.chop.stop(); v.level.disconnect() } voices.fill(null) },
+  }
+}

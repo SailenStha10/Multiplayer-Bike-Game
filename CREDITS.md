@@ -489,6 +489,195 @@ Photos shown beside ours in `references/compare/places/` (not shipped with the g
 
 Read or looked at only: [OnlineKhabar](https://english.onlinekhabar.com/nepal-army-to-open-new-headquarters-building-tuesday.html) and [Spotlight Nepal](https://www.spotlightnepal.com/2019/04/24/president-bhandari-inaugurated-nepal-army-headquarter/) on the army headquarters, The Kathmandu Post on the [stadium](https://kathmandupost.com/sports/2019/08/11/dashrath-stadium-will-be-ready-in-time-for-south-asian-games-silwal-says), the cricket ground's [seats](https://kathmandupost.com/visual-stories/2025/07/27/seats-installation-at-tu-cricket-ground-progresses-at-full-tilt) and [towers](https://kathmandupost.com/cricket/2025/10/20/floodlight-towers-erected-at-tu-cricket-ground) and [Ratna Park](https://kathmandupost.com/valley/2014/10/31/ratna-park-being-renovated), [OnlineKhabar](https://english.onlinekhabar.com/fun-and-game-places-kathmandu.html) on the Fun Park.
 
+## Rebuilt on 2026-12-31: Patan, Swayambhu, Boudhanath, the airport, flights and passengers
+
+Photos were looked at for shapes and colours only; none is shipped or used as a texture. These come on top of the lists for each place above. The six pictures the user supplied are not in the project either; their photographers are not known.
+
+### Patan Durbar Square
+
+Photos were only looked at; none ships with the game or is used as a texture.
+
+| Title | Author | Licence | URL |
+|---|---|---|---|
+| Bhimsen Temple Patan Durbar Square Patan Lalitpur Rajesh Dhungana 1.jpg | Rajesh Dhungana | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Bhimsen_Temple_Patan_Durbar_Square_Patan_Lalitpur_Rajesh_Dhungana_1.jpg |
+| Biswonath Temple Mahadev Temple Patan Durbar Square Patan Nepal Rajesh Dhungana (3).jpg | Rajesh Dhungana | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Biswonath_Temple_Mahadev_Temple_Patan_Durbar_Square_Patan_Nepal_Rajesh_Dhungana_(3).jpg |
+| Durbar Square Patan Kathmandu 12.jpg | Goutam1962 | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Durbar_Square_Patan_Kathmandu_12.jpg |
+| Durbar Square Patan Kathmandu 98.jpg | Goutam1962 | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Durbar_Square_Patan_Kathmandu_98.jpg |
+| Harisharan Temple Patan Durbar Square Patan Lalitpur Nepal Rajesh Dhungana (1).jpg | Rajesh Dhungana | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Harisharan_Temple_Patan_Durbar_Square_Patan_Lalitpur_Nepal_Rajesh_Dhungana_(1).jpg |
+| Krishna Mandir, Patan Durbar Square, Lalitpur.jpg | Ranjit Thaoa | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Krishna_Mandir,_Patan_Durbar_Square,_Lalitpur.jpg |
+| Krishna Mandir and Garuda, Patan Durbar Square.jpg | Shadow Ayush | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Krishna_Mandir_and_Garuda,_Patan_Durbar_Square.jpg |
+| Manga Hiti on Patan Durbar Square.jpg | Carlos Felipe Pardo | CC BY 2.0 | https://commons.wikimedia.org/wiki/File:Manga_Hiti_on_Patan_Durbar_Square.jpg |
+| Manga Hiti traditional stone drinking fountain Patan Durbar Square Patan Lalitpur, Nepal Rajesh Dhungana (2).jpg | Rajesh Dhungana | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Manga_Hiti_traditional_stone_drinking_fountain_Patan_Durbar_Square_Patan_Lalitpur,_Nepal_Rajesh_Dhungana_(2).jpg |
+| Mool Chowk (Main courtyard ) Patan Durbar Square Patan Lalitpur Nepal Rajesh Dhungana (13).jpg | Rajesh Dhungana | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Mool_Chowk_(Main_courtyard_)_Patan_Durbar_Square_Patan_Lalitpur_Nepal_Rajesh_Dhungana_(13).jpg |
+| Narayan Temple Patan Durbar Square Patan Lalitpur Nepal Rajesh Dhungana (1).jpg | Rajesh Dhungana | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Narayan_Temple_Patan_Durbar_Square_Patan_Lalitpur_Nepal_Rajesh_Dhungana_(1).jpg |
+| Narayan Temple or Char Narayan Temple Patan Durbar Square Lalitpur Nepal Rajesh Dhungana.jpg | Rajesh Dhungana | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Narayan_Temple_or_Char_Narayan_Temple_Patan_Durbar_Square_Lalitpur_Nepal_Rajesh_Dhungana.jpg |
+| Patan-Krishna Mandir-03-2013-gje.jpg | Gerd Eichmann | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Patan-Krishna_Mandir-03-2013-gje.jpg |
+| Patan Bhimsen Temple Patan Durbar Square Patan Lalitpur Nepal Rajesh Dhungana (4).jpg | Rajesh Dhungana | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Patan_Bhimsen_Temple_Patan_Durbar_Square_Patan_Lalitpur_Nepal_Rajesh_Dhungana_(4).jpg |
+| Patan Durbar Square - Lalitpur.jpg | Safalphotos | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Patan_Durbar_Square_-_Lalitpur.jpg |
+| Sundari Chowk Patan Durbar Square Patan Lalitpur Nepal Rajesh Dhungana (13).jpg | Rajesh Dhungana | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Sundari_Chowk_Patan_Durbar_Square_Patan_Lalitpur_Nepal_Rajesh_Dhungana_(13).jpg |
+| Sundari Chowk Patan Durbar Square Patan Lalitpur Nepal Rajesh Dhungana (15).jpg | Rajesh Dhungana | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Sundari_Chowk_Patan_Durbar_Square_Patan_Lalitpur_Nepal_Rajesh_Dhungana_(15).jpg |
+| The Golden door and the Golden window, Patan Museum, Patan Durbar Square.jpg | Shadow Ayush | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:The_Golden_door_and_the_Golden_window,_Patan_Museum,_Patan_Durbar_Square.jpg |
+| Top View Patan Krishna Mandir.jpg | Karvastra | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Top_View_Patan_Krishna_Mandir.jpg |
+| Vishwanath Temple of Patan,Nepal.jpg | Nidhi Pradhan | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Vishwanath_Temple_of_Patan,Nepal.jpg |
+| Durbar Square Patan Kathmandu 07.jpg | Goutam1962 | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Durbar_Square_Patan_Kathmandu_07.jpg |
+| Durbar Square Patan Kathmandu 49.jpg | Goutam1962 | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Durbar_Square_Patan_Kathmandu_49.jpg |
+| In and around Patan Durbar Square 09.jpg | Goutam1962 | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:In_and_around_Patan_Durbar_Square_09.jpg |
+| Patan Durbar Square A center for both Hinduism and Buddhism 61.jpg | Goutam1962 | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Patan_Durbar_Square_A_center_for_both_Hinduism_and_Buddhism_61.jpg |
+
+Outlines and places: © OpenStreetMap contributors, ODbL, https://www.openstreetmap.org/copyright (ways and relations are listed in scripts/make-patan.py).
+The view from the south was supplied by the user; its photographer is not known.
+
+### Swayambhunath
+
+Swayambhu: photos studied for shapes and colours. Looked at only; none is in the game.
+
+- "Harati temple and shikhara at Swayambhunath, Kathmandu (September 2026)", Getlostforever, CC BY 4.0, https://commons.wikimedia.org/wiki/File:Harati_temple_and_shikhara_at_Swayambhunath,_Kathmandu_(September_2026).jpg
+- "Swayambhunath hilltop stupa and shrines, Kathmandu, Nepal (September 2026)", Getlostforever, CC BY 4.0, https://commons.wikimedia.org/wiki/File:Swayambhunath_hilltop_stupa_and_shrines,_Kathmandu,_Nepal_(September_2026).jpg
+- "Stairway to Swayambhunath with prayer flags, Kathmandu (September 2026)", Getlostforever, CC BY 4.0, https://commons.wikimedia.org/wiki/File:Stairway_to_Swayambhunath_with_prayer_flags,_Kathmandu_(September_2026).jpg
+- "Swayambhunath Stupa and prayer flags, Kathmandu, Nepal (September 2026)", Getlostforever, CC BY 4.0, https://commons.wikimedia.org/wiki/File:Swayambhunath_Stupa_and_prayer_flags,_Kathmandu,_Nepal_(September_2026).jpg
+- "Gilded spire and Buddha eyes of Swayambhunath stupa (2026-11-23-1500)", Vysakh Premkumar, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Gilded_spire_and_Buddha_eyes_of_Swayambhunath_stupa_(2026-11-23-1500).jpg
+- "Main stupa and red temple building, Swayambhunath (2026-11-23-1517)", Vysakh Premkumar, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Main_stupa_and_red_temple_building,_Swayambhunath_(2026-11-23-1517).jpg
+- "Stairway with prayer flags, Swayambhunath (2026-11-23-1489)", Vysakh Premkumar, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Stairway_with_prayer_flags,_Swayambhunath_(2026-11-23-1489).jpg
+- "Buddha shrines and stupas on the steps at Swayambhunath (2026-11-23-1475)", Vysakh Premkumar, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Buddha_shrines_and_stupas_on_the_steps_at_Swayambhunath_(2026-11-23-1475).jpg
+- "Stone chaityas in the temple courtyard, Swayambhunath (2026-11-23-1481)", Vysakh Premkumar, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Stone_chaityas_in_the_temple_courtyard,_Swayambhunath_(2026-11-23-1481).jpg
+- "Visitors at Swayambhunath Stupa, Kathmandu, Nepal (September 2026)", Getlostforever, CC BY 4.0, https://commons.wikimedia.org/wiki/File:Visitors_at_Swayambhunath_Stupa,_Kathmandu,_Nepal_(September_2026).jpg
+- "Harati Mata Temple Swayambhu Swayambhu Kathmandu Nepal Rajesh Dhungana (5)", Rajesh Dhungana, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Harati_Mata_Temple_Swayambhu_Swayambhu_Kathmandu_Nepal_Rajesh_Dhungana_(5).jpg
+- "Brick building with prayer flags, Swayambhunath (2026-11-23-1503)", Vysakh Premkumar, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Brick_building_with_prayer_flags,_Swayambhunath_(2026-11-23-1503).jpg
+- "Gyanmala satah", Kamal Ratna Tuladhar, CC BY-SA 3.0, https://commons.wikimedia.org/wiki/File:Gyanmala_satah.jpg
+- "Entrrance to Swayambhu", Roman Raghu Shrestha, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Entrrance_to_Swayambhu.jpg
+- "Swayambhunath-Zugang-28-Buddhas-2015-gje", Gerd Eichmann, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Swayambhunath-Zugang-28-Buddhas-2015-gje.jpg
+- "Swayambhunath-Zugang-38-Garuda-2015-gje", Gerd Eichmann, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Swayambhunath-Zugang-38-Garuda-2015-gje.jpg
+- "Swayambhunath-Vajra Pratapamallas-06-Loewe-2015-gje", Gerd Eichmann, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Swayambhunath-Vajra_Pratapamallas-06-Loewe-2015-gje.jpg
+- "Bajra and swayambhu 20180922 131812", Roman Raghu Shrestha, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Bajra_and_swayambhu_20180922_131812.jpg
+- "Swayambhunath-Shantipur-06-2015-gje", Gerd Eichmann, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Swayambhunath-Shantipur-06-2015-gje.jpg
+- "Swayambhunath-monastery 1", Immanuelle, CC BY 4.0, https://commons.wikimedia.org/wiki/File:Swayambhunath-monastery_1.jpg
+- "Swayambhunath 2018 28", Nabin K. Sapkota, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Swayambhunath_2018_28.jpg
+- "Rhesus macaques grooming on wall caps, Swayambhunath (2026-11-23-1514)", Vysakh Premkumar, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Rhesus_macaques_grooming_on_wall_caps,_Swayambhunath_(2026-11-23-1514).jpg
+- "Stairs Going Up to Swayambhunath from the East (5202517692)", Greg Willis from Denver, CO, usa, CC BY-SA 2.0, https://commons.wikimedia.org/wiki/File:Stairs_Going_Up_to_Swayambhunath_from_the_East_(5202517692).jpg
+- "Swayambhunath-16-vom Hotel Marshyangdi-2015-gje", Gerd Eichmann, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Swayambhunath-16-vom_Hotel_Marshyangdi-2015-gje.jpg
+- "PUERTA DE ACCESO A LOS TEMPLOS - panoramio", Manuel Velazquez, CC BY 3.0, https://commons.wikimedia.org/wiki/File:PUERTA_DE_ACCESO_A_LOS_TEMPLOS_-_panoramio.jpg
+- "Monument of Swayambhu 20180922 125647", Roman Raghu Shrestha, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Monument_of_Swayambhu_20180922_125647.jpg
+- "Swayambhunath-Zugang-46-2015-gje", Gerd Eichmann, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Swayambhunath-Zugang-46-2015-gje.jpg
+- "Swayambhunath-Zugang-14-Buddhas-2013-gje", Gerd Eichmann, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Swayambhunath-Zugang-14-Buddhas-2013-gje.jpg
+- "Swayambhunath-Vajra Pratapamallas-04-2013-gje", Gerd Eichmann, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Swayambhunath-Vajra_Pratapamallas-04-2013-gje.jpg
+- "Swayambhunath-monastery 2", Immanuelle, CC BY 4.0, https://commons.wikimedia.org/wiki/File:Swayambhunath-monastery_2.jpg
+- "Soaring swoyambhu", Additya, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Soaring_swoyambhu.jpg
+
+Map: outlines, names and heights of the buildings, stairs and shrines from OpenStreetMap (c) OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright
+
+### Boudhanath
+
+Looked at only, nothing of them is shipped (Wikimedia Commons):
+
+- AERIAL BOUDHA VIEW.tif: SUMIR SHRESTHA, CC BY-SA 4.0, 2021-05-19, https://commons.wikimedia.org/wiki/File:AERIAL_BOUDHA_VIEW.tif
+- Boudhanath Temple Kathmandu.jpg: Sanish shr, CC BY-SA 4.0, 2019-10-21, https://commons.wikimedia.org/wiki/File:Boudhanath_Temple_Kathmandu.jpg
+- Boudhanath Stupa sangay.jpg: Sangaylamaoffical, CC BY-SA 4.0, 2019-05-04, https://commons.wikimedia.org/wiki/File:Boudhanath_Stupa_sangay.jpg
+- Bodhaunath Stupa 100.jpg: Shahriar Amin Fahim247, CC BY-SA 4.0, 2017-08-13, https://commons.wikimedia.org/wiki/File:Bodhaunath_Stupa_100.jpg
+- Bodhaunath Stupa 102.jpg: Shahriar Amin Fahim247, CC BY-SA 4.0, 2017-08-13, https://commons.wikimedia.org/wiki/File:Bodhaunath_Stupa_102.jpg
+- Boudhanath Stupas.jpg: Pradeep552, CC BY-SA 4.0, 2020-05-03, https://commons.wikimedia.org/wiki/File:Boudhanath_Stupas.jpg
+- Bouddhanath stupa kathmandu.jpg: Mithunkunwar9, CC BY-SA 4.0, 2019-12-14, https://commons.wikimedia.org/wiki/File:Bouddhanath_stupa_kathmandu.jpg
+- Boudhanath Stupa-53.jpg: Immanuelle, CC BY 4.0, 2024-10-05, https://commons.wikimedia.org/wiki/File:Boudhanath_Stupa-53.jpg
+- NP Bodhnath 0905 (21) (17070475128).jpg: Diego Tirira from Quito, Ecuador, CC BY-SA 2.0, 2009-05-28, https://commons.wikimedia.org/wiki/File:NP_Bodhnath_0905_(21)_(17070475128).jpg
+- NP Bodhnath 0905 (31) (17072019549).jpg: Diego Tirira from Quito, Ecuador, CC BY-SA 2.0, 2009-05-28, https://commons.wikimedia.org/wiki/File:NP_Bodhnath_0905_(31)_(17072019549).jpg
+- NP Bodhnath 0905 (46) (17070682740).jpg: Diego Tirira from Quito, Ecuador, CC BY-SA 2.0, 2009-05-28, https://commons.wikimedia.org/wiki/File:NP_Bodhnath_0905_(46)_(17070682740).jpg
+- NP Bodhnath 0905 (47) (17258235455).jpg: Diego Tirira from Quito, Ecuador, CC BY-SA 2.0, 2009-05-28, https://commons.wikimedia.org/wiki/File:NP_Bodhnath_0905_(47)_(17258235455).jpg
+- NP Bodhnath 0905 (48) (16635772204).jpg: Diego Tirira from Quito, Ecuador, CC BY-SA 2.0, 2009-05-28, https://commons.wikimedia.org/wiki/File:NP_Bodhnath_0905_(48)_(16635772204).jpg
+- A view of Boudhanath Premises 2017 25.jpg: Nabin K. Sapkota, CC BY-SA 4.0, 2017-09-22, https://commons.wikimedia.org/wiki/File:A_view_of_Boudhanath_Premises_2017_25.jpg
+- Bodhnath Kathmandu Nepal - panoramio.jpg: Hiroki Ogawa, CC BY 3.0, 16 Novembe, https://commons.wikimedia.org/wiki/File:Bodhnath_Kathmandu_Nepal_-_panoramio.jpg
+- Bouddha Stupa Kathmandu 08.jpg: Aalokshishya, CC BY-SA 4.0, 2022-09-02, https://commons.wikimedia.org/wiki/File:Bouddha_Stupa_Kathmandu_08.jpg
+- Boudhanath at night (2023) - img 01.jpg: Chainwit., CC BY 4.0, 2023-01-28, https://commons.wikimedia.org/wiki/File:Boudhanath_at_night_(2023)_-_img_01.jpg
+- Boudhanath Stupa-15.jpg: Immanuelle, CC BY 4.0, 2024-10-05, https://commons.wikimedia.org/wiki/File:Boudhanath_Stupa-15.jpg
+
+House outlines, the stupa's wall, terraces and dome: © OpenStreetMap contributors, ODbL (scripts/make-boudha.py)
+The painted signs, thangkas, windows and murals are drawn by the game (src/world/valley/boudhaart.ts).
+
+### The airport
+
+Photos looked at for shapes and colours only. None is shipped, none is a texture. All from Wikimedia Commons.
+
+- 2009-03 Kathmandu 10.jpg, by Ralf Lotys (Sicherlich), CC BY 3.0, https://commons.wikimedia.org/wiki/File:2009-03_Kathmandu_10.jpg
+- A view of Tribhuvan International Airport.jpg, by Bharatahs, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:A_view_of_Tribhuvan_International_Airport.jpg
+- Airport - panoramio (18).jpg, by mohigan, CC BY-SA 3.0, https://commons.wikimedia.org/wiki/File:Airport_-_panoramio_(18).jpg
+- Airport, domestic gates hall - Kathmandu, Nepal - panoramio.jpg, by Sergey Ashmarin, CC BY-SA 3.0, https://commons.wikimedia.org/wiki/File:Airport,_domestic_gates_hall_-_Kathmandu,_Nepal_-_panoramio.jpg
+- Arrived Tribhuvan International Airport - panoramio.jpg, by ::::=UT=::::, CC BY-SA 3.0, https://commons.wikimedia.org/wiki/File:Arrived_Tribhuvan_International_Airport_-_panoramio.jpg
+- Arriving at Kathmandu (7476653538).jpg, by John Pavelka from Austin, TX, USA, CC BY 2.0, https://commons.wikimedia.org/wiki/File:Arriving_at_Kathmandu_(7476653538).jpg
+- DOMESTIC RAMP AT TRIBHUVAN AIRPORT KATHMANDU NEPAL FEB 2013 (8502339011).jpg, by calflier001, CC BY-SA 2.0, https://commons.wikimedia.org/wiki/File:DOMESTIC_RAMP_AT_TRIBHUVAN_AIRPORT_KATHMANDU_NEPAL_FEB_2013_(8502339011).jpg
+- DOMESTIC TERMINAL AT KATHMANDU TRIBHUVAN AIRPORT NEPAL FEB 2013 (8518488690).jpg, by calflier001, CC BY-SA 2.0, https://commons.wikimedia.org/wiki/File:DOMESTIC_TERMINAL_AT_KATHMANDU_TRIBHUVAN_AIRPORT_NEPAL_FEB_2013_(8518488690).jpg
+- DOMESTIC TERMINAL AT KATHMANDU TRIBHUVAN AIRPORT NEPAL FEB 2013 (8561495721).jpg, by calflier001, CC BY-SA 2.0, https://commons.wikimedia.org/wiki/File:DOMESTIC_TERMINAL_AT_KATHMANDU_TRIBHUVAN_AIRPORT_NEPAL_FEB_2013_(8561495721).jpg
+- DOMESTIC TERMINAL AT TRIBHUVAN AIRPORT KATHMANDU NEPAL FEB 2013 (8565501744).jpg, by calflier001, CC BY-SA 2.0, https://commons.wikimedia.org/wiki/File:DOMESTIC_TERMINAL_AT_TRIBHUVAN_AIRPORT_KATHMANDU_NEPAL_FEB_2013_(8565501744).jpg
+- DOMESTIC TERMINAL TRIBHUVAN AIRPORT KATHMANDU NEPAL FEB 2013 (8568212799).jpg, by calflier001, CC BY-SA 2.0, https://commons.wikimedia.org/wiki/File:DOMESTIC_TERMINAL_TRIBHUVAN_AIRPORT_KATHMANDU_NEPAL_FEB_2013_(8568212799).jpg
+- Domestic Terminal at Tribhuvan International Airport..jpg, by Gaurav Dhwaj Khadka, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Domestic_Terminal_at_Tribhuvan_International_Airport..jpg
+- Domestic Terminal at Tribhuvan International Airport.jpg, by Gaurav Dhwaj Khadka, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Domestic_Terminal_at_Tribhuvan_International_Airport.jpg
+- Domestic Terminal, Tribhuvan Airport, Kathmandu (9021543939).jpg, by দেবর্ষি রায় from Brno, Czech Republic, CC BY-SA 2.0, https://commons.wikimedia.org/wiki/File:Domestic_Terminal,_Tribhuvan_Airport,_Kathmandu_(9021543939).jpg
+- Domestic Terminal, Tribhuvan Airport, Kathmandu (9021560427).jpg, by দেবর্ষি রায় from Brno, Czech Republic, CC BY-SA 2.0, https://commons.wikimedia.org/wiki/File:Domestic_Terminal,_Tribhuvan_Airport,_Kathmandu_(9021560427).jpg
+- Domestic Terminal, Tribhuvan Airport, Kathmandu (9021570605).jpg, by দেবর্ষি রায় from Brno, Czech Republic, CC BY-SA 2.0, https://commons.wikimedia.org/wiki/File:Domestic_Terminal,_Tribhuvan_Airport,_Kathmandu_(9021570605).jpg
+- Free charging dock at Waiting Area of Domestic Terminal, Kathmandu Airport (TIA)-070A2288.jpg, by Bijay Chaurasia, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Free_charging_dock_at_Waiting_Area_of_Domestic_Terminal,_Kathmandu_Airport_(TIA)-070A2288.jpg
+- INTERNATIONAL TERMINAL AT TRIBHUVAN AIRPORT KATHMANDU NEPAL FEB 2013 (8562535120).jpg, by calflier001, CC BY-SA 2.0, https://commons.wikimedia.org/wiki/File:INTERNATIONAL_TERMINAL_AT_TRIBHUVAN_AIRPORT_KATHMANDU_NEPAL_FEB_2013_(8562535120).jpg
+- Kathmandu Airport Domestic Terminal (7476656974).jpg, by John Pavelka from Austin, TX, USA, CC BY 2.0, https://commons.wikimedia.org/wiki/File:Kathmandu_Airport_Domestic_Terminal_(7476656974).jpg
+- Kathmandu Airport.jpg, by Bryan nys, CC BY 2.0, https://commons.wikimedia.org/wiki/File:Kathmandu_Airport.jpg
+- Kathmandu Airport001.JPG, by Sebbe xy, CC BY-SA 3.0, https://commons.wikimedia.org/wiki/File:Kathmandu_Airport001.JPG
+- Kathmandu-Domestic Airport-02-Halle-2007-gje.jpg, by Gerd Eichmann, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Kathmandu-Domestic_Airport-02-Halle-2007-gje.jpg
+- Kathmandu-Domestic Airport-04-Halle-2007-gje.jpg, by Gerd Eichmann, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Kathmandu-Domestic_Airport-04-Halle-2007-gje.jpg
+- Kathmandu-Domestic Airport-10-Sita Air-Do228-2007-gje.jpg, by Gerd Eichmann, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Kathmandu-Domestic_Airport-10-Sita_Air-Do228-2007-gje.jpg
+- People thronging at Tribhuvan International Airport in Kathmandu to leave for their respective destinations following the devastating earthquake in Nepal.jpg, by <span title="Indian government ministry responsible for military and, GODL-India, https://commons.wikimedia.org/wiki/File:People_thronging_at_Tribhuvan_International_Airport_in_Kathmandu_to_leave_for_their_respective_destinations_following_the_devastating_earthquake_in_Nepal.jpg
+- Prepaid Taxi Service Station in Domestic Terminal, TIA Kathmandu Airport-070A9080.jpg, by Bijay Chaurasia, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Prepaid_Taxi_Service_Station_in_Domestic_Terminal,_TIA_Kathmandu_Airport-070A9080.jpg
+- Runway at Tribhuvan International Airport.jpg, by Bharatahs, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Runway_at_Tribhuvan_International_Airport.jpg
+- TIA Domestic Terminal.jpg, by Gaurav Dhwaj Khadka, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:TIA_Domestic_Terminal.jpg
+- Tribhuvan International Airport International Terminal - seen from airport apron.jpg, by AgainErick, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Tribhuvan_International_Airport_International_Terminal_-_seen_from_airport_apron.jpg
+- Tribhuvan International Airport, International arrival, Nepal 1.jpg, by Los viajeros 77, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Tribhuvan_International_Airport,_International_arrival,_Nepal_1.jpg
+- Tribhuvan International Airport-1.jpg, by en:User:MMuzammils, CC BY-SA 3.0, https://commons.wikimedia.org/wiki/File:Tribhuvan_International_Airport-1.jpg
+- Tribhuvan International Airport-10.jpg, by en:User:MMuzammils, CC BY-SA 3.0, https://commons.wikimedia.org/wiki/File:Tribhuvan_International_Airport-10.jpg
+- Tribhuvan International Airport-11.jpg, by en:User:MMuzammils, CC BY-SA 3.0, https://commons.wikimedia.org/wiki/File:Tribhuvan_International_Airport-11.jpg
+- Tribhuvan International Airport05.jpg, by ผู้สร้างสรรค์ผลงาน/ส่งข้อมูลเก็บในคลังข้อมูลเสรีวิกิมีเดียคอมมอนส์ - เทวประภาส มากคล้าย, CC BY-SA 3.0, https://commons.wikimedia.org/wiki/File:Tribhuvan_International_Airport05.jpg
+- Tribhuvan International Airport06.jpg, by ผู้สร้างสรรค์ผลงาน/ส่งข้อมูลเก็บในคลังข้อมูลเสรีวิกิมีเดียคอมมอนส์ - เทวประภาส มากคล้าย, CC BY-SA 3.0, https://commons.wikimedia.org/wiki/File:Tribhuvan_International_Airport06.jpg
+
+Pictures given by the user: 7.png (gate), 8.png and 9.png (roundabout, offices, tower, terminal). Author not known.
+
+Map data: © OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright (Overpass API): gate roofs, forecourt, car parks, greens, terminals, sheds, tanks, stands, taxiways, runway, boundary.
+Roof heights: Google Open Buildings 2.5D Temporal, CC BY 4.0 (as before, civic.json).
+
+### Flights and passengers
+
+- Taxiways, stands and runway lines the aircraft follow: OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright).
+- Approach and runway facts (steep offset approach to runway 02, runway length, opposite-direction use): Civil Aviation Authority of Nepal e-AIP, VNKT; ICAO Asia/Pacific PBNICG/13 working paper 04; SkyVector airport page VNKT. Facts only.
+- Airlines, liveries, registrations and flight numbers are invented. Aircraft, vehicles and people are drawn by code in this project; no outside model, texture or sound is shipped.
+
+Photographs from Wikimedia Commons looked at for shapes only (not shipped):
+
+- "Buddha Air ATR 72-500 on finals into Tribhuvan International" by Rui Miguel, CC BY-SA 4.0: https://commons.wikimedia.org/wiki/File:Buddha_Air_ATR_72-500_on_finals_into_Tribhuvan_International.jpg
+- "Buddha Air ATR-72" by NA2359, CC BY 3.0: https://commons.wikimedia.org/wiki/File:Buddha_Air_ATR-72.JPG
+- "Yeti Air ATR 72-500 9N-ALN" by GB Ryan771, CC BY-SA 4.0: https://commons.wikimedia.org/wiki/File:Yeti_Air_ATR_72-500_9N-ALN.jpg
+- "DOMESTIC RAMP AT KATHMANDU TRIBHUVAN AIRPORT NEPAL FEB 2013 (8562592188)" by calflier001, CC BY-SA 2.0: https://commons.wikimedia.org/wiki/File:DOMESTIC_RAMP_AT_KATHMANDU_TRIBHUVAN_AIRPORT_NEPAL_FEB_2013_(8562592188).jpg
+- "Twin Otter Aircraft at Tenzing-Hillary Airport, Lukla, Nepal" by Lhasso, CC BY 4.0: https://commons.wikimedia.org/wiki/File:Twin_Otter_Aircraft_at_Tenzing-Hillary_Airport,_Lukla,_Nepal.jpg
+- "Lukla Airport, De Havilland Canada DHC-6 Twin Otter, Yeti Airlines, Nepal" by Vyacheslav Argenberg, CC BY 4.0: https://commons.wikimedia.org/wiki/File:Lukla_Airport,_De_Havilland_Canada_DHC-6_Twin_Otter,_Yeti_Airlines,_Nepal.jpg
+- "Lukla Airport, DHC-6 Twin Otter, Yeti Airlines, Nepal" by Vyacheslav Argenberg, CC BY 4.0: https://commons.wikimedia.org/wiki/File:Lukla_Airport,_DHC-6_Twin_Otter,_Yeti_Airlines,_Nepal.jpg
+- "Tara Air Twin Otter in Jomsom" by Solundir, CC BY-SA 3.0: https://commons.wikimedia.org/wiki/File:Tara_Air_Twin_Otter_in_Jomsom.jpg
+- "Cobus Airport Apron Bus, Suvarnabhumi Airport, Bangkok - Flickr - David McKelvey" by David McKelvey from Brisbane, Australia, CC BY 2.0: https://commons.wikimedia.org/wiki/File:Cobus_Airport_Apron_Bus,_Suvarnabhumi_Airport,_Bangkok_-_Flickr_-_David_McKelvey.jpg
+- "COBUS Airport Apron Bus, Suvarnabhumi Airport, Bangkok - Flickr - David McKelvey" by David McKelvey from Brisbane, Australia, CC BY 2.0: https://commons.wikimedia.org/wiki/File:COBUS_Airport_Apron_Bus,_Suvarnabhumi_Airport,_Bangkok_-_Flickr_-_David_McKelvey.jpg
+- "Biman Bangladesh Airlines Cobus 2700s apron bus. (43449073134)" by Shadman Samee from Dhaka, Bangladesh, CC BY-SA 2.0: https://commons.wikimedia.org/wiki/File:Biman_Bangladesh_Airlines_Cobus_2700s_apron_bus._(43449073134).jpg
+- "Cobus 3000 at Bengaluru International Airport" by Prateek Karandikar, CC BY-SA 4.0: https://commons.wikimedia.org/wiki/File:Cobus_3000_at_Bengaluru_International_Airport.JPG
+- "Nepal Airlines A320 (9N-AKW) @ KTM, April 2015" by Humla46, CC BY-SA 3.0: https://commons.wikimedia.org/wiki/File:Nepal_Airlines_A320_(9N-AKW)_@_KTM,_April_2015.jpg
+- "Nepal Airlines A320 (9N-AKW) @ BKK, May 2015" by Kambui, CC BY 2.0: https://commons.wikimedia.org/wiki/File:Nepal_Airlines_A320_(9N-AKW)_@_BKK,_May_2015.jpg
+- "Nepal Airlines 9N-AKW Airbus A320-233(WL) (49345140533)" by Adznee Abas from Kuala Lumpur, CC BY 2.0: https://commons.wikimedia.org/wiki/File:Nepal_Airlines_9N-AKW_Airbus_A320-233(WL)_(49345140533).jpg
+- "Nepal Airlines 9N-AKW Airbus A320-233(WL) (49345814207)" by Adznee Abas from Kuala Lumpur, CC BY 2.0: https://commons.wikimedia.org/wiki/File:Nepal_Airlines_9N-AKW_Airbus_A320-233(WL)_(49345814207).jpg
+- "Nepal Airlines Hangar" by Chomolungma8848, CC BY-SA 4.0: https://commons.wikimedia.org/wiki/File:Nepal_Airlines_Hangar.jpg
+- "Nepal Airlines Airbus A330 - 200, on final approach" by TMLN123, CC BY-SA 4.0: https://commons.wikimedia.org/wiki/File:Nepal_Airlines_Airbus_A330_-_200,_on_final_approach.jpg
+- "Nepal Airlines A330-200 (9N-ALY) @ HKG, Oct 2018 (02)" by N509FZ, CC BY-SA 4.0: https://commons.wikimedia.org/wiki/File:Nepal_Airlines_A330-200_(9N-ALY)_@_HKG,_Oct_2018_(02).jpg
+- "Nepal Airlines A330-200 (9N-ALY) @ HKG, March 2019" by N509FZ, CC BY-SA 4.0: https://commons.wikimedia.org/wiki/File:Nepal_Airlines_A330-200_(9N-ALY)_@_HKG,_March_2019.jpg
+- "Tengboche, Helicopter in flight, Mountains of Nepal" by Vyacheslav Argenberg, CC BY 4.0: https://commons.wikimedia.org/wiki/File:Tengboche,_Helicopter_in_flight,_Mountains_of_Nepal.jpg
+- "Tengboche, Valley, Nepal" by Vyacheslav Argenberg, CC BY 4.0: https://commons.wikimedia.org/wiki/File:Tengboche,_Valley,_Nepal.jpg
+- "Tengboche, Helicopter take off, Nepal" by Vyacheslav Argenberg, CC BY 4.0: https://commons.wikimedia.org/wiki/File:Tengboche,_Helicopter_take_off,_Nepal.jpg
+- "TWIN SQUIRREL HELICOPTER LANDING AT POKHARA AIRPORT NEPAL FEB 2013 (8593945243)" by calflier001, CC BY-SA 2.0: https://commons.wikimedia.org/wiki/File:TWIN_SQUIRREL_HELICOPTER_LANDING_AT_POKHARA_AIRPORT_NEPAL_FEB_2013_(8593945243).jpg
+- "Domestic Terminal at Tribhuvan International Airport." by Gaurav Dhwaj Khadka, CC BY-SA 4.0: https://commons.wikimedia.org/wiki/File:Domestic_Terminal_at_Tribhuvan_International_Airport..jpg
+- "Domestic Terminal at Tribhuvan International Airport" by Gaurav Dhwaj Khadka, CC BY-SA 4.0: https://commons.wikimedia.org/wiki/File:Domestic_Terminal_at_Tribhuvan_International_Airport.jpg
+- "Tribhuvan International Airport International Terminal - seen from airport apron" by AgainErick, CC BY-SA 4.0: https://commons.wikimedia.org/wiki/File:Tribhuvan_International_Airport_International_Terminal_-_seen_from_airport_apron.jpg
+- "A view of Tribhuvan International Airport" by Bharatahs, CC BY-SA 4.0: https://commons.wikimedia.org/wiki/File:A_view_of_Tribhuvan_International_Airport.jpg
+- "Arrival at Kathmandu Tribhuvan Airport (01-2023) - img 05" by Chainwit., CC BY 4.0: https://commons.wikimedia.org/wiki/File:Arrival_at_Kathmandu_Tribhuvan_Airport_(01-2023)_-_img_05.jpg
+- "Arrival at Kathmandu Tribhuvan Airport (01-2023) - img 07" by Chainwit., CC BY 4.0: https://commons.wikimedia.org/wiki/File:Arrival_at_Kathmandu_Tribhuvan_Airport_(01-2023)_-_img_07.jpg
+- "Arrival at Kathmandu Tribhuvan Airport (01-2023) - img 02" by Chainwit., CC BY 4.0: https://commons.wikimedia.org/wiki/File:Arrival_at_Kathmandu_Tribhuvan_Airport_(01-2023)_-_img_02.jpg
+- "Arrival at Kathmandu Tribhuvan Airport (01-2023) - img 01" by Chainwit., CC BY 4.0: https://commons.wikimedia.org/wiki/File:Arrival_at_Kathmandu_Tribhuvan_Airport_(01-2023)_-_img_01.jpg
+- "JB Tug Reflections FLL JTPI 6952 (28396530108)" by JTOcchialini, CC BY-SA 2.0: https://commons.wikimedia.org/wiki/File:JB_Tug_Reflections_FLL_JTPI_6952_(28396530108).jpg
+
 ## Title and home screens
 
 Typeface: [Anek Devanagari](https://github.com/EkType/Anek) by the Anek Project Authors, SIL Open Font License 1.1 (`src/ui/fonts/OFL.txt`); the Nepali file is cut down to the letters of the game's name. The title pictures in `public/title/` are views of this game, with the contrast raised a little.

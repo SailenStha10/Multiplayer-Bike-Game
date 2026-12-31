@@ -16,10 +16,10 @@ describe('the city seen from far off', () => {
       buildings += rows.length
     }
     const city = read('valley/city.bin')
-    // All but the few that a modelled monument stands on.
+    // All but those that a modelled place stands on (653 so far; Boudhanath's ring and the airport took the most).
     const kept = city.readUInt32LE(12)
     expect(kept).toBeLessThanOrEqual(buildings)
-    expect(kept).toBeGreaterThan(buildings - 500)
+    expect(kept).toBeGreaterThan(buildings - 800)
     const cells = city.readUInt32LE(0) * city.readUInt32LE(4)
     expect(city.length).toBe(16 + (cells + 1) * 4 + kept * 10)
   })

@@ -4,6 +4,20 @@ Updated after every piece of work. Newest state first; history at the bottom.
 
 ## Now
 
+**Patan, Swayambhu, Boudhanath and the airport rebuilt, with flights and passengers** (2026-12-31, your request with six pictures): built and pushed at your word. Pictures beside the photos are in `references/compare/<place>/` on this laptop only.
+
+- *Patan Durbar Square* (`patan.py`): every monument on its mapped outline, from Bhimsen to Chyasin Dega, the palace with the Golden Gate and three courts, Manga Hiti one can walk down into. Krishna Mandir stood on Vishwanath's spot before; put right.
+- *Swayambhu* (`swayambhu.py`): stupa, both white towers, Harati, monasteries, shrines, three stairways, wooded hill.
+- *Boudhanath* (`boudha.py`, `boudha_ring.py`): streaked terraces, prayer-wheel wall, and the ring of about 55 mapped houses with shops, Guru Lhakhang and the main road's gate. The cables round it are gone.
+- *Airport* (`airport.py`, `airgate.py`, `airfield.py`): entrance gate, roundabout, offices and tower, lattice roof, departures, arrivals and domestic halls open to walkers, apron, runway.
+- *Flights* (`flights.ts`, `Airport.tsx`, `AirportLife.tsx`): 12 visits a game day by five kinds of aircraft in made-up liveries, landing, taxiing, parking, pushed back and taking off by the game clock; buses, steps, tugs, baggage, passengers boarding, queues, families at arrivals, taxis.
+- *Size:* patan 4.38 MB, swayambhu 4.20, boudha 3.03 and its ring 5.05, airport's four 6.99. Several are over the 2.5 MB target.
+- *Speed,* Windows laptop with Iris Xe, Medium, busy with other work: Swayambhu platform 32 fps, airport apron 25, Patan by the Golden Gate 22, Bhaktapur 20, departures kerb 20, Boudhanath at Guru Lhakhang 11 (with tests running). Below the 60 target there; not measured on the Mac.
+- *Checks:* type check and build pass, and all 434 tests, two slow ones with a longer limit on this laptop; `tests/city.test.ts` now allows 800 generated houses to make way, 653 do.
+- *Estimates:* most heights, all carving and colours, Swayambhu's small shrines and beasts, Boudhanath's shop kinds and second row of houses, the airport halls, counters and signs, the gate's size (its opening is 12.6 m, wider than the real one, for the game's two lanes), and the whole timetable, airlines and service times.
+- *Still different:* fewer people than in the photos, simpler carving and statues, both stupas dim at night, Patan's palace courts closed, no helicopter passengers or catering trucks, far passengers are simple figures.
+- *Not checked:* riding through by hand, two players side by side, the aircraft sounds, Low, High and Ultra.
+
 **No blur in the 360° view** (2026-12-31, your request): fixed, not committed. The blur of speed took the bike for part of the street whenever the camera stood more than 4 m off. In 360° there is now none; in the other views it fades while the mouse turns the view, and your own bike always stays sharp (`lens` in `src/state/live.ts`, `Effects.tsx`). Compared before and after at about 60 km/h on Medium in 360° and Far sight.
 
 **Ring bridge at Ekantakuna, red Bagmati Bridge with its gate, Tinkune bridge with roads under it** (2026-12-31, your request with two pictures): built, not committed, waiting for your approval.

@@ -261,6 +261,30 @@ class Build:
                     col = p['c'][i]
                     p['c'][i] = (col[0] * light, col[1] * light, col[2] * light, 1)
 
+    def soften(self, materials, most=50):
+        """Shades faces that meet at less than `most` degrees as one round surface. Call it last."""
+        least = math.cos(math.radians(most))
+        for name in materials:
+            p = self.parts.get(name)
+            if not p:
+                continue
+            flat, corners = [], {}
+            for k, f in enumerate(p['f']):
+                q = [p['v'][i] for i in f]
+                # Newell's way: right for faces of any number of corners.
+                n = [sum((a[i] - c[i]) * (a[j] + c[j]) for a, c in zip(q, q[1:] + q[:1])) for i, j in ((1, 2), (2, 0), (0, 1))]
+                size = math.sqrt(sum(v * v for v in n)) or 1
+                flat.append(([v / size for v in n], size))
+                for v in q:
+                    corners.setdefault(tuple(round(c, 3) for c in v), []).append(k)
+            p['n'] = []
+            for (own, _), f in zip(flat, p['f']):
+                for i in f:
+                    near = [flat[k] for k in corners[tuple(round(c, 3) for c in p['v'][i])]]
+                    total = [sum(n[a] * size for n, size in near if sum(u * v for u, v in zip(n, own)) > least) for a in range(3)]
+                    length = math.sqrt(sum(v * v for v in total))
+                    p['n'].append([v / length for v in total] if length > 1e-9 else own)
+
     def triangles(self):
         return sum(len(f) - 2 for p in self.parts.values() for f in p['f'])
 
@@ -280,6 +304,9 @@ class Build:
             m = bpy.data.materials.get(material) or bpy.data.materials.new(material)
             m.use_nodes = True
             mesh.materials.append(m)
+            if p.get('n'):  # made round by `soften`
+                mesh.polygons.foreach_set('use_smooth', [True] * len(p['f']))
+                mesh.normals_split_custom_set([(x, -z, y) for x, y, z in p['n']])
             obj = bpy.data.objects.new(f'{name}_{material}', mesh)
             obj.parent = root
             collection.objects.link(obj)

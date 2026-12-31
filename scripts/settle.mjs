@@ -6,7 +6,7 @@ import { readFile, writeFile } from 'node:fs/promises'
 import { build } from 'esbuild'
 
 /** Hung or flown on purpose. */
-const HUNG = new Set(['cloth', 'string', 'foliage', 'lamp', 'lit', 'sign', 'marking', 'lawn', 'tarmac', 'gilt', 'paint'])
+const HUNG = new Set(['cloth', 'string', 'foliage', 'lamp', 'lit', 'sign', 'marking', 'lawn', 'tarmac', 'gilt', 'paint', 'boudhaart'])
 /** Surfaces laid along the ground: nothing stands on them that does not stand on the ground. */
 const SHEET = new Set(['lawn', 'tarmac', 'marking'])
 /** How far under a part the ground may be for it to be carried down, and how deep it goes in. */

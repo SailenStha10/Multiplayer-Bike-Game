@@ -724,6 +724,9 @@ export function buildNepal(data: National): Nepal {
     if (chain.raised) for (let i = 0; i < chain.points.length; i += 4) claim(chain.points[i][0], chain.points[i][2], 12)
   }
 
+  // No restaurant, pump or hotel in the middle of Patan's old square or before the palace: circles from the valley's middle.
+  if (valley) for (const [x, z, r] of [[-3935, 1788, 24], [-3935, 1825, 30], [-3935, 1865, 32], [-3925, 1902, 28], [-3972, 1870, 22], [-3942, 1934, 22]]) claim(valley.x + x, valley.z + z, r)
+
   const foods = ['Thakali Kitchen', 'Khaja Ghar', 'Himal Bhojanalaya', 'Namaste Restaurant', 'Didi ko Kitchen', 'Newa Lahana']
   /** Valley streets near a spot, wide enough to pull in on, nearest first. */
   const streetsNear = (x: number, z: number, half: number) => {

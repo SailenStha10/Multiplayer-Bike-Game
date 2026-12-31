@@ -14,7 +14,7 @@ const glass = std('#1c2b38', 0.7, 0.08)
 const paint = ['#c42b2b', '#e7e9ec', '#1f4f9c', '#3b3f45', '#d98c1f', '#2f7d5b']
 
 /** Matt and metal parts of every vehicle in one material: how shiny and how bright each is, corner by corner. */
-const plainLook = new MeshStandardMaterial({ vertexColors: true, metalness: 1, roughness: 1 })
+export const plainLook = new MeshStandardMaterial({ vertexColors: true, metalness: 1, roughness: 1 })
 const glossLook = new MeshPhysicalMaterial({ vertexColors: true, metalness: 1, roughness: 1, clearcoat: 1, clearcoatRoughness: 0.08 })
 for (const m of [plainLook, glossLook]) {
   m.onBeforeCompile = (shader) => {
@@ -27,7 +27,7 @@ for (const m of [plainLook, glossLook]) {
 }
 
 /** One or two meshes in place of one for every material. */
-function merged(parts: Group, dusty = false): Group {
+export function merged(parts: Group, dusty = false): Group {
   const lists = new Map<Material, BufferGeometry[]>()
   parts.updateMatrixWorld(true)
   parts.traverse((o) => {
