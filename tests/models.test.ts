@@ -52,6 +52,45 @@ describe('valley models', () => {
     expect(left).toBeLessThan(7)
   }, 60_000)
 
+  // Name, and each gate: x, z and the direction across it. The way through is clear for 5 m on both sides. (Narayanhiti's
+  // gate stands over a mapped lane, which the road test covers.)
+  it.each([
+    ['stadium', [[-4983.5, -478.5, -0.43, -0.9]]],
+    ['cricket', [[-7341.4, 1210.5, 0.83, -0.56]]],
+    ['army', [[-4843.6, -840.4, 0.92, -0.38]]],
+    ['ratnapark', [[-4908.6, -1820.6, 0.93, 0.37]]],
+    ['funpark', [[-4466.0, -1307.6, 0.99, 0.15]]],
+    ['dreams', [[-4957.4, -2639.6, 1, 0.16]]],
+    ['bhadrakali', [[-4740.5, -1006.5, 0.91, -0.41], [-4727.0, -1029.5, -0.15, -0.99]]],
+    ['teaching', [[-3413.65, -4998.7, 0.93, 0.37], [-3382.48, -4991.28, 0.39, -0.92], [-3502.8, -5012.73, -0.95, -0.32], [-3345.22, -5076.68, 0.34, -0.94], [-3516.11, -5142.89, 0.64, -0.77]]],
+    ['norvic', [[-4495.74, 52.31, -0.86, -0.51], [-4532.0, 21.6, 0.76, 0.65]]],
+    ['grande', [[-3857.76, -6982.06, -1.0, -0.03], [-3839.22, -6982.07, -0.99, -0.12], [-3881.26, -6985.86, -0.14, 0.99], [-3818.7, -6930.07, 0.6, -0.8]]],
+  ] as [string, number[][]][])('can be entered at every gate: %s', async (name, gates) => {
+    // @ts-expect-error a plain script
+    const { groundLevel } = await import('../scripts/settle.mjs')
+    land ??= await groundLevel()
+    const solid = (await read(`landmarks/${name}.glb`)).getRoot().getDefaultScene()!.listChildren().find((n) => n.getName() === 'collision')!
+    // Bhadrakali's shrine stands 3 m inside its gate, with paths round both sides.
+    const deep = name === 'bhadrakali' ? 2 : 5
+    const bad: string[] = []
+    const walk = (n: Node): Node[] => [n, ...n.listChildren().flatMap(walk)]
+    for (const node of walk(solid)) for (const prim of node.getMesh()?.listPrimitives() ?? []) {
+      const p = prim.getAttribute('POSITION')!, index = prim.getIndices()!, m = node.getWorldMatrix()
+      const at = (i: number) => { const v = p.getElement(index.getScalar(i), [0, 0, 0]); return [0, 1, 2].map((k) => m[k] * v[0] + m[k + 4] * v[1] + m[k + 8] * v[2] + m[k + 12]) }
+      for (let i = 0; i < index.getCount(); i += 3) {
+        const t = [at(i), at(i + 1), at(i + 2)], ys = t.map((q) => q[1])
+        for (const [gx, gz, a, b] of gates) {
+          const l = Math.hypot(a, b), u = t.map((q) => ((q[0] - gx) * a + (q[2] - gz) * b) / l), v = t.map((q) => ((q[2] - gz) * a - (q[0] - gx) * b) / l)
+          if (Math.min(...u) > 1 || Math.max(...u) < -1 || Math.min(...v) > deep || Math.max(...v) < -deep) continue
+          const g = (land as (x: number, z: number) => number)(gx, gz)
+          // Something upright, at the height of a bike: a wall, a rail or a post, not a step or a lintel.
+          if (Math.max(...ys) - Math.min(...ys) > 0.5 && Math.min(...ys) < g + 1.5 && Math.max(...ys) > g + 0.6) bad.push(`${gx}, ${gz}: ${v.map((q) => q.toFixed(1))}`)
+        }
+      }
+    }
+    expect([...new Set(bad)]).toEqual([])
+  }, 60_000)
+
   it('leaves both lanes of New Road open through the gate', async () => {
     const root = (await read('landmarks/new-road-gate.glb')).getRoot()
     const solid = root.getDefaultScene()!.listChildren().find((n) => n.getName() === 'collision')!

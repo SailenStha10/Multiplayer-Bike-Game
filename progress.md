@@ -4,6 +4,8 @@ Updated after every piece of work. Newest state first; history at the bottom.
 
 ## Now
 
+**TU cricket ground's gate opened** (2026-12-31, your report): the boundary wall ran across the drive 6 m in front of the gate. The gate now stands in the wall, with the wall open there (`CRICKET_GATE` in `scripts/blender/arena.py`). A new test in `tests/models.test.ts` checks the way through the gates of the new places and the three hospitals.
+
 **Eight new places, three better hospitals, better buses and bus parks** (2026-12-31, your request): built, not committed, waiting for your approval. Photos beside ours: `references/compare/places/side-by-side.jpg` (photo left, game right); more of ours in `game.jpg` there.
 
 - *New, all on the full map to ride to or spawn at (35 landmarks now):* Dasharath Stadium and the TU cricket ground (`scripts/blender/arena.py`), the Army headquarters and Bhadrakali temple (`army.py`), Narayanhiti Palace and the Garden of Dreams (`royal.py`), Ratna Park and the Kathmandu Fun Park (`funpark.py`).

@@ -411,7 +411,7 @@ def arch(b, solid, ground, detail):
 
 # ---------------------------------------------------------------- Tribhuvan University cricket ground, Kirtipur
 CRICKET, OVAL = -10.3, (-7364.0, 1338.0)
-CRICKET_GATE = (-7338.0, 1215.5, 0.83, -0.56, 6.0)
+CRICKET_GATE = (-7341.4, 1210.5, 0.83, -0.56, 6.0)
 
 
 def cricket(detail, ground, solid, data, world, lists):
