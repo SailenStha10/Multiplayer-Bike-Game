@@ -6,7 +6,8 @@ const ROWS: [string, string, string][] = [
   ['Boost (4 s, then recharges)', 'Shift', 'B'],
   ['Rear brake (slide)', 'X', 'LB'],
   ['Camera · pick one', 'C · 1–4', 'X'],
-  ['Look around in 360°', 'Drag, scroll', 'Right stick'],
+  ['Look around', 'Click to lock the mouse, then move it · Esc frees it', 'Right stick'],
+  ['360° camera: nearer, further', 'Scroll', ''],
   ['Get off, or run to the bike and get on', 'F', 'RB'],
   ['On foot: walk and turn', 'W S · A D', 'RT / LT · left stick'],
   ['On foot: run', 'Shift', 'B'],
@@ -29,7 +30,7 @@ const ROWS: [string, string, string][] = [
   ['Swap seats / ride pillion', 'G', ''],
   ['Jobs: story, deliveries, trials, badges', 'J', ''],
   ['Riders: invite, group destination, voice, mute', 'O', ''],
-  ['Menu', 'Esc', 'Start'],
+  ['Menu', 'Esc (twice with the mouse locked)', 'Start'],
 ]
 
 export function Controls() {

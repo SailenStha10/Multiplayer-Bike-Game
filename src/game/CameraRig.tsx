@@ -2,7 +2,8 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { useRapier } from '@react-three/rapier'
 import { useRef, type RefObject } from 'react'
 import { Vector3, type Group, type PerspectiveCamera } from 'three'
-import { climbing, fallen, indoors, orbit, lens } from '../state/live'
+import { climbing, fallen, indoors, lens, look as glance, orbit } from '../state/live'
+import { settleView } from '../input/mouse'
 import { useSettings, useUi } from '../state/store'
 import type { Avatar } from './avatar'
 import { RUN, type WalkSim } from '../physics/walkSim'
@@ -19,7 +20,7 @@ export function useCameraRig({ avatar, view, root, tilt, foot }: Props) {
   const crashed = useUi((s) => s.crashed)
   const mode = crashed ? 'classic' : chosen
   const { world, rapier } = useRapier()
-  const v = useRef({ pos: new Vector3(), want: new Vector3(), look: new Vector3(), offset: new Vector3(), shift: new Vector3(), heading: 0, roll: 0, down: 0, chasing: false, around: 0, seen: 0, level: 0, state: '', last: new Vector3(), slip: new Vector3() })
+  const v = useRef({ pos: new Vector3(), want: new Vector3(), stand: new Vector3(), look: new Vector3(), offset: new Vector3(), shift: new Vector3(), heading: 0, roll: 0, down: 0, chasing: false, around: 0, seen: 0, level: 0, state: '', last: new Vector3(), slip: new Vector3() })
 
   useFrame((_, rawDt) => {
     const dt = Math.min(rawDt, 0.1)
@@ -46,6 +47,17 @@ export function useCameraRig({ avatar, view, root, tilt, foot }: Props) {
     v.current.down += ((crashed ? 1 : 0) - v.current.down) * (1 - Math.exp(-3 * dt))
     const { down } = v.current
     const state = useUi.getState().mode
+    settleView(state === 'riding' ? s.speed : foot.current?.speed ?? 0, dt)
+    /** Swing the camera round what it watches, and up or down, as far as the mouse has turned it. */
+    const swing = (x: number, y: number, z: number, down: number) => {
+      if (!glance.yaw && !down) return
+      const dx = camera.position.x - x, dy = camera.position.y - y, dz = camera.position.z - z, c = Math.cos(glance.yaw), sn = Math.sin(glance.yaw)
+      const flat = Math.hypot(dx, dz), far = Math.hypot(flat, dy), want = Math.atan2(dy, flat) + down, up = Math.max(0.03, Math.min(1.35, want)), k = (Math.cos(up) * far) / Math.max(flat, 0.01)
+      camera.position.set(x + (dx * c - dz * sn) * k, y + Math.sin(up) * far, z + (dx * sn + dz * c) * k)
+      const lx = look.x - x, lz = look.z - z
+      // Low down against the road the camera can sink no further, so it tilts up instead.
+      look.set(x + lx * c - lz * sn, look.y + Math.tan(Math.min(1.2, up - want)) * (far + Math.hypot(lx, lz)), z + lx * sn + lz * c)
+    }
     let near = 0.4
     let fov = 62 + Math.min(18, Math.abs(s.speed) * 0.3) + (s.boosting ? 8 : 0)
 
@@ -58,14 +70,16 @@ export function useCameraRig({ avatar, view, root, tilt, foot }: Props) {
       const eating = state === 'eating'
       // Getting on and off is watched from behind the rider's outer shoulder, where the leg shows.
       const moving = state === 'mounting' || state === 'dismounting' || (state === 'pillion' && climbing.on)
-      const a = me.heading + (eating ? 2.4 : moving ? -0.6 * climbing.side : 0) + orbit.yaw * (mode === 'orbit' ? 1 : 0)
+      const a = me.heading + (eating ? 2.4 : moving ? -0.6 * climbing.side : 0) 
       const inside = indoors.kind === 'home', lobby = indoors.kind === 'hotel'
-      const back = inside ? 1 : eating ? 2.6 : 3.4
+      const back = inside ? 1 : eating ? 2.6 : 3.4, { stand } = v.current
       // Follows a jump only partly, so that the person is seen to leave the ground.
       const gap = me.position.y - v.current.level
       v.current.level = Math.abs(gap) > 4 ? me.position.y : v.current.level + gap * (1 - Math.exp(-(me.grounded ? 8 : 2.5) * dt))
       const { level } = v.current
       want.set(me.position.x - Math.sin(a) * back, level + (inside ? 4.8 : eating || moving ? 1.7 : 2.1), me.position.z + Math.cos(a) * back)
+      // Eased without the mouse's turn, which is added afterwards and so never lags.
+      if (stand.lengthSq()) camera.position.copy(stand)
       if (lobby) {
         // From the back of the lobby, facing the doors, drifting a little with the rider.
         const c = Math.cos(indoors.facing), sn = Math.sin(indoors.facing)
@@ -82,6 +96,9 @@ export function useCameraRig({ avatar, view, root, tilt, foot }: Props) {
         camera.position.set(me.position.x - Math.sin(angle) * reach, camera.position.y + (want.y - camera.position.y) * near, me.position.z + Math.cos(angle) * reach)
       } else camera.position.lerp(want, 1 - Math.exp(-5 * dt))
       look.set(me.position.x, level + (inside ? 0.7 : eating ? 0.95 : moving ? 0.95 : 1.25), me.position.z)
+      stand.copy(camera.position)
+      if (mode === 'orbit') { glance.yaw = orbit.yaw; swing(me.position.x, level + 0.9, me.position.z, orbit.pitch - 0.3); glance.yaw = 0 }
+      else swing(me.position.x, level + 0.9, me.position.z, glance.pitch)
       fov = inside || lobby ? 68 : 55 + (eating || moving ? 0 : 6 * Math.min(1, Math.max(0, me.speed / RUN)))
     } else if (mode === 'pov') {
       // An action camera on the helmet: a wide lens with the horizon high in the picture, and the
@@ -91,7 +108,8 @@ export function useCameraRig({ avatar, view, root, tilt, foot }: Props) {
       fov = 88 + Math.min(5, Math.abs(s.speed) * 0.1) + (s.boosting ? 5 : 0)
       const down = Math.min(0.5, Math.max(0.25, Math.atan2(y - meter.y, z - meter.z) - Math.atan(0.34 * Math.tan((88 * Math.PI) / 360))))
       camera.position.copy(tilt.current.localToWorld(want.set(eye.x, y, z)))
-      tilt.current.localToWorld(look.set(eye.x, y - Math.tan(down) * 3, z - 3))
+      const side = Math.max(-1.9, Math.min(1.9, glance.yaw)), dip = Math.max(-0.8, Math.min(1.1, down + glance.pitch))
+      tilt.current.localToWorld(look.set(eye.x + Math.sin(side) * 3, y - Math.tan(dip) * 3, z - Math.cos(side) * 3))
       // Eyes stay mostly on the road while the bike dives and squats beneath them.
       look.y -= Math.tan(s.pitch - s.slope) * 3 * 0.6
       const roll = v.current.roll * 1.6
@@ -113,10 +131,13 @@ export function useCameraRig({ avatar, view, root, tilt, foot }: Props) {
       camera.position.copy(pos).add(offset)
       const ahead = far ? 12 : 4 - down * 3.6
       look.set(pos.x + Math.sin(v.current.heading) * ahead, pos.y + (far ? 0 : 0.45 - down * 0.5), pos.z - Math.cos(v.current.heading) * ahead)
+      swing(pos.x, pos.y + 0.3, pos.z, glance.pitch)
     }
+    if (state === 'riding') v.current.stand.set(0, 0, 0)
     // Pull the camera in rather than let a wall come between it and the rider.
-    if (mode !== 'pov' && state === 'riding') {
-      const from = { x: pos.x, y: pos.y + 0.8, z: pos.z }
+    const strolling = state === 'walking' && !indoors.kind, me = foot.current
+    if ((mode !== 'pov' && state === 'riding') || (strolling && me)) {
+      const from = strolling && me ? { x: me.position.x, y: me.position.y + 1.4, z: me.position.z } : { x: pos.x, y: pos.y + 0.8, z: pos.z }
       const dx = camera.position.x - from.x, dy = camera.position.y - from.y, dz = camera.position.z - from.z
       const length = Math.hypot(dx, dy, dz)
       if (length > 0.5) {

@@ -43,6 +43,13 @@ function Prompt({ text }: { text: string }) {
   )
 }
 
+/** How to give the game the mouse, and for a moment how to get it back. */
+function MouseHint() {
+  const locked = useUi((s) => s.mouseLocked), quiet = useUi((s) => !!s.panel || s.menu || s.bigMap || s.chatting || !!s.arriving)
+  if (quiet || !matchMedia('(pointer: fine)').matches) return null
+  return <div key={String(locked)} className="mousehint">{locked ? 'Esc frees the mouse' : 'Click the screen to look around with the mouse'}</div>
+}
+
 export function ControlBar() {
   const { engine, lamp, indicator } = useControls()
   const manual = useSettings((s) => s.manual)
@@ -58,6 +65,7 @@ export function ControlBar() {
     <div className="controlbar">
       {Date.now() - warnedAt < 4000 && <div className="roadwarning">{warning}</div>}
       {prompt && <Prompt text={prompt} />}
+      <MouseHint />
       {more && (
         <div className="tray">
           {riding && <Control code="KeyB" hint="B" icon="wheel" label="Hold: wheelie" />}

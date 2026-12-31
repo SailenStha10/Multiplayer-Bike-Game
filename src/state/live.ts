@@ -10,6 +10,8 @@ export const myPose: Pose = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
 /** Scenery too far away to be worth drawing in the mirrors. */
 export const distant = new Set<Object3D>()
 export const orbit = { yaw: 0, pitch: 0.3, distance: 7 }
+/** How far the mouse has turned the other cameras from where they would look, radians (right and down are positive), and when */
+export const look = { yaw: 0, pitch: 0, at: -Infinity }
 
 /** Is the valley's solid ground laid within this many metres of a spot? The ride waits for it. */
 export const valleyFloor = { laid: (_x: number, _z: number, _reach: number): boolean => true }

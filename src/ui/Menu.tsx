@@ -59,6 +59,10 @@ export function Menu() {
             <>
               <Choice label="Camera" options={CAMERAS.map((c) => [c.id, c.name] as const)} value={settings.camera} onPick={(camera) => useSettings.setState({ camera })} />
               <Choice label="Graphics" options={(Object.keys(QUALITY) as QualityName[]).map((q) => [q, q[0].toUpperCase() + q.slice(1)] as const)} value={settings.quality} onPick={(quality) => useSettings.setState({ quality })} />
+              <label className="volume"><span>Mouse speed</span>
+                <input type="range" min={0.2} max={2.5} step={0.1} value={settings.mouse} onChange={(e) => useSettings.setState({ mouse: Number(e.target.value) })} />
+                <em>{Math.round(settings.mouse * 100)}%</em>
+              </label>
               <Choice label="Sound" options={[[true, 'On'], [false, 'Off']] as const} value={settings.sound} onPick={(sound) => useSettings.setState({ sound })} />
               {settings.sound && ([['bikeVolume', 'Engine and horn'], ['worldVolume', 'Surroundings'], ['voiceVolume', 'People talking']] as const).map(([key, label]) => (
                 <label key={key} className="volume"><span>{label}</span>

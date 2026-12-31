@@ -1,5 +1,6 @@
 import type { RideInput } from '../physics/bikeSim'
-import { orbit } from '../state/live'
+import { look, orbit } from '../state/live'
+import { escapeFrees, locked } from './mouse'
 import { cycleLamp, gesture, indicate, toggleEngine } from '../state/controls'
 import { CAMERAS, cycleCamera, useSettings, useUi } from '../state/store'
 
@@ -50,6 +51,7 @@ window.addEventListener('keydown', (e) => {
   // The arrival card is worked with buttons, so leave it the keys that press them.
   if (useUi.getState().panel === 'arrived' && (e.code === 'Space' || e.code === 'Enter')) return
   if (useUi.getState().screen === 'ride' && (e.code === 'Space' || e.code.startsWith('Arrow') || e.code === 'Enter')) e.preventDefault()
+  if (e.code === 'Escape' && escapeFrees()) return
   held.add(e.code)
   if (!e.repeat) act(e.code)
 })
@@ -61,7 +63,7 @@ let dragging = false
 window.addEventListener('pointerdown', (e) => (dragging = e.target instanceof HTMLCanvasElement))
 window.addEventListener('pointerup', () => (dragging = false))
 window.addEventListener('pointermove', (e) => {
-  if (!dragging) return
+  if (!dragging || locked()) return
   orbit.yaw -= e.movementX * 0.006
   orbit.pitch = Math.max(-0.05, Math.min(1.3, orbit.pitch + e.movementY * 0.004))
 })
@@ -90,8 +92,14 @@ export function pollGamepad(dt: number) {
   if (pressed(12)) act('KeyE') // D-pad up: order or refuel
   padButtons = now
   if (pad) {
-    orbit.yaw -= deadzone(pad.axes[2] ?? 0) * 2.5 * dt
-    orbit.pitch = Math.max(-0.05, Math.min(1.3, orbit.pitch + deadzone(pad.axes[3] ?? 0) * 1.5 * dt))
+    const x = deadzone(pad.axes[2] ?? 0), y = deadzone(pad.axes[3] ?? 0)
+    if ((x || y) && useSettings.getState().camera !== 'orbit') {
+      look.yaw = Math.atan2(Math.sin(look.yaw + x * 2.5 * dt), Math.cos(look.yaw + x * 2.5 * dt))
+      look.pitch = Math.max(-0.7, Math.min(0.9, look.pitch + y * 1.5 * dt))
+      look.at = performance.now()
+    }
+    orbit.yaw -= x * 2.5 * dt
+    orbit.pitch = Math.max(-0.05, Math.min(1.3, orbit.pitch + y * 1.5 * dt))
   }
 }
 

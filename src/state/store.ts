@@ -38,12 +38,14 @@ interface Settings {
   mission: MissionId
   /** Change gear yourself */
   manual: boolean
+  /** How fast the locked mouse turns the view, 1 as made */
+  mouse: number
   /** The done-up parts of your bike, see config/custom */
   style: string
 }
 
 export const useSettings = create<Settings>()(
-  persist((): Settings => ({ name: '', bikeId: 'himalayan450', characterId: 'dawa', outfit: 'suit', outfitColor: '', startTime: 1000, budget: 3000, camera: 'classic', sound: true, bikeVolume: 0.6, worldVolume: 0.5, voiceVolume: 0.9, quality: 'medium', from: START, to: 'v:boudha', mission: 'none', manual: false, style: '' }), {
+  persist((): Settings => ({ name: '', bikeId: 'himalayan450', characterId: 'dawa', outfit: 'suit', outfitColor: '', startTime: 1000, budget: 3000, camera: 'classic', sound: true, bikeVolume: 0.6, worldVolume: 0.5, voiceVolume: 0.9, quality: 'medium', mouse: 1, from: START, to: 'v:boudha', mission: 'none', manual: false, style: '' }), {
     name: 'chunari-settings-v4', version: 3,
     migrate: (old) => {
       const s = { ...(old as Settings), characterId: riderFor((old as Settings).characterId), outfit: 'suit' as const }
@@ -66,6 +68,8 @@ export const useUi = create(() => ({
   /** A place picked on the full map to be shown the way to */
   pin: null as null | { x: number; z: number; name: string },
   chatting: false,
+  /** The game holds the mouse; it turns the view */
+  mouseLocked: false,
   worldReady: false,
   /** Bumped to move the rider back to the start of the route. */
   spawn: 0,
