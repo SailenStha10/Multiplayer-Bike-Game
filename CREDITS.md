@@ -388,6 +388,20 @@ The Parliament's outside was also checked against a press photo in [The Kathmand
 
 Also only looked at (copyrighted, no copy in what ships): the branch photos on [bbsm.com.np](https://www.bbsm.com.np/stores), mall photos on [Wanderlog](https://wanderlog.com/place/details/10045442/city-square-mall) and [Vymaps](https://vymaps.com/NP/Civil-Mall-62992/), and the Online Khabar photo of the convention centre sent by the user.
 
+## Hospitals, campuses, Shital Niwas and overhead bridges
+
+Teaching Hospital, Norvic, Grande, Thapathali Campus and Pulchowk Campus are our own models (`scripts/blender/campus.py`), as is Shital Niwas (`scripts/blender/shital.py`). Outlines, drives and the overhead bridges' lines and stairs © OpenStreetMap contributors, ODbL, cut by `scripts/extract-campus.py`; heights from Google Open Buildings 2.5D Temporal (CC BY 4.0). Shital Niwas follows two photos supplied by the user. Bridges and birds are drawn by our own code (`src/world/valley/footbridges.ts`, `birds.ts`). Photos looked at, none shipped:
+
+- [Shital Nivas.jpg](https://commons.wikimedia.org/wiki/File:Shital_Nivas.jpg) by Nirmal Dulal, CC BY-SA 3.0
+- [Norvic Hospital Kathmandu - 1](https://commons.wikimedia.org/wiki/File:Norvic_Hospital_Kathmandu_-_1.jpg), [4](https://commons.wikimedia.org/wiki/File:Norvic_Hospital_Kathmandu_-_4.jpg), [5](https://commons.wikimedia.org/wiki/File:Norvic_Hospital_Kathmandu_-_5.jpg), [8](https://commons.wikimedia.org/wiki/File:Norvic_Hospital_Kathmandu_-_8.jpg), [9](https://commons.wikimedia.org/wiki/File:Norvic_Hospital_Kathmandu_-_9.jpg), [12](https://commons.wikimedia.org/wiki/File:Norvic_Hospital_Kathmandu_-_12.jpg), [13](https://commons.wikimedia.org/wiki/File:Norvic_Hospital_Kathmandu_-_13.jpg), [20](https://commons.wikimedia.org/wiki/File:Norvic_Hospital_Kathmandu_-_20.jpg) by सरोज कुमार ढकाल, CC BY-SA 3.0
+- [Grande Hospital Shiva Mandir.jpg](https://commons.wikimedia.org/wiki/File:Grande_Hospital_Shiva_Mandir.jpg) by Manishpangeni, CC BY-SA 4.0
+- [Thapathali Campus.jpg](https://commons.wikimedia.org/wiki/File:Thapathali_Campus.jpg) by Franked2004, CC BY-SA 4.0
+- [IOE, Central Campus.jpg](https://commons.wikimedia.org/wiki/File:IOE,Central_Campus.jpg) by Preetchettri, CC BY-SA 4.0
+- [Overhead Bridge at Koteshwor.jpg](https://commons.wikimedia.org/wiki/File:Overhead_Bridge_at_Koteshwor.jpg) by Gaurav Dhwaj Khadka, CC BY-SA 4.0
+- [Light Trails under the moon](https://commons.wikimedia.org/wiki/File:Light_Trails_under_the_moon_(4077607996).jpg) by Prashant Shrestha, CC BY 2.0
+
+Also only looked at (copyrighted, no copy in the project): press and official pictures, among them [Norvic's new building](https://thehimalayantimes.com/kathmandu/norvic-told-to-demolish-illegal-structures), [the bridges round Tundikhel](https://kathmandupost.com/art-culture/2019/10/14/spending-a-day-on-kathmandu-s-flyovers) and [the Babarmahal bridge](https://english.nepalnews.com/s/capital/babarmahal-overhead-bridge-to-open-for-public-this-week/).
+
 ## Title and home screens
 
 Typeface: [Anek Devanagari](https://github.com/EkType/Anek) by the Anek Project Authors, SIL Open Font License 1.1 (`src/ui/fonts/OFL.txt`); the Nepali file is cut down to the letters of the game's name. The title pictures in `public/title/` are views of this game, with the contrast raised a little.

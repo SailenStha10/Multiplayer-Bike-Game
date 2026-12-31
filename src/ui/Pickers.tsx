@@ -30,14 +30,14 @@ export function Choice<T extends string | number | boolean>({ label, options, va
   )
 }
 
-/** The two riders, by their faces. */
+/** The riders, by their faces. */
 export function RiderFaces() {
   const { characterId, outfit, outfitColor } = useSettings()
   return (
     <div className="faces" role="group" aria-label="Rider">
       {RIDERS.map((r) => (
-        <button key={r.id} aria-label={r.name} aria-pressed={r.id === characterId} title={r.name} onClick={() => dress({ characterId: r.id })}>
-          <img src={thumbnail('face', appearanceKey({ characterId: r.id, outfit, outfitColor }))} alt="" />
+        <button key={r.id} aria-label={r.name} aria-pressed={r.id === characterId} title={r.name} onClick={() => dress(r.fits && r.id !== characterId ? { characterId: r.id, outfit: 'real' } : { characterId: r.id })}>
+          <img src={thumbnail('face', appearanceKey({ characterId: r.id, outfit: r.fits && r.id !== characterId ? 'real' : outfit, outfitColor }))} alt="" />
         </button>
       ))}
     </div>
@@ -51,7 +51,7 @@ export function Wardrobe() {
   const c = characterById(useSettings(appearanceKey))
   return (
     <>
-      <Choice label="Clothes" options={OUTFITS.map((o) => [o.id, o.name] as const)} value={outfit} onPick={(id) => dress({ outfit: id })} />
+      <Choice label="Clothes" options={OUTFITS.filter((o) => c.fits?.includes(o.id) ?? true).map((o) => [o.id, o.name] as const)} value={outfit} onPick={(id) => dress({ outfit: id })} />
       {outfit !== 'real' && (
         <div className="choice" role="group" aria-label="Colour">
           <span>Colour</span>

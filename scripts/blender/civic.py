@@ -1,27 +1,19 @@
-# Singha Durbar, the Federal Parliament, the Supreme Court and Shital Niwas (the President's Office).
+# Singha Durbar, the Federal Parliament and the Supreme Court; Shital Niwas is in shital.py.
 #
-# Measured: every footprint from OpenStreetMap, except Shital Niwas, which the map leaves out: its
-# courtyard palace is read off the Google Open Buildings 2.5D survey (2023, CC BY 4.0), to about
-# 2 m. Roof heights follow the same survey, to about a metre.
+# Measured: every footprint from OpenStreetMap; roof heights from the Google Open Buildings 2.5D
+# survey (2023, CC BY 4.0), to about a metre.
 # ESTIMATED from photos (CREDITS.md): storeys, windows, columns, colours, gates. They are shown whole,
 # as before the fires of September 2025, and the Parliament as finished.
 # NOT SEEN in any photo: the backs and courtyards; which Parliament block carries the dome; everything
-# at the Parliament but one side; the palace's other fronts but one, whose side is not known.
+# at the Parliament but one side.
 import json, math
 from common import DATA, Build, clearance, inside
-from facade import GREEN_WOOD, Site, Wall, balustrade, boundary, column, cornice, flag, lawn, outline, row, window
+from facade import GREEN_WOOD, Site, Wall, balustrade, boundary, column, cornice, flag, lawn, outline, row, tree, window
 from parks import lathe
+from shital import SHITAL, SHITAL_TURN, shital_niwas
 
 CIVIC = json.load(open(f'{DATA}/civic.json'))
 WHITE, CREAM, SHADE, GILT, TILE = '#f1eee6', '#ddd8ca', '#4b4a48', '#d3a62c', '#d08064'
-
-
-def tree(site, lists, x, z, size=1.0, shrub=False):
-    if site.detail:
-        return
-    lists['shrubs' if shrub else 'trees'].append([round(x, 1), round(z, 1), size])
-    if not shrub:
-        site.solid.box('collision', (x, site.ground(x, z) + 1.2, z), (0.45, 2.4, 0.45))
 
 
 # ---------------------------------------------------------------- Singha Durbar
@@ -438,117 +430,6 @@ def court(detail, ground, solid, data, world, lists):
     p = s.p(-15, 9)
     flag(b, p[0], p[1], ground(*p), 13, detail)
     boundary(s, [s.p(-29, -50), s.p(-29, 50)], segments, clearance, 1.3, 'brick', BRICK, '#c9b8a6', gates=[(*s.p(-29, 0), 7)], step=5.0)
-    return b
-
-
-# ---------------------------------------------------------------- Shital Niwas
-# Read off the height survey: the front's middle, and the angle the ring wall also has.
-SHITAL, SHITAL_TURN = (-3747.6, -4736.0), math.atan2(0.225, 0.974)
-RED, OCHRE = '#96382f', '#cf9d3f'
-
-
-def shital_niwas(detail, ground, solid, data, world, lists):
-    b = Build()
-    # u runs west to east here, so the front is the east wall at u = 0; v runs north to south.
-    s = Site(b, solid, ground, SHITAL, SHITAL_TURN, detail)
-    base = max(ground(*s.p(u, v)) for u in (-70, 0) for v in (-40, 40)) + 0.35
-    ranges = [(-14, 0, -40, 40, 13.0), (-56, -14, -29, -15.5, 12.0), (-56, -14, 22, 36, 12.6), (-70, -56, -29, 36, 13.0)]
-    for i, (u0, u1, v0, v1, high) in enumerate(ranges):
-        walls, y = s.block(u0, u1, v0, v1, high, 'render', RED, base)
-        for k, w in enumerate(walls):
-            w.quad('stone', 0, w.length, -3.5, 0, 0, '#b0a596')
-            if detail == 0:
-                Wall(solid, w.a, (w.a[0] + w.e[0] * w.length, w.a[1] + w.e[1] * w.length), y).quad('collision', 0, w.length, -3.5, 0, 0, RED)
-            front = i == 0 and k == 1
-            for y0, h in ((0.9, 2.3), (4.9, 2.4), (9.2, 1.8)):
-                row(w, y0, 1.35, h, 3.6, detail, OCHRE, frame='#f2efe7', head='gable' if y0 == 4.9 else None, band='#a98f77', skip=[(27.5, 52.5)] if front else ())
-            for y0, h, out in ((4.0, 0.35, 0.25), (8.0, 0.75, 0.55), (high - 0.7, 0.7, 0.5)):
-                w.slab('render', -out, w.length + out, y0, y0 + h, out, OCHRE)
-            if detail == 0:
-                for u in [q for q in (0.6, 9.0, w.length - 9.0, w.length - 0.6) if 0 < q < w.length]:
-                    w.slab('render', u - 0.45, u + 0.45, 0, 8.0, 0.22, OCHRE)
-        for w in walls:
-            w.slab('render', 0, w.length, high, high + 0.75, 0.05, RED, -0.3)
-            w.slab('render', -0.1, w.length + 0.1, high + 0.75, high + 0.95, 0.15, OCHRE, -0.4)
-    # The middle: an arcade, tall columns over it, a pediment with the name, a raised block behind.
-    walls, y = s.block(-13.0, 0.9, -12.5, 12.5, 14.6, 'render', RED, base)
-    w = walls[1]
-    w.quad('stone', 0, w.length, -3.5, 0, 0, '#b0a596')
-    for k in range(5):
-        u = 2.5 + 5 * k
-        if detail < 2:
-            w.arch('paint', u, 0.1, 2.2, 1.7, 0.06, '#3a2521')
-            window(w, u, 5.0, 1.8, 2.5, detail, OCHRE, frame='#f2efe7')
-    for u in (0.5, 5, 10, 15, 20, 24.5):
-        w.slab('render', u - 0.5, u + 0.5, 0, 4.0, 0.5, OCHRE)
-        for d in (-0.3, 0.3) if detail < 2 else (0,):
-            p = w.at(u + d, 4.4, 0.32)
-            column(b, *p, 0.22, 4.0, detail, OCHRE)
-    w.slab('render', -0.3, w.length + 0.3, 3.9, 4.4, 0.7, OCHRE)
-    w.slab('render', -0.3, w.length + 0.3, 8.3, 9.3, 0.7, OCHRE)
-    w.gable('render', 4.5, 20.5, 9.8, 2.7, 0.35, RED, OCHRE)
-    w.write('president', 12.5, 10.15, 1.0, 0.45, '#f6f1e2')
-    cornice(walls, 14.1, 0.5, 0.45, OCHRE)
-    w.slab('render', 9.5, 15.5, 14.6, 16.2, 0.1, RED, -2)
-    w.slab('render', 9.2, 15.8, 16.2, 16.5, 0.3, OCHRE, -2.2)
-    p = w.at(12.5, 16.4, -1)
-    flag(b, p[0], p[2], p[1], 5, detail)
-    # Two little roof lanterns.
-    for v in (-26, 26):
-        s.block(-9, -4, v - 2.5, v + 2.5, 1.7, 'render', RED, base + 13.0, hard=False)
-        s.hip(-9, -4, v - 2.5, v + 2.5, base + 14.9, 0.7, 0.7, '#8b8f92', '#8b8f92', mat='metal')
-    segments = world.near((-3900, -4860, -3550, -4580), 10)
-    lawn(b, [s.p(u, v) for u, v in ((8, -60), (100, -60), (100, 60), (8, 60))], ground, segments , lambda p, q: clearance(p, q) if inside(p, CIVIC['presidentWall'][:-1]) else -9, detail)
-    # The round garden before the front: a fountain, flower beds and flagpoles.
-    x, z = -3703, -4727
-    h = ground(x, z)
-    lathe(b, 'stone', x, z, [(4.6, h - 0.4), (4.6, h + 0.7), (4.1, h + 0.75), (4.1, h + 0.45)], (24, 16, 8)[detail], '#c9beae')
-    b.face('glass', [(x + 4.1 * math.cos(-k * math.tau / 16), h + 0.5, z + 4.1 * math.sin(-k * math.tau / 16)) for k in range(16)], '#ffffff')
-    if detail < 2:
-        lathe(b, 'metal', x, z, [(0.7, h + 0.4), (0.35, h + 1.2), (0.3, h + 1.9), (1.5, h + 2.2), (1.5, h + 2.3), (0.2, h + 2.35), (0.2, h + 3.2), (0.8, h + 3.4), (0.1, h + 3.5), (0.05, h + 4.0)], 12, '#3d6b5c')
-    if detail == 0:
-        solid.tube('collision', (x, h - 0.4, z), 4.6, 4.6, 1.2, 12)
-        for k in range(24):
-            a = k * math.tau / 24
-            for r, shrub in ((9, True), (19, k % 3 > 0)):
-                p = (x + r * 1.25 * math.cos(a), z + r * math.sin(a))
-                if clearance(p, segments) > 2:
-                    tree(s, lists, *p, 0.8, shrub=shrub)
-        for k in range(24):
-            tree(s, lists, *s.p(-78, -64 + k * 5.2), 1.2)
-    for v in (-15, -9, 9, 15):
-        p = s.p(24, v)
-        if clearance(p, segments) > 1:
-            flag(b, *p, ground(*p), 12, detail)
-    # The gate on Maharajgunj road: two red drums with lanterns on top, white walls curving away.
-    # The map's wall runs along the edge of the road as the game draws it: set 5 m back here.
-    ring = [tuple(p) for p in CIVIC['presidentWall'][:-1]]
-    front = max(range(len(ring)), key=lambda k: math.dist(ring[k], ring[(k + 1) % len(ring)]) if ring[k][0] + ring[(k + 1) % len(ring)][0] > -7330 else 0)
-    p0, p1 = ring[front], ring[(front + 1) % len(ring)]
-    long = math.dist(p0, p1)
-    inward = ((p1[1] - p0[1]) / long, -(p1[0] - p0[0]) / long)
-    if inward[0] > 0:
-        inward = (-inward[0], -inward[1])
-    p0, p1 = [(p[0] + inward[0] * 5, p[1] + inward[1] * 5) for p in (p0, p1)]
-    ring[front], ring[(front + 1) % len(ring)] = p0, p1
-    way = (-3663.4 + 3624.1, -4712.3 + 4701.1)
-    # Where the drive crosses it.
-    d = (p1[0] - p0[0], p1[1] - p0[1])
-    t = ((p0[0] + 3624.1) * d[1] - (p0[1] + 4701.1) * d[0]) / (way[0] * d[1] - way[1] * d[0])
-    q = (-3624.1 + way[0] * t, -4701.1 + way[1] * t)
-    long = math.hypot(*way)
-    way = (way[0] / long, way[1] / long)
-    for side in (-1, 1):
-        x, z = q[0] + d[0] / math.hypot(*d) * side * 5.6, q[1] + d[1] / math.hypot(*d) * side * 5.6
-        h = ground(x, z)
-        b.tube('render', (x, h - 0.3, z), 1.45, 1.4, 1.0, 8, '#efece4')
-        b.tube('render', (x, h + 0.7, z), 1.3, 0.85, 5.2, (8, 8, 6)[detail], '#a02f28')
-        b.tube('render', (x, h + 5.9, z), 0.9, 1.25, 0.9, 8, OCHRE)
-        b.tube('lamp', (x, h + 6.8, z), 0.85, 0.95, 1.1, 8, '#f3f0e4')
-        b.tube('metal', (x, h + 7.9, z), 1.25, 0.1, 0.6, 8, '#4c5254')
-        if detail == 0:
-            solid.tube('collision', (x, h - 0.3, z), 1.45, 1.2, 4, 8)
-    boundary(s, ring + ring[:1], segments, clearance, 2.7, 'render', '#efebe1', OCHRE, gates=[(*q, 6.5)], step=4.0)
     return b
 
 

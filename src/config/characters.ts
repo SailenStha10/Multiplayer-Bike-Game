@@ -27,6 +27,10 @@ export interface Character {
   /** Cloth: 0 plain, 1 checked, 2 striped, 3 small flowers */
   print?: number
   outfit?: OutfitId
+  /** Where their own top ends, metres up, when it is not a waist-length one */
+  hem?: number
+  /** The clothes that sit well over their own, when not all do */
+  fits?: OutfitId[]
 }
 
 export type OutfitId = 'real' | 'suit' | 'leather' | 'puffer' | 'hoodie' | 'tshirt' | 'daura'
@@ -48,12 +52,13 @@ export const CHARACTERS: Character[] = [
   { id: 'sabina', female: true, name: 'Sabina', blurb: 'Sport suit and racing boots', skin: '#d29c74', hair: '#3b2116', hairStyle: 'long', jacket: '#f1f0ee', accent: '#e0467c', trousers: '#23242a', boots: '#f1f0ee', gloves: '#e0467c', helmet: 'sport', helmetColor: '#f1f0ee', build: 0.88, height: 0.94 },
   { id: 'suman', name: 'Suman', blurb: 'Retro jacket, open-face helmet', skin: '#b67c55', hair: '#1c130d', hairStyle: 'swept', jacket: '#3d5a80', accent: '#d9c7a0', trousers: '#2e3b52', boots: '#5a3a22', gloves: '#6b4426', helmet: 'open', helmetColor: '#d9c7a0', build: 1, height: 1, beard: true },
   { id: 'tenzing', name: 'Tenzing', blurb: 'Weatherproof gear and backpack', skin: '#ad7750', hair: '#100d0b', hairStyle: 'bun', jacket: '#e07b1f', accent: '#22262c', trousers: '#2b3038', boots: '#1e1a17', gloves: '#22262c', helmet: 'modular', helmetColor: '#2f343c', build: 1.04, height: 1.01, backpack: true },
+  { id: 'aayush', name: 'Aayush', blurb: 'Brown wool jacket and striped shirt', skin: '#c18e6c', hair: '#120f0e', hairStyle: 'swept', jacket: '#5a4030', accent: '#d9c7a0', trousers: '#1b1c20', boots: '#17181b', gloves: '#1d1a18', helmet: 'full', helmetColor: '#1b1c20', build: 1, height: 0.996, hem: 0.885, fits: ['real', 'suit', 'leather', 'hoodie'] },
 ]
 
-/** The two people players can ride as. The others are met on the road. */
-export const RIDERS = ['dawa', 'aasha'].map((id) => CHARACTERS.find((c) => c.id === id)!)
-/** Whoever a player chose before there were two riders becomes the one most like them. */
-export const riderFor = (id: string) => (CHARACTERS.find((c) => c.id === id)?.female ? 'aasha' : 'dawa')
+/** The people players can ride as. The others are met on the road. */
+export const RIDERS = ['dawa', 'aasha', 'aayush'].map((id) => CHARACTERS.find((c) => c.id === id)!)
+/** Whoever a player chose before there were only these becomes the one most like them. */
+export const riderFor = (id: string) => (RIDERS.some((r) => r.id === id) ? id : CHARACTERS.find((c) => c.id === id)?.female ? 'aasha' : 'dawa')
 
 /**
  * A rider and what they wear, from "id" or "id|outfit|colour". This one string is what players
@@ -62,7 +67,7 @@ export const riderFor = (id: string) => (CHARACTERS.find((c) => c.id === id)?.fe
 export function characterById(value: string): Character {
   const [id, outfit, color] = value.split('|')
   const base = CHARACTERS.find((c) => c.id === id) ?? CHARACTERS[0]
-  const chosen = OUTFITS.find((o) => o.id === outfit) ?? OUTFITS[0]
+  const chosen = OUTFITS.find((o) => o.id === outfit && (base.fits?.includes(o.id) ?? true)) ?? OUTFITS[0]
   return {
     ...base, outfit: chosen.id,
     jacket: OUTFIT_COLORS.includes(color) ? color : base.jacket,

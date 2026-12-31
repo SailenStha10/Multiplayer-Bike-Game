@@ -4,6 +4,20 @@ Updated after every piece of work. Newest state first; history at the bottom.
 
 ## Now
 
+**Shital Niwas again, three hospitals, two campuses, overhead bridges and real birds** (2026-12-31, your request with two photos): built, not committed, waiting for your approval. Photos beside ours: `references/compare/campus/side-by-side.jpg` (photo left, game right).
+
+- *Shital Niwas:* rebuilt after your photos (`scripts/blender/shital.py`): open white porch behind six fluted columns, pink doors, pediment with diamond window, arch bands, shutters, lattice screens, blue lantern roofs, garden, fountain, striped gate towers, scalloped wall and name board.
+- *New places:* Teaching Hospital, Norvic, Grande, Thapathali Campus, Pulchowk Campus (`scripts/blender/campus.py`), on their OpenStreetMap outlines; the other mapped buildings on each site are there too, plainer. All five are on the full map to ride to or spawn at (20 landmarks now). 77 ordinary houses on these grounds were taken out of the far city.
+- *Overhead bridges:* 34, with 84 stairs you can climb, in four kinds: yellow city ones with adverts, sellers and umbrellas (Ratnapark), concrete Ring Road ones, Babarmahal's steel bow, Maitighar's brown mesh. People walk over them.
+- *Birds:* pigeons with real wings that walk, peck, burst up one after another, wheel and land; black kites circle overhead. The old file listed most flocks three times; each is drawn once now.
+- *Found and fixed by testing:* two entrance porches and one hospital wing stood across mapped lanes (porches now draw back, the wing has an archway); stair fronts could be seen through; hospital letters were wider than their board.
+- *Checked:* all 312 tests pass, 6 of them new (`tests/footbridges.test.ts`); two ran past their time limit while the Mac was busy and passed alone. After the last sign fix only the model and bridge tests were run again. `npm run build` passes.
+- *Speed,* this Mac, 1440 x 810 Retina, Medium, frame limit lifted, against the last commit at six spots: 64 to 79 fps standing in the calmer runs, no clear difference from before. The Mac was busy with other programs, so small losses would not show.
+- *File sizes:* Pulchowk 4.6 MB (target 2.5), Teaching 2.5, Thapathali 2.3, Shital Niwas 1.9, Norvic 0.8, Grande 0.6.
+- *Estimates:* every bridge's width, height and colour, and which carry adverts; the line of Babarmahal's bridge; backs, sides, gates and planting of all six places; Grande's floor count and where its tower stands on its base. Norvic has the front from the published picture of its new building.
+- *Left out:* the bridge at Shantinagar (being built in September 2026) and one near Koteshwor with no room for its stairs.
+- *Not checked:* two players side by side, a slower laptop, a phone.
+
 **Bhat-Bhateni, the malls and the parliament at New Baneshwor** (2026-12-31, your request): built, not committed, waiting for your approval. Real photos beside ours: `references/compare/stores/side-by-side.jpg` (photo left, game right).
 
 - *13 Bhat-Bhateni stores:* each on its own OpenStreetMap outline with its own front, sign, canopy and lit shop windows, trolleys, cash machine, guard, and a compound with painted bays, wall, gate and lamps where there is room.

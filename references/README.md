@@ -27,7 +27,10 @@ close-up of materials is ideal. Do not use Google Maps or Street View images.
 | - | Singha Durbar | Back and sides, courtyards, each gate, how it looks since the 2025 fires | Everything but the front; the state today |
 | - | Federal Parliament | All sides, the gate, as finished | Which block carries the dome, most of the outside |
 | - | Supreme Court | Front from Ramshah Path, sides, gate | Sides and back; the state since the 2025 fires |
-| - | Shital Niwas | Front from the gate, sides, the gate itself | Exact outline (not on the map), sides and back |
+| - | Shital Niwas | Sides, back, courtyard, the gate close up | Exact outline (not on the map), depths of the front, sides and back, the garden's sizes |
+| - | Teaching Hospital, Norvic, Grande | Every side but the front; Norvic as it stands today; Grande's entrance | Backs, sides, floor counts; whether Norvic's new front is finished as published; Grande's tower position on its base |
+| - | Thapathali and Pulchowk Campus | Gates, each department's front, the Rana palace from the garden | Gate and name board places, most department fronts, sides and backs |
+| - | Overhead bridges | Each from the footpath, with a person for scale; Babarmahal and Maitighar close up | All widths, heights and colours; which carry advertisements; whether Babarmahal has opened; Shantinagar (not built here) |
 | - | Bhat-Bhateni stores | Outside of Patan, Satdobato and Tokha; the compound and gate of each | Heights, gates, bays, sides and backs; Tokha's outline |
 | - | Labim, Eyeplex, Civil, City Square, City Centre | Fronts of City Square and City Centre; the parking entrance of each | Heights, where cars go in, backs; City Square's outline |
 | - | Convention centre (parliament at New Baneshwor) | Sides and back before the 2025 fire, the gate | All heights, the grounds, the state today |

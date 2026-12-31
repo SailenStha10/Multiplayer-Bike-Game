@@ -3,7 +3,7 @@
 // shapes, colours and material names; the look comes from here, out of the same textures as the
 // generated streets.
 import {
-  BufferGeometry, Color, ConeGeometry, DoubleSide, Group, InstancedMesh, Material, Matrix4, Mesh, MeshStandardMaterial, Object3D, Quaternion, SphereGeometry, Vector3,
+  BufferGeometry, Color, DoubleSide, Group, InstancedMesh, Material, Matrix4, Mesh, MeshStandardMaterial, Object3D, Quaternion, Vector3,
 } from 'three'
 import { noParking } from './known'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
@@ -15,6 +15,7 @@ import { PLANTS } from '../plants'
 import { stained, mottled, weathered } from '../shading'
 import { still } from '../still'
 import { parkedVehicle } from '../vehicles'
+import { makeBirds, type Birds } from './birds'
 import { farCopy } from './coarse'
 import type { Kit, Surface } from './kit'
 import { furnishSquare, layoutOf, type SquareData } from './square'
@@ -58,7 +59,6 @@ interface Model {
   free: (() => void) | null
 }
 
-interface Flock { x: number; z: number; r: number; mesh: InstancedMesh; birds: { a: number; d: number; turn: number; rate: number }[]; aloft: number }
 
 /** How near a tile must be for each level of detail */
 const DETAIL = { low: [40, 170], medium: [85, 260], high: [160, 420], ultra: [160, 420] }
@@ -173,7 +173,7 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boo
   const root = new Group()
   const models: Model[] = []
   const parked: Thin[] = []
-  const flocks: Flock[] = []
+  let birds: Birds | null = null
   /** Trees and shrubs, a block of the town to a mesh, so that only those near are drawn. */
   const woods: { x: number; z: number; meshes: InstancedMesh[] }[] = []
   let manifest: Manifest | null = null
@@ -187,14 +187,6 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boo
 
   const toWorld = ([x0, z0, x1, z1]: Rect): Rect => [valley.x + x0, valley.z + z0, valley.x + x1, valley.z + z1]
   const groundAt = (x: number, z: number) => valley.ground(x, z)
-
-  // A pigeon: body, head and tail.
-  const pigeon = mergeGeometries([
-    new SphereGeometry(0.09, 7, 5).scale(0.85, 0.85, 1.5).translate(0, 0.1, 0),
-    new SphereGeometry(0.048, 6, 4).translate(0, 0.19, 0.11),
-    new ConeGeometry(0.05, 0.16, 5).rotateX(-Math.PI / 2).translate(0, 0.11, -0.18),
-  ])
-  const feathers = new MeshStandardMaterial({ roughness: 0.6, metalness: 0.15 })
 
   function furnish(m: Manifest) {
     const size = new Vector3(), at = new Vector3(), turn = new Quaternion(), up = new Vector3(0, 1, 0), matrix = new Matrix4()
@@ -245,18 +237,8 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boo
       })
       parked.push(thin(mesh, 160, far, 16))
     }
-    for (const [x, z, r, n] of m.flocks) {
-      const mesh = new InstancedMesh(pigeon, feathers, n)
-      const shade = new Color()
-      const birds = Array.from({ length: n }, (_, i) => {
-        mesh.setColorAt(i, shade.set(['#5d6370', '#767c88', '#4a4f5c', '#8a8e96', '#b9b9bd'][(i * 7) % 5]))
-        return { a: i * 2.39996, d: r * Math.sqrt((i + 0.5) / n), turn: i * 1.9, rate: 2 + (i % 5) * 0.6 }
-      })
-      mesh.frustumCulled = false
-      mesh.castShadow = true
-      root.add(mesh)
-      flocks.push({ x: valley.x + x, z: valley.z + z, r, mesh, birds, aloft: 0 })
-    }
+    birds = makeBirds(groundAt, m.flocks.map(([x, z, r, n]) => [valley.x + x, valley.z + z, r, n]))
+    root.add(birds.root)
   }
 
   void fetch('/models/valley/manifest.json').then((r) => (r.ok ? r.json() : null)).then((m: Manifest | null) => {
@@ -329,26 +311,7 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boo
     return (x: number, z: number) => cells.has(key(x, z))
   }
 
-  /** Pigeons peck about, and go up in a wheeling cloud when someone comes close. */
-  function fly(x: number, z: number, time: number, dt: number) {
-    const matrix = new Matrix4(), turn = new Quaternion(), at = new Vector3(), one = new Vector3(1, 1, 1), up = new Vector3(0, 1, 0)
-    for (const f of flocks) {
-      const away = Math.hypot(f.x - x, f.z - z)
-      f.mesh.visible = away < 140
-      if (!f.mesh.visible) continue
-      f.aloft = away < f.r + 4 ? Math.min(1, f.aloft + dt * 1.4) : Math.max(0, f.aloft - dt * 0.22)
-      const lift = f.aloft * f.aloft * (3 - 2 * f.aloft)
-      f.birds.forEach((b, i) => {
-        const a = b.a + lift * time * (0.5 + (i % 7) * 0.07), d = b.d * (1 + lift * 1.3)
-        const hop = Math.max(0, Math.sin(time * b.rate + i) - 0.85) * 0.25 * (1 - lift)
-        const px = f.x + Math.cos(a) * d, pz = f.z + Math.sin(a) * d
-        const py = groundAt(px, pz) + 0.035 + hop + lift * (3 + (i % 9) * 0.55) + Math.sin(time * 9 + i) * 0.12 * lift
-        turn.setFromAxisAngle(up, lift > 0.05 ? -a : b.turn + Math.sin(time * 0.7 + i) * 0.8)
-        f.mesh.setMatrixAt(i, matrix.compose(at.set(px, py, pz), turn, one))
-      })
-      f.mesh.instanceMatrix.needsUpdate = true
-    }
-  }
+  const fly = (x: number, z: number, time: number, dt: number) => birds?.update(x, z, time, dt)
 
   let bounds: { ring: [number, number][]; x0: number; x1: number; z0: number; z1: number }[] | null = null
   const within = (ring: [number, number][], x: number, z: number) => ring.reduce((odd, a, i) => {
@@ -457,8 +420,7 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boo
         for (const o of [m.group, m.solid]) o?.traverse((c) => { if (c instanceof Mesh) c.geometry.dispose() })
       }
       root.traverse((o) => { if (o instanceof InstancedMesh) o.dispose() })
-      pigeon.dispose()
-      feathers.dispose()
+      birds?.dispose()
       for (const material of [...Object.values(own), ...Object.values(redone)]) material.dispose()
       root.removeFromParent()
     },

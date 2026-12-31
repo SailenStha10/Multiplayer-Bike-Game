@@ -29,7 +29,7 @@ export interface Dressed {
   cars: [number, number, number, number, number][]
   solid: number[]
   /** Where people walk: lines along the footpaths, clear of what stands on them; along the very edge of a lane without one */
-  paths: { line: [number, number][]; up: number }[]
+  paths: { line: [number, number][]; up: number; /** Heights of its own, over a bridge */ ys?: number[] }[]
   /** Crash barriers, end to end */
   barriers: [[number, number], [number, number]][]
   /** Walls and railings: how long each runs without a break */
@@ -44,6 +44,8 @@ export interface Setting {
   ground(x: number, z: number): number
   /** Streets close by on most sides */
   town(x: number, z: number): boolean
+  /** Where an overhead bridge's stairs or piers stand on the footpath */
+  stairs?(x: number, z: number): boolean
   /** Ground with a design of its own: monuments, squares, modelled streets */
   own(x: number, z: number): boolean
   /** Petrol pumps, hotels and the like */
@@ -382,7 +384,7 @@ export function* dressSteps(set: Setting, chains: number[], area: [number, numbe
         let run: (typeof strolls)[number] = []
         const lane = cls <= 1 && half >= 1.6 && half < 2.9 && !wide.some(Boolean)
         at.forEach((s, i) => {
-          const ok = here(...spot(s, side, half)) && (lane ? !turning(s.s) && s.s > half + 1 && s.s < chain.length - half - 1 && !own(s.x, s.z) && !works.dug(...spot(s, side, half), 1) : wide[i] >= 0.9 && height(i) === KERB)
+          const ok = here(...spot(s, side, half)) && (lane ? !turning(s.s) && s.s > half + 1 && s.s < chain.length - half - 1 && !own(s.x, s.z) && !works.dug(...spot(s, side, half), 1) : wide[i] >= 0.9 && height(i) === KERB && !set.stairs?.(...spot(s, side, half + wide[i] / 2)))
           if (ok) run.push({ at: s, side, half, w: lane ? 0 : wide[i] })
           else { if (run.length > 3) strolls.push(run); run = [] }
         })

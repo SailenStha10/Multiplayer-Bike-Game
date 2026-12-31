@@ -1,8 +1,9 @@
 // Turns the names on the public buildings into flat shapes (rows of rectangles), drawn once by a
 // browser so that the Devanagari letters join as they should. Writes scripts/blender/data/signs.json.
+// Names already drawn are kept as they are (fonts differ between computers); add --all to draw them all again.
 //   CHROME=/path/to/chrome node scripts/draw-signs.mjs
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -10,7 +11,12 @@ import { pathToFileURL } from 'node:url'
 const SIGNS = {
   airport: 'TRIBHUVAN INTERNATIONAL AIRPORT', airportNe: 'त्रिभुवन अन्तर्राष्ट्रिय विमानस्थल', domestic: 'DOMESTIC TERMINAL', arrival: 'ARRIVAL',
   court: 'सर्वोच्च अदालत', president: 'राष्ट्रपति भवन', runwayNorth: '02', runwaySouth: '20',
+  presidentEn: 'OFFICE OF THE PRESIDENT', teaching: 'त्रिभुवन विश्वविद्यालय शिक्षण अस्पताल', teachingEn: 'T. U. TEACHING HOSPITAL', emergency: 'EMERGENCY', pharmacy: 'PHARMACY', manmohan: 'MANMOHAN CARDIOTHORACIC CENTER',
+  norvic: 'Norvic International Hospital', norvicShort: 'Norvic', grande: 'GRANDE', grandeEn: 'INTERNATIONAL HOSPITAL',
+  thapathali: 'थापाथली क्याम्पस', thapathaliEn: 'THAPATHALI CAMPUS', ioe: 'INSTITUTE OF ENGINEERING', pulchowk: 'पुल्चोक क्याम्पस', pulchowkEn: 'PULCHOWK CAMPUS', ict: 'IOE ICT', library: 'LIBRARY',
 }
+const FILE = 'scripts/blender/data/signs.json', kept = existsSync(FILE) && !process.argv.includes('--all') ? JSON.parse(readFileSync(FILE, 'utf8')) : {}
+for (const key of Object.keys(kept)) delete SIGNS[key]
 const page = `<body><script>
 const out = {}
 for (const [key, text] of Object.entries(${JSON.stringify(SIGNS)})) {
@@ -36,6 +42,6 @@ const dir = mkdtempSync(join(tmpdir(), 'signs-'))
 writeFileSync(join(dir, 'signs.html'), `<meta charset="utf-8">${page}`)
 const dom = execFileSync(process.env.CHROME ?? 'google-chrome', ['--headless=new', '--no-first-run', `--user-data-dir=${join(dir, 'profile')}`, '--dump-dom', pathToFileURL(join(dir, 'signs.html')).href], { encoding: 'utf8', maxBuffer: 1 << 26 })
 const signs = JSON.parse(dom.slice(dom.indexOf('{"'), dom.lastIndexOf('}') + 1))
-writeFileSync('scripts/blender/data/signs.json', JSON.stringify(signs))
+writeFileSync(FILE, JSON.stringify({ ...kept, ...signs }))
 for (const [key, s] of Object.entries(signs)) console.log(key, s.w, 'x', s.h, s.rects.length, 'rectangles')
 try { rmSync(dir, { recursive: true, force: true }) } catch { /* still held by the browser; the system clears it */ }

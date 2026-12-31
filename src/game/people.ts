@@ -13,7 +13,7 @@ import { whileShown } from '../world/still'
 const RIGHT_X = new Vector3(1, 0, 0)
 
 export const PASSERS = ['didi', 'bahini', 'dai', 'suman', 'tenzing', 'sabina', 'bikash']
-const IDS = ['aasha', 'bikash', 'dawa', 'sabina', 'suman', 'tenzing', 'didi', 'bahini', 'dai']
+const IDS = ['aasha', 'bikash', 'dawa', 'sabina', 'suman', 'tenzing', 'didi', 'bahini', 'dai', 'aayush']
 const models = new Map<string, Object3D>()
 const skinLit = new WeakSet<MeshStandardMaterial>()
 
@@ -221,7 +221,23 @@ export function buildPerson(who: Character): Rider {
         target.addScaledVector(along(a.set(-side * 0.008, 0.038, 0.066), b), grip)
         limb(`${s}_UpperArm`, `${s}_Forearm`, `${s}_Hand`, target.clone(), size.upperArm * scale, size.forearm * scale, elbow)
         const hand = get(`${s}_Hand`), middle = bones.get(`${s}_Finger2`)
-        if (grip && middle) {
+        const shape = p.shape?.[i]
+        if (shape && middle) {
+          const joint = (n: string) => bones.get(`${s}_Finger${n}`), way = along(shape.fingers, c).clone().normalize(), across = along(shape.little, c).clone().normalize()
+          const palm = way.clone().cross(across).multiplyScalar(side)
+          close(hand, middle, way, 1)
+          if (joint('1') && joint('4')) level(hand, middle, joint('1')!, joint('4')!, across, 1)
+          // Fingers together and straight, or folded into the palm.
+          for (let f = 1; f <= 4; f++) for (const [a0, b0, k] of [['', '1', 0], ['1', '2', 1]] as const) {
+            const from = joint(`${f}${a0}`), to = joint(`${f}${b0}`)
+            if (from && to) close(from, to, shape.fist ? palm.clone().addScaledVector(way, k ? -1.1 : 0.25) : way, shape.fist ? 1 : 0.8)
+          }
+          if (joint('0') && joint('01') && joint('02')) {
+            const thumb = shape.fist ? across.clone().negate().addScaledVector(way, 0.2) : way.clone().addScaledVector(across, -0.45)
+            close(joint('0')!, joint('01')!, thumb, 0.8)
+            close(joint('01')!, joint('02')!, shape.fist ? across.clone().negate() : thumb, 1)
+          }
+        } else if (grip && middle) {
           close(hand, middle, along(a.set(0, -0.32, -1), hint).clone(), grip)
           const index = bones.get(`${s}_Finger1`), little = bones.get(`${s}_Finger4`)
           if (index && little) level(hand, middle, index, little, along(a.set(side, 0, 0), hint).clone(), grip)

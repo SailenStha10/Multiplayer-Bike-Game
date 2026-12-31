@@ -3,7 +3,7 @@
 import { translucent } from '../world/shading'
 import { BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, Group, Mesh, MeshStandardMaterial, Quaternion, SphereGeometry, TorusGeometry, Vector3, type Material, type Object3D } from 'three'
 import type { Character } from '../config/characters'
-import { strideLength } from '../physics/walkSim'
+import { strideLength, TURN_STRIDE } from '../physics/walkSim'
 import { buildPerson, hasPerson } from './people'
 import { Builder, lacquer, loft, MAT, std, UP, type Ring } from './builder'
 
@@ -233,6 +233,9 @@ export function head(c: Character) {
   return { group, helmet, locks, lids, hat }
 }
 
+/** How an empty hand is held: which way its fingers point, and which way the little finger lies from the first */
+export interface HandShape { fingers: Vector3; little: Vector3; /** Closed, with the thumb up */ fist?: boolean }
+
 export interface Pose {
   hip: Vector3
   chest: Vector3
@@ -249,6 +252,8 @@ export interface Pose {
   loose?: boolean
   /** How firmly each hand holds a handlebar, 0..1; otherwise judged from where the hands are */
   grip?: [number, number]
+  /** Hands held in a certain way, as in greeting */
+  shape?: [HandShape | undefined, HandShape | undefined]
   /** Which way each knee points, when the legs do different things; replaces `knees` */
   legs?: [Vector3, Vector3]
   /** Shoulders turned about the spine, radians */
@@ -331,6 +336,7 @@ function torsoOf(c: Character, k: number) {
 }
 
 export const UP_Y = new Vector3(0, 1, 0)
+const RIGHT_X = new Vector3(1, 0, 0)
 
 export function buildRider(c: Character): Rider {
   if (hasPerson(c.id)) return buildPerson(c)
@@ -560,13 +566,16 @@ export interface Moves {
   crouch?: number
   /** Leaning forward (+) or back (-), radians */
   lean?: number
+  /** Turning on the spot, right (+) or left (-), up to 1 */
+  spin?: number
 }
 
 /**
  * Standing, walking and running. `phase` (radians) goes round once per `strideLength(speed)`
- * metres, so a planted foot stays where it is on the ground while the body passes over it.
+ * metres, so a planted foot stays where it is on the ground while the body passes over it. When
+ * someone turns on the spot it goes round once per `TURN_STRIDE` radians: the feet step round.
  */
-export function walkingPose(phase: number, speed: number, { air = 0, crouch = 0, lean = 0 }: Moves = {}): Pose {
+export function walkingPose(phase: number, speed: number, { air = 0, crouch = 0, lean = 0, spin = 0 }: Moves = {}): Pose {
   const now = performance.now() / 1000
   const pace = Math.abs(speed)
   const amount = smooth(pace / 0.7)
@@ -581,22 +590,27 @@ export function walkingPose(phase: number, speed: number, { air = 0, crouch = 0,
   const leg = (side: number) => {
     const u = (((phase / (Math.PI * 2) + (side > 0 ? 0.5 : 0)) % 1) + 1) % 1
     let z: number, toe: number, up = 0
+    // Turned from the body: left behind while planted, then swung ahead into the turn.
+    let yaw = planted * TURN_STRIDE * 0.5 * spin * (1 - air)
     if (u < planted) {
       const t = u / planted
       z = mix(-front, back, t)
+      yaw *= t * 2 - 1
       // Lands on the heel, rolls over the sole and pushes off with the toes.
       toe = -0.22 * (1 - smooth(t / 0.22)) * (1 - run) + heel * smooth((t - 0.55) / 0.45)
     } else {
       const t = (u - planted) / (1 - planted)
       z = mix(back, -front, smooth(t))
+      yaw *= 1 - smooth(t) * 2
       toe = mix(heel, -0.22 * (1 - run), smooth(t * 1.15))
       up = Math.sin(Math.PI * t ** 0.8) * mix(0.07, 0.3, run)
+      up = Math.max(up * amount, Math.sin(Math.PI * t) * 0.045 * Math.abs(spin))
     }
     toe *= amount * (1 - air)
     // In the air the knees come up, one ahead of the other when running.
     const tucked = v(side * 0.11, 0.2 + (side < 0 ? 0.08 : 0) * amount, side * 0.24 * run + 0.04)
-    const at = v(side * mix(0.1, 0.075, amount), 0.06 + up * amount + Math.max(0, Math.sin(toe)) * 0.14, z * amount)
-    return { at: at.lerp(tucked, air), toe: toe + air * 0.45 }
+    const at = v(side * mix(0.1, 0.075, amount), 0.06 + up + Math.max(0, Math.sin(toe)) * 0.14, z * amount)
+    return { at: at.applyAxisAngle(UP_Y, yaw).lerp(tucked, air), toe: toe + air * 0.45, yaw }
   }
   const left = leg(-1), right = leg(1)
 
@@ -625,13 +639,17 @@ export function walkingPose(phase: number, speed: number, { air = 0, crouch = 0,
     hands: [hand(-1), hand(1)],
     feet: [left.at, right.at],
     toes: [left.toe, right.toe],
+    ...(spin && {
+      ankles: [left, right].map((f) => new Quaternion().setFromAxisAngle(UP_Y, f.yaw).multiply(new Quaternion().setFromAxisAngle(RIGHT_X, -f.toe))) as [Quaternion, Quaternion],
+      legs: [left, right].map((f) => v(0, 0, -1).applyAxisAngle(UP_Y, f.yaw)) as [Vector3, Vector3],
+    }),
     loose: true,
     // Shoulders turn against the hips, with the arms.
     twist: -swing * mix(0.09, 0.16, run) * (1 - air),
     elbows: v(0.4, -0.3 * run, 1),
     knees: v(0, 0, -1),
     // Standing still, look about now and then.
-    turn: idle * (1 - air) * Math.max(-0.7, Math.min(0.7, Math.sin(now * 0.45) * 1.6 * Math.max(0, Math.sin(now * 0.17)))),
+    turn: -spin * 0.3 + (1 - Math.abs(spin)) * idle * (1 - air) * Math.max(-0.7, Math.min(0.7, Math.sin(now * 0.45) * 1.6 * Math.max(0, Math.sin(now * 0.17)))),
   }
 }
 

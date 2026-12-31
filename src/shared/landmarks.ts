@@ -1,4 +1,4 @@
-// The places the Kathmandu valley is built around. Positions from OpenStreetMap; the last five stand
+// The places the Kathmandu valley is built around. Positions from OpenStreetMap; the last ten stand
 // at their gates or doors, where a rider can arrive.
 export interface Landmark { id: string; name: string; about: string; lat: number; lon: number }
 export const LANDMARKS: Landmark[] = [
@@ -17,4 +17,9 @@ export const LANDMARKS: Landmark[] = [
   { id: 'v:parliament', name: 'Federal Parliament', about: 'New Baneshwor’s way into town', lat: 27.69907, lon: 85.3258 },
   { id: 'v:supreme-court', name: 'Supreme Court', about: 'Ram Shah Path', lat: 27.6968, lon: 85.32125 },
   { id: 'v:shital-niwas', name: 'Shital Niwas', about: 'The President’s house in Maharajgunj', lat: 27.73257, lon: 85.32808 },
+  { id: 'v:teaching', name: 'Teaching Hospital', about: 'The university’s great hospital in Maharajgunj', lat: 27.73505, lon: 85.32972 },
+  { id: 'v:norvic', name: 'Norvic Hospital', about: 'By the Bagmati at Thapathali', lat: 27.68944, lon: 85.31874 },
+  { id: 'v:grande', name: 'Grande Hospital', about: 'The tower with a helipad in Dhapasi', lat: 27.75275, lon: 85.32582 },
+  { id: 'v:thapathali', name: 'Thapathali Campus', about: 'Brick workshops of young engineers', lat: 27.69409, lon: 85.31927 },
+  { id: 'v:pulchowk', name: 'Pulchowk Campus', about: 'A Rana palace among the engineers', lat: 27.68086, lon: 85.31793 },
 ]

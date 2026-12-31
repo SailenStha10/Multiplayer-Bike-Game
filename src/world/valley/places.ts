@@ -1,5 +1,6 @@
 // Places drawn whole from their own plans: Rani Pokhari with its temple, causeway and wall, the clock
-// tower beside it, and the Maitighar mandala; also where the parliament (icc.ts) and the stores (stores.ts) go up. Outlines are from OpenStreetMap; heights, courses and
+// tower beside it, and the Maitighar mandala; also where the parliament (icc.ts) the stores (stores.ts)
+// and the overhead bridges (footbridges.ts) go up. Outlines are from OpenStreetMap; heights, courses and
 // colours are estimates from press photographs (CREDITS.md). The pond's level bed comes from pads.ts.
 import { BufferGeometry, CanvasTexture, DoubleSide, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace, Vector3, type Material, type Object3D } from 'three'
 import type { Valley } from '../../shared/valley'
@@ -13,6 +14,7 @@ import { PARTS, SCALE, type Kit, type Part, type Surface } from './kit'
 import { makePen, tint, type RGBA, type V } from './pen'
 import { farCopy } from './coarse'
 import { GROUNDS, hallGround, ICC, parliament } from './icc'
+import { BRIDGES, bridged, drawBridge, middleOf, reachOf } from './footbridges'
 import { drawStore, gateOf, SITES, toFront, type Site } from './stores'
 import { thin, type Thin } from './thin'
 import { outside } from '../../shared/pads'
@@ -359,6 +361,7 @@ float loose = uv.x, own = instanceMatrix[3].x * 0.7 + instanceMatrix[3].z; trans
     { x: valley.x - 4397, z: valley.z - 503, r: 40, make: () => maitighar(ground, valley) },
     { x: valley.x - 2740, z: valley.z + 95, r: 135, make: () => parliament(ground, valley, onRoad), wide: 1.5 },
     ...SITES.map((s) => ({ x: valley.x + s.at[0], z: valley.z + s.at[1], r: Math.max(...s.ring.map(([x, z]) => Math.hypot(x - s.at[0], z - s.at[1]))), make: () => drawStore(s, ground, valley, onRoad), wide: 1.5 })),
+    ...BRIDGES.map((b) => ({ x: valley.x + middleOf(b)[0], z: valley.z + middleOf(b)[1], r: reachOf(b), make: () => drawBridge(b, ground, valley, onRoad) })),
   ].map((p) => ({ ...p, fine: [] as Object3D[], thins: [] as Thin[], group: null as Group | null, solid: [] as number[], poles: [] as P2[], free: null as (() => void) | null }))
 
   function build(p: (typeof list)[number]) {
@@ -416,7 +419,7 @@ float loose = uv.x, own = instanceMatrix[3].x * 0.7 + instanceMatrix[3].z; trans
     root,
     /** Ground with a plan of its own: no ordinary house, wall or tree here. */
     own(x: number, z: number, margin = 0) {
-      return planned(x - valley.x, z - valley.z, margin) || builtOn(x - valley.x, z - valley.z, margin)
+      return planned(x - valley.x, z - valley.z, margin) || builtOn(x - valley.x, z - valley.z, margin) || bridged(x - valley.x, z - valley.z, margin) && !onRoad(x, z, 0)
     },
     /** Where an ordinary house has made way. */
     cleared(x: number, z: number, margin = 0) {

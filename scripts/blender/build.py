@@ -5,9 +5,9 @@ import importlib, json, os, sys
 import bpy  # first: outside Blender itself, its other modules exist only after this
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import airport, boudha, civic, common, facade, gate, parks, pashupati, patan, swayambhu, temples, tile
+import airport, boudha, campus, civic, common, facade, gate, parks, pashupati, patan, shital, swayambhu, temples, tile
 # A live Blender keeps modules between runs.
-for module in (common, gate, parks, facade, civic, airport, boudha, swayambhu, pashupati, patan, temples, tile):
+for module in (common, gate, parks, facade, shital, civic, campus, airport, boudha, swayambhu, pashupati, patan, temples, tile):
     importlib.reload(module)
 from common import DATA, GATE, TILES, Build, Map, export, tile_rect
 
@@ -21,7 +21,7 @@ def box(x0, z0, x1, z1):
 
 def public_buildings(world, meta, landmark, only=None):
     """The airport and the government's buildings; each entry says which trees and flocks it brings."""
-    made = [(name, make, rect, civic.clears(name)) for name, make, rect in civic.SITES] + [(name, make, rect, airport.clears(name)) for name, make, rect in airport.SITES]
+    made = [(name, make, rect, civic.clears(name)) for name, make, rect in civic.SITES] + [(name, make, rect, airport.clears(name)) for name, make, rect in airport.SITES] + [(name, make, rect, campus.clears(name)) for name, make, rect in campus.SITES]
     for name, make, rect, clears in made:
         if only and name not in only:
             continue
@@ -31,7 +31,7 @@ def public_buildings(world, meta, landmark, only=None):
             lods[0].subdivide(5)
             lods[0].bake(world.ground, rays=8)
         landmark(name, lods, solid, rect, clears)
-        meta['landmarks'][-1].update(tall=True, brings=lists, grounds=airport.grounds(name) if name in ('airport', 'airfield') else civic.grounds(name))
+        meta['landmarks'][-1].update(tall=True, brings=lists, grounds=airport.grounds(name) if name in ('airport', 'airfield') else campus.grounds(name) if name in campus.NAMES else civic.grounds(name))
         for key, items in lists.items():
             meta[key] += items
 

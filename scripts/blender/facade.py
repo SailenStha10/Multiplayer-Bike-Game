@@ -32,6 +32,8 @@ class Wall:
         self.length = math.dist(a, c) or 0.01
         self.e = ((c[0] - a[0]) / self.length, (c[1] - a[1]) / self.length)
         self.n = (-self.e[1], self.e[0])
+        # The turn a box needs to lie along the wall, and whether its plan is read from the other end.
+        self.yaw, self.flip = math.atan2(-self.e[1], self.e[0]), False
 
     def at(self, u, y, out=0.0):
         return (self.a[0] + self.e[0] * u + self.n[0] * out, self.y + y, self.a[1] + self.e[1] * u + self.n[1] * out)
@@ -232,6 +234,69 @@ def flag(b, x, z, y, high, detail):
                 h, w, m = s * 0.62 * grow, s * 0.8 * grow, s * (1 - grow) * 0.32
                 f = [(x + 0.06, top - s * drop - m - h, z + side), (x + 0.06 + w, top - s * drop - m - h, z + side), (x + 0.06, top - s * drop - m, z + side)]
                 b.face('cloth', f, colour)
+
+
+def tree(site, lists, x, z, size=1.0, shrub=False):
+    if site.detail:
+        return
+    lists['shrubs' if shrub else 'trees'].append([round(x, 1), round(z, 1), size])
+    if not shrub:
+        site.solid.box('collision', (x, site.ground(x, z) + 1.2, z), (0.45, 2.4, 0.45))
+
+
+def flowers(b, x, y, z, wide, colours, n, seed=0):
+    """A clump of small open flowers over narrow leaves."""
+    for k in range(n):
+        a, r = chance(seed, k) * math.tau, wide * math.sqrt(chance(k, seed, 2))
+        px, pz, h, q = x + r * math.cos(a), z + r * math.sin(a), y + 0.1 + 0.16 * chance(seed, k, 3) * (1.3 - r / wide), 0.035 + 0.025 * chance(k, 7, seed)
+        lean, side = (chance(k, seed, 4) - 0.5) * 0.9, (chance(k, seed, 5) - 0.5) * 0.9
+        b.face('foliage', [(px + q * math.cos(-i * math.tau / 5), h + q * (math.cos(-i * math.tau / 5) * lean + math.sin(-i * math.tau / 5) * side), pz + q * math.sin(-i * math.tau / 5)) for i in range(5)], colours[int(chance(seed, k, 6) * len(colours)) % len(colours)])
+        if k % 2:
+            c, t = math.cos(a * 3), math.sin(a * 3)
+            b.face('foliage', [(px - t * 0.02, y, pz + c * 0.02), (px + t * 0.02, y, pz - c * 0.02), (px + c * 0.11, h + 0.02, pz + t * 0.11)], ('#3f6f2c', '#4f8236', '#35602a')[k % 3])
+
+
+def clipped(b, x, y, z, r, detail, tone='#36552b', squash=1.0, seed=0):
+    """A bush cut to a ball: a close dark mass with leaves standing off it."""
+    from parks import lathe
+    n = (12, 8, 6)[detail]
+    lathe(b, 'foliage', x, z, [(r * 0.94 * math.sin(i * math.pi / 6), y - r * squash * math.cos(i * math.pi / 6)) for i in range(7)], n, tone)
+    if detail == 0:
+        for k in range(int(110 * r * r) + 14):
+            u, a = 1 - 2 * chance(seed, k), k * 2.39996
+            q = math.sqrt(1 - u * u)
+            d = (q * math.cos(a), u, q * math.sin(a))
+            sprig(b, (x + d[0] * r * 0.95, y + d[1] * r * 0.95 * squash, z + d[2] * r * 0.95), d, 0.13, seed + k)
+
+
+def sprig(b, at, out, size, seed):
+    """One leaf standing off a clipped bush."""
+    a = chance(seed, 11) * math.tau
+    t = (math.cos(a) - out[0] * 0.3, 0.55 + 0.4 * chance(seed, 12), math.sin(a) - out[2] * 0.3)
+    w = (out[1] * t[2] - out[2] * t[1], out[2] * t[0] - out[0] * t[2], out[0] * t[1] - out[1] * t[0])
+    p = lambda i, j, k: tuple(at[n] + t[n] * i * size + w[n] * j * size + out[n] * k * size for n in range(3))
+    b.face('foliage', [p(-0.5, 0, 0), p(0.1, -0.35, 0.3), p(0.7, 0, 0.55), p(0.1, 0.35, 0.3)], ('#4a7434', '#3b6029', '#5a8a3e', '#456d31')[int(chance(seed, 13) * 4) % 4])
+
+
+def norfolk(b, x, y, z, high, detail, seed=0):
+    """A Norfolk pine: level whorls of drooping branches, shorter toward the top."""
+    b.tube('wood', (x, y, z), high * 0.018, 0.03, high, (7, 5, 4)[detail], '#5d4a38')
+    tiers = (14, 7, 5)[detail]
+    for t in range(tiers):
+        f = t / tiers
+        h, r = y + high * (0.12 + 0.86 * f), high * 0.24 * (1 - f) ** 0.8 + 0.16
+        n = (10, 6, 5)[detail]
+        for k in range(n):
+            a = k * math.tau / n + t * 0.7 + seed + chance(t, k) * 0.35
+            c, s = math.cos(a), math.sin(a)
+            q = r * (0.85 + 0.3 * chance(k, t, seed))
+            tone = ('#2f5029', '#3a6030', '#274524')[(k + t) % 3]
+            at = lambda d, lift, side: (x + c * d - s * side, h + lift, z + s * d + c * side)
+            # Each branch dips and turns up again at its tip, with needles spread on both sides.
+            for w, up in ((0.1, 0.0),) if detail == 0 else ((0.2, 0.0),):
+                wide = q * w + 0.05
+                b.face('foliage', [at(0, 0.04 + up, wide * 0.4), at(q * 0.55, -q * 0.1 + up, wide), at(q * 0.55, -q * 0.1 + up, -wide), at(0, 0.04 + up, -wide * 0.4)], tone)
+                b.face('foliage', [at(q * 0.55, -q * 0.1 + up, wide), at(q, -q * 0.03 + up * 0.5, wide * 0.25), at(q, -q * 0.03 + up * 0.5, -wide * 0.25), at(q * 0.55, -q * 0.1 + up, -wide)], tone)
 
 
 def boundary(site, ring, segments, clearance, high, mat, colour, cap, gates=(), step=6.0):
