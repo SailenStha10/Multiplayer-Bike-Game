@@ -130,12 +130,12 @@ export class Network {
     return low
   }
 
-  /** Does any road but one lie over this spot, or within `margin` of its edge? */
-  covered(x: number, z: number, but = -1, margin = 0): boolean {
+  /** Does any road but one, or but those named, lie over this spot, or within `margin` of its edge? */
+  covered(x: number, z: number, but: number | ((chain: number) => boolean) = -1, margin = 0): boolean {
     const gx = Math.floor(x / CELL), gz = Math.floor(z / CELL)
     for (let i = gx - 1; i <= gx + 1; i++) for (let j = gz - 1; j <= gz + 1; j++) for (const ref of this.hash.get(key(i, j)) ?? []) {
       const c = Math.floor(ref / STRIDE)
-      if (c === but) continue
+      if (c === but || (typeof but === 'function' && but(c))) continue
       const chain = this.chains[c], n = ref % STRIDE, a = chain.points[n], b = chain.points[n + 1], dx = b[0] - a[0], dz = b[2] - a[2]
       const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[2]) * dz) / (dx * dx + dz * dz || 1)))
       if (Math.hypot(x - a[0] - dx * t, z - a[2] - dz * t) < chain.half + margin) return true

@@ -24,7 +24,7 @@ import { inValley } from '../shared/valley'
 import { setJourney, useJourney } from '../state/journey'
 import { ambience, engine, footstep, horn, munch, shift, sip, type Engine, crashSound, splash } from '../audio/sound'
 import { buildMeal, type Meal } from './food'
-import { findRoute, MAP, placeById, roadside, spotOnRoute, surfaceAt, waterAt } from '../world/map'
+import { bumpsAt, findRoute, MAP, placeById, roadside, spotOnRoute, surfaceAt, waterAt } from '../world/map'
 import { stopPoint } from '../world/Stops'
 import { COUNTER, DOOR, PUMP, SEATS } from '../world/structures'
 import { buildAvatar } from './avatar'
@@ -209,7 +209,7 @@ export function Bike() {
 
   useBeforePhysicsStep(() => {
     if (!body.current) return
-    sim.current ??= new BikeSim(rapier, world, body.current, bike, surfaceAt, waterAt)
+    sim.current ??= new BikeSim(rapier, world, body.current, bike, surfaceAt, waterAt, bumpsAt)
     sim.current.bike = bike
     const p = body.current.translation()
     if (placed.current !== spawn) {
@@ -443,7 +443,7 @@ export function Bike() {
       const ease = Math.min(1, dt * 5)
       m.brake += (Math.min(1, Math.max(0, -gain / 7)) - m.brake) * ease
       m.drive += (Math.min(1, Math.max(0, gain / 5)) - m.drive) * ease
-      m.rough += ((s.surface === 'asphalt' || s.surface === 'snow' ? 0 : 1) - m.rough) * ease
+      m.rough += (Math.max(s.surface === 'asphalt' || s.surface === 'snow' ? 0 : 1, bumpsAt(bikeGround.x, bikeGround.z) / 2.5) - m.rough) * ease
       m.speed = speed
       m.lean = s.lean
       m.pitch = s.slope

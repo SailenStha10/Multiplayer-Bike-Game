@@ -3,7 +3,7 @@
 import { Color, DataTexture, LinearFilter, RedFormat, RepeatWrapping, Vector3, type MeshStandardMaterial } from 'three'
 
 /** Set every frame by the sky, for everything that glows against the sun. */
-export const SUN = { view: { value: new Vector3(0, 1, 0) }, color: { value: new Color() }, direction: new Vector3(0, 1, 0), haze: new Color(), /** 1 inside the Kathmandu valley */ valley: 0 }
+export const SUN = { view: { value: new Vector3(0, 1, 0) }, color: { value: new Color() }, direction: new Vector3(0, 1, 0), haze: new Color(), /** Seconds, and how hard the wind blows, for whatever sways */ wind: { value: new Vector3() }, /** 1 inside the Kathmandu valley */ valley: 0 }
 
 type Compile = MeshStandardMaterial['onBeforeCompile']
 /** Add a change on top of whatever the material already does. */
@@ -32,6 +32,45 @@ export function translucent(material: MeshStandardMaterial, tint: string, streng
   float wrapped = max(0.0, 0.6 - dot(normal, uSunView)) * 0.35;
   outgoingLight += diffuseColor.rgb * uThrough * uSunColour * (against + wrapped);
 }
+#include <opaque_fragment>`)
+  })
+}
+
+/**
+ * Moved by the wind: `sway` bends the whole plant with its height, in gusts that cross the land, and
+ * `flutter` shakes each leaf by itself. `hung` is for cloth, which swings from its top edge instead.
+ */
+export function windy(material: MeshStandardMaterial, sway: number, flutter = 0, hung = false) {
+  return also(material, `wind${sway}-${flutter}-${hung}`, (shader) => {
+    shader.uniforms.uWind = SUN.wind
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform vec3 uWind;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+{
+  mat4 stands = modelMatrix;
+  #ifdef USE_INSTANCING
+  stands = modelMatrix * instanceMatrix;
+  #endif
+  vec3 foot = stands[3].xyz;
+  // Gusts travel over the city; every plant has its own beat besides.
+  float gust = 0.55 + 0.45 * sin(uWind.x * 0.55 - foot.x * 0.035 - foot.z * 0.02);
+  float beat = sin(uWind.x * 1.35 + foot.x * 0.9 + foot.z * 0.7);
+  float tall = ${hung ? 'max(0.0, -position.y) * 3.0' : 'max(0.0, position.y)'};
+  float bend = ${sway.toFixed(4)} * ${hung ? 'tall' : 'tall * tall / (1.0 + tall * 0.25)'} * gust * (0.6 + 0.4 * beat) * uWind.y;
+  vec3 push = vec3(bend, 0.0, bend * 0.45 * beat);
+  ${flutter ? `float leaf = uWind.x * 4.2 + dot(position, vec3(5.1, 3.7, 4.3)) + foot.x;
+  push += vec3(sin(leaf), 0.6 * cos(leaf * 1.3), sin(leaf * 0.8 + 2.0)) * ${flutter.toFixed(4)} * (0.35 + 0.65 * gust) * uWind.y;` : ''}
+  // Into the plant's own directions, however it is turned and stretched.
+  mat3 m = mat3(stands);
+  transformed += vec3(dot(m[0], push) / dot(m[0], m[0]), dot(m[1], push) / dot(m[1], m[1]), dot(m[2], push) / dot(m[2], m[2]));
+}`)
+  })
+}
+
+/** Leaves are matt: next to no glint, whatever the sun does. */
+export function matt(material: MeshStandardMaterial) {
+  return also(material, 'matt', (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `outgoingLight -= (reflectedLight.directSpecular + reflectedLight.indirectSpecular) * 0.92;
 #include <opaque_fragment>`)
   })
 }

@@ -29,7 +29,8 @@ import { farHouses, farRoads, makeFar, type Far } from './far'
 import { dressSteps, type Dressed } from './dress'
 import { drawDress } from './drawdress'
 import { landOf } from './land'
-import { makeZebras } from './zebras'
+import { makeZebras, townBy } from './zebras'
+import { roughOf } from './rough'
 import { materials } from '../materials'
 import { drawWaterside, waterside } from './waterside'
 import { OLD_TOWNS } from './tones'
@@ -162,8 +163,8 @@ export function ValleyWorld() {
       const vd = nepal.valleyOrigin!
       return [valley.x + (lon - vd.lon) * 111320 * Math.cos((vd.lat * Math.PI) / 180), valley.z - (lat - vd.lat) * 110540, r]
     })
-    const town = (x: number, z: number) => [[-60, -60], [60, -60], [-60, 60], [60, 60]].filter(([a, b]) => (nepal.net.nearest(x + a, z + b, 1)?.dist ?? 99) < 22).length > 2
-    shared.current = { zebras: makeZebras(nepal.net, landOf(valley.x, valley.z), town), roads: roadsBySquare(nepal, valley), files: loader(nepal, valley), newar: (x, z) => centres.some(([cx, cz, r]) => Math.hypot(x - cx, z - cz) < r),
+    const town = townBy(nepal.net)
+    shared.current = { zebras: makeZebras(nepal.net, landOf(valley.x, valley.z)), roads: roadsBySquare(nepal, valley), files: loader(nepal, valley), newar: (x, z) => centres.some(([cx, cz, r]) => Math.hypot(x - cx, z - cz) < r),
       // Streets close by on most sides: the banks of a river are walled there.
       town }
   }, [])
@@ -241,6 +242,7 @@ export function ValleyWorld() {
     const nepal = MAP as Nepal
     const made = yield* dressSteps({
       net: nepal.net, land: landOf(valley.x, valley.z), works: nepal.works!, houses, ground: valley.ground, town: shared.current!.town, stops: nepal.stops, x: valley.x, z: valley.z,
+      zebras: shared.current!.zebras, rough: roughOf(nepal.net, valley.x, valley.z),
       own: (x, z) => !!state.current?.places?.own(x, z, 0.6) || !!models && (models.tiled(x, z) || models.covered(x, z) || models.paved(x, z) || models.busy(x, z)),
     }, square.chains, square.area)
     const { group, thins } = yield* drawDress(made, kit, materials(QUALITY[name].normalMaps), valley.ground, reach)
@@ -548,7 +550,7 @@ export function ValleyWorld() {
         const blocks = farHouses(s.far, sq.houses, valley.ground, (x, z) => sh.newar(x, z) || !!s.models?.newRoad(x, z), { net: nepal.net, houses: sq.houses, x: valley.x, z: valley.z })
         // The plain blocks throw shade too, or the street's shadows would stop at the next square.
         blocks.traverse((o) => { o.castShadow = o.receiveShadow = true })
-        group.add(blocks, farRoads(s.far, nepal.net, sq.chains, sq.area, valley.ground, valley, sh.zebras))
+        group.add(blocks, farRoads(s.far, nepal.net, sq.chains, sq.area, valley.ground, valley, sh.zebras, roughOf(nepal.net, valley.x, valley.z)))
         const wet = waterside(nepal.works!, nepal.net, valley.ground, sq.area, (x, z) => sh.town(x, z))
         if (wet.pieces.length || wet.water.pos.length) group.add(drawWaterside(wet, s.kit))
         holder.add(still(group))

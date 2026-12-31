@@ -5,6 +5,7 @@
 import {
   BufferGeometry, Color, ConeGeometry, DoubleSide, Group, InstancedMesh, Material, Matrix4, Mesh, MeshStandardMaterial, Object3D, Quaternion, SphereGeometry, Vector3,
 } from 'three'
+import { noParking } from './known'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
@@ -227,6 +228,8 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boo
     // Parked bikes of one colour are drawn together, and none from further off than they can be made out.
     const sorts = new Map<number, Matrix4[]>()
     m.bikes.forEach(([x, z, heading], i) => {
+      // None along streets where parking is banned.
+      if (noParking(x, z)) return
       const wx = valley.x + x, wz = valley.z + z, sort = (i * 7 + 3) % 6
       ;(sorts.get(sort) ?? sorts.set(sort, []).get(sort)!).push(new Matrix4().makeRotationY(heading).setPosition(wx, groundAt(wx, wz), wz))
     })

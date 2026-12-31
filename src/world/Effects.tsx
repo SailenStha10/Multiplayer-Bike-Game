@@ -158,8 +158,8 @@ void main() {
   float amount = mist * low * (abs(slope) < 1e-4 ? along : (1.0 - exp(-clamp(slope * along, -deep, 30.0))) / slope);
   float towards = max(dot(ray, sun), 0.0);
   // Over the city the air is warm with dust; with distance it cools to the colour of the sky.
-  vec3 air = haze * mix(vec3(1.0), mix(vec3(1.22, 1.04, 0.79), vec3(1.06, 1.01, 0.95), smoothstep(500.0, 900.0, along)), dust * (1.0 - smoothstep(0.02, 0.3, ray.y)));
-  vec3 glow = air + sunColour * (pow(towards, 6.0) * 0.45 + dust * pow(towards, 2.0) * 0.1);
+  vec3 air = haze * mix(vec3(1.0), mix(vec3(1.2, 1.03, 0.8), vec3(1.05, 1.01, 0.96), smoothstep(520.0, 900.0, along)), dust * (1.0 - smoothstep(0.02, 0.3, ray.y)));
+  vec3 glow = air + sunColour * (pow(towards, 6.0) * 0.45 + dust * pow(towards, 2.0) * 0.17);
   colour.rgb = mix(colour.rgb, glow, clamp(1.0 - exp(-amount), 0.0, sky ? 0.12 : most));
 
   colour.rgb += sunColour * soft.g * shafts * 0.022;
@@ -193,14 +193,14 @@ void main() {
     const dawn = Math.max(0, 1 - Math.abs(hour - 6.3) / 2.2), dusk = Math.max(0, 1 - Math.abs(hour - 17.4) / 2)
     const country = 0.0007 + 0.0022 * dawn + 0.0009 * dusk
     // The city's own dusty air: enough to set one street's distance apart from the next.
-    const city = 0.0019 + 0.0012 * dawn + 0.0008 * dusk
+    const city = 0.0025 + 0.0012 * dawn + 0.0009 * dusk
     u.mist.value = country + (city - country) * SUN.valley
-    u.clear.value = 40 * SUN.valley
+    u.clear.value = 30 * SUN.valley
     u.dust.value = SUN.valley
     // It stands higher than country mist, so the city is hazed from a roof or a hill too.
     u.height.value = 14 + 46 * SUN.valley
     // Never so thick that the far city is paler than the hills behind it.
-    u.most.value = 0.85 - 0.33 * SUN.valley
+    u.most.value = 0.85 - 0.29 * SUN.valley
     u.floorY.value = focus.y
     // In the valley the ground is never far below: without this, looking down on the city whites it out.
     u.deep.value = 8 - 6.8 * SUN.valley

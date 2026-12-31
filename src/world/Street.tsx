@@ -15,6 +15,7 @@ import { bump, focus } from '../state/live'
 import { warn } from '../state/road'
 import { useHud, useUi } from '../state/store'
 import { MAP } from './map'
+import { stopsOf } from './valley/signals'
 import { buildVehicle, SIZE, type Vehicle } from './vehicles'
 
 const VIEW = 170
@@ -73,7 +74,22 @@ function make(item: Item): Shown {
   const b = new Builder()
   const h = item.half
   const extra = new Group()
-  if (item.kind === 'light') {
+  if (item.kind === 'light' && item.text === 'valley') {
+    // A steel mast at the left kerb, painted at its foot, with an arm out over the lane and a second head on it.
+    const x = -h - 0.7, reach = Math.min(h * (item.value ? 1.1 : 0.75) + 0.6, 5.2)
+    b.rod([x, 0, 0], [x, 5.7, 0], 0.085, post)
+    for (let i = 0; i < 5; i++) b.cyl([x, 0.12 + i * 0.22, 0], 0.1, 0.22, i % 2 ? white : MAT.black, [0, 0, 0])
+    b.rod([x, 5.55, 0], [x + reach, 5.75, 0], 0.055, post)
+    b.rod([x, 4.9, 0], [x + reach * 0.35, 5.6, 0], 0.03, post)
+    for (const [hx, hy] of [[x, 3.25], [x + reach, 5.35]]) {
+      b.box([hx, hy, -0.02], [0.52, 1.16, 0.03], MAT.black)
+      b.box([hx, hy, 0.04], [0.34, 0.98, 0.2], MAT.black)
+      for (const y of [-0.3, 0, 0.3]) { b.cyl([hx, hy + y, 0.15], 0.125, 0.02, std('#2b2d2c', 0, 0.4), [Math.PI / 2, 0, 0]); b.box([hx, hy + y + 0.13, 0.22], [0.27, 0.025, 0.17], MAT.black) }
+    }
+    // The controller's box behind it, and the stop line.
+    b.box([x - 0.05, 0.62, -0.34], [0.42, 0.9, 0.3], std('#8f979b', 0.3, 0.6))
+    b.box(item.value ? [0, 0.04, 0.1] : [-h / 2, 0.04, 0.1], [item.value ? h * 2 - 0.5 : h - 0.35, 0.012, 0.32], white)
+  } else if (item.kind === 'light') {
     b.rod([-h - 0.7, 0, 0], [-h - 0.7, 4, 0], 0.08, post)
     b.box([-h - 0.7, 3.25, 0], [0.34, 0.96, 0.24], MAT.black)
     b.box([-h / 2, 0.05, 0.3], [h, 0.02, 0.3], white) // stop line
@@ -138,6 +154,13 @@ function make(item: Item): Shown {
     shown.lamp = new Mesh(ball, lit.red)
     shown.lamp.position.set(-h - 0.7, 3.55, 0.13)
     group.add(shown.lamp)
+    if (item.text === 'valley') {
+      // The same light on the arm, moving with the first.
+      const second = shown.lamp.clone()
+      second.position.set(Math.min(h * (item.value ? 1.1 : 0.75) + 0.6, 5.2), 2.1, 0)
+      shown.lamp.position.z = 0.17
+      shown.lamp.add(second)
+    }
   }
   if (item.kind === 'police') {
     shown.rider = buildRider(characterById(`${PASSERS[2]}|real`))
@@ -156,7 +179,12 @@ const rush = () => { const h = gameMinutes() / 60; return (h > 7.5 && h < 10.5) 
 export function Street() {
   const { world, rapier } = useRapier()
   const root = useRef<Group>(null)
-  const items = useMemo(() => buildStreet(MAP as Nepal), [])
+  const items = useMemo(() => {
+    const world = MAP as Nepal, all = buildStreet(world), v = world.valley
+    // The valley's own signals, where the map marks them.
+    if (v) for (const s of stopsOf(world)) all.push({ ...s.item, id: all.length })
+    return all
+  }, [])
   const shown = useRef(new Map<number, Shown>())
   const jam = useRef<{ chain: number; vehicles: (Vehicle & { body: ReturnType<typeof world.createRigidBody> })[] }>({ chain: -1, vehicles: [] })
   const crossers = useMemo(() => [0, 1, 2].map((n) => {
@@ -246,6 +274,7 @@ export function Street() {
       if (entry.lamp) {
         const colour = lightColour(it.junction, it.axis, seconds)
         entry.lamp.material = lit[colour]
+        for (const o of entry.lamp.children) (o as Mesh).material = lit[colour]
         entry.lamp.position.y = LAMPS[colour][0]
         // Somebody crosses while this arm is held at red.
         const t = (((seconds + it.junction * 5 + it.axis * 12) % 24) + 24) % 24

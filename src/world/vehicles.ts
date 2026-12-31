@@ -169,6 +169,29 @@ function car(b: Builder, v: number) {
     b.box([x * 0.66, 0.66 + low, 1.9], [0.15, 0.05, 0.095], MAT.amber)
     b.box([x * 0.6, 0.42, 1.965], [0.18, 0.05, 0.02], MAT.tail)
   }
+  // The small things: washers, a tax sticker, a rear wiper, heater wires, reflectors, the fuel flap,
+  // tow hook and the lamps over the number plate.
+  {
+    const up = type === 'van' ? 0.36 : tall
+    for (const x of [-0.24, 0.24]) b.box([x, 0.955 + tall, -1.12], [0.03, 0.012, 0.025], MAT.black)
+    b.box([type === 'van' ? 0.42 : 0.4, 1.32 + up * 0.7, type === 'van' ? -1.6 : -0.42], [0.09, 0.07, 0.006], INDIA, [-0.9, 0, 0])
+    b.rod([-0.05, 1.08 + up, 1.86], [0.28, 1.16 + up, type === 'van' ? 1.93 : 1.74], 0.007, MAT.black)
+    for (let i = 0; i < 4; i++) b.box([0, 1.13 + up + i * 0.045, type === 'van' ? 1.94 : 1.71 - i * 0.045], [0.92, 0.004, 0.004], std('#5a3a30', 0, 0.8))
+    b.box([-(type === 'van' ? 0.8 : 0.826), 0.86 + low, 1.44], [0.008, 0.15, 0.15], GRILLE)
+    b.box([-(type === 'van' ? 0.803 : 0.829), 0.86 + low, 1.44], [0.008, 0.135, 0.135], body)
+    for (const x of [-1, 1]) {
+      b.box([x * 0.13, (type === 'van' ? 0.72 : 0.87 + low), type === 'van' ? 1.96 : 1.975], [0.07, 0.022, 0.03], LENS)
+      b.box([x * 0.814, 0.7 + low, -1.05], [0.016, 0.035, 0.08], MAT.amber)
+      b.box([x * 0.62, 0.33, 2.0], [0.1, 0.03, 0.012], MAT.tail)
+      // A line of chrome or rubber along the sill, and a guard on each door edge.
+      b.box([x * (type === 'van' ? 0.798 : 0.826), 0.52 + low, 0.02], [0.014, 0.05, 1.75], type === 'hatch' ? MAT.plastic : STEEL)
+    }
+    b.box([-0.42, 0.33, -2.0], [0.05, 0.05, 0.03], MAT.black)
+    // Garlands hung on the grille for luck, and a lemon with chillies below the bumper.
+    if (v % 3 === 1) for (let i = 0; i < 9; i++) b.blob([-0.32 + i * 0.08, 0.79 + low - Math.sin((i / 8) * Math.PI) * 0.09, -1.99], [0.06, 0.06, 0.05], std(i % 2 ? '#e8861c' : '#f2b41c', 0, 0.9))
+    if (v % 2) { b.rod([0.3, 0.4, -2.0], [0.3, 0.27, -2.0], 0.005, MAT.black); b.blob([0.3, 0.27, -2.0], [0.045, 0.05, 0.045], std('#d8cf3a', 0, 0.7)); for (const x of [-0.02, 0.02]) b.rod([0.3 + x, 0.24, -2.0], [0.3 + x * 1.8, 0.17, -2.0], 0.008, std('#3f7a30', 0, 0.7)) }
+    if (type === 'suv') { b.cyl([0, 0.92 + tall, 2.06], 0.3, 0.16, MAT.rubber, [Math.PI / 2, 0, 0], 20); b.cyl([0, 0.92 + tall, 2.145], 0.19, 0.02, STEEL, [Math.PI / 2, 0, 0], 18) }
+  }
   // Grille with chrome bars, bumpers and the exhaust.
   b.box([0, 0.68 + low, nose], [0.66, 0.13, 0.03], GRILLE)
   for (const y of [0.65, 0.71]) b.box([0, y + low, nose - 0.017], [0.64, 0.012, 0.012], STEEL)
@@ -366,6 +389,18 @@ function standing(b: Builder, v: number, stand = true) {
   }
   b.box([0, 1.07, -0.44], [0.17, 0.06, 0.09], MAT.black, [0.5, 0, 0])
   b.tube([[-0.13, 0.78, 0.62], [-0.12, 0.87, 0.92], [0.12, 0.87, 0.92], [0.13, 0.78, 0.62]], 0.012, STEEL)
+  // Bars that guard the engine and a passenger's clothes, clocks, a brake caliper, the plate's lamp.
+  if (v % 3 !== 2) b.tube([[-0.05, 0.62, -0.36], [-0.27, 0.56, -0.34], [-0.28, 0.36, -0.3], [-0.08, 0.28, -0.24]], 0.012, STEEL)
+  if (v % 3 !== 2) b.tube([[0.05, 0.62, -0.36], [0.27, 0.56, -0.34], [0.28, 0.36, -0.3], [0.08, 0.28, -0.24]], 0.012, STEEL)
+  b.tube([[-0.13, 0.7, 0.46], [-0.18, 0.6, 0.5], [-0.18, 0.42, 0.66], [-0.13, 0.36, 0.72]], 0.009, STEEL)
+  b.tube([[-0.13, 0.68, 0.84], [-0.18, 0.58, 0.82], [-0.18, 0.42, 0.7]], 0.009, STEEL)
+  for (const x of [-0.045, 0.045]) b.cyl([x, 1.105, -0.42], 0.037, 0.016, LENS, [1.0, 0, 0], 14)
+  b.box([0.075, 0.4, -0.61], [0.035, 0.09, 0.06], MAT.cast)
+  b.box([0, 0.63, 0.965], [0.07, 0.022, 0.03], LENS)
+  b.rod([0.16, 1.02, -0.4], [0.16, 1.02, -0.34], 0.012, std('#b81f1f', 0, 0.5))
+  for (const s of [-1, 1]) b.box([s * 0.1, 0.42, -0.62], [0.012, 0.05, 0.03], MAT.amber)
+  // Some have a helmet left on the mirror, or a bag on the hook.
+  if (stand && v % 4 === 1) { b.blob([0.34, 1.12, -0.36], [0.25, 0.24, 0.29], lacquer('#2a2d33')); b.blob([0.34, 1.12, -0.42], [0.21, 0.11, 0.21], glass) }
   if (v % 3 !== 2) {
     // Fins on the barrel, the crankcase cover, and a kick-start.
     for (let i = 0; i < 5; i++) b.box([0, 0.53 + i * 0.035, -0.1], [0.235, 0.01, 0.215], MAT.cast)

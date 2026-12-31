@@ -5,6 +5,7 @@ import { kagbeniRegion } from '../shared/kagbeni'
 import { buildNepal, SNOW_Y, type National, type Nepal } from '../shared/nepal'
 import { snowFree, snowLine } from './snow'
 import { loadLand } from './valley/land'
+import { loadRough, roughOf } from './valley/rough'
 import type { Route } from '../shared/network'
 import { placeOf, type Place, type Region } from '../shared/region'
 
@@ -20,7 +21,7 @@ let nepal: Nepal | null = null
 let kagbeni: Region | null = null
 
 export async function loadData() {
-  const land = loadLand()
+  const land = Promise.all([loadLand(), loadRough()])
   ;[KAGBENI, NATIONAL] = await Promise.all(['/world/kagbeni/manifest.json', '/world/nepal.json'].map(async (url) => (await fetch(url)).json()))
   await land
 }
@@ -53,6 +54,14 @@ export function waterAt(x: number, z: number): Water | null {
     return { y: p[1] - 0.55, fx: (q[0] - p[0]) / l, fz: (q[2] - p[2]) / l }
   }
   return null
+}
+
+/** How bumpy the road is here: 0 smooth to 3 very rough. */
+export function bumpsAt(x: number, z: number): number {
+  const valley = MAP.kind === 'open' ? (MAP as Nepal).valley : undefined
+  if (!valley) return 0
+  const n = MAP.net.nearest(x, z, 1)
+  return n && n.dist <= n.half ? roughOf(MAP.net, valley.x, valley.z).get(n.chain) ?? 0 : 0
 }
 
 export function surfaceAt(x: number, z: number): Surface {

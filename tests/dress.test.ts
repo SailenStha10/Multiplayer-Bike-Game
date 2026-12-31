@@ -9,6 +9,9 @@ import { TILE, type House } from '../src/world/valley/build'
 import { dressSteps, type Dressed } from '../src/world/valley/dress'
 import { makeLand } from '../src/world/valley/land'
 import { setBack } from '../src/world/valley/setback'
+import { cutsOf } from '../src/world/valley/corners'
+import { noParking } from '../src/world/valley/known'
+import { makeZebras } from '../src/world/valley/zebras'
 
 let world: Nepal
 const land = () => makeLand(JSON.parse(readFileSync('public/world/valley/land.json', 'utf8')), world.valley!.x, world.valley!.z)
@@ -21,7 +24,7 @@ function dress(x: number, z: number): Dressed {
     return p ? [{ p, kind, levels }] : []
   })
   const chains = world.net.chains.flatMap((c, k) => (c.points.some((p) => p[0] >= area[0] && p[0] < area[2] && p[2] >= area[1] && p[2] < area[3]) ? [k] : []))
-  const steps = dressSteps({ net: world.net, land: land(), works: world.works!, houses, ground: v.ground, town: () => true, own: () => false, stops: [], x: v.x, z: v.z }, chains, area)
+  const steps = dressSteps({ net: world.net, land: land(), works: world.works!, houses, ground: v.ground, town: () => true, own: () => false, stops: [], x: v.x, z: v.z, zebras: makeZebras(world.net, land()) }, chains, area)
   for (;;) { const s = steps.next(); if (s.done) return s.value }
 }
 const made: Dressed[] = []
@@ -69,6 +72,30 @@ describe('beside the roads', () => {
     for (const m of made) for (const [a, b] of m.barriers) for (const [x, z] of [a, b]) expect(world.net.covered(x, z, -1, 0.1)).toBe(false)
   })
   it('comes out the same every time', () => { expect(JSON.stringify(dress(SPOTS[0][0], SPOTS[0][1]))).toBe(JSON.stringify(made[0])) }, 20_000)
+})
+
+describe('dividers, walls and parking', () => {
+  it('builds dividers only between junctions, never at a turn or over a crossing', () => {
+    // Durbar Marg, Tripureshwor, Maitighar, Naya Baneshwar, Koteshwor and the Ring Road.
+    const wide = [[-4640, -700], [-5016, -420], [-4349, -567], [-2654, -290], [-1577, 700], [-3700, 3300], [-6500, 1500]].map(([x, z]) => dress(x, z)), zebras = makeZebras(world.net, land())
+    const pieces = wide.flatMap((d) => d.dividers)
+    expect(pieces.length).toBeGreaterThan(20)
+    for (const [x, z, c] of pieces) {
+      const chain = world.net.chains[c]
+      for (const [e, node] of [chain.a, chain.b].entries()) { const n = world.net.nodes[node]; if (n.links.length > 2) expect(Math.hypot(n.x - x, n.z - z), `${x} ${z}`).toBeGreaterThan(Math.max(cutsOf(world.net, c, 1)[e], 4)) }
+      const n = world.net.nearest(x, z, 1)
+      if (n && n.chain === c) for (const s of zebras(c)) { let at = Math.hypot(n.x - chain.points[n.i][0], n.z - chain.points[n.i][2]); for (let i = 1; i <= n.i; i++) at += Math.hypot(chain.points[i][0] - chain.points[i - 1][0], chain.points[i][2] - chain.points[i - 1][2]); expect(Math.abs(at - s)).toBeGreaterThan(3) }
+    }
+  }, 60_000)
+  it('leaves no stub of wall standing by itself', () => {
+    const walls = made.flatMap((d) => d.walls)
+    expect(walls.length).toBeGreaterThan(5)
+    for (const w of walls) expect(w.long).toBeGreaterThanOrEqual(8)
+  })
+  it('parks nothing where parking is banned', () => {
+    const v = world.valley!
+    for (const d of made) for (const [x, z] of [...d.bikes, ...d.cars]) if (noParking(x - v.x, z - v.z)) { const n = world.net.nearest(x, z, 1); expect(n ? n.dist - n.half : 99, `${x} ${z}`).toBeGreaterThan(5) }
+  })
 })
 
 describe('the two crossings', () => {

@@ -25,6 +25,14 @@ function card(at: Vector3, size: number, tilt: number, turn: number, centre: Vec
     v.fromBufferAttribute(p as BufferAttribute, i).sub(centre).normalize().lerp(UP, 0.35).normalize()
     n.setXYZ(i, v.x, v.y, v.z)
   }
+  // Leaves deep in the crown and under it get less light; no two sprays are quite one colour.
+  const c = new Float32Array(p.count * 3), own = Math.abs(Math.sin(at.x * 12.9 + at.y * 78.2 + at.z * 37.7) * 43758.5) % 1
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p as BufferAttribute, i).sub(centre)
+    const k = (0.82 + 0.4 * Math.min(1, v.length() / 2.1)) * (0.94 + 0.14 * Math.max(-1, Math.min(1, v.y / 1.4))) * (0.92 + own * 0.2)
+    c.set([k * (0.97 + own * 0.08), k, k * (1.02 - own * 0.12)], i * 3)
+  }
+  g.setAttribute('color', new BufferAttribute(c, 3))
   return g
 }
 
@@ -72,6 +80,9 @@ function pine(seed: number): Plant {
         g.rotateX(-Math.PI / 2 + roll).rotateZ(-0.3).rotateY(-a).translate(tip.x * 0.55, y - 0.1, tip.z * 0.55)
         const n = g.getAttribute('normal')
         for (let k = 0; k < n.count; k++) n.setXYZ(k, Math.cos(a) * 0.4, 0.9, Math.sin(a) * 0.4)
+        const m = g.getAttribute('position'), shade = new Float32Array(m.count * 3)
+        for (let k = 0; k < m.count; k++) shade.fill(0.85 + 0.35 * Math.min(1, Math.hypot(m.getX(k), m.getZ(k)) / 1.5), k * 3, k * 3 + 3)
+        g.setAttribute('color', new BufferAttribute(shade, 3))
         leaves.push(g)
       }
     }
@@ -124,8 +135,8 @@ function grass(seed: number, flowers: string[] = []): Plant {
 
 /** A distant copy: a third of the leaf sprays, each bigger, and only the trunk, or the `wood` given. */
 function distant(plant: Plant, wood?: BufferGeometry | null, every = 3): Plant {
-  const all = plant.leaves.getAttribute('position'), normals = plant.leaves.getAttribute('normal'), uvs = plant.leaves.getAttribute('uv')
-  const position: number[] = [], normal: number[] = [], uv: number[] = [], index: number[] = []
+  const all = plant.leaves.getAttribute('position'), normals = plant.leaves.getAttribute('normal'), uvs = plant.leaves.getAttribute('uv'), shades = plant.leaves.getAttribute('color')
+  const position: number[] = [], normal: number[] = [], uv: number[] = [], colour: number[] = [], index: number[] = []
   // Each spray is one square: four corners.
   for (let first = 0; first < all.count; first += 4 * every) {
     const base = position.length / 3
@@ -135,6 +146,7 @@ function distant(plant: Plant, wood?: BufferGeometry | null, every = 3): Plant {
       position.push(cx + (all.getX(i) - cx) * 1.65, cy + (all.getY(i) - cy) * 1.65, cz + (all.getZ(i) - cz) * 1.65)
       normal.push(normals.getX(i), normals.getY(i), normals.getZ(i))
       uv.push(uvs.getX(i), uvs.getY(i))
+      colour.push(shades.getX(i), shades.getY(i), shades.getZ(i))
     }
     index.push(base, base + 2, base + 1, base + 2, base + 3, base + 1)
   }
@@ -142,6 +154,7 @@ function distant(plant: Plant, wood?: BufferGeometry | null, every = 3): Plant {
   leaves.setAttribute('position', new Float32BufferAttribute(position, 3))
   leaves.setAttribute('normal', new Float32BufferAttribute(normal, 3))
   leaves.setAttribute('uv', new Float32BufferAttribute(uv, 2))
+  leaves.setAttribute('color', new Float32BufferAttribute(colour, 3))
   leaves.setIndex(index)
   // A bush's stem must not stand out above its leaves.
   leaves.computeBoundingBox()

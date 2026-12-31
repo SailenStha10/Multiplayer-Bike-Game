@@ -13,6 +13,7 @@ import { stained, weathered } from '../shading'
 import type { House } from './build'
 import { dwelling, type Finish, type Site } from './dwelling'
 import { cornersOf, cutsOf } from './corners'
+import { besideRoad, DEEP } from './zebras'
 import { standing } from './footing'
 import { gangaDesign, heightOfDesign } from './ganga'
 import { guessFloors, heightOf, roofTone, wallTone } from './tones'
@@ -231,11 +232,14 @@ const lift = (surface?: number, major = false) => (surface === 2 || surface === 
  * Colour and texture follow from the spot, not the road, so where two pieces of road lie over each
  * other they look the same and cannot flicker.
  */
-function roadLook(surface: number | undefined, x: number, z: number, major = false) {
+function roadLook(surface: number | undefined, x: number, z: number, major = false, worn = 0) {
   // Main roads are dark tarmac; lanes are older, greyer and dustier.
   const tone = surface === 3 ? [1.05, 0.66, 0.52] : surface === 2 ? [1.2, 0.98, 0.72] : major ? [0.33, 0.34, 0.365] : [0.52, 0.515, 0.51]
   const shade = 0.965 + 0.035 * Math.sin(x * 0.11) * Math.sin(z * 0.13)
-  return tone.map((v) => v * shade)
+  if (!worn || surface === 2) return tone.map((v) => v * shade)
+  // Broken tarmac: dust and bare earth show through in patches.
+  const k = Math.min(0.85, worn * 0.22 * (1 + Math.sin(x * 0.83 + z * 0.31) * Math.sin(z * 0.71 - x * 0.27)))
+  return tone.map((v, i) => (v + ([0.95, 0.8, 0.6][i] - v) * k) * shade)
 }
 
 /**
@@ -254,7 +258,7 @@ export function joinRadius(net: Network, node: number) {
  */
 /** A road drawn as a main one: dark tarmac and lines. */
 const isMain = (c: { cls?: number; half: number }) => (c.cls ?? 0) >= 1 && (c.half >= 3 || (c.cls ?? 0) >= 3)
-export function farRoads(far: Far, net: Network, chains: number[], area: [number, number, number, number], ground: (x: number, z: number) => number, valley?: Valley, /** Where along a road people cross */ zebras?: (chain: number) => number[]) {
+export function farRoads(far: Far, net: Network, chains: number[], area: [number, number, number, number], ground: (x: number, z: number) => number, valley?: Valley, /** Where along a road people cross */ zebras?: (chain: number) => number[], /** Bumpy roads, 1 to 3 (rough.ts) */ rough?: Map<number, number>) {
   const tar = { pos: [] as number[], uv: [] as number[], col: [] as number[] }, paint = { pos: [] as number[], uv: [] as number[], col: [] as number[] }
   const [x0, z0, x1, z1] = area
   const inArea = (x: number, z: number) => x >= x0 && x < x1 && z >= z0 && z < z1
@@ -277,10 +281,10 @@ export function farRoads(far: Far, net: Network, chains: number[], area: [number
       }
     }
   }
-  /** The tarmac of a rounded corner, and its dusty verge; a yellow line goes round with it on main roads. */
+  /** The tarmac of a rounded corner, and its dusty verge. */
   const corner = (node: number) => {
     for (const q of cornersOf(net, node)) {
-      const major = q.ends.some((e) => isMain(net.chains[e.chain])), big = q.ends.every((e) => (net.chains[e.chain].cls ?? 0) >= 2 && isMain(net.chains[e.chain])), up = lift(q.surface, major)
+      const major = q.ends.some((e) => isMain(net.chains[e.chain])), up = lift(q.surface, major)
       const flat = (x: number, z: number, y: number, dust = false) => ({ at: [x, ground(x, z) + y, z], uv: [x / 4, z / 4], col: dust ? DUST : roadLook(q.surface, x, z, major) })
       const put = (...v: ReturnType<typeof flat>[]) => { for (const w of v) { tar.pos.push(...w.at); tar.uv.push(...w.uv); tar.col.push(...w.col) } }
       const n = net.nodes[node]
@@ -290,10 +294,6 @@ export function farRoads(far: Far, net: Network, chains: number[], area: [number
         put(flat(n.x, n.z, up), flat(...b, up), flat(...a, up))
         const v = Math.min(VERGE, q.r * 0.9), c = inward(a, v), d = inward(b, v)
         put(flat(...a, up - 0.006, true), flat(...b, up - 0.006, true), flat(...d, DOWN, true), flat(...a, up - 0.006, true), flat(...d, DOWN, true), flat(...c, DOWN, true))
-        if (big && hash(i, node) > 0.12) {
-          const [e, f, g, h] = [inward(a, -0.35), inward(b, -0.35), inward(b, -0.25), inward(a, -0.25)], fade = 0.6 + 0.4 * hash(node, i), colour = [0.2 + 0.52 * fade, 0.18 + 0.3 * fade, 0.12]
-          for (const p of [e, f, g, e, g, h]) { paint.pos.push(p[0], ground(...p) + up + 0.006, p[1]); paint.uv.push(p[0] / 4, p[1] / 4); paint.col.push(...colour) }
-        }
       }
     }
   }
@@ -324,6 +324,10 @@ export function farRoads(far: Far, net: Network, chains: number[], area: [number
     // Where a lane runs into a main road its tarmac takes on that road's tone.
     const meets = (node: number) => (major ? 0 : Math.max(0, ...net.nodes[node].links.map((l) => (isMain(net.chains[l]) ? net.chains[l].half + 1.5 : 0))))
     const first = meets(chain.a), last = meets(chain.b)
+    // Paint keeps clear of crossings and of every other road's tarmac, and a short link between two junctions has none.
+    const bars = zebras?.(c) ?? [], beside = besideRoad(net, c), worn = rough?.get(c) ?? 0
+    const linked = [chain.a, chain.b].every((n) => net.nodes[n].links.length > 2), lined = worn < 2 && total - from - to > (linked ? 16 : 4)
+    const plain = (x: number, z: number, s: number) => lined && !bars.some((q) => Math.abs(q - s) < DEEP + 1.1) && !net.covered(x, z, beside, 0.25)
     const rounds = { 1: cutsOf(net, c, 1), [-1]: cutsOf(net, c, -1) } as Record<number, [number, number]>
     let along = 0
     for (let i = 1; i < points.length; i++) {
@@ -336,7 +340,7 @@ export function farRoads(far: Far, net: Network, chains: number[], area: [number
         // Cut shorter where the land curves: a long flat piece sinks into a crest and hangs over a dip.
         const at = (t: number) => ground(a[0] + (b[0] - a[0]) * t, a[2] + (b[2] - a[2]) * t)
         const curved = [0.25, 0.5, 0.75].some((t) => Math.abs(at(0) + (at(1) - at(0)) * t - at(t)) > 0.025)
-        const cuts = curved ? Math.max(2, Math.ceil(length / 2.5)) : (first || last) && length > 4 ? Math.ceil(length / 4) : 1
+        const cuts = curved ? Math.max(2, Math.ceil(length / 2.5)) : (first || last || worn) && length > 4 ? Math.ceil(length / 4) : 1
         /** A strip from `l` to `r` metres right of the middle, between fractions f and g of this piece. */
         const strip = (out: typeof tar, l: number, r: number, f: number, g: number, up: number, color?: number[], upRight = up) => {
           if (out === paint) {
@@ -346,7 +350,7 @@ export function farRoads(far: Far, net: Network, chains: number[], area: [number
           }
           const P = (t: number, o: number, up: number) => {
             const x = a[0] + (b[0] - a[0]) * t + (sa[0] + (sb[0] - sa[0]) * t) * o, z = a[2] + (b[2] - a[2]) * t + (sa[1] + (sb[1] - sa[1]) * t) * o
-            return { at: [x, ground(x, z) + up, z], uv: [x / 4, z / 4], col: color ?? roadLook(chain.surface, x, z, major || along + length * t < first || total - along - length * t < last) }
+            return { at: [x, ground(x, z) + up, z], uv: [x / 4, z / 4], col: color ?? roadLook(chain.surface, x, z, major || along + length * t < first || total - along - length * t < last, worn) }
           }
           for (let j = 0; j < cuts; j++) {
             const from = Math.max(f, j / cuts), to = Math.min(g, (j + 1) / cuts)
@@ -363,10 +367,12 @@ export function farRoads(far: Far, net: Network, chains: number[], area: [number
         strip(tar, half, half + VERGE, 0, 1, top, DUST, DOWN)
         if (major && chain.surface !== 2 && chain.surface !== 3) {
           const up = lift(chain.surface, major) + 0.006, white = [0.72, 0.72, 0.69], big = (chain.cls ?? 0) >= 2
-          // Edge lines are yellow and worn away here and there.
-          if (big) for (const s of [-1, 1]) for (let k = Math.floor(along / 1.5); k * 1.5 < next; k++) {
+          /** The spot `o` metres right of the middle, `s` along the road */
+          const spot = (s: number, o: number): [number, number] => { const t = Math.max(0, Math.min(1, (s - along) / length)); return [a[0] + (b[0] - a[0]) * t + sa[0] * o, a[2] + (b[2] - a[2]) * t + sa[1] * o] }
+          // The main roads alone have edge lines: yellow, and worn away here and there.
+          if ((chain.cls ?? 0) >= 3 && half >= 3.5) for (const s of [-1, 1]) for (let k = Math.floor(along / 1.5); k * 1.5 < next; k++) {
             const wear = hash(k, c * 3 + s)
-            if (wear < 0.16 || k * 1.5 < rounds[s][0] - 0.8 || k * 1.5 > total - rounds[s][1] - 0.8) continue
+            if (wear < 0.03 || k * 1.5 < rounds[s][0] - 0.8 || k * 1.5 > total - rounds[s][1] - 0.8 || !plain(...spot(k * 1.5 + 0.75, s * (half - 0.3)), k * 1.5 + 0.75)) continue
             const f = Math.max(0, (k * 1.5 - along) / length), g = Math.min(1, (k * 1.5 + 1.5 - along) / length), fade = 0.5 + wear * 0.5, o = s * (half - 0.3)
             if (g > f) strip(paint, o - 0.05, o + 0.05, f, g, up, [0.2 + 0.52 * fade, 0.18 + 0.3 * fade, 0.12])
           }
@@ -374,13 +380,16 @@ export function farRoads(far: Far, net: Network, chains: number[], area: [number
           const lanes = chain.oneway ? Math.max(1, chain.lanes || Math.round((half * 2) / 3.2)) : 2
           for (let lane = 1; lane < lanes; lane++) {
             const o = -half + (lane * 2 * half) / lanes
-            if (!chain.oneway && big && half >= 4) for (const s of [-0.11, 0.11]) strip(paint, o + s - 0.05, o + s + 0.05, 0, 1, up, white)
+            if (!chain.oneway && big && half >= 4) for (let k = Math.floor(along / 2); k * 2 < next; k++) {
+              const f = Math.max(0, (k * 2 - along) / length), g = Math.min(1, (k * 2 + 2 - along) / length)
+              if (g > f && plain(...spot(k * 2 + 1, o), k * 2 + 1)) for (const s of [-0.11, 0.11]) strip(paint, o + s - 0.05, o + s + 0.05, f, g, up, white)
+            }
             else for (let s = Math.ceil(along / DASH) * DASH - DASH; s < next; s += DASH) {
               const f = Math.max(0, (s - along) / length), g = Math.min(1, (s + DASH / 2 - along) / length)
-              if (g > f) strip(paint, o - 0.06, o + 0.06, f, g, up, white)
+              if (g > f && plain(...spot(s + DASH / 4, o), s + DASH / 4)) strip(paint, o - 0.06, o + 0.06, f, g, up, white)
             }
           }
-          for (const z of zebras?.(c) ?? []) {
+          for (const z of bars) {
             // Bars as long as the crossing is deep, worn paler where wheels run.
             const f = Math.max(0, (z - 1.5 - along) / length), g = Math.min(1, (z + 1.5 - along) / length)
             if (g > f) for (let o = -half + 0.35; o < half - 0.5; o += 0.95) { const v = 0.58 + 0.2 * hash(o, z); strip(paint, o, o + 0.5, f, g, up + 0.002, [v, v, v * 0.97]) }

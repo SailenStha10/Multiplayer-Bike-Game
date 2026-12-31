@@ -6,6 +6,7 @@ import {
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { tex } from '../materials'
 import { mottled, raised, shrinking, stained, weathered } from '../shading'
+import { artSheet } from './art'
 import { decalSheet } from './decals'
 import { boards, hangings, rooms } from './shopart'
 
@@ -69,8 +70,10 @@ export type Surface = 'brick' | 'oldbrick' | 'plaster' | 'concrete' | 'wood' | '
   | 'lawn' | 'soil'
   /** Marks of age and use, laid over the rest (decals.ts) */
   | 'decal'
+  /** Wall paintings, hoardings and parking signs (art.ts) */
+  | 'art'
 /** Metres covered by one repeat of each texture */
-export const SCALE: Record<Surface, number> = { brick: 2, oldbrick: 2.2, plaster: 3, concrete: 3.5, wood: 1.6, tiles: 2, road: 4, paving: 2.6, sign: 1, dark: 1, shade: 1, tin: 1.4, room: 1, board: 1, hang: 1, lawn: 4, soil: 5, decal: 1 }
+export const SCALE: Record<Surface, number> = { brick: 2, oldbrick: 2.2, plaster: 3, concrete: 3.5, wood: 1.6, tiles: 2, road: 4, paving: 2.6, sign: 1, dark: 1, shade: 1, tin: 1.4, room: 1, board: 1, hang: 1, lawn: 4, soil: 5, decal: 1, art: 1 }
 
 export type Part = 'frame' | 'glass' | 'lit' | 'leaves' | 'roll' | 'rail' | 'ac' | 'pipe' | 'tank' | 'gas' | 'crate' | 'sack' | 'pot' | 'bush' | 'goods' | 'cloth' | 'flag' | 'coil' | 'pole' | 'box' | 'strut' | 'finial'
   | 'slide' | 'grill' | 'trim' | 'curtain' | 'baluster' | 'steel' | 'pane' | 'post' | 'solar' | 'pv' | 'dish' | 'heap' | 'lattice'
@@ -137,6 +140,7 @@ export function makeKit(maps: boolean) {
     // Corrugated sheet, painted or rusting.
     tin: textured('shutter', { metalness: 0.2, side: DoubleSide }),
     decal: new MeshStandardMaterial({ map: decalSheet(), vertexColors: true, transparent: true, depthWrite: false, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }),
+    art: new MeshStandardMaterial({ map: artSheet(), vertexColors: true, roughness: 0.85, alphaTest: 0.5, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }),
     // Soft shading where things meet: cheap, and there at every quality.
     shade: new MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }),
   }

@@ -155,6 +155,16 @@ export function driveForce(bike: BikeConfig, speed: number): number {
   return Math.min(fromTorque, fromPower, MAX_ACCEL * (bike.weight + RIDER_KG))
 }
 
+/**
+ * The shape of a bumpy road, metres above or below its level: long swells, washboard and patches,
+ * the same for every rider. `level` 0 to 3 says how rough it is.
+ */
+export function bump(x: number, z: number, level: number) {
+  if (level <= 0) return 0
+  const patch = 0.55 + 0.45 * Math.sin(x * 0.31 + 1.7) * Math.sin(z * 0.27)
+  return [0, 0.012, 0.02, 0.03][Math.min(3, Math.ceil(level))] * patch * (Math.sin(x * 2.3 + z * 1.1) + 0.7 * Math.sin(z * 3.4 - x * 1.9 + 0.8) + 0.45 * Math.sin((x + z) * 5.6))
+}
+
 /** Water at a spot: the height of its surface and the way it flows. */
 export interface Water { y: number; fx: number; fz: number }
 /** A current this strong, m/s, carries off whatever stands chest-deep in it */
@@ -176,6 +186,8 @@ export class BikeSim {
   /** 0..1 crouched for a hop */
   private crouch = 0
   private bounceRate = 0
+  /** How rough the road feels now, eased in and out */
+  private bumpy = 0
   private steer = 0
   private steerRate = 0
   private yawRate = 0
@@ -196,6 +208,8 @@ export class BikeSim {
     public bike: BikeConfig,
     private surfaceAt: (x: number, z: number) => Surface,
     private waterAt: (x: number, z: number) => Water | null = () => null,
+    /** How bumpy the road is at a spot, 0 to 3 */
+    private bumpsAt?: (x: number, z: number) => number,
   ) {
     body.setEnabledRotations(false, true, false, true)
   }
@@ -209,7 +223,7 @@ export class BikeSim {
     this.throttle = this.pedal = this.rearPedal = this.held = 0
     Object.assign(this.state, { speed: 0, lean: 0, pitch: 0, slope: 0, fork: 0, shock: 0, heading, gear: 1, boostLeft: 0, impact: 0, stunt: 0, tipped: false, spin: 0, pivoting: false, bounce: 0, flying: false })
     this.selected = 1
-    this.lift = this.driftX = this.driftZ = this.crouch = this.bounceRate = 0
+    this.lift = this.driftX = this.driftZ = this.crouch = this.bounceRate = this.bumpy = 0
     this.feathered = Infinity
   }
 
@@ -224,8 +238,14 @@ export class BikeSim {
 
     const half = bike.wheelbase / 2
     const reach = state.grounded ? HOLD_REACH : SPRING_REACH
-    const front = this.wheelRay(pos.x + fx * half, pos.y, pos.z + fz * half, reach)
-    const rear = this.wheelRay(pos.x - fx * half, pos.y, pos.z - fz * half, reach)
+    // Bumps are felt through the springs, not built into the ground; standing still, they do nothing.
+    const level = this.bumpsAt?.(pos.x, pos.z) ?? 0, felt = level * Math.min(1, Math.abs(state.speed) / 2)
+    this.bumpy += (felt - this.bumpy) * ease(5, dt)
+    const wheel = (s: number) => {
+      const x = pos.x + fx * half * s, z = pos.z + fz * half * s, d = this.wheelRay(x, pos.y, z, reach)
+      return d === null || this.bumpy < 0.05 ? d : d - (this.bumpy / Math.max(1, Math.ceil(this.bumpy))) * bump(x, z, Math.ceil(this.bumpy))
+    }
+    const front = wheel(1), rear = wheel(-1)
     // After a hop only gravity acts, until the wheels are back down to their ride height.
     if (state.flying && vel.y <= 0 && Math.min(front ?? Infinity, rear ?? Infinity) <= RIDE_HEIGHT + 0.02) state.flying = false
     const grounded = !state.flying && (front !== null || rear !== null)
@@ -304,7 +324,7 @@ export class BikeSim {
         // Changing down too early drags the bike back.
         if (Math.abs(forward) > top) forward -= Math.sign(forward) * 4 * dt
       }
-      const rollDrag = props.drag * (surface === 'asphalt' ? 1 : lerp(1, 0.45, bike.offroadGrip))
+      const rollDrag = (props.drag + this.bumpy * 0.012) * (surface === 'asphalt' ? 1 : lerp(1, 0.45, bike.offroadGrip))
       const kick = boosting && forward > -0.1 && forward < (bike.speed / 3.6) * 1.15 ? grip * (3 + (drive / mass) * 0.4) : 0
       thrust = drive / mass + kick
       if (state.stunt > 0) thrust = Math.min(thrust, this.feathered)

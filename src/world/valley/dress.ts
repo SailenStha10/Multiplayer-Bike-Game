@@ -6,8 +6,12 @@ import type { Chain, Network } from '../../shared/network'
 import type { Works } from '../../shared/works'
 import { markGround, type Decal } from './decals'
 import { noise } from '../../shared/nepal'
+import { ADS, hang } from './art'
 import { cornersOf, cutsOf, type Corner } from './corners'
-import { hash, inside, pick, quarterAt } from './dwelling'
+import { besideRoad } from './zebras'
+import { BOARDS, noParking } from './known'
+import { standing } from './footing'
+import { dwelling, hash, inside, pick, quarterAt } from './dwelling'
 import { SCALE, type Surface } from './kit'
 import type { Land, Use } from './land'
 import { makePen, tint, type RGBA, type V } from './pen'
@@ -28,6 +32,12 @@ export interface Dressed {
   paths: { line: [number, number][]; up: number }[]
   /** Crash barriers, end to end */
   barriers: [[number, number], [number, number]][]
+  /** Walls and railings: how long each runs without a break */
+  walls: { from: [number, number]; to: [number, number]; long: number }[]
+  /** Dividers between carriageways, a piece at a time: its middle and the road that drew it */
+  dividers: [number, number, number][]
+  /** Hoardings, on the ground and on roofs */
+  boards: [number, number][]
 }
 export interface Setting {
   net: Network; land: Land; works: Works; houses: House[]
@@ -40,6 +50,10 @@ export interface Setting {
   stops: { x: number; z: number }[]
   /** The middle of the valley */
   x: number; z: number
+  /** Where along a road people cross (zebras.ts) */
+  zebras?(chain: number): number[]
+  /** Bumpy roads, 1 to 3 (rough.ts) */
+  rough?: Map<number, number>
 }
 
 /** How high a footpath stands over the road, metres; the tyre meets a slope, not a step. */
@@ -127,7 +141,7 @@ export function* dressSteps(set: Setting, chains: number[], area: [number, numbe
   const pen = makePen(ground), { quad, place, built } = pen, solid = built.solid
   const plants: Dressed['plants'] = { tree: [], poplar: [], bamboo: [], shrub: [], grass: [], meadow: [], blossom: [], jacaranda: [], bougain: [] }
   const bikes: Dressed['bikes'] = [], cars: Dressed['cars'] = []
-  const gap = housesNear(set.houses), paths: Dressed['paths'] = [], barriers: Dressed['barriers'] = []
+  const gap = housesNear(set.houses), paths: Dressed['paths'] = [], barriers: Dressed['barriers'] = [], walls: Dressed['walls'] = [], dividers: Dressed['dividers'] = [], boards: Dressed['boards'] = []
   /** Spots along a pavement, and how wide it is there: made into paths once everything is set down. */
   const strolls: { at: Station; side: number; half: number; w: number }[][] = []
   const wet = (x: number, z: number, m = 1) => (works.shore(x, z)?.d ?? 99) < m
@@ -138,6 +152,9 @@ export function* dressSteps(set: Setting, chains: number[], area: [number, numbe
   const claim = (x: number, z: number, r: number) => { taken.push([x, z, r]) }
   /** Open ground: no road, house, water or monument within `r`. */
   const open = (x: number, z: number, r: number) => !own(x, z) && gap(x, z) > r && !net.covered(x, z, -1, r) && !wet(x, z, r) && !works.dug(x, z, r) && !nearStop(x, z)
+  /** Walls, hedges and fences of the map within reach of this square */
+  const near = land.lines.filter(({ p }) => { let [a, b, c, d] = [Infinity, Infinity, -Infinity, -Infinity]; for (const [x, z] of p) { a = Math.min(a, x); b = Math.min(b, z); c = Math.max(c, x); d = Math.max(d, z) } return a < x1 && c > x0 && b < z1 && d > z0 })
+  const mapped = (x: number, z: number) => near.some(({ p, kind }) => kind !== 3 && p.some((b, i) => { if (!i) return false; const a = p[i - 1], dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t) < 5 }))
   const mark = (what: Decal, x: number, z: number, turn: number, wide: number, long: number, y: number, k = 1) => markGround(pen, what, x, z, turn, wide, long, y, k)
   const plant = (kind: Plant, x: number, z: number, y: number, size: number) => {
     plants[kind].push([x, y, z, size])
@@ -221,6 +238,25 @@ export function* dressSteps(set: Setting, chains: number[], area: [number, numbe
     put('sack', 0.5, 0, -0.55, 1, 1, 1, '#cbbb98')
     built.poles.push(at(-1.1, 0.1), at(1.1, 0.1), at(0, 0.1))
   }
+  /** A sign on its post, facing the traffic on its side of the road. */
+  const parkingSign = (x: number, z: number, y: number, s: Station, side: number, what: 's:no' | 's:park') => {
+    place('drum', x, y, z, 0, 0.06, 2.5, 0.06, '#8d9296')
+    // Traffic on the left runs along the road, on the right back down it.
+    const ux = s.rx * -side, uz = s.rz * -side, dx = s.rz * side, dz = -s.rx * side, r = 0.29, h = y + 2.28, o = 0.045
+    const at = (u: number, v: number): V => [x + ux * u + dx * o, h + v, z + uz * u + dz * o]
+    hang(pen, what, [at(-r, -r), at(r, -r), at(r, r), at(-r, r)])
+    built.poles.push([x, z])
+    claim(x, z, 0.35)
+  }
+  /** A hoarding: its picture, steel frame behind and lamps over it. `y` is its lower edge over the ground there. */
+  const hoarding = (x: number, z: number, turn: number, y: number, wide: number, seed: number) => {
+    const c = Math.cos(turn), s = Math.sin(turn), tall = wide / 2, at = (u: number, v: number, o: number): V => [x + u * c + o * s, y + v, z - u * s + o * c]
+    hang(pen, `a:${pick(ADS, hash(seed, 81))}`, [at(-wide / 2, 0, 0.09), at(wide / 2, 0, 0.09), at(wide / 2, tall, 0.09), at(-wide / 2, tall, 0.09)])
+    place('box', x, y + tall / 2, z, turn, wide + 0.12, tall + 0.12, 0.12, '#5b5f63')
+    for (const u of [-0.42, -0.14, 0.14, 0.42]) { const p = at(u * wide, 0, -0.2); place('box', p[0], y + tall / 2, p[2], turn, 0.07, tall, 0.07, '#43474b') }
+    for (const u of [-0.3, 0, 0.3]) { const p = at(u * wide, 0, 0.5); place('box', p[0], y + tall + 0.16, p[2], turn, 0.05, 0.05, 0.95, '#2c2f33'); const q = at(u * wide, 0, 0.95); place('box', q[0], y + tall + 0.1, q[2], turn, 0.24, 0.08, 0.14, '#d9dcde') }
+    boards.push([x, z])
+  }
   const bench = (x: number, z: number, turn: number, y: number) => { place('bench', x, y, z, turn); built.poles.push([x, z]) }
   const bin = (x: number, z: number, y: number, colour: string) => { place('drum', x, y, z, 0, 0.42, 0.75, 0.42, colour); place('drum', x, y + 0.75, z, 0, 0.47, 0.06, 0.47, '#2a2c2e') }
   const potted = (x: number, z: number, y: number, seed: number) => { const s = 1.4 + hash(seed, 1) * 0.6; place('pot', x, y, z, 0, s, s, s, pick(['#ffd9b8', '#e8e4da', '#f4c4a0'], hash(seed, 2))); place('leafy', x, y + 0.25 * s, z, seed, s, s, s, pick(['#4f8a35', '#3f7a30', '#639a3c'], hash(seed, 3))) }
@@ -266,13 +302,6 @@ export function* dressSteps(set: Setting, chains: number[], area: [number, numbe
       kerb(-1, at[i - 1], at[i], 0, 0, KERB, KERB, big && look < 0.62 ? ['#26262a', '#ece9e2'] : null)
       ribbon('paving', -1, at[i - 1], at[i], [EDGE, deep(i - 1)], [EDGE, deep(i)], [KERB, KERB], [KERB, KERB], tone, true)
     }
-    // Posts keep motorbikes off the corner of a big crossing.
-    if (big && q.r > 2.4 && hash(q.node, 5) < 0.7) for (let i = 1; i < n; i += 2) {
-      const x = at[i].x - at[i].rx * 0.42, z = at[i].z - at[i].rz * 0.42
-      if (gap(x, z) < 0.6) continue
-      for (let k = 0; k < 4; k++) place('drum', x, KERB + k * 0.19, z, 0, 0.13, 0.19, 0.13, k % 2 ? '#e8b81c' : '#26262a')
-      built.poles.push([x, z])
-    }
   }
   yield
 
@@ -284,18 +313,20 @@ export function* dressSteps(set: Setting, chains: number[], area: [number, numbe
     const at = stations(chain, 3, [cuts[1][0], chain.length - cuts[1][1], cuts[-1][0], chain.length - cuts[-1][1]].filter((s) => s > 0.5 && s < chain.length - 0.5)), major = cls >= 2, big = cls >= 3 && half >= 3.5
     const look = hash(c, 1), busy = (s: Station) => quarterAt(s.x - set.x, s.z - set.z) === 'busy'
     const spot = (s: Station, side: number, o: number): P2 => [s.x + s.rx * o * side, s.z + s.rz * o * side]
-    const paving = pick(PAVING, hash(c, 2)), paint: [string, string] | null = big && look < 0.62 ? ['#26262a', '#ece9e2'] : major && look < 0.4 ? ['#e8b81c', '#26262a'] : null
+    const banned = (s: Station) => noParking(s.x - set.x, s.z - set.z)
+    const paving = pick(PAVING, hash(c, 2)), paint: [string, string] | null = big && look < 0.62 ? ['#26262a', '#ece9e2'] : null
     const at0 = (i: number) => at[Math.max(0, Math.min(at.length - 1, i))]
     const shady = hash(c, 3) < (big ? 0.72 : 0.45)
     // The road's own wear: mended squares, cracks, oil where vehicles wait, and covers over the drains.
     if (chain.surface !== 2 && half > 1.5) for (let i = 1; i < at.length - 1; i++) {
-      const s = at[i], n = at[i + 1], g = hash(i, c, 30), o = (hash(i, c, 31) - 0.5) * 2, turn = Math.atan2(n.x - s.x, n.z - s.z), x = s.x + s.rx * o * (half - 1.3), z = s.z + s.rz * o * (half - 1.3), ends = Math.min(s.s, chain.length - s.s)
-      if (g > (major ? 0.3 : 0.24) || !here(x, z) || own(x, z) || works.dug(x, z, 1)) continue
+      const s = at[i], n = at[i + 1], g = hash(i, c, 30), o = (hash(i, c, 31) - 0.5) * 2, turn = Math.atan2(n.x - s.x, n.z - s.z), x = s.x + s.rx * o * (half - 1.3), z = s.z + s.rz * o * (half - 1.3), ends = Math.min(s.s, chain.length - s.s), rutted = set.rough?.get(c) ?? 0
+      if (g > (major ? 0.3 : 0.24) + rutted * 0.2 || !here(x, z) || own(x, z) || works.dug(x, z, 1)) continue
       const y = 0.034, k = 0.55 + hash(c, i, 32) * 0.35
       if (g < 0.045 && ends > half + 2) mark('manhole', x, z, turn, 0.95, 0.95, y, 0.9)
       else if (g < 0.1) mark('patch', x, z, turn, 1 + k * 1.6, 1.2 + k * 2.4, y, k)
       else if (g < 0.2) mark('cracks', x, z, turn + (g < 0.15 ? 0 : 1.57), 2.6, 2.6, y, k)
       else if (g < 0.25) mark('oil', x, z, turn, 1.3, 1.6, y, k)
+      else if (g > 0.3) { mark(g < 0.42 ? 'patch' : 'cracks', x, z, turn + g * 9, 1.4 + k * 2, 1.6 + k * 2.6, y, k); if (g > 0.5) mark('damp', x + n.rx, z + n.rz, turn, 1.6, 2.2, y, 0.5) }
       else if (ends > 6 && ends < 26) mark('tyres', x, z, turn, 1.7, 4.5, y, k)
       else mark('leaves', s.x + s.rx * (o > 0 ? 1 : -1) * (half - 0.6), s.z + s.rz * (o > 0 ? 1 : -1) * (half - 0.6), turn, 1.1, 2.2, y, 0.8)
     }
@@ -304,17 +335,35 @@ export function* dressSteps(set: Setting, chains: number[], area: [number, numbe
       /** Within a rounded corner, which is drawn by itself. */
       const turning = (s: number) => (c0 > 0 && s < c0 - 0.3) || (c1 > 0 && s > chain.length - c1 + 0.3)
       // The other half of a twin carriageway lies to the right, for traffic keeps left.
-      const twin = at.map((s) => {
+      const mates: (P2 | null)[] = at.map(() => null)
+      const twin = at.map((s, i) => {
         if (side < 0 || !chain.oneway || !major) return 0
         for (let d = 0.3; d < 8; d += 0.4) {
           const [x, z] = spot(s, 1, half + d)
           if (gap(x, z) < 0.3 || own(x, z)) return 0
           if (!net.covered(x, z, c)) continue
           const n = net.nearest(x, z, 1)
-          return n && n.chain !== c && net.chains[n.chain].oneway && (net.chains[n.chain].cls ?? 0) >= 2 && !net.chains[n.chain].grade ? d : 0
+          if (!n || n.chain === c || !net.chains[n.chain].oneway || (net.chains[n.chain].cls ?? 0) < 2 || net.chains[n.chain].grade) return 0
+          mates[i] = [n.chain, n.i]
+          return d
         }
         return 0
       })
+      // A divider stands only where the two halves run straight side by side, well away from junctions,
+      // turnings and crossings, and for long enough to be worth building.
+      const fits = at.map((s, i) => !!twin[i] && dividable(s, i, twin[i], mates[i]!))
+      const onward = (first: boolean) => net.nodes[first ? chain.a : chain.b].links.length === 2
+      const split = new Set<number>()
+      for (let i = 0; i < at.length; i++) {
+        if (!fits[i]) continue
+        let j = i
+        while (j + 1 < at.length && fits[j + 1]) j++
+        const joined = (i === 0 && onward(true)) || (j === at.length - 1 && onward(false))
+        if (at[j].s - at[i].s >= (joined ? 5 : 16)) for (let k = i; k <= j; k++) split.add(k)
+        i = j
+      }
+      /** Low at its ends, unless the road goes on under another name. */
+      const rise = (i: number) => ((split.has(i - 1) || (i === 0 && onward(true))) && (split.has(i + 1) || (i === at.length - 1 && onward(false))) ? 0.15 : 0.02)
       // How wide the footpath can be at each spot.
       const wide = at.map((s, i) => {
         if (!walked(chain) || twin[i] || turning(s.s)) return 0
@@ -328,7 +377,7 @@ export function* dressSteps(set: Setting, chains: number[], area: [number, numbe
       // Shopfronts close along the pavement leave no room for trees, as in Bagbazar.
       const front = at.map((s) => (gap(...spot(s, side, half + 2.4)) < 2 ? 1 : 0) as number)
       const closed = (i: number) => { let n = 0, of = 0; for (let k = Math.max(0, i - 5); k <= Math.min(at.length - 1, i + 5); k++) { n += front[k]; of++ } return n / of > 0.45 || bazaar(at[i].x, at[i].z) }
-      let lamp = 8 + hash(c, side) * 14, tree = 5 + hash(c, side, 2) * 6, seat = 20 + hash(c, side, 3) * 30, trade = 12 + hash(c, side, 4) * 22, park = 6 + hash(c, side, 5) * 20, drain = 3
+      let lamp = 8 + hash(c, side) * 14, tree = 5 + hash(c, side, 2) * 6, seat = 20 + hash(c, side, 3) * 30, trade = 12 + hash(c, side, 4) * 22, park = 30 + hash(c, side, 5) * 70, signs = 20 + hash(c, side, 6) * 30, drain = 3
       {
         let run: (typeof strolls)[number] = []
         const lane = cls <= 1 && half >= 1.6 && half < 2.9 && !wide.some(Boolean)
@@ -339,13 +388,46 @@ export function* dressSteps(set: Setting, chains: number[], area: [number, numbe
         })
         if (run.length > 3) strolls.push(run)
       }
+      // Walls and railings are planned along the whole side first, so that each is one unbroken run.
+      interface Fence { kind: 'yard' | 'grounds' | 'park'; long: number; first: boolean; last: boolean; gate: boolean }
+      const fence: (Fence | null)[] = at.map(() => null)
+      if (!chain.under && !chain.grade) {
+        const reach = major ? 1.5 : 0.75, yards = hash(c, side, 61) < 0.42
+        const wants = at.map((b, i): [Fence['kind'] | null, boolean] => {
+          const a = at[i - 1]
+          if (!i || wide[i - 1] || wide[i] || twin[i - 1] || twin[i] || turning((a.s + b.s) / 2) || Math.hypot(b.x - (x0 + x1) / 2, b.z - (z0 + z1) / 2) > 170) return [null, false]
+          const [px, pz] = spot(a, side, half + reach), [qx, qz] = spot(b, side, half + reach), [mx, mz] = [(px + qx) / 2, (pz + qz) / 2]
+          // The line itself is free: no house, road, stream, pump, monument or wall of its own there.
+          if ([[px, pz], [mx, mz], [qx, qz]].some(([x, z]) => gap(x, z) < 0.3 || net.covered(x, z, c, 0.6) || net.covered(x, z, -1, 0.25) || wet(x, z, 4) || works.dug(x, z, 1.5) || own(x, z) || nearStop(x, z)) || own(...spot(b, side, half + 5)) || mapped(mx, mz)) return [null, false]
+          const roomy = [1, 2.6, 4.6].every((d) => [a, b].every((s) => gap(...spot(s, side, half + reach + d)) > 1.4)), use = land.at(...spot(b, side, half + reach + 3))
+          if (!roomy) return [null, true]
+          return [use === 'park' || use === 'pitch' ? 'park' : use === 'grounds' ? 'grounds' : !use && yards && town(b.x, b.z, cls >= 3) ? 'yard' : null, true]
+        })
+        // A house corner behind the wall does not break it.
+        for (let i = 1; i < at.length; i++) if (!wants[i][0] && wants[i][1] && wants[i - 1][0]) { let j = i; while (j < at.length && j < i + 3 && !wants[j][0] && wants[j][1]) j++; if (wants[j]?.[0] === wants[i - 1][0]) for (let k = i; k < j; k++) wants[k][0] = wants[i - 1][0] }
+        for (let i = 1; i < at.length; i++) {
+          const kind = wants[i][0]
+          if (!kind) continue
+          let j = i
+          while (j + 1 < at.length && wants[j + 1][0] === kind) j++
+          const long = at[j].s - at[i - 1].s
+          // Never a stub by itself.
+          if (long >= 12) { const gate = long > 24 && kind !== 'park' ? Math.round((i + j) / 2) : -1; for (let k = i; k <= j; k++) fence[k] = { kind, long, first: k === i, last: k === j, gate: k === gate } }
+          i = j
+        }
+      }
       for (let i = 1; i < at.length; i++) {
         const a = at[i - 1], b = at[i], mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2
         if (!here(mx, mz)) continue
         if (turning((a.s + b.s) / 2)) continue
         const step = b.s - a.s, wa = wide[i - 1], wb = wide[i]
-        lamp += step; tree += step; seat += step; trade += step; park += step; drain += step
-        if (twin[i - 1] && twin[i]) { divider(a, b, twin[i - 1], twin[i], i); continue }
+        lamp += step; tree += step; seat += step; trade += step; park += step; signs += step; drain += step
+        if (twin[i - 1] && twin[i]) {
+          if (split.has(i - 1) && split.has(i)) divider(a, b, twin[i - 1], twin[i], i, rise(i - 1), rise(i))
+          // Where there is none, plain tarmac fills a narrow gap.
+          else if (Math.max(twin[i - 1], twin[i]) < 4 && !works.dug(mx, mz, 1)) ribbon('road', 1, a, b, [half - 0.05, half + twin[i - 1] / 2 + 0.05], [half - 0.05, half + twin[i] / 2 + 0.05], [0.012, 0.012], [0.012, 0.012], tint('#9a9a9e'))
+          continue
+        }
         if (wa && wb) {
           const ya = height(i - 1), yb = height(i), w = Math.min(wa, wb), tone = tint(paving, 0.92 + 0.12 * hash(i, c))
           kerb(side, a, b, half, half, ya, yb, paint)
@@ -377,19 +459,23 @@ export function* dressSteps(set: Setting, chains: number[], area: [number, numbe
           } else if (seat > 44 && w > 1.7) {
             const [x, z] = spot(b, side, half + w - 0.45)
             if (free(x, z, 0.9) && gap(x, z) > 0.35) { seat = 0; bench(x, z, inward, KERB); claim(x, z, 1); const [px, pz] = spot(at[i - 1], side, half + w - 0.5); if (gap(px, pz) > 0.3) bin(px + (a.x - b.x) * 0.2, pz + (a.z - b.z) * 0.2, KERB, pick(['#2d6b3f', '#d0a02a', '#2a5f9a'], hash(c, i))) }
-          } else if (park > (busy(b) ? 14 : 30) && w > 1) {
-            // Bikes drawn up in a row on the footpath's edge.
-            park = 0
-            const n = 2 + Math.floor(hash(i, c, 6) * 4)
-            for (let k = 0; k < n; k++) {
-              const f = k * 0.75 - (n * 0.75) / 2, x = b.x + b.rx * side * (half + 1.05) + b.rz * f, z = b.z + b.rz * side * (half + 1.05) - b.rx * f
-              if (net.covered(x, z, -1, 0.75) || gap(x, z) < 0.6 || !free(x, z, 0.3)) continue
-              bikes.push([x, z, wall + Math.PI + (hash(k, i) - 0.5) * 0.3, Math.floor(hash(i, k, c) * 6), KERB])
-              claim(x, z, 0.35)
+          } else if (signs > (banned(b) ? 42 : 100) && (banned(b) || big) && place1(0.35)) { signs = 0; parkingSign(ex, ez, KERB, b, side, 's:no') }
+          else if (park > (busy(b) ? 70 : 130) && w > 2.1 && !banned(b)) {
+            // A marked bay on a wide footpath, bikes in a row inside its lines: the only place they stand beside a road.
+            const n = 5 + Math.floor(hash(i, c, 6) * 4), row = (k: number, o: number): P2 => { const f = k * 0.8 - (n * 0.8) / 2; return [b.x + b.rx * side * (half + o) + b.rz * f, b.z + b.rz * side * (half + o) - b.rx * f] }
+            const along = (n * 0.8) / 2 + 1.2
+            if (b.s > along && b.s < chain.length - along && Array.from({ length: n + 1 }, (_, k) => k).every((k) => [0.35, 1.2, 2.05].every((o) => { const [x, z] = row(k, o); return !net.covered(x, z, -1, 0.3) && gap(x, z) > 0.15 && free(x, z, 0.4) && !own(x, z) }))) {
+              park = 0
+              const white = tint('#e9e7df'), line = (p: P2, q: P2, wide: number) => { const l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, u = ((q[1] - p[1]) / l) * wide, v = (-(q[0] - p[0]) / l) * wide, y = KERB + 0.012; const four: [V, V, V, V] = [[p[0] - u, y, p[1] - v], [q[0] - u, y, q[1] - v], [q[0] + u, y, q[1] + v], [p[0] + u, y, p[1] + v]]; quad('dark', four, [[0, 0], [1, 0], [1, 1], [0, 1]], [white, white, white, white]); quad('dark', [four[3], four[2], four[1], four[0]], [[0, 0], [1, 0], [1, 1], [0, 1]], [white, white, white, white]) }
+              for (let k = 0; k <= n; k++) line(row(k, 0.32), row(k, 2.1), 0.035)
+              line(row(0, 2.1), row(n, 2.1), 0.035)
+              for (let k = 0; k < n; k++) { const [x, z] = row(k + 0.5, 1.2); if (hash(k, i, c) < 0.82) bikes.push([x, z, wall + Math.PI + 0.12, Math.floor(hash(i, k, c) * 6), KERB]); claim(x, z, 0.5) }
+              const [x, z] = row(n + 0.35, 0.45)
+              if (!net.covered(x, z, -1, 0.2) && gap(x, z) > 0.2) parkingSign(x, z, KERB, b, side, 's:park')
             }
           } else if (hash(i, c, 7) < 0.1 && w > 1.2) { const [x, z] = spot(b, side, half + w - 0.3); if (free(x, z, 0.3) && gap(x, z) > 0.18) potted(x, z, KERB, i + c) }
           // Railing between footpath and traffic near the big crossings.
-          if (big && w > 1.6 && look < 0.45 && Math.min(b.s, chain.length - b.s) > 9 && Math.min(b.s, chain.length - b.s) < 38 && free(...spot(b, side, half + 0.3), 0.2)) railing(spot(a, side, half + 0.32), spot(b, side, half + 0.32), pick(['#1c1c1e', '#2f6b45', '#e8e6e0'], hash(c, 8)), false)
+          if (big && w > 1.6 && look < 0.45 && Math.min(b.s, chain.length - b.s) > 9 && Math.min(b.s, chain.length - b.s) < 38 && free(...spot(b, side, half + 0.3), 0.2) && !(set.zebras?.(c) ?? []).some((q) => Math.abs(q - b.s) < 5)) railing(spot(a, side, half + 0.32), spot(b, side, half + 0.32), pick(['#1c1c1e', '#2f6b45', '#e8e6e0'], hash(c, 8)), false)
         } else if (guard(a, b, i, side)) continue
         else if (!own(mx, mz) && !works.dug(mx, mz, 2) && !wet(mx, mz, 7)) verge(a, b, i, side)
       }
@@ -416,12 +502,23 @@ export function* dressSteps(set: Setting, chains: number[], area: [number, numbe
         if (net.covered(px, pz, c, 0.6) || net.covered(qx, qz, c, 0.6)) return
         const deep = [1, 2.6, 4.6].every((d) => [a, b].every((s) => gap(...spot(s, side, half + reach + d)) > 1.4))
         const use = land.at(...spot(b, side, half + reach + 3))
+        const what = fence[i]
+        if (what) {
+          const style = hash(c, side, 6), solidWall = what.kind === 'yard' || (what.kind === 'grounds' && style < 0.6), look = pick(solidWall && what.kind === 'grounds' ? WALLS.slice(0, 5) : WALLS, hash(c, side, 7)), tall = what.kind === 'yard' ? 1.35 + hash(c, side, 8) * 0.5 : 1.7
+          const post = (x: number, z: number) => { place('post', x, -0.3, z, Math.atan2(-(qz - pz), qx - px), 0.34, (solidWall ? tall : 1.45) + 0.5, 0.34, '#d9d2c4'); place('box', x, (solidWall ? tall : 1.45) + 0.24, z, Math.atan2(-(qz - pz), qx - px), 0.44, 0.09, 0.44, '#b4aea2') }
+          if (what.gate) {
+            // A steel gate between two pillars, so a long wall is entered and not just broken.
+            const t = Math.atan2(-(qz - pz), qx - px), l = Math.hypot(qx - px, qz - pz)
+            post(px, pz); post(qx, qz)
+            for (const f of [0.27, 0.73]) { const x = px + (qx - px) * f, z = pz + (qz - pz) * f; place('box', x, 0.85, z, t, l * 0.44, 1.5, 0.05, pick(['#2f5f8a', '#7a2f26', '#3a6b4a', '#4a4d52'], hash(c, side, 9))); for (const u of [-0.15, 0, 0.15]) place('box', x + (qx - px) * u, 0.85, z + (qz - pz) * u, t, 0.05, 1.56, 0.09, '#26282b') }
+            for (const [x, y, z] of [[px, -0.3, pz], [qx, -0.3, qz], [qx, 1.6, qz], [px, -0.3, pz], [qx, 1.6, qz], [px, 1.6, pz]]) solid.push(x, y + ground(x, z), z)
+          } else if (solidWall) freeWall([px, pz], [qx, qz], tall, look, 0.95)
+          else railing([px, pz], [qx, qz], pick(['#1c1c1e', '#2f6b45', '#3a5f8a'], hash(c, side)))
+          if (what.first) { post(px, pz); walls.push({ from: [px, pz], to: [qx, qz], long: what.long }) }
+          if (what.last) post(qx, qz)
+        }
         if (deep && gap(px, pz) > 0.5 && gap(qx, qz) > 0.5 && !nearStop(qx, qz) && !own(...spot(b, side, half + 5))) {
-          const inTown = town(b.x, b.z, cls >= 3)
-          if (use === 'park' || use === 'pitch' || use === 'grounds') {
-            if (!last && kind < 0.93) { if (use === 'grounds' && hash(c, side, 6) < 0.6) freeWall([px, pz], [qx, qz], 1.7, pick(WALLS.slice(0, 5), hash(c, side))); else railing([px, pz], [qx, qz], pick(['#1c1c1e', '#2f6b45', '#3a5f8a'], hash(c, side))) }
-          } else if (inTown && !use && !last && kind < 0.62) freeWall([px, pz], [qx, qz], 1.25 + hash(run, c) * 0.75, pick(WALLS, hash(run, c, side)), 0.9 + hash(run, 2) * 0.2)
-          else if (use === 'field' && !last && kind < 0.3) { for (const f of [0, 0.5]) plants.shrub.push([px + (qx - px) * f, -0.1, pz + (qz - pz) * f, 1 + hash(i, f) * 0.6]) }
+          if (use === 'field' && !last && kind < 0.3) { for (const f of [0, 0.5]) plants.shrub.push([px + (qx - px) * f, -0.1, pz + (qz - pz) * f, 1 + hash(i, f) * 0.6]) }
           if (tree > (major ? 13 : 21) + hash(i, c) * 8 && !bazaar(b.x, b.z)) {
             const [x, z] = spot(b, side, half + reach + 1.7)
             if (free(x, z, 2) && open(x, z, 1.3)) { tree = 0; plant(use === 'field' && kind < 0.4 ? 'poplar' : kind > 0.93 ? 'bamboo' : kind > 0.82 ? 'blossom' : kind > 0.72 ? 'jacaranda' : 'tree', x, z, -0.1, 1.1 + hash(i, c, 3) * 0.7); claim(x, z, 1.4) }
@@ -431,13 +528,29 @@ export function* dressSteps(set: Setting, chains: number[], area: [number, numbe
       }
     }
 
+    function dividable(s: Station, i: number, d: number, [mate, seg]: P2) {
+      const other = net.chains[mate], p = other.points, [x, z] = spot(s, 1, half + d / 2)
+      if (d < 0.65 || wet(x, z, 2) || own(x, z) || works.dug(x, z, 1)) return false
+      // Clear of the junctions at either end of both roads.
+      const clear = (road: number, along: number) => [net.chains[road].a, net.chains[road].b].every((n, e) => net.nodes[n].links.length < 3 || (e ? net.chains[road].length - along : along) > Math.max(cutsOf(net, road, 1)[e], cutsOf(net, road, -1)[e], net.chains[road].half) + 7)
+      let far = Math.hypot(p[seg][0] - x, p[seg][2] - z)
+      for (let k = 1; k <= seg; k++) far += Math.hypot(p[k][0] - p[k - 1][0], p[k][2] - p[k - 1][2])
+      if (!clear(c, s.s) || !clear(mate, far)) return false
+      if ((set.zebras?.(c) ?? []).some((q) => Math.abs(q - s.s) < 5) || (set.zebras?.(mate) ?? []).some((q) => Math.abs(q - far) < 5)) return false
+      // Straight here, and the other half coming the other way alongside.
+      const before = at0(i - 2), after = at0(i + 2), dx = p[seg + 1][0] - p[seg][0], dz = p[seg + 1][2] - p[seg][2], l = Math.hypot(dx, dz) || 1
+      if (before.rx * after.rx + before.rz * after.rz < 0.972 || (dx * s.rz - dz * s.rx) / l > -0.975) return false
+      const beside = besideRoad(net, c), across = besideRoad(net, mate)
+      return !net.covered(x, z, (o) => o === mate || beside(o) || across(o), d / 2 + 0.4)
+    }
+
     /** Half of what lies between twin carriageways: the other road draws the other half. */
-    function divider(a: Station, b: Station, da: number, db: number, i: number) {
-      const ends = Math.min(a.s, chain.length - b.s), y = ends < 7 ? 0.012 : 0.15, wa = da / 2, wb = db / 2, narrow = Math.min(da, db) < 1.3
+    function divider(a: Station, b: Station, da: number, db: number, i: number, ya: number, yb: number) {
+      const y = Math.min(ya, yb), wa = da / 2, wb = db / 2, narrow = Math.min(da, db) < 1.3
       const [mx, mz] = spot(b, 1, half + wb)
-      if (ends < 4 || wet(mx, mz, 2) || own(mx, mz) || works.dug(mx, mz, 1)) return
-      kerb(1, a, b, half, half, y, y, narrow ? ['#26262a', '#ece9e2'] : ['#e8b81c', '#26262a'])
-      if (wa > EDGE) ribbon(narrow ? 'concrete' : 'lawn', 1, a, b, [half + EDGE, half + wa + 0.02], [half + EDGE, half + wb + 0.02], [y, y], [y, y], tint(narrow ? '#b9b4a9' : '#ffffff'), true)
+      dividers.push([...spot(b, 1, half + wb), c])
+      kerb(1, a, b, half, half, ya, yb, narrow ? ['#26262a', '#ece9e2'] : ['#e8b81c', '#26262a'])
+      if (wa > EDGE) ribbon(narrow ? 'concrete' : 'lawn', 1, a, b, [half + EDGE, half + wa + 0.02], [half + EDGE, half + wb + 0.02], [ya, ya], [yb, yb], tint(narrow ? '#b9b4a9' : '#ffffff'), true)
       if (y < 0.1 || c > (net.nearest(...spot(b, 1, half + db + 0.6), 1)?.chain ?? -1)) return
       // Only one of the two sets out what stands on it, and nothing where the two tarmacs run together.
       if (net.covered(mx, mz, -1, -0.25) || net.covered(...spot(a, 1, half + wa), -1, -0.25)) return
@@ -502,17 +615,72 @@ export function* dressSteps(set: Setting, chains: number[], area: [number, numbe
   }
   yield
 
+  // ---------------------------------------------------------------- hoardings, where the press has named them
+  for (const [bx, bz, r] of BOARDS) {
+    const wx = set.x + bx, wz = set.z + bz
+    if (wx + r < x0 || wx - r > x1 || wz + r < z0 || wz - r > z1) continue
+    // On roofs that face the main road.
+    for (const h of set.houses) {
+      const [px, pz] = h.p[0]
+      if (!here(px, pz) || Math.hypot(px - wx, pz - wz) > r || h.p.length > 12 || own(px, pz) || quarterAt(bx, bz) === undefined && h.levels < 2) continue
+      const d = dwelling(h, { net, houses: set.houses, x: set.x, z: set.z })
+      if (d.cls < 2 || d.gap > 12 || d.levels.length < 3 || d.height > 24 || hash(d.seed, 83) > 0.22) continue
+      const top = d.levels.filter((l) => l.role !== 'stair').at(-1)!, out = Math.max(...top.p.map(([x, z]) => x * d.nx + z * d.nz)), side = top.p.map(([x, z]) => x * d.nz - z * d.nx), mid = (Math.min(...side) + Math.max(...side)) / 2, wide = Math.min(8, Math.max(...side) - Math.min(...side) - 0.8)
+      if (wide < 4) continue
+      const x = d.nx * (out - 0.7) + d.nz * mid, z = d.nz * (out - 0.7) - d.nx * mid, turn = Math.atan2(d.nx, d.nz), y = d.levels.at(-1)!.role === 'stair' ? top.y1 : d.height
+      pen.level = standing(h.p, ground)
+      hoarding(x, z, turn, y + 1.25, wide, d.seed)
+      for (const u of [-0.42, 0.42]) { const a = x + Math.cos(turn) * u * wide, b = z - Math.sin(turn) * u * wide; place('box', a, y + 0.7, b, turn, 0.1, 1.5, 0.1, '#43474b'); place('box', a - d.nx * 0.9, y + 1, b - d.nz * 0.9, turn, 0.07, 2.6, 0.07, '#43474b', 0.62) }
+      pen.level = null
+    }
+    // And one on its own legs, on open ground beside the road.
+    let stood = 0
+    for (let k = 0; k < 60 && stood < 1; k++) {
+      const a = k * 2.4, q = 14 + (k / 60) * (r - 14), x = wx + Math.cos(a) * q, z = wz + Math.sin(a) * q
+      if (Math.abs(x - (x0 + x1) / 2) > 150 || Math.abs(z - (z0 + z1) / 2) > 150 || !open(x, z, 1.1)) continue
+      const n = net.nearest(x, z, 1)
+      if (!n || (net.chains[n.chain].cls ?? 0) < 2 || n.dist - n.half > 9) continue
+      const p = net.chains[n.chain].points, u = [p[n.i + 1][0] - p[n.i][0], p[n.i + 1][2] - p[n.i][2]], turn = Math.atan2(n.x - x + u[0] * 0.35, n.z - z + u[1] * 0.35)
+      stood++
+      if (!here(x, z) || !free(x, z, 0.8)) continue
+      pen.level = ground(x, z)
+      hoarding(x, z, turn, 5.4, 7.5, Math.round(x * 3 + z))
+      pen.level = null
+      for (const o of [-1.9, 1.9]) { const [px, pz] = [x + Math.cos(turn) * o - Math.sin(turn) * 0.3, z - Math.sin(turn) * o - Math.cos(turn) * 0.3]; if (net.covered(px, pz, -1, 0.1) || gap(px, pz) < 0.2) continue; place('drum', px, -0.3, pz, 0, 0.26, 9.2, 0.26, '#5b5f63'); built.poles.push([px, pz]) }
+      claim(x, z, 1)
+    }
+  }
+  yield
   // ---------------------------------------------------------------- mapped walls, hedges, fences and trees
-  for (const line of land.lines) for (let i = 1; i < line.p.length; i++) {
-    const a = line.p[i - 1], b = line.p[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(l / 4))
-    if (Math.max(a[0], b[0]) < x0 || Math.min(a[0], b[0]) > x1 || Math.max(a[1], b[1]) < z0 || Math.min(a[1], b[1]) > z1) continue
-    for (let k = 0; k < n; k++) {
-      const p = [0, 1].map((e) => [a[0] + ((b[0] - a[0]) * (k + e)) / n, a[1] + ((b[1] - a[1]) * (k + e)) / n] as P2), mx = (p[0][0] + p[1][0]) / 2, mz = (p[0][1] + p[1][1]) / 2
-      if (!here(mx, mz) || ![...p, [mx, mz] as P2].every(([x, z]) => open(x, z, 0.5))) continue
-      if (line.kind === 0) freeWall(p[0], p[1], 1.6, pick(WALLS.slice(0, 5), hash(line.p[0][0], line.p[0][1])))
-      else if (line.kind === 2) railing(p[0], p[1], '#4a5a52', false)
-      else if (line.kind === 1) for (const f of [0.15, 0.5, 0.85]) plants.shrub.push([p[0][0] + (p[1][0] - p[0][0]) * f, -0.05, p[0][1] + (p[1][1] - p[0][1]) * f, 1.3])
-      else if (k % 2 === 0 && free(mx, mz, 1.5)) { plant('tree', mx, mz, -0.1, 1.2 + hash(mx, mz) * 0.6); claim(mx, mz, 1.5) }
+  for (const line of near) {
+    // Piece by piece, then drawn as whole runs: short leftovers between houses are not built.
+    const pieces: { p: [P2, P2]; ok: boolean }[] = []
+    for (let i = 1; i < line.p.length; i++) {
+      const a = line.p[i - 1], b = line.p[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(l / 4))
+      for (let k = 0; k < n; k++) {
+        const p = [0, 1].map((e) => [a[0] + ((b[0] - a[0]) * (k + e)) / n, a[1] + ((b[1] - a[1]) * (k + e)) / n] as P2) as [P2, P2], mx = (p[0][0] + p[1][0]) / 2, mz = (p[0][1] + p[1][1]) / 2
+        const tight = line.kind === 0 || line.kind === 2
+        pieces.push({ p, ok: [...p, [mx, mz] as P2].every(([x, z]) => (tight ? !own(x, z) && gap(x, z) > 0.14 && !net.covered(x, z, -1, 0.2) && !wet(x, z, 0.4) && !works.dug(x, z, 0.5) && !nearStop(x, z, 9) : open(x, z, 0.5))) })
+      }
+    }
+    const size = (q: { p: [P2, P2] }) => Math.hypot(q.p[1][0] - q.p[0][0], q.p[1][1] - q.p[0][1])
+    for (let i = 0; i < pieces.length; i++) {
+      if (!pieces[i].ok) continue
+      let j = i, long = size(pieces[i])
+      while (j + 1 < pieces.length && pieces[j + 1].ok) long += size(pieces[++j])
+      if (long >= (line.kind === 0 || line.kind === 2 ? 8 : 3)) for (let k = i; k <= j; k++) {
+        const { p } = pieces[k], mx = (p[0][0] + p[1][0]) / 2, mz = (p[0][1] + p[1][1]) / 2
+        if (!here(mx, mz)) continue
+        if (line.kind === 0) {
+          freeWall(p[0], p[1], 1.6, pick(WALLS.slice(0, 5), hash(line.p[0][0], line.p[0][1])))
+          const t = Math.atan2(-(p[1][1] - p[0][1]), p[1][0] - p[0][0])
+          for (const [x, z] of [...(k === i ? [p[0]] : []), ...(k === j ? [p[1]] : [])]) { place('post', x, -0.3, z, t, 0.34, 2.1, 0.34, '#d9d2c4'); place('box', x, 1.84, z, t, 0.44, 0.09, 0.44, '#b4aea2') }
+          if (k === i) walls.push({ from: p[0], to: p[1], long })
+        } else if (line.kind === 2) railing(p[0], p[1], '#4a5a52', false)
+        else if (line.kind === 1) for (const f of [0.15, 0.5, 0.85]) plants.shrub.push([p[0][0] + (p[1][0] - p[0][0]) * f, -0.05, p[0][1] + (p[1][1] - p[0][1]) * f, 1.3])
+        else if (k % 2 === 0 && free(mx, mz, 1.5)) { plant('tree', mx, mz, -0.1, 1.2 + hash(mx, mz) * 0.6); claim(mx, mz, 1.5) }
+      }
+      i = j
     }
   }
   for (const [x, z] of land.trees) if (here(x, z) && open(x, z, 0.7) && free(x, z, 1)) { plant('tree', x, z, -0.1, 1.2 + hash(x, z) * 0.7); claim(x, z, 1.5) }
@@ -554,6 +722,8 @@ export function* dressSteps(set: Setting, chains: number[], area: [number, numbe
     if (gx % 2) yield
   }
 
+  /** Metres from the edge of the nearest road */
+  function offRoad(x: number, z: number) { const n = net.nearest(x, z, 1); return n ? n.dist - n.half : 99 }
   /** Solid as a low box, for a parked car. */
   function hardBox(x: number, z: number, r: number) { built.poles.push([x, z], [x + r * 0.5, z], [x - r * 0.5, z], [x, z + r * 0.5], [x, z - r * 0.5]) }
 
@@ -585,8 +755,8 @@ export function* dressSteps(set: Setting, chains: number[], area: [number, numbe
       for (let i = 0; i < 6; i++) { const [a, b] = at(-1.4 + i * 0.55); place('flag', a, 1.95, b, turn, 1.6, 2.2 + hash(i, x) * 1.2, 1, pick(['#d8d4cc', '#8e4a42', '#3f627a', '#c9a24a', '#6a4a70', '#e8e6e0'], hash(i, z))) }
       claim(x, z, 2.2)
       grass(8, 0.75)
-    } else if (k < 0.53) { cars.push([x, z, turn, Math.floor(h(12) * 6), -0.04]); hardBox(x, z, 1.7); claim(x, z, 2.5) }
-    else if (k < 0.6) { for (let i = 0; i < 3; i++) { const a = x + i * 0.8 - 0.8; if (gap(a, z) > 0.7) bikes.push([a, z, h(13), Math.floor(hash(i, x) * 6), -0.04]) } claim(x, z, 1.7); grass(4, 0.7) }
+    } else if (k < 0.5 && offRoad(x, z) > 7) { cars.push([x, z, turn, Math.floor(h(12) * 6), -0.04]); hardBox(x, z, 1.7); claim(x, z, 2.5) }
+    else if (k > 0.53 && k < 0.57 && offRoad(x, z) > 6) { for (let i = 0; i < 3; i++) { const a = x + i * 0.8 - 0.8; if (gap(a, z) > 0.7) bikes.push([a, z, h(13), Math.floor(hash(i, x) * 6), -0.04]) } claim(x, z, 1.7); grass(4, 0.7) }
     else if (k < 0.65) { place('tank', x, 0, z, 0, 1.2, 1.1, 1.2, pick(['#17181b', '#1f5a96'], h(12))); place('drum', x + 1.2, 0, z, 0, 0.45, 0.6, 0.45, '#c43a3a'); hardBox(x, z, 0.8); claim(x, z, 1.6); grass(8, 0.8) }
     else if (tree(bazaar(x, z) ? 0.05 : 0.5, h(5) < 0.08 ? 'bamboo' : h(5) < 0.24 ? 'blossom' : h(5) < 0.32 ? 'jacaranda' : 'tree', 1)) grass(10, 0.85)
     else if (bazaar(x, z)) { if (k > 0.8) potted(x, z, -0.05, x) }
@@ -607,5 +777,5 @@ export function* dressSteps(set: Setting, chains: number[], area: [number, numbe
     }
     end()
   }
-  return { built, plants, bikes, cars, solid, paths, barriers }
+  return { built, plants, bikes, cars, solid, paths, barriers, walls, dividers, boards }
 }

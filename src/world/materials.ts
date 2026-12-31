@@ -1,5 +1,5 @@
 import { snowy } from './snow'
-import { raised, translucent, weathered } from './shading'
+import { matt, raised, translucent, weathered, windy } from './shading'
 import {
   Color, DoubleSide, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace, TextureLoader, Vector2, CanvasTexture, type Texture,
 } from 'three'
@@ -14,35 +14,48 @@ export function tex(name: string, color: boolean, repeat = 1): Texture {
   return t
 }
 
-/** A spray of leaves on twigs; `shape` is leaf half-length and half-width. */
+/**
+ * A spray of leaves on twigs; `shape` is leaf half-length and half-width. Each leaf comes to a point,
+ * folds along its midrib so that one half is darker, and lies over the shade of those behind it.
+ */
 function leafTexture(hues: string[], shape: [number, number] = [11, 5], count = 120, flower = '') {
   const canvas = document.createElement('canvas')
-  canvas.width = canvas.height = 256
+  canvas.width = canvas.height = 512
   const g = canvas.getContext('2d')!
+  g.scale(2, 2)
   const rand = (i: number, k: number) => { const s = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return s - Math.floor(s) }
-  g.strokeStyle = '#4a3a26'
-  g.lineWidth = 3
+  // Twigs fork outward from the middle; leaves grow along them.
+  const twigs: [number, number, number][] = []
+  g.lineCap = 'round'
   for (let i = 0; i < 9; i++) {
-    g.beginPath()
-    g.moveTo(128, 128)
-    g.quadraticCurveTo(128 + Math.cos(i * 0.7) * 50, 128 + Math.sin(i * 0.7) * 30, 128 + Math.cos(i * 0.7 + 0.3) * 100, 128 + Math.sin(i * 0.7 + 0.3) * 100)
-    g.stroke()
+    let x = 128, y = 128, way = i * 0.7 + rand(i, 40) * 0.4
+    for (let k = 0; k < 9; k++) {
+      const u = x + Math.cos(way) * 12.5, v = y + Math.sin(way) * 12.5
+      g.strokeStyle = '#4d402c'; g.lineWidth = 2.8 * (1 - k / 11)
+      g.beginPath(); g.moveTo(x, y); g.lineTo(u, v); g.stroke()
+      x = u; y = v; way += (rand(i, k + 41) - 0.5) * 0.5
+      twigs.push([x, y, way])
+    }
   }
+  const [long, wide] = shape
+  const outline = (l: number, w: number) => { g.beginPath(); g.moveTo(-l, 0); g.bezierCurveTo(-l * 0.5, -w * 1.25, l * 0.35, -w * 1.1, l, 0); g.bezierCurveTo(l * 0.35, w * 1.1, -l * 0.5, w * 1.25, -l, 0) }
   for (let i = 0; i < count; i++) {
-    const a = rand(i, 1) * 6.283, r = Math.sqrt(rand(i, 2)) * 108
+    const [tx, ty, way] = twigs[Math.floor(rand(i, 2) * twigs.length)], side = i % 2 ? 1 : -1, l = long * (0.7 + rand(i, 4) * 0.55), w = wide * (0.8 + rand(i, 5) * 0.4)
+    const a = way + side * (0.5 + rand(i, 3) * 0.75), off = l + rand(i, 1) * 9
     g.save()
-    g.translate(128 + Math.cos(a) * r, 128 + Math.sin(a) * r)
-    g.rotate(a + (rand(i, 3) - 0.5) * 2)
-    g.fillStyle = hues[i % hues.length]
-    g.beginPath()
-    g.ellipse(0, 0, shape[0] * (0.75 + rand(i, 4) * 0.5), shape[1], 0, 0, Math.PI * 2)
-    g.fill()
-    g.strokeStyle = 'rgba(255,255,220,0.25)'
-    g.lineWidth = 1
-    g.beginPath()
-    g.moveTo(-shape[0] * 0.8, 0)
-    g.lineTo(shape[0] * 0.8, 0)
-    g.stroke()
+    g.translate(tx + Math.cos(a) * off, ty + Math.sin(a) * off)
+    g.rotate(a)
+    // Back leaves first and darker, front leaves last and lighter.
+    const depth = 0.76 + 0.24 * (i / count)
+    g.fillStyle = 'rgba(20,28,12,0.35)'; g.save(); g.translate(0.8, 1.4); outline(l, w); g.fill(); g.restore()
+    g.fillStyle = hues[i % hues.length]; outline(l, w); g.fill()
+    g.save(); g.clip()
+    g.fillStyle = `rgba(14,22,8,${(1 - depth) * 0.95})`; g.fillRect(-l, -w * 1.3, l * 2, w * 2.6)
+    g.fillStyle = 'rgba(12,20,8,0.17)'; g.fillRect(-l, 0, l * 2, w * 1.3)
+    g.strokeStyle = 'rgba(236,240,200,0.2)'; g.lineWidth = 0.7
+    g.beginPath(); g.moveTo(-l, 0); g.lineTo(l * 0.9, 0); g.stroke()
+    if (w > 4) { g.lineWidth = 0.4; for (let k = -2; k < 3; k++) for (const s of [-1, 1]) { g.beginPath(); g.moveTo(k * l * 0.28, 0); g.lineTo(k * l * 0.28 + l * 0.25, s * w); g.stroke() } }
+    g.restore()
     g.restore()
   }
   if (flower) for (let i = 0; i < 90; i++) {
@@ -179,28 +192,39 @@ function makeMaterials(normalMaps: boolean) {
     walls: new MeshStandardMaterial({ map: tex('wall_diff', true), normalMap: normalMaps ? tex('wall_nor', false) : null, vertexColors: true, roughness: 0.95, side: DoubleSide }),
     trim: new MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: DoubleSide }),
     far: new MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: false }),
-    leaf: new MeshStandardMaterial({ map: leafTexture(['#3f6b2c', '#507d34', '#345a28', '#6c9440']), alphaTest: 0.4, side: DoubleSide, roughness: 0.92 }),
+    leaf: new MeshStandardMaterial({ map: leafTexture(['#5f8040', '#6d9048', '#547539', '#7f9c54', '#678644'], [11, 5], 210), alphaTest: 0.4, side: DoubleSide, roughness: 1 }),
     needle: new MeshStandardMaterial({ map: bladeTexture(['#27482c', '#33573a', '#3d6440']), alphaTest: 0.35, side: DoubleSide, roughness: 0.92 }),
-    bark: new MeshStandardMaterial({ map: tex('cliff_diff', true), color: '#80715f', roughness: 1 }),
+    bark: new MeshStandardMaterial({ map: tex('cliff_diff', true), normalMap: normalMaps ? tex('cliff_nor', false) : null, color: '#8a7c6a', roughness: 1 }),
     cane: new MeshStandardMaterial({ map: tex('cliff_diff', true), color: '#a9c25a', roughness: 0.6 }),
     apple: new MeshStandardMaterial({ map: leafTexture(['#7d7a34', '#8f8a3a', '#a07c2c', '#666a30']), alphaTest: 0.4, side: DoubleSide, roughness: 0.92 }),
     poplar: new MeshStandardMaterial({ map: leafTexture(['#c99a2e', '#d8ae3c', '#a87a22', '#8a8a34'], [9, 7]), alphaTest: 0.4, side: DoubleSide, roughness: 0.92 }),
-    shrub: new MeshStandardMaterial({ map: leafTexture(['#6f7d44', '#8a8f55', '#566b38', '#a99a66'], [10, 6]), alphaTest: 0.4, side: DoubleSide, roughness: 0.92 }),
+    shrub: new MeshStandardMaterial({ map: leafTexture(['#66733f', '#7b8150', '#526436', '#8f8a5c'], [10, 5], 190), alphaTest: 0.4, side: DoubleSide, roughness: 0.92 }),
     gurans: new MeshStandardMaterial({ map: leafTexture(['#2f5230', '#3d6438', '#28482a'], [14, 5], 110, '#c4162f'), alphaTest: 0.4, side: DoubleSide, roughness: 0.92 }),
-    bamboo: new MeshStandardMaterial({ map: leafTexture(['#6c9a3a', '#86b048', '#58822f'], [20, 3.5], 90), alphaTest: 0.35, side: DoubleSide, roughness: 0.92 }),
+    bamboo: new MeshStandardMaterial({ map: leafTexture(['#6c8a40', '#7d9a4c', '#5a7836'], [19, 3], 130), alphaTest: 0.35, side: DoubleSide, roughness: 0.92 }),
     // Every blade is a shape of its own (plants.ts), dark at the root and paler at the tip.
     grass: new MeshStandardMaterial({ vertexColors: true, side: DoubleSide, roughness: 0.85 }),
     // Spring: cherry in pink, jacaranda in violet, bougainvillea over walls and yards.
-    blossom: new MeshStandardMaterial({ map: leafTexture(['#f3c3d2', '#f8dbe4', '#eaa3bb', '#ffffff', '#9a7a4a'], [7, 6], 210), alphaTest: 0.4, side: DoubleSide, roughness: 0.9 }),
-    jacaranda: new MeshStandardMaterial({ map: leafTexture(['#8d80b8', '#a79bcb', '#776a9f', '#b9b0d4', '#5f7a4a', '#6a8250'], [8, 5.5], 200), alphaTest: 0.4, side: DoubleSide, roughness: 0.9 }),
-    bougain: new MeshStandardMaterial({ map: leafTexture(['#c92a78', '#e0489a', '#b01f66', '#3f7030', '#4f8438'], [9, 7], 150), alphaTest: 0.4, side: DoubleSide, roughness: 0.9 }),
+    blossom: new MeshStandardMaterial({ map: leafTexture(['#f0c8d4', '#f7dfe5', '#e8b2c3', '#fbf0f1', '#f4d3dc'], [6, 4.6], 300), alphaTest: 0.4, side: DoubleSide, roughness: 0.9 }),
+    jacaranda: new MeshStandardMaterial({ map: leafTexture(['#a096c6', '#b5abd6', '#8c81b4', '#c4bcdf', '#a89ed0', '#7a8f64'], [7, 4.4], 280), alphaTest: 0.4, side: DoubleSide, roughness: 0.9 }),
+    bougain: new MeshStandardMaterial({ map: leafTexture(['#b53a74', '#c75690', '#9c2f62', '#48693a', '#567843'], [8, 5.6], 210), alphaTest: 0.4, side: DoubleSide, roughness: 0.9 }),
   }
   // Sunlight comes through leaves and grass; roads and walls are worn in patches; joints sit low.
-  for (const m of [made.leaf, made.apple, made.poplar, made.shrub, made.bamboo, made.gurans, made.grass]) translucent(m, '#d8f07a', 0.55)
-  translucent(made.needle, '#b8d870', 0.3)
-  translucent(made.blossom, '#ffc8d8', 0.5)
-  translucent(made.jacaranda, '#b49cff', 0.45)
-  translucent(made.bougain, '#ff6aa8', 0.45)
+  for (const m of [made.leaf, made.apple, made.poplar, made.shrub, made.bamboo, made.gurans, made.grass]) translucent(m, '#c4d088', 0.2)
+  translucent(made.needle, '#b4c080', 0.15)
+  translucent(made.blossom, '#f0ccd4', 0.2)
+  translucent(made.jacaranda, '#b4a8d8', 0.2)
+  translucent(made.bougain, '#e08ab0', 0.2)
+  // Calm and matt, shaded into the crown (plants.ts darkens the inner leaves), and moved by the wind.
+  for (const m of [made.leaf, made.apple, made.poplar, made.bamboo, made.gurans, made.needle, made.blossom, made.jacaranda, made.shrub, made.bougain]) {
+    m.vertexColors = true
+    m.envMapIntensity = 0.9
+    matt(m)
+    windy(m, 0.0052, 0.016)
+  }
+  matt(made.grass)
+  windy(made.grass, 0.9, 0.004)
+  // The wood bends with them.
+  for (const m of [made.bark, made.cane]) windy(m, 0.0052)
   for (const m of [made.asphalt, made.concrete, made.walls, made.footpath]) weathered(m, m === made.asphalt ? 0.4 : 0.25)
   if (normalMaps) for (const m of [made.brickroad, made.cobble, made.footpath]) raised(m, 0.018)
   return made
