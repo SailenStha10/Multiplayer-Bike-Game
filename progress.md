@@ -4,7 +4,7 @@ Updated after every piece of work. Newest state first; history at the bottom.
 
 ## Now
 
-**Bhaktapur Durbar Square and Taumadhi** (2026-12-31, your request with two pictures): built, not committed, waiting for your approval. Pictures and photos beside ours: `references/compare/bhaktapur/side-by-side.jpg` (left the reference, right the game).
+**Bhaktapur Durbar Square and Taumadhi** (2026-12-31, your request with two pictures): built and pushed at your word. Pictures and photos beside ours: `references/compare/bhaktapur/side-by-side.jpg` (left the reference, right the game).
 
 - *Pictures and the real place:* your pictures show a tall tiered temple and the stone temple in one square. Really Nyatapola stands in Taumadhi Square, to the southeast. The pictures set the look, the real map the layout, so both squares are built.
 - *Durbar Square:* 55-Window Palace, Golden Gate, Lal Baithak, museum, palace courts, King Bhupatindra's column, Taleju bell, Vatsala, Yaksheswor, Chyasilin Mandap, Siddhi Laxmi, Fasidega, Krishna temple, White Gate, rest houses, brick paving, mask and thangka stalls.
