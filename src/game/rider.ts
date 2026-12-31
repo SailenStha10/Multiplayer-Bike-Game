@@ -252,6 +252,8 @@ export interface Pose {
   loose?: boolean
   /** How firmly each hand holds a handlebar, 0..1; otherwise judged from where the hands are */
   grip?: [number, number]
+  /** Empty hands: 0 relaxed, 1 a loose fist, as in running */
+  curl?: number
   /** Hands held in a certain way, as in greeting */
   shape?: [HandShape | undefined, HandShape | undefined]
   /** Which way each knee points, when the legs do different things; replaces `knees` */
@@ -644,6 +646,7 @@ export function walkingPose(phase: number, speed: number, { air = 0, crouch = 0,
       legs: [left, right].map((f) => v(0, 0, -1).applyAxisAngle(UP_Y, f.yaw)) as [Vector3, Vector3],
     }),
     loose: true,
+    curl: 0.75 * run * (1 - air * 0.6),
     // Shoulders turn against the hips, with the arms.
     twist: -swing * mix(0.09, 0.16, run) * (1 - air),
     elbows: v(0.4, -0.3 * run, 1),

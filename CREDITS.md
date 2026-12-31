@@ -42,6 +42,8 @@
 
 The lifelike riders and passers-by are avatars from [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), © 2020 Microsoft Corporation, [MIT licence](https://github.com/microsoft/Microsoft-Rocketbox/blob/master/LICENSE.md): Female_Adult_03, 07, 09, 12 and Male_Adult_05, 06, 07, 09, 10. Textures were resized and compressed.
 
+The rider Aayush was made for this game in Blender. His body is based on the Blender Studio Human Base Meshes, public domain ([CC0](https://creativecommons.org/publicdomain/zero/1.0/)); hair, clothes and textures are our own.
+
 ## Sound and speech
 
 All sound effects are synthesised by the game. The spoken Nepali clips in `public/voice/` were made with [Piper](https://github.com/OHF-Voice/piper1-gpl) and two voices from [rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices):

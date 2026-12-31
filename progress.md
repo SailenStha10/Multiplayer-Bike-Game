@@ -454,3 +454,17 @@ Also fixed: a faint dark line across the picture when its height was an odd numb
 
 **Tests:** 223 pass in all; the road test was changed to read shared corners, with the same checks.
 
+
+## Own character: Aayush (2026-12-31)
+
+The request: use the character made in Blender from the user's photo in the game, with jumping, turning, every activity, riding, and getting on and off the bike.
+
+- *Rider:* a third face on the home page. The game's one set of poses drives him (`people.ts`), so he walks, runs, jumps, sits, eats, rides all 18 bikes, does the stunts, rides pillion, falls and gets on and off like the others. `node scripts/build-hero.mjs` packs him from `~/Documents/GameCharacter/GameCharacter.blend` (57 MB to 2.8 MB); he blinks, and his jaw no longer follows his neck.
+- *Clothes:* his own, riding suit, leather and hoodie. T-shirt, puffer and daura do not sit well over his jacket, so they are not offered (`fits`), and the hem follows his longer jacket (`hem`).
+- *Turning on the spot (everyone):* the feet step round instead of sliding (`spin` in `walkingPose`, `spinning` in `walkSim.ts`); friends see it too.
+- *Greetings (everyone):* namaste joins the palms, thumbs up closes the fist, wave and follow me hold the hand properly (`shape` in `Pose`).
+- *Jump* has a button on screen when on foot.
+- *Hands and feet (everyone):* empty hands hang relaxed and close to loose fists at a run (`curl` in `Pose`); toes bend when pushing off and the hips come down as far as the legs need, so feet neither sink into the ground nor float.
+- *Blender file:* holds the same movements as the game, 24 of them baked from its poses (`scripts/moves.py` and `moves.json` beside the .blend), as well as Idle.
+
+**Tests:** 315 pass, with new ones for turning (`gait.test.ts`) and for the riders (`riders.test.ts`). Played through in the game: ride, brake, get off, turn, walk, jump, namaste, get on. **Not tested:** two players together on screen, and frame rate; he has several times the triangles of the other riders. The hosted server must be updated before friends see him: the old one shows Dawa instead.

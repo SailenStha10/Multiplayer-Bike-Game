@@ -11,6 +11,8 @@ import { bend, UP_Y, type Pose, type Rider } from './rider'
 import { translucent } from '../world/shading'
 import { whileShown } from '../world/still'
 const RIGHT_X = new Vector3(1, 0, 0)
+/** From where a pose puts a foot up to the ankle joint */
+const ANKLE = 0.045
 
 export const PASSERS = ['didi', 'bahini', 'dai', 'suman', 'tenzing', 'sabina', 'bikash']
 const IDS = ['aasha', 'bikash', 'dawa', 'sabina', 'suman', 'tenzing', 'didi', 'bahini', 'dai', 'aayush']
@@ -91,6 +93,7 @@ export function buildPerson(who: Character): Rider {
     thigh: length('L_Thigh', 'L_Calf'), calf: length('L_Calf', 'L_Foot'),
   }
   // Poses are written for someone whose hips stand 0.985 m up.
+  const hipWide = Math.abs(get('L_Thigh').getWorldPosition(new Vector3()).x)
   const scale = (0.95 / get('Pelvis').getWorldPosition(new Vector3()).y) * who.height
   body.scale.setScalar(scale)
 
@@ -168,6 +171,34 @@ export function buildPerson(who: Character): Rider {
     bone.updateWorldMatrix(false, true)
   }
 
+  // A relaxed hand and a loose fist, worked out once; every empty hand is somewhere between the two.
+  const fingers = (['L', 'R'] as const).flatMap((s, n) => {
+    const hand = get(`${s}_Hand`), joint = (name: string) => bones.get(`${s}_Finger${name}`), side = n ? 1 : -1
+    const middle = joint('2'), index = joint('1'), little = joint('4')
+    if (!middle || !index || !little) return []
+    const at = (o: Object3D) => o.getWorldPosition(new Vector3())
+    const way = at(middle).sub(at(hand)).normalize(), across = at(little).sub(at(index)).projectOnPlane(way).normalize()
+    const palm = way.clone().cross(across).multiplyScalar(side)
+    const all = [0, 1, 2, 3, 4].flatMap((f) => ['', '1', '2'].map((j) => joint(`${f}${j}`)).filter((b): b is Bone => !!b))
+    const open = all.map((b) => b.quaternion.clone())
+    const held = [[12, 38, 62], [62, 150, 200]].map((bends, tight) => {
+      for (let f = 1; f <= 4; f++) for (let j = 0; j < 2; j++) {
+        const from = joint(`${f}${j || ''}`), to = joint(`${f}${j + 1}`)
+        // The outer fingers curl a little more.
+        const turn = ((bends[j] + (tight ? 0 : f * 3)) * Math.PI) / 180
+        if (from && to) close(from, to, way.clone().multiplyScalar(Math.cos(turn)).addScaledVector(palm, Math.sin(turn)).addScaledVector(across, (f - 2.5) * 0.03), 1)
+      }
+      const thumb = joint('0'), mid = joint('01'), end = joint('02')
+      if (thumb && mid) close(thumb, mid, way.clone().addScaledVector(across, tight ? -0.15 : -0.45).addScaledVector(palm, tight ? 0.75 : 0.35), 0.8)
+      if (mid && end) close(mid, end, way.clone().addScaledVector(across, tight ? 0.5 : -0.15).addScaledVector(palm, tight ? 0.7 : 0.3), 1)
+      const now = all.map((b) => b.quaternion.clone())
+      all.forEach((b, i) => b.quaternion.copy(open[i]))
+      hand.updateWorldMatrix(false, true)
+      return now
+    })
+    return all.map((bone, i) => ({ bone, relaxed: held[0][i], fist: held[1][i] }))
+  })
+
   const phase = who.height * 7 + who.build * 13
   let firstPerson = false
 
@@ -175,13 +206,23 @@ export function buildPerson(who: Character): Rider {
     group,
     pose(p: Pose) {
       for (const r of rest) { r.bone.position.copy(r.position); r.bone.quaternion.copy(r.quaternion) }
+      for (const f of fingers) f.bone.quaternion.slerpQuaternions(f.relaxed, f.fist, p.curl ?? 0)
       group.updateWorldMatrix(true, true)
       group.getWorldQuaternion(world)
       const now = performance.now() / 1000 + phase
       const auto = !p.loose && p.hands[0].z < -0.2 ? 1 : 0 // hands held out to the bars
 
       const pelvis = get('Pelvis')
-      toWorld(target.copy(p.hip).setY(p.hip.y - 0.02), target)
+      // Standing or walking, the hips come down as far as these legs need to reach the ground.
+      const reach = (size.thigh + size.calf) * scale * 0.999, upright = Math.min(1, Math.max(0, (p.hip.y - 0.88) / 0.04))
+      let sink = 0
+      for (const i of [0, 1] as const) {
+        const f = p.feet[i], onGround = Math.min(1, Math.max(0, 1 - (f.y - 0.065) / 0.03))
+        const aside = Math.hypot(f.x - p.hip.x - (i ? hipWide : -hipWide), f.z - p.hip.z)
+        const need = p.hip.y - 0.02 - (f.y + ANKLE) - Math.sqrt(Math.max(0, reach * reach - aside * aside))
+        sink = Math.max(sink, Math.min(0.04, need) * onGround * upright)
+      }
+      toWorld(target.copy(p.hip).setY(p.hip.y - 0.02 - sink), target)
       pelvis.position.copy(pelvis.parent!.worldToLocal(target))
       pelvis.updateWorldMatrix(false, true)
 
@@ -254,10 +295,21 @@ export function buildPerson(who: Character): Rider {
 
         along(p.legs ? hint.copy(p.legs[i]) : hint.set(side * p.knees.x, p.knees.y, p.knees.z), dir)
         const knee = dir.clone()
-        toWorld(target.copy(p.feet[i]).setY(p.feet[i].y + 0.045), target)
+        toWorld(target.copy(p.feet[i]).setY(p.feet[i].y + ANKLE), target)
         limb(`${s}_Thigh`, `${s}_Calf`, `${s}_Foot`, target.clone(), size.thigh * scale, size.calf * scale, knee)
         if (p.ankles) keepLevel(`${s}_Foot`, 0, 0, p.ankles[i])
-        else keepLevel(`${s}_Foot`, 0, p.toes?.[i] ?? 0)
+        else {
+          const tip = p.toes?.[i] ?? 0, toes = bones.get(`${s}_Toe0`)
+          keepLevel(`${s}_Foot`, 0, tip)
+          // Pushing off, the toes stay flat on the ground; they straighten as the foot leaves it.
+          const flat = tip > 0 ? Math.min(1, Math.max(0, 1 - (p.feet[i].y - 0.06 - Math.sin(tip) * 0.14) / 0.06)) : 0
+          if (toes && flat) {
+            toes.getWorldQuaternion(worldQ).premultiply(q.setFromAxisAngle(along(a.set(1, 0, 0), b), tip * flat))
+            toes.parent!.getWorldQuaternion(parentQ).invert()
+            toes.quaternion.copy(parentQ.multiply(worldQ))
+            toes.updateWorldMatrix(false, true)
+          }
+        }
       }
 
       for (const e of extras) {

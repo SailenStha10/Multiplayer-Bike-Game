@@ -1,6 +1,6 @@
 // Dresses a lifelike person: the same face and body, with the chosen clothes worn over their own.
 // Each vertex knows which part of the body it is, so a shader can cut, colour and pad the cloth.
-import { BufferAttribute, CatmullRomCurve3, TorusGeometry, TubeGeometry, Color, Group, Mesh, MeshStandardMaterial, SphereGeometry, CylinderGeometry, SkinnedMesh, Vector3, type Object3D } from 'three'
+import { BufferAttribute, CatmullRomCurve3, TorusGeometry, TubeGeometry, Color, Group, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, SphereGeometry, CylinderGeometry, SkinnedMesh, Vector3, type Object3D } from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import type { Character } from '../config/characters'
 
@@ -54,6 +54,7 @@ export function dress(body: Object3D, who: Character) {
     if (!source.name.includes('body')) return
     const material = source.clone()
     material.roughness = cut.rough
+    if (cut.rough < 0.5 && material instanceof MeshPhysicalMaterial) material.specularIntensity = 1 // leather shines, whatever is under it
     material.onBeforeCompile = (shader) => {
       const u = o.userData.units as number
       Object.assign(shader.uniforms, Object.fromEntries(['cTop', 'cLeg', 'cTrim', 'cGlove', 'cBoot', 'cSkin'].map((n, i) => [n, { value: colors[i] }])), { uPrint: { value: who.print ?? 0 } })

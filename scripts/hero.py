@@ -15,7 +15,7 @@ for pb in rig.pose.bones:
     pb.matrix_basis.identity()
 
 # How detailed each part is kept: the face and hair are looked at closely, shoes are not.
-PICK = {'Body': 'Body_LOD1', 'Eyes': 'Eyes_LOD1', 'Hair': 'Hair_LOD1', 'InnerShirt': 'InnerShirt', 'Jacket': 'Jacket_LOD1', 'Trousers': 'Trousers_LOD2', 'Shoes': 'Shoes_LOD2'}
+PICK = {'Body': 'Body', 'Eyes': 'Eyes', 'Hair': 'Hair_LOD1', 'InnerShirt': 'InnerShirt', 'Jacket': 'Jacket_LOD1', 'Trousers': 'Trousers_LOD2', 'Shoes': 'Shoes_LOD2'}
 parts = {}
 for name, source in PICK.items():
     o = bpy.data.objects[source].copy()
@@ -68,6 +68,16 @@ for s, eye in eyes.items():
         if w > 0.02:
             group.add([v.index], w, 'REPLACE')
             head.add([v.index], 1 - w, 'REPLACE')
+
+# The jaw goes with the skull, never with the neck: otherwise the mouth moves whenever the head tips.
+neck, head = body.vertex_groups['Bip01 Neck'], body.vertex_groups['Bip01 Head']
+for v in body.data.vertices:
+    w = {g.group: g.weight for g in v.groups}
+    has = w.get(neck.index, 0)
+    jaw = fade((-0.07 - v.co.y) / 0.03) * fade((v.co.z - 1.525) / 0.02)
+    if has and jaw:
+        neck.add([v.index], has * (1 - jaw), 'REPLACE')
+        head.add([v.index], w.get(head.index, 0) + has * jaw, 'REPLACE')
 
 # A collar belongs to the jacket, so that a change of clothes colours it too.
 for o in (parts['Jacket'], parts['InnerShirt']):
@@ -143,6 +153,9 @@ M = {
     'cloth': material('hero_body', *cloth), 'hands': material('hero_hands_body', *skin), 'head': material('hero_head', *skin),
     'eyes': material('hero_eyes', *eye, None, rough=0.2), 'hair': material('hero_opacity', hair[0], None, hair[1], cut=True, rough=0.85),
 }
+
+# Wool hardly shines, not even at its edges, where the stretch under a raised arm would show it.
+next(n for n in M['cloth'].node_tree.nodes if n.type == 'BSDF_PRINCIPLED').inputs['Specular IOR Level'].default_value = 0.22
 
 for part, (x, y, size) in SHEET.items():
     o = parts[part]
