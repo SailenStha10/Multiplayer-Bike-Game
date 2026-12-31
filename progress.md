@@ -19,6 +19,20 @@ Updated after every piece of work. Newest state first; history at the bottom.
 - *Not checked:* two players side by side, a slower laptop, a phone.
 - *Tests:* all 357 pass, 20 of them new; one in `tests/street.test.ts` ran past its time limit when three groups ran at once and was run again alone. `npm run build` passes.
 
+**Bhaktapur Durbar Square and Taumadhi** (2026-12-31, your request with two pictures): built and pushed at your word. Pictures and photos beside ours: `references/compare/bhaktapur/side-by-side.jpg` (left the reference, right the game).
+
+- *Pictures and the real place:* your pictures show a tall tiered temple and the stone temple in one square. Really Nyatapola stands in Taumadhi Square, to the southeast. The pictures set the look, the real map the layout, so both squares are built.
+- *Durbar Square:* 55-Window Palace, Golden Gate, Lal Baithak, museum, palace courts, King Bhupatindra's column, Taleju bell, Vatsala, Yaksheswor, Chyasilin Mandap, Siddhi Laxmi, Fasidega, Krishna temple, White Gate, rest houses, brick paving, mask and thangka stalls.
+- *Taumadhi:* Nyatapola with five steps, five roofs and its pairs of guardians, Bhairavnath, Cafe Nyatapola, slab paving, market.
+- *Walking:* the stairs of Nyatapola, Vatsala and Fasidega can be climbed (`tests/bhaktapur.test.ts`).
+- *From the map:* outlines, places and angles, and Nyatapola's steps and roofs. Files 3.99 MB (over the 2.5 MB budget) and 1.53 MB.
+- *Estimates:* all heights but those of Nyatapola and the Krishna temple; the exact spots of the column, bell, Vatsala and Betal's pavilion; the split of the 55 windows (45 in front, 5 at each end); all carving. Nyatapola's three middle roofs are 7 to 14% narrower than mapped, to match photos. The White Gate stands 3 m east of its mapped point and Siddhi Laxmi 0.3 m north, to keep the lanes open.
+- *Speed,* Windows laptop with Intel Iris Xe, 1280 x 720, Medium, old and new in turn three times (middle values): Durbar Square 25 to 22 fps, Taumadhi 28 to 19, east of the square 28 to 20. The old version was already far under 60 there. Shadows, stalls and people were cut back first.
+- *Checked:* 295 of 297 tests pass in one run; the other two only ran past their time limits and passed with more time. `npm run build` passes.
+- *Still different:* stone yellower and carving simpler, roof cloth redder, few trees, more haze from the air, nights darker than the floodlit square.
+- *Seen:* a bike can ride up Fasidega's stairs.
+- *Not checked:* two players together there, and a phone.
+
 **One road colour, bus parks, Dharahara's grounds, Nepal Telecom, campus gates and walls, Padma Kanya** (2026-12-31, your request with two screenshots): built, not committed, waiting for your approval. Our pictures: `references/compare/busparks/game.jpg`. The real photos looked at are press pictures, so no copy is kept here.
 
 - *Roads:* one dark tarmac everywhere, lanes, New Road Gate, New Road and the campuses' drives included. New Road's ground is fetched before the ride starts; at four stops from the gate towards Basantapur the road had the same shade on arrival as 3.5 seconds later.

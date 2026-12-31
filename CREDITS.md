@@ -321,6 +321,64 @@ Built by `scripts/blender/patan.py` from OpenStreetMap building pieces (ODbL); o
 - [Krishna Mandir @Patan Durbar Square.JPG](https://commons.wikimedia.org/wiki/File:Krishna_Mandir_@Patan_Durbar_Square.JPG) by Abhishake Appy, CC BY-SA 4.0
 - [Krishna Mandir, Patan, Lalitpur.jpg](https://commons.wikimedia.org/wiki/File:Krishna_Mandir,_Patan,_Lalitpur.jpg) by Dore94, CC BY-SA 4.0
 
+## Bhaktapur Durbar Square and Taumadhi
+
+Built by `scripts/blender/bhaktapur.py` from OpenStreetMap outlines (ODbL, cut by `scripts/make-bhaktapur.py`); original shapes. Photos looked at, never used as textures or shipped, all from Wikimedia Commons:
+
+- [Batsala devi temple Bhaktapur.jpg](https://commons.wikimedia.org/wiki/File:Batsala_devi_temple_Bhaktapur.jpg) by सरोज कुमार ढकाल, CC BY-SA 4.0
+- [Bhairavnath Temple, Taumadhi Square, Bhaktapur, Nepal (September 2026).jpg](https://commons.wikimedia.org/wiki/File:Bhairavnath_Temple,_Taumadhi_Square,_Bhaktapur,_Nepal_(September_2026).jpg) by Getlostforever, CC BY 4.0
+- [Bhaktapur 55 windows.jpg](https://commons.wikimedia.org/wiki/File:Bhaktapur_55_windows.jpg) by Janak Bhatta, CC BY-SA 4.0
+- [Bhaktapur Durbar Square - Nepal 2013 v01.jpg](https://commons.wikimedia.org/wiki/File:Bhaktapur_Durbar_Square_-_Nepal_2013_v01.jpg) by Thomas Fuhrmann, CC BY-SA 4.0
+- [Bhaktapur Durbar Square - Nepal 2013 v02.jpg](https://commons.wikimedia.org/wiki/File:Bhaktapur_Durbar_Square_-_Nepal_2013_v02.jpg) by Thomas Fuhrmann, CC BY-SA 4.0
+- [Bhaktapur Durbar Square 2018 04.jpg](https://commons.wikimedia.org/wiki/File:Bhaktapur_Durbar_Square_2018_04.jpg) by Nabin K. Sapkota, CC BY-SA 4.0
+- [Bhaktapur Durbar Square 2018 13.jpg](https://commons.wikimedia.org/wiki/File:Bhaktapur_Durbar_Square_2018_13.jpg) by Nabin K. Sapkota, CC BY-SA 4.0
+- [Bhaktapur Durbar Square March 2026 01.jpg](https://commons.wikimedia.org/wiki/File:Bhaktapur_Durbar_Square_March_2026_01.jpg) by Nabina Khadka, CC BY-SA 4.0
+- [Bhaktapur Durbar Square March 2026 07.jpg](https://commons.wikimedia.org/wiki/File:Bhaktapur_Durbar_Square_March_2026_07.jpg) by Nabina Khadka, CC BY-SA 4.0
+- [Bhaktapur Durbar Square Premises - 2026 03.jpg](https://commons.wikimedia.org/wiki/File:Bhaktapur_Durbar_Square_Premises_-_2026_03.jpg) by Dipa Pandey, CC BY-SA 4.0
+- [Bhaktapur Photowak - WLM in Nepal 2026 (17).jpg](https://commons.wikimedia.org/wiki/File:Bhaktapur_Photowak_-_WLM_in_Nepal_2026_(17).jpg) by Nabin K. Sapkota, CC BY-SA 4.0
+- [Bhaktapur Photowak - WLM in Nepal 2026 (28).jpg](https://commons.wikimedia.org/wiki/File:Bhaktapur_Photowak_-_WLM_in_Nepal_2026_(28).jpg) by Nabin K. Sapkota, CC BY-SA 4.0
+- [Durbar Square Bhaktapur Nepal 110.jpg](https://commons.wikimedia.org/wiki/File:Durbar_Square_Bhaktapur_Nepal_110.jpg) by Goutam1962, CC BY-SA 4.0
+- [Entrance gate to Bhaktapur Durbar Square, Nepal (September 2026).jpg](https://commons.wikimedia.org/wiki/File:Entrance_gate_to_Bhaktapur_Durbar_Square,_Nepal_(September_2026).jpg) by Getlostforever, CC BY 4.0
+- [Golden Gate, Bhaktapur Durbar Square.jpg](https://commons.wikimedia.org/wiki/File:Golden_Gate,_Bhaktapur_Durbar_Square.jpg) by Shadow Ayush, CC BY-SA 4.0
+- [Golden gate – Bhaktapur – 01.jpg](https://commons.wikimedia.org/wiki/File:Golden_gate_%E2%80%93_Bhaktapur_%E2%80%93_01.jpg) by Maesi64, CC0
+- [Krishna temple – Bhaktapur – 01.jpg](https://commons.wikimedia.org/wiki/File:Krishna_temple_%E2%80%93_Bhaktapur_%E2%80%93_01.jpg) by Maesi64, CC0
+- [La colonne du roi Bhupatindra Malla (Bhaktapur) (8559986735).jpg](https://commons.wikimedia.org/wiki/File:La_colonne_du_roi_Bhupatindra_Malla_(Bhaktapur)_(8559986735).jpg) by Jean-Pierre Dalbéra from Paris, France, CC BY 2.0
+- [Lal Baithak, Bhaktapur Durbar Square.jpg](https://commons.wikimedia.org/wiki/File:Lal_Baithak,_Bhaktapur_Durbar_Square.jpg) by Shadow Ayush, CC BY-SA 4.0
+- [National Art Gallery – Bhaktapur – 01.jpg](https://commons.wikimedia.org/wiki/File:National_Art_Gallery_%E2%80%93_Bhaktapur_%E2%80%93_01.jpg) by Maesi64, CC0
+- [Shiva Kedarnath Temple, Durbar Square (5241407371).jpg](https://commons.wikimedia.org/wiki/File:Shiva_Kedarnath_Temple,_Durbar_Square_(5241407371).jpg) by Greg Willis from Denver, CO, usa, CC BY-SA 2.0
+- [Siddhi Lakshmi Temple, Durbar Square (5241406479).jpg](https://commons.wikimedia.org/wiki/File:Siddhi_Lakshmi_Temple,_Durbar_Square_(5241406479).jpg) by Greg Willis from Denver, CO, usa, CC BY-SA 2.0
+- [Twin Stone Lions, Bhaktapur Durbar Square.jpg](https://commons.wikimedia.org/wiki/File:Twin_Stone_Lions,_Bhaktapur_Durbar_Square.jpg) by Shadow Ayush, CC BY-SA 4.0
+- [Vatsala Durga Temple, Bhaktapur Durbar Square, Nepal (September 2026).jpg](https://commons.wikimedia.org/wiki/File:Vatsala_Durga_Temple,_Bhaktapur_Durbar_Square,_Nepal_(September_2026).jpg) by Getlostforever, CC BY 4.0
+- [Yaksheshwar Temple, Bhaktapur Durbar Square.jpg](https://commons.wikimedia.org/wiki/File:Yaksheshwar_Temple,_Bhaktapur_Durbar_Square.jpg) by Shadow Ayush, CC BY-SA 4.0
+- [Batsala devi temple Bhaktapur 1.jpg](https://commons.wikimedia.org/wiki/File:Batsala_devi_temple_Bhaktapur_1.jpg) by सरोज कुमार ढकाल, CC BY-SA 4.0
+- [Bhaktapur, Nepal - panoramio (5).jpg](https://commons.wikimedia.org/wiki/File:Bhaktapur,_Nepal_-_panoramio_(5).jpg) by jt Guan, CC BY 3.0
+- [Bhaktapur Durbar 97.jpg](https://commons.wikimedia.org/wiki/File:Bhaktapur_Durbar_97.jpg) by Dipesh, CC BY-SA 4.0
+- [Bhaktapur Durbar Square, Bhaktapur5.jpg](https://commons.wikimedia.org/wiki/File:Bhaktapur_Durbar_Square,_Bhaktapur5.jpg) by Shadow Ayush, CC BY-SA 4.0
+- [Bhaktapur Durbar Square 2017 120.jpg](https://commons.wikimedia.org/wiki/File:Bhaktapur_Durbar_Square_2017_120.jpg) by Nabin K. Sapkota, CC BY-SA 4.0
+- [Bhaktapur Durbar Square and monks.jpg](https://commons.wikimedia.org/wiki/File:Bhaktapur_Durbar_Square_and_monks.jpg) by सरोज कुमार ढकाल, CC BY-SA 4.0
+- [DSC 0228 Tamārhi, the main square of Bhaktapur.jpg](https://commons.wikimedia.org/wiki/File:DSC_0228_Tam%C4%81rhi,_the_main_square_of_Bhaktapur.jpg) by Sumanneupane011, CC BY-SA 4.0
+- [DSC 0263 central part of the bhaktpur durbar square.jpg](https://commons.wikimedia.org/wiki/File:DSC_0263_central_part_of_the_bhaktpur_durbar_square.jpg) by Sumanneupane011, CC BY-SA 4.0
+- [DSC 026 55 window palace bhaktapur.jpg](https://commons.wikimedia.org/wiki/File:DSC_026_55_window_palace_bhaktapur.jpg) by Sumanneupane011, CC BY-SA 4.0
+- [Hari Shankar Sattal, Bhaktapur (2473902170).jpg](https://commons.wikimedia.org/wiki/File:Hari_Shankar_Sattal,_Bhaktapur_(2473902170).jpg) by Steve Hicks from Liverpool, UK, CC BY 2.0
+- [Le Temple de Bhairabnath (Bhaktapur) (8563745630).jpg](https://commons.wikimedia.org/wiki/File:Le_Temple_de_Bhairabnath_(Bhaktapur)_(8563745630).jpg) by Jean-Pierre Dalbéra from Paris, France, CC BY 2.0
+- [Lions in Front of the Old Royal Palace, Durbar Square (5242002684).jpg](https://commons.wikimedia.org/wiki/File:Lions_in_Front_of_the_Old_Royal_Palace,_Durbar_Square_(5242002684).jpg) by Greg Willis from Denver, CO, usa, CC BY-SA 2.0
+- [Nyatapola Temple, Taumadhi Square, Bhaktapur, Nepal (September 2026).jpg](https://commons.wikimedia.org/wiki/File:Nyatapola_Temple,_Taumadhi_Square,_Bhaktapur,_Nepal_(September_2026).jpg) by Getlostforever, CC BY 4.0
+- [Nyatapola Temple Stairs with Guardian Statues, Taumadhi Tole (5241412167).jpg](https://commons.wikimedia.org/wiki/File:Nyatapola_Temple_Stairs_with_Guardian_Statues,_Taumadhi_Tole_(5241412167).jpg) by Greg Willis from Denver, CO, usa, CC BY-SA 2.0
+- [Nyatapola in Bhaktapur Durbar Square.jpg](https://commons.wikimedia.org/wiki/File:Nyatapola_in_Bhaktapur_Durbar_Square.jpg) by Harsh Mahaseth, CC BY-SA 4.0
+- [Statue of King Bhupatindra Malla, Bhaktapur.jpg](https://commons.wikimedia.org/wiki/File:Statue_of_King_Bhupatindra_Malla,_Bhaktapur.jpg) by Sanjib Chaudhary, CC BY-SA 4.0
+- [Temple Vatsala Durga à Bhaktapur 17086795629.jpg](https://commons.wikimedia.org/wiki/File:Temple_Vatsala_Durga_%C3%A0_Bhaktapur_17086795629.jpg) by Jean-François Gornet, CC BY-SA 2.0
+- [Vatsala Temple, Durbar Square (5241411393).jpg](https://commons.wikimedia.org/wiki/File:Vatsala_Temple,_Durbar_Square_(5241411393).jpg) by Greg Willis from Denver, CO, usa, CC BY-SA 2.0
+- [Bell Dogs Bell Bhaktapur Durbar Square Bhaktapur Nepal Rajesh Dhungana.jpg](https://commons.wikimedia.org/wiki/File:Bell_Dogs_Bell_Bhaktapur_Durbar_Square_Bhaktapur_Nepal_Rajesh_Dhungana.jpg) by Rajesh Dhungana, CC BY-SA 4.0
+- [Bhaktapur-Palastplatz 52-Taleju-Glocke-Cyasilim-55-Fenster-Palastplatz 2015-gje.jpg](https://commons.wikimedia.org/wiki/File:Bhaktapur-Palastplatz_52-Taleju-Glocke-Cyasilim-55-Fenster-Palastplatz_2015-gje.jpg) by Gerd Eichmann, CC BY-SA 4.0
+- [Bhaktapur Durbar Square-UNESCO heritage.jpg](https://commons.wikimedia.org/wiki/File:Bhaktapur_Durbar_Square-UNESCO_heritage.jpg) by Nepal525, CC BY-SA 4.0
+- [Bhaktapur Durbar Square Nepal.jpg](https://commons.wikimedia.org/wiki/File:Bhaktapur_Durbar_Square_Nepal.jpg) by Susmin Karki, CC BY-SA 4.0
+- [Fasidega Temple under a stormy sky, Bhaktapur, Nepal (September 2026).jpg](https://commons.wikimedia.org/wiki/File:Fasidega_Temple_under_a_stormy_sky,_Bhaktapur,_Nepal_(September_2026).jpg) by Getlostforever, CC BY 4.0
+- [Le temple de Fasidega (Bhaktapur) (8566416948).jpg](https://commons.wikimedia.org/wiki/File:Le_temple_de_Fasidega_(Bhaktapur)_(8566416948).jpg) by Jean-Pierre Dalbéra from Paris, France, CC BY 2.0
+- [Nyatapola temple – Bhaktapur – 01.jpg](https://commons.wikimedia.org/wiki/File:Nyatapola_temple_%E2%80%93_Bhaktapur_%E2%80%93_01.jpg) by Maesi64, CC0
+- [Vatsala Temple, Bhaktapur Durbar Square.jpg](https://commons.wikimedia.org/wiki/File:Vatsala_Temple,_Bhaktapur_Durbar_Square.jpg) by SristiAwasthi21, CC BY-SA 4.0
+
+Read for facts only: [Nyatapola on Wikipedia](https://en.wikipedia.org/wiki/Nyatapola_Temple), [Nyatapola on bhaktapur.com](https://www.bhaktapur.com/discover/nyatapola/), [Vatsala Durga restored, Nepali Times](https://nepalitimes.com/bhaktapur-2-0-d8m66qhb), [rebuilding in Bhaktapur, Kathmandu Post](https://kathmandupost.com/valley/2019/04/24/bhaktapur-sets-an-example-for-local-led-heritage-reconstruction-while-kathmandu-and-patan-fall-short).
+
 ## Kalanki underpass, Gwarko flyover, Rani Pokhari and land use
 
 Original shapes, drawn by the game (`src/world/valley/crossings.ts`, `places.ts`, `dress.ts`). Road lines, ponds, parks, fields and car parks © OpenStreetMap contributors, ODbL (`scripts/extract-land.py`). Press reports and pictures read or looked at only, nothing copied or shipped:

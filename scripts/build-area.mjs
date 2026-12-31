@@ -32,7 +32,7 @@ const build = async (folder, names) => {
 if (!only) await build(`${process.cwd()}/${raw}`)
 else {
   // One Blender to a landmark, three at a time; then their lists are put together.
-  const names = only.split(','), merged = { tiles: [], landmarks: [] }
+  const names = only.split(','), merged = { tiles: [], landmarks: [], paved: [] }
   for (const n of names) await mkdir(`${raw}/${n}`, { recursive: true })
   const queue = [...names]
   await Promise.all([1, 2, 3].map(async () => { for (let n; (n = queue.shift()); ) await build(`${process.cwd()}/${raw}/${n}`, n) }))
@@ -41,18 +41,20 @@ else {
     if (n === 'tiles') {
       const made = JSON.parse(await readFile(`${raw}/tiles/meta.json`, 'utf8'))
       merged.tiles = made.tiles
-      merged.paved = made.paved
+      merged.paved.push(...made.paved)
       for (const t of made.tiles) await rename(`${raw}/tiles/${t.file}`, `${raw}/${t.file}`)
       continue
     }
-    merged.landmarks.push(...JSON.parse(await readFile(`${raw}/${n}/meta.json`, 'utf8')).landmarks)
+    const made = JSON.parse(await readFile(`${raw}/${n}/meta.json`, 'utf8'))
+    merged.landmarks.push(...made.landmarks)
+    merged.paved.push(...made.paved)
     await rename(`${raw}/${n}/landmarks/${n}.glb`, `${raw}/landmarks/${n}.glb`)
   }
   await writeFile(`${raw}/meta.json`, JSON.stringify(merged))
 }
 
 /** Surfaces with a texture, which need their coordinates. Kept in step with src/world/valley/models.ts */
-const TEXTURED = new Set(['brick', 'oldbrick', 'plaster', 'concrete', 'wood', 'tiles', 'paving', 'sign', 'road', 'render', 'stone', 'lattice', 'tarmac', 'slabs'])
+const TEXTURED = new Set(['brick', 'oldbrick', 'plaster', 'concrete', 'wood', 'tiles', 'paving', 'sign', 'road', 'render', 'stone', 'lattice', 'tarmac', 'slabs', 'herring'])
 
 await MeshoptEncoder.ready
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder })

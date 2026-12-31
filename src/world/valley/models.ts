@@ -21,7 +21,7 @@ import { farCopy } from './coarse'
 import { SCALE, type Kit, type Surface } from './kit'
 import { WAITING } from './busparks'
 import { furnishSquare, layoutOf, type SquareData } from './square'
-import { carved, courses, flagstone } from './stone'
+import { carved, courses, flagstone, herringbone } from './stone'
 import { SLAB_REPEAT, slabs } from './shopart'
 import { makeStatue } from './statue'
 import { makeRides } from './rides'
@@ -32,7 +32,7 @@ type Rect = [number, number, number, number]
 /** Everything in metres from the valley middle */
 interface Manifest {
   tiles: { file: string; rect: Rect }[]
-  landmarks: { file: string; rect: Rect; clears: [number, number][][]; /** Its grounds: no street poles or wires */ grounds?: [number, number][][]; /** A walled campus: inside there are only lawns and trees, never shops, stalls or street fences */ campus?: [number, number][][]; tall?: boolean }[]
+  landmarks: { file: string; rect: Rect; clears: [number, number][][]; /** Its grounds: no street poles or wires */ grounds?: [number, number][][]; /** A walled campus: inside there are only lawns and trees, never shops, stalls or street fences */ campus?: [number, number][][]; tall?: boolean; /** Guardians of its own, set down when it is furnished */ lions?: SquareData['lions'] }[]
   newRoad: [number, number][][]
   /** Outlines of the flagged ground of Basantapur Durbar Square */
   paved: [number, number][][]
@@ -65,19 +65,22 @@ interface Model {
 
 /** How near a tile must be for each level of detail */
 const DETAIL = { low: [40, 170], medium: [85, 260], high: [160, 420], ultra: [160, 420] }
+/** Shut in by houses, two squares side by side: each at its finest only from within or close by */
+const ENCLOSED = /bhaktapur|taumadhi/
+/** Too small in those squares for a shadow of their own */
+const SMALL = new Set(['gilt', 'lattice', 'metal', 'cloth', 'dark'])
 /** Ground surfaces and thin things throw no shadow worth drawing */
-const FLAT = new Set(['concrete', 'paving', 'road', 'sign', 'glass', 'lit', 'string', 'lamp', 'tarmac', 'marking', 'lawn', 'slabs', 'clear', 'blueglass'])
+const FLAT = new Set(['concrete', 'paving', 'road', 'sign', 'glass', 'lit', 'string', 'lamp', 'tarmac', 'marking', 'lawn', 'slabs', 'herring', 'clear', 'blueglass'])
 
 /** A round outline. */
 const circle = (x: number, z: number, r: number): [number, number][] => Array.from({ length: 20 }, (_, k) => [x + Math.cos((k * Math.PI) / 10) * r, z + Math.sin((k * Math.PI) / 10) * r])
 /** The old squares besides Basantapur: where people sell and gather, from the valley's middle. The numbers are estimates. */
-const COURTS: { id: string; at: [number, number]; ring: [number, number][]; sellers: number; talkers: number; shrines?: number; rickshaws?: number; flags?: number; bollards?: [number, number, number, number][]; /** Taken by something that is no model and no house */ blocked?(x: number, z: number): boolean }[] = [
+const COURTS: { id: string; at: [number, number]; ring: [number, number][]; sellers: number; talkers: number; shrines?: number; rickshaws?: number; flags?: number; /** How far off its stalls and people are drawn, metres from the middle: less where houses hide them */ reach?: number; bollards?: [number, number, number, number][]; /** Taken by something that is no model and no house */ blocked?(x: number, z: number): boolean }[] = [
   ...WAITING,
   { id: 'patan', at: [-3932, 1862], ring: [[-3963, 1781], [-3907, 1781], [-3901, 1850], [-3904, 1944], [-3957, 1944], [-3963, 1870]], sellers: 8, talkers: 5, rickshaws: 2, bollards: [[-3961, 1784, -3909, 1784], [-3956, 1941, -3906, 1941]] },
   { id: 'boudha', at: [-295, -3480], ring: circle(-295, -3480, 49), sellers: 7, talkers: 5, shrines: 2, flags: 0 },
   { id: 'pashupati', at: [-1610, -2262], ring: [[-1690, -2330], [-1545, -2330], [-1545, -2195], [-1690, -2195]], sellers: 8, talkers: 5, shrines: 2, flags: 1 },
   { id: 'swayambhu', at: [-7354, -2756], ring: circle(-7354.3, -2755.9, 27), sellers: 5, talkers: 3, flags: 0 },
-  { id: 'bhaktapur', at: [6220, 1969], ring: circle(6220, 1969, 58), sellers: 8, talkers: 5, shrines: 2, rickshaws: 3 },
   { id: 'bhadrakali', at: [-4757, -1019], ring: [[-4775, -1026], [-4737, -1026], [-4736, -1004], [-4775, -1003]], sellers: 5, talkers: 3, shrines: 1, flags: 0 },
   { id: 'ratnapark', at: [-4906, -1772], ring: [[-4975, -1828], [-4915, -1806], [-4860, -1786], [-4845, -1715], [-4900, -1732], [-4975, -1755]], sellers: 5, talkers: 7, shrines: 0, flags: 0 },
   { id: 'funpark', at: [-4482, -1230], ring: [[-4512, -1300], [-4452, -1290], [-4446, -1200], [-4460, -1182], [-4510, -1190]], sellers: 7, talkers: 6, shrines: 0, flags: 2 },
@@ -85,6 +88,8 @@ const COURTS: { id: string; at: [number, number]; ring: [number, number][]; sell
   { id: 'narayanhiti', at: [-4640, -2690], ring: [[-4675, -2715], [-4590, -2705], [-4600, -2640], [-4670, -2640]], sellers: 0, talkers: 4, shrines: 0, flags: 0 },
   { id: 'stadium', at: [-4992, -478], ring: [[-5003, -490], [-4975, -488], [-4972, -462], [-4996, -462]], sellers: 3, talkers: 2, shrines: 0, flags: 0 },
   { id: 'cricket', at: [-7340, 1225], ring: [[-7362, 1246], [-7336, 1243], [-7330, 1222], [-7350, 1222]], sellers: 2, talkers: 3, shrines: 0, flags: 1 },
+  { id: 'bhaktapur', at: [6235, 1982], ring: [[6184, 1965], [6199, 1964], [6279, 1972], [6289, 1957], [6310, 1957], [6312, 1996], [6270, 1983], [6262, 2013], [6244, 2010], [6245, 1996], [6203, 1991], [6184, 1989]], sellers: 7, talkers: 5, shrines: 0, rickshaws: 2, flags: 0, reach: 125 },
+  { id: 'taumadhi', at: [6336, 2085], ring: [[6330, 2060], [6312, 2098], [6345, 2110], [6362, 2103], [6366, 2079], [6350, 2073]], sellers: 5, talkers: 3, shrines: 0, rickshaws: 2, flags: 0, reach: 95 },
 ]
 
 const loader = new GLTFLoader()
@@ -93,9 +98,11 @@ loader.setMeshoptDecoder(MeshoptDecoder)
 export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boolean, /** The look of every road */ street: MeshStandardMaterial) {
   const flat = (p: ConstructorParameters<typeof MeshStandardMaterial>[0]) => new MeshStandardMaterial({ vertexColors: true, ...p })
   const plaster = kit.surfaces.plaster as MeshStandardMaterial, concrete = kit.surfaces.concrete as MeshStandardMaterial
-  const worn = flagstone(), screen = carved(), brickway = courses(), long = slabs()
+  const worn = flagstone(), screen = carved(), brickway = courses(), long = slabs(), herring = herringbone()
   // The scripts give these a repeat of 1.6 m; twice that before the pattern comes round again.
   for (const t of [brickway.map, brickway.normalMap]) t.repeat.set(0.5, 0.5)
+  // Bricks a quarter of a metre long, laid slantwise to the palace.
+  for (const t of [herring.map, herring.normalMap]) { t.repeat.set(0.8, 0.8); t.rotation = Math.PI / 4 }
   for (const t of [long.map, long.normalMap]) t.repeat.set(1 / SLAB_REPEAT[0], 1 / SLAB_REPEAT[1])
   /** The same brick as elsewhere, warmed to the orange or red of the old palaces. */
   const warmed = (from: Material, red: number, green: number, blue: number) => {
@@ -170,6 +177,25 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boo
     // Old tiles darken and green in places, and no two slopes have weathered alike.
     tiles: mottled(weary(roofing()), 0.55, '#3f3a22'),
     paving: weathered(flat({ roughness: 0.88, color: new Color().setRGB(0.42, 0.58, 0.68), map: brickway.map, normalMap: maps ? brickway.normalMap : null }), 0.34),
+    herring: mottled(weathered(flat({ roughness: 0.9, color: new Color().setRGB(0.42, 0.58, 0.68), map: herring.map, normalMap: maps ? herring.normalMap : null }), 0.34), 0.2, '#5a4a3a'),
+  }
+  /** Bhaktapur's own: warm pale stone, oiled brown timber and browner tiles, with light thrown up from the brick floor. */
+  const lifted = (from: Material, colour: [number, number, number], fill: number) => {
+    const m = laid(from as MeshStandardMaterial, 0)
+    m.polygonOffset = false
+    m.color.setRGB(...colour)
+    m.emissiveMap = m.map
+    m.emissive.setRGB(1, 0.8, 0.6)
+    m.emissiveIntensity = fill
+    return m
+  }
+  const bhaktapur = {
+    stone: lifted(own.stone, [1, 0.89, 0.75], 0.13),
+    wood: lifted(kit.surfaces.wood, [1.7, 1.45, 1.25], 0.1),
+    tiles: lifted(redone.tiles, [0.52, 0.6, 0.55], 0.03),
+    // Laid over the lanes too, so drawn in front of them however far off.
+    herring: laid(redone.herring, 3),
+    slabs: laid(own.slabs, 3),
   }
   // After dark the palace is lit warmly, as monuments are: its own colours, faintly glowing, and the
   // carved windows a little more, as from lamps behind them. The strengths are estimates.
@@ -185,9 +211,10 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boo
   })
   /** 0 by day, 1 at night. */
   const night = (dark: number) => { for (const g of glow) g.material.emissiveIntensity = g.strength * dark }
-  const BASANTAPUR = /basantapur|bhadrakali|patan|boudha|pashupati|swayambhu|tiles\/15_2[45]/
+  const BASANTAPUR = /basantapur|bhadrakali|patan|bhaktapur|taumadhi|boudha|pashupati|swayambhu|tiles\/15_2[45]/
   const airside = (file: string) => /airport|airfield/.test(file)
-  const look = (name: string, file: string): Material => name === 'tarmac' && airside(file) ? own.apron : name === 'render' && file.includes('army') ? own.whitewash : (BASANTAPUR.test(file) ? (redone as Record<string, Material>)[name] : undefined)
+  const look = (name: string, file: string): Material => name === 'tarmac' && airside(file) ? own.apron : name === 'render' && file.includes('army') ? own.whitewash : (/bhaktapur|taumadhi/.test(file) ? (bhaktapur as Record<string, Material>)[name] : undefined)
+    ?? (BASANTAPUR.test(file) ? (redone as Record<string, Material>)[name] : undefined)
     ?? (own as Record<string, Material>)[name] ?? kit.surfaces[name as Surface] ?? own.paint
   const plants = materials(maps)
 
@@ -299,7 +326,7 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boo
         o.material = look(name, model.file)
         if (name === 'lawn') asGrass(o)
         if (name === 'road' || (name === 'tarmac' && !airside(model.file))) asRoad(o)
-        o.castShadow = !FLAT.has(name)
+        o.castShadow = !FLAT.has(name) && !(ENCLOSED.test(model.file) && SMALL.has(name))
         o.receiveShadow = name !== 'lamp' && name !== 'string'
       })
       model.lods = [0, 1, 2].map((k) => group.getObjectByName(`lod${k}`)!).filter(Boolean)
@@ -402,6 +429,8 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boo
       own.lamp.emissiveIntensity = 0.05 + night * 2.2
       own.string.emissiveIntensity = night * 2.4
       for (const wall of [own.brick, own.oldbrick]) (wall as MeshStandardMaterial).emissiveIntensity = 0.2 * (1 - night)
+      // By day light thrown up from the floor; by night the temples stand in lamplight, as in photos.
+      for (const [m, day, dark] of [[bhaktapur.stone, 0.13, 0.2], [bhaktapur.wood, 0.1, 0.09], [bhaktapur.tiles, 0.03, 0.015]] as const) m.emissiveIntensity = day + (dark - day) * night
       for (const wall of [redone.brick, redone.oldbrick]) wall.emissiveIntensity = 0.06 * (1 - night)
       square?.update(x, z)
       statue?.update(x, z)
@@ -413,7 +442,7 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boo
         c.asked = true
         const lay = (blocked: (x: number, z: number) => boolean) => {
           if (gone) return
-          c.made = furnishSquare(valley, { paved: [c.ring], landmarks: [] }, collide, layoutOf(c.ring, blocked, c))
+          c.made = furnishSquare(valley, { reach: c.reach, paved: [c.ring], landmarks: [], lions: manifest?.landmarks.find((l) => l.file === `landmarks/${c.id}.glb`)?.lions }, collide, layoutOf(c.ring, blocked, c))
           root.add(c.made.root)
         }
         if (model?.solid) { lay(standing(model.solid)); break }
@@ -437,7 +466,7 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boo
         if (m.state === 'idle' && d < reach) load(m)
         if (m.state !== 'ready') continue
         m.group!.visible = d < reach + 120
-        const level = d < near ? 0 : d < middle ? 1 : 2
+        const level = d < (ENCLOSED.test(m.file) ? near * 0.4 : near) ? 0 : d < middle ? 1 : 2
         m.lods.forEach((o, i) => { o.visible = i === level })
         if (m.solid && !m.free && d < 150) m.free = harden(m.solid)
         else if (m.free && d > 220) { m.free(); m.free = null }
@@ -460,13 +489,15 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boo
       screen.dispose()
       brickway.map.dispose()
       brickway.normalMap.dispose()
+      herring.map.dispose()
+      herring.normalMap.dispose()
       for (const m of models) {
         m.free?.()
         for (const o of [m.group, m.solid]) o?.traverse((c) => { if (c instanceof Mesh) c.geometry.dispose() })
       }
       root.traverse((o) => { if (o instanceof InstancedMesh) o.dispose() })
       birds?.dispose()
-      for (const material of [...Object.values(own), ...Object.values(redone)]) material.dispose()
+      for (const material of [...Object.values(own), ...Object.values(redone), ...Object.values(bhaktapur)]) material.dispose()
       root.removeFromParent()
     },
   }
