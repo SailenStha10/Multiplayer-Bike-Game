@@ -14,6 +14,7 @@ async function read(file: string) {
   return new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder }).read(`${OUT}/${file}`)
 }
 
+let land: unknown
 /** Every corner under a node, in the file's own metres. */
 function corners(node: Node): number[][] {
   const out: number[][] = [], m = node.getWorldMatrix(), v = [0, 0, 0]
@@ -39,6 +40,17 @@ describe('valley models', () => {
       expect(root.listMaterials().length).toBeGreaterThan(1)
     }
   }, 30_000)
+
+  // Every part modelled for level ground is carried down where the land falls away (scripts/settle.mjs).
+  it.each(['basantapur', 'tundikhel', 'swayambhu', 'pashupati', 'patan', 'singha-durbar', 'shital-niwas', 'airport'])('%s stands on the ground', async (name) => {
+    // @ts-expect-error a plain script
+    const { groundLevel, settle } = await import('../scripts/settle.mjs')
+    land ??= await groundLevel()
+    const doc = await read(`landmarks/${name}.glb`)
+    for (const n of doc.getRoot().getDefaultScene()!.listChildren()) if (n.getName() !== 'lod0') n.dispose()
+    const [[, , left]] = settle(doc, land, 0.2)
+    expect(left).toBeLessThan(7)
+  }, 60_000)
 
   it('leaves both lanes of New Road open through the gate', async () => {
     const root = (await read('landmarks/new-road-gate.glb')).getRoot()

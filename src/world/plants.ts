@@ -1,6 +1,6 @@
 // The trees of Nepal, built in code: branching trunks under clusters of leaf sprays. Each kind is
 // one mesh of wood and one of leaves, drawn many times over.
-import { BufferAttribute, BufferGeometry, CylinderGeometry, Float32BufferAttribute, PlaneGeometry, Quaternion, Vector3 } from 'three'
+import { BufferAttribute, BufferGeometry, Color, CylinderGeometry, Float32BufferAttribute, PlaneGeometry, Quaternion, Vector3 } from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 
 function seeded(seed: number) {
@@ -82,7 +82,7 @@ function pine(seed: number): Plant {
 }
 
 /** A clump of bamboo, leaning outward. */
-function bamboo(seed: number): Plant {
+function bamboo(seed: number, sides = 5): Plant {
   const rand = seeded(seed)
   const wood: BufferGeometry[] = [], leaves: BufferGeometry[] = []
   for (let i = 0; i < 13; i++) {
@@ -90,31 +90,44 @@ function bamboo(seed: number): Plant {
     const foot = new Vector3(Math.cos(a) * r, -0.1, Math.sin(a) * r)
     const mid = foot.clone().add(new Vector3(Math.cos(a) * lean * 0.3, h * 0.6, Math.sin(a) * lean * 0.3))
     const tip = foot.clone().add(new Vector3(Math.cos(a) * lean, h, Math.sin(a) * lean))
-    wood.push(limb(foot, mid, 0.05, 0.04, 5), limb(mid, tip, 0.04, 0.015, 5))
+    wood.push(limb(foot, mid, 0.05, 0.04, sides), limb(mid, tip, 0.04, 0.015, sides))
     for (let k = 0; k < 7; k++) leaves.push(card(mid.clone().lerp(tip, k / 6).add(new Vector3(rand() - 0.5, rand() * 0.4 - 0.2, rand() - 0.5)), 0.65, (rand() - 0.5) * 2, rand() * 6.3, mid))
   }
   return { wood: mergeGeometries(wood), leaves: mergeGeometries(leaves) }
 }
 
-/** A tuft of long grass. */
-function grass(seed: number): Plant {
-  const rand = seeded(seed)
-  const leaves = Array.from({ length: 7 }, (_, i) => {
-    const g = new PlaneGeometry(0.42, 0.42).translate(0, 0.2, 0)
-    g.rotateX((rand() - 0.5) * 0.7).rotateY((i / 7) * Math.PI).translate((rand() - 0.5) * 0.5, 0, (rand() - 0.5) * 0.5)
-    const n = g.getAttribute('normal')
-    for (let k = 0; k < n.count; k++) n.setXYZ(k, 0, 1, 0)
-    return g
-  })
-  return { wood: null, leaves: mergeGeometries(leaves) }
+/** A low patch of grass, blade by blade, thick in the middle and thin at its edge; `flowers` stand among it. */
+function grass(seed: number, flowers: string[] = []): Plant {
+  const rand = seeded(seed), position: number[] = [], normal: number[] = [], uv: number[] = [], colour: number[] = []
+  const root = new Color('#4c6a2a'), tips = ['#86ab50', '#749c45', '#9ab860', '#8aa858'].map((c) => new Color(c)), tint = new Color()
+  const point = (x: number, y: number, z: number, c: Color) => { position.push(x, y, z); normal.push(0, 1, 0); uv.push(0, 0); colour.push(c.r, c.g, c.b) }
+  for (let i = 0; i < 90; i++) {
+    const a = rand() * 6.283, d = Math.sqrt(rand()) * 0.8, x = Math.cos(a) * d, z = Math.sin(a) * d
+    const high = (0.06 + rand() * 0.09) * (1.15 - d * 0.7), turn = rand() * 6.283, wide = 0.011 + rand() * 0.009, lean = high * (0.25 + rand() * 0.7), way = rand() * 6.283
+    const tip = tips[Math.floor(rand() * tips.length)], ex = Math.cos(turn) * wide, ez = Math.sin(turn) * wide
+    point(x - ex, 0, z - ez, root)
+    point(x + ex, 0, z + ez, root)
+    point(x + Math.cos(way) * lean, high, z + Math.sin(way) * lean, tip)
+  }
+  if (flowers.length) for (let i = 0; i < 9; i++) {
+    const a = rand() * 6.283, d = Math.sqrt(rand()) * 0.7, x = Math.cos(a) * d, z = Math.sin(a) * d, y = 0.13 + rand() * 0.1, s = 0.022 + rand() * 0.014
+    tint.set(flowers[i % flowers.length])
+    for (const [u, v] of [[-s, -s], [s, -s], [s, s], [-s, -s], [s, s], [-s, s]]) point(x + u, y + (u + v) * 0.2, z + v, tint)
+  }
+  const leaves = new BufferGeometry()
+  leaves.setAttribute('position', new Float32BufferAttribute(position, 3))
+  leaves.setAttribute('normal', new Float32BufferAttribute(normal, 3))
+  leaves.setAttribute('uv', new Float32BufferAttribute(uv, 2))
+  leaves.setAttribute('color', new Float32BufferAttribute(colour, 3))
+  return { wood: null, leaves }
 }
 
-/** A distant copy: a third of the leaf sprays, each bigger, and only the trunk. */
-function distant(plant: Plant): Plant {
+/** A distant copy: a third of the leaf sprays, each bigger, and only the trunk, or the `wood` given. */
+function distant(plant: Plant, wood?: BufferGeometry | null, every = 3): Plant {
   const all = plant.leaves.getAttribute('position'), normals = plant.leaves.getAttribute('normal'), uvs = plant.leaves.getAttribute('uv')
   const position: number[] = [], normal: number[] = [], uv: number[] = [], index: number[] = []
   // Each spray is one square: four corners.
-  for (let first = 0; first < all.count; first += 12) {
+  for (let first = 0; first < all.count; first += 4 * every) {
     const base = position.length / 3
     let cx = 0, cy = 0, cz = 0
     for (let i = first; i < first + 4; i++) { cx += all.getX(i) / 4; cy += all.getY(i) / 4; cz += all.getZ(i) / 4 }
@@ -130,7 +143,10 @@ function distant(plant: Plant): Plant {
   leaves.setAttribute('normal', new Float32BufferAttribute(normal, 3))
   leaves.setAttribute('uv', new Float32BufferAttribute(uv, 2))
   leaves.setIndex(index)
-  return { wood: plant.wood && new CylinderGeometry(0.12, 0.22, 2.6, 4, 1, true).translate(0, 1.2, 0), leaves }
+  // A bush's stem must not stand out above its leaves.
+  leaves.computeBoundingBox()
+  const k = Math.min(1, leaves.boundingBox!.max.y / 4)
+  return { wood: wood ?? (plant.wood && new CylinderGeometry(0.12, 0.22, 2.6, 4, 1, true).translate(0, 1.2, 0).scale(k, k, k)), leaves }
 }
 
 export const PLANTS = {
@@ -142,6 +158,13 @@ export const PLANTS = {
   bamboo: bamboo(17),
   shrub: broadleaf(13, { trunk: 0.12, radius: 0.05, limbs: 4, spread: 0.45, rise: 0.35, clump: 0.36, cards: 12, card: 0.42 }),
   grass: grass(29),
+  meadow: grass(31, ['#f2d24a', '#f4f1e6', '#e58ab0', '#f4f1e6']),
+  /** Cherry in flower: broad and low, all blossom. */
+  blossom: broadleaf(37, { trunk: 1.5, radius: 0.2, limbs: 8, spread: 2.0, rise: 1.9, clump: 0.9, cards: 32, card: 0.74 }),
+  /** Jacaranda: tall and open. */
+  jacaranda: broadleaf(41, { trunk: 2.6, radius: 0.23, limbs: 8, spread: 2.5, rise: 2.4, clump: 0.95, cards: 30, card: 0.78 }),
+  /** Bougainvillea: a sprawling bush. */
+  bougain: broadleaf(43, { trunk: 0.3, radius: 0.07, limbs: 6, spread: 0.85, rise: 0.95, clump: 0.5, cards: 18, card: 0.5 }),
 }
 
-export const FAR_PLANTS = Object.fromEntries(Object.entries(PLANTS).map(([kind, plant]) => [kind, distant(plant)])) as typeof PLANTS
+export const FAR_PLANTS = Object.fromEntries(Object.entries(PLANTS).map(([kind, plant]) => [kind, kind === 'bamboo' ? distant(plant, bamboo(17, 3).wood, 2) : distant(plant)])) as typeof PLANTS

@@ -246,11 +246,31 @@ export function buildPerson(who: Character): Rider {
 
       for (const e of extras) {
         e.object.visible = !firstPerson && !(helmet?.visible && e.bone === 'Head')
-        get(e.bone).getWorldPosition(target)
+        if (e.bone === 'Eyes') get('LEye').getWorldPosition(target).add(get('REye').getWorldPosition(joint)).multiplyScalar(0.5)
+        else get(e.bone).getWorldPosition(target)
         e.object.position.copy(group.worldToLocal(target))
+        if (e.bone === 'Head' || e.bone === 'Eyes') {
+          // Hats and glasses go with the head, and a hat sits on this person's own crown.
+          get('Head').getWorldQuaternion(e.object.quaternion).multiply(headRest).premultiply(group.getWorldQuaternion(turned).invert())
+          if (e.hat) e.object.scale.set((skull.max.x - skull.min.x) / 0.18, 1, (skull.max.z - skull.min.z) / 0.225)
+          e.object.position.add(a.set(0, e.lift + (e.hat ? skull.max.y : 0), e.back + (e.hat ? (skull.max.z + skull.min.z) / 2 : 0)).applyQuaternion(e.object.quaternion))
+          continue
+        }
         e.object.position.y += e.lift
         e.object.position.z += e.back
-        e.object.rotation.y = p.turn ?? 0
+        e.object.rotation.y = e.bone === 'Neck' ? p.twist ?? 0 : 0
+        if (e.bone === 'Pelvis') {
+          // Wide enough for the stride, front and back; sitting down, there is only the lap.
+          let out = 0, bent = false
+          for (const s of ['L', 'R']) {
+            get(`${s}_Thigh`).getWorldPosition(root); get(`${s}_Calf`).getWorldPosition(joint)
+            const drop = root.y - joint.y, reach = Math.hypot(joint.x - root.x, joint.z - root.z)
+            if (drop < 0.3 * scale) bent = true
+            out = Math.max(out, reach)
+          }
+          e.object.visible &&= !bent
+          e.object.scale.z = 1 + Math.max(0, out - 0.04) * 4.4
+        }
       }
 
       if (helmet?.visible) {

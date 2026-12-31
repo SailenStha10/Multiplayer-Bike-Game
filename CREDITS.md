@@ -36,6 +36,7 @@
 | asphalt_04 | Valley road | https://polyhaven.com/a/asphalt_04 |
 | pavement_02 | Valley paving | https://polyhaven.com/a/pavement_02 |
 | weathered_brown_planks | Valley doors, shutters, crates | https://polyhaven.com/a/weathered_brown_planks |
+| leafy_grass | Valley grass | https://polyhaven.com/a/leafy_grass |
 
 ## People
 

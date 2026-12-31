@@ -139,6 +139,7 @@ export function Traffic() {
       const [hw, hh, hl] = SIZE[plan.kind]
       g.visible = Math.abs(eyeAlong) > hl + 0.8 || Math.abs(eyeAside) > hw + 0.6 || camera.position.y - y > hh * 2 + 0.8
       g.rotation.set(pitch, yaw, 0, 'YXZ')
+      entry.vehicle.detail(away < 38)
       if (!blocked) for (const w of entry.vehicle.wheels) w.rotation.x -= (speed * dt) / entry.vehicle.radius
       q.setFromAxisAngle(up, yaw)
       entry.body.setNextKinematicTranslation({ x, y: y + SIZE[plan.kind][1] + 0.25, z })

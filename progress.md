@@ -4,6 +4,22 @@ Updated after every piece of work. Newest state first; history at the bottom.
 
 ## Now
 
+**Ground, roads, nature, traffic and people over the whole valley** (2026-12-31, your request with pictures 11 and 12): built, not committed, waiting for your approval.
+
+- *Houses:* a scan of all 342,435 found about half with 0.5 m or more of ground above their floor somewhere, about 69,700 with 1 m or more. Every ordinary house now stands on a stone or concrete base with steps to its door (`footing.ts`), near and far.
+- *Monuments:* about 540 plinths, steps, columns and walls hung over falling ground; they are carried down to it (`scripts/settle.mjs`, also run by every Blender build).
+- *Roads:* sharp kinks (over 20 degrees) from 41,710 to 245; street corners, kerbs and footpaths are rounded (`corners.ts`).
+- *Footpaths and barriers:* steel barriers only beside drops, water and sharp bends out of town; railings where a footpath runs beside water.
+- *Weathering:* rain runs, damp, moss, cracks, peeling, posters and soot on walls; patches, cracks, oil, tyre marks, manholes and fallen leaves on roads (`decals.ts`). Warm haze parts distant roofs.
+- *Nature:* street trees taken out of 17 market areas, Bagbazar among them; greener ground where land is green; soft grass in place of the spiky tufts, and in fewer places; cherry, jacaranda and bougainvillea with fallen petals. Bamboo seen from afar had lost its canes, so its leaves floated: fixed.
+- *Traffic:* new cars, taxi, van, bus, painted truck and motorbikes with riders, with a plain copy for the distance.
+- *Our bikes:* all 18 have cut tyre tread with lettering, a front number plate, seat seams and strap. *Our riders:* straight hems, boots with laces and soles, seams, zips, dust.
+- *People:* walkers keep to footpaths where there are any; bags, glasses, topis and kurtas sit properly; standing people move differently from each other.
+- *Checked:* 272 tests pass, among them new ones for houses and monuments on the ground, treeless Bagbazar, barriers and distant plants. 60 fps on this Mac at 1440 x 810 Retina: Low and Medium, standing and riding; High 60 standing, 57 to 60 riding, with one pause of 0.27 s near Shital Niwas. Ride server 385 MB with npm, nobody connected.
+- *Estimates:* the 17 treeless areas and their edges, where barriers stand, base heights and finish, all stains, posters and road marks, which trees flower where, vehicle colours.
+- *Not checked:* a slower laptop, a phone; the old and new versions were not timed in turn.
+- *Still weak:* 245 kinks remain; figures in Swayambhu's small shrines; generic Bhaktapur temples; pale far rivers; a tapped "Spawn there" inside a building shows it hollow.
+
 **The whole valley filled in: buildings, roads, squares, water, crossings** (2026-12-31, your request, from your 10 pictures): built, not committed, waiting for your approval.
 
 - *Everywhere in the valley:* footpaths with painted kerbs, trees, fences, planted dividers, zebra crossings, lamps, parked bikes and cars, stalls, benches, police umbrellas; parks, fields, woods, pitches and car parks where OpenStreetMap has them (`land.json`). Fronts with columns, pediments, louvred shutters, air conditioners, stains and peeling plaster, some of glass; shops with goods, awnings and hanging signs. Chosen by place: classic fronts in the old cities, glass on main roads, fields and trees outside.

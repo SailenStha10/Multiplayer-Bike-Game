@@ -436,10 +436,12 @@ writeFileSync(`${OUT}/manifest.json`, JSON.stringify({
 }))
 
 // ---------- textures, sky and boulder ----------
-for (const name of ['ground', 'cliff', 'field', 'asphalt', 'gravel', 'wall', 'brick', 'paving', 'roof']) {
+for (const name of ['ground', 'cliff', 'field', 'asphalt', 'gravel', 'wall', 'brick', 'paving', 'roof', 'grass']) {
   let diffuse = sharp(`data/raw/tex/${name}_diff.jpg`)
   // Plaster keeps only its light and shade, so each house supplies its own mud or whitewash colour.
   if (name === 'wall') diffuse = diffuse.greyscale().linear(0.3, 175).toColourspace('srgb')
+  // Fallen leaves turned green, keeping every blade's light and shade.
+  if (name === 'grass') { await diffuse.recomb([[0.36, 0.26, 0.06], [0.34, 0.68, 0.1], [0.12, 0.14, 0.16]]).webp({ quality: 72 }).toFile(`${ASSETS}/tex/grass_diff.webp`); continue }
   await diffuse.webp({ quality: 78 }).toFile(`${ASSETS}/tex/${name}_diff.webp`)
   await sharp(`data/raw/tex/${name}_nor.jpg`).webp({ quality: 82 }).toFile(`${ASSETS}/tex/${name}_nor.webp`)
 }

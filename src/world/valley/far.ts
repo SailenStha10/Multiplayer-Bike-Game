@@ -12,6 +12,8 @@ import { tex } from '../materials'
 import { stained, weathered } from '../shading'
 import type { House } from './build'
 import { dwelling, type Finish, type Site } from './dwelling'
+import { cornersOf, cutsOf } from './corners'
+import { standing } from './footing'
 import { gangaDesign, heightOfDesign } from './ganga'
 import { guessFloors, heightOf, roofTone, wallTone } from './tones'
 
@@ -73,7 +75,7 @@ export function makeFar(maps: boolean) {
 export type Far = ReturnType<typeof makeFar>
 
 const hash = (a: number, b: number) => { const s = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return s - Math.floor(s) }
-const GOLD = new Color('#c9a03a'), TANK = new Color('#24262a'), UNDER = new Color('#4a4640'), PALE = new Color('#d8d3c6'), IRON = new Color('#6a665f'), POST = new Color('#a5a096')
+const GOLD = new Color('#c9a03a'), TANK = new Color('#24262a'), UNDER = new Color('#4a4640'), PALE = new Color('#d8d3c6'), IRON = new Color('#6a665f'), POST = new Color('#a5a096'), STONE = new Color('#8f8a80')
 const known = new Map<string, Color>()
 /** A close-up colour as it looks from afar. */
 const shown = (hex: string, k: number) => { const key = hex + k; return known.get(key) ?? known.set(key, new Color(hex).multiplyScalar(k)).get(key)! }
@@ -156,7 +158,18 @@ export function farHouses(far: Far, houses: House[], groundAt: (x: number, z: nu
   }
   for (const h of houses) {
     const [x0, z0] = h.p[0]
-    ground = Math.min(...h.p.map(([x, z]) => groundAt(x, z)))
+    ground = standing(h.p, groundAt)
+    // The stone it stands on, down to the lowest ground.
+    const wound = h.p.reduce((s, a, i) => { const b = h.p[(i + 1) % h.p.length]; return s + a[0] * b[1] - b[0] * a[1] }, 0) > 0
+    h.p.forEach((a, i) => {
+      const b = h.p[(i + 1) % h.p.length], l = Math.hypot(b[0] - a[0], b[1] - a[1])
+      if (l < 0.3) return
+      const [s, t] = wound ? [a, b] : [b, a], ox = ((t[1] - s[1]) / l) * 0.12, oz = (-(t[0] - s[0]) / l) * 0.12
+      const top = ground + 0.02, y0 = groundAt(s[0], s[1]) - 0.3, y1 = groundAt(t[0], t[1]) - 0.3
+      const S = [s[0] + ox, y0, s[1] + oz], T = [t[0] + ox, y1, t[1] + oz], U = [T[0], top, T[2]], R = [S[0], top, S[2]]
+      quad(T, S, R, U, STONE)
+      quad(U, R, [s[0], top, s[1]], [t[0], top, t[1]], STONE)
+    })
     const newar = newarAt(x0, z0)
     const temple = h.kind === 1
     if (site && !newar && !temple) { plan(h); continue }
@@ -248,7 +261,7 @@ export function farRoads(far: Far, net: Network, chains: number[], area: [number
   /** A round patch of road, filling whatever notch the ribbons leave. */
   const patch = (x: number, z: number, radius: number, surface?: number, major = false) => {
     const P = (px: number, pz: number) => ({ at: [px, ground(px, pz) + lift(surface, major), pz], uv: [px / 4, pz / 4], col: roadLook(surface, px, pz, major) })
-    const SIDES = 16
+    const SIDES = 24
     const at = (s: number, r: number, up: number) => {
       const px = x + Math.cos(s) * r, pz = z + Math.sin(s) * r
       return { at: [px, ground(px, pz) + up, pz], uv: [px / 4, pz / 4], col: DUST }
@@ -264,6 +277,26 @@ export function farRoads(far: Far, net: Network, chains: number[], area: [number
       }
     }
   }
+  /** The tarmac of a rounded corner, and its dusty verge; a yellow line goes round with it on main roads. */
+  const corner = (node: number) => {
+    for (const q of cornersOf(net, node)) {
+      const major = q.ends.some((e) => isMain(net.chains[e.chain])), big = q.ends.every((e) => (net.chains[e.chain].cls ?? 0) >= 2 && isMain(net.chains[e.chain])), up = lift(q.surface, major)
+      const flat = (x: number, z: number, y: number, dust = false) => ({ at: [x, ground(x, z) + y, z], uv: [x / 4, z / 4], col: dust ? DUST : roadLook(q.surface, x, z, major) })
+      const put = (...v: ReturnType<typeof flat>[]) => { for (const w of v) { tar.pos.push(...w.at); tar.uv.push(...w.uv); tar.col.push(...w.col) } }
+      const n = net.nodes[node]
+      for (let i = 1; i < q.arc.length; i++) {
+        const a = q.arc[i - 1], b = q.arc[i], inward = (p: [number, number], by: number): [number, number] => [p[0] + ((q.centre[0] - p[0]) / q.r) * by, p[1] + ((q.centre[1] - p[1]) / q.r) * by]
+        // From the middle of the junction, so nothing is left between this and the ribbons.
+        put(flat(n.x, n.z, up), flat(...b, up), flat(...a, up))
+        const v = Math.min(VERGE, q.r * 0.9), c = inward(a, v), d = inward(b, v)
+        put(flat(...a, up - 0.006, true), flat(...b, up - 0.006, true), flat(...d, DOWN, true), flat(...a, up - 0.006, true), flat(...d, DOWN, true), flat(...c, DOWN, true))
+        if (big && hash(i, node) > 0.12) {
+          const [e, f, g, h] = [inward(a, -0.35), inward(b, -0.35), inward(b, -0.25), inward(a, -0.25)], fade = 0.6 + 0.4 * hash(node, i), colour = [0.2 + 0.52 * fade, 0.18 + 0.3 * fade, 0.12]
+          for (const p of [e, f, g, e, g, h]) { paint.pos.push(p[0], ground(...p) + up + 0.006, p[1]); paint.uv.push(p[0] / 4, p[1] / 4); paint.col.push(...colour) }
+        }
+      }
+    }
+  }
   const joined = new Set<number>()
   for (const c of chains) {
     const chain = net.chains[c]
@@ -271,6 +304,7 @@ export function farRoads(far: Far, net: Network, chains: number[], area: [number
     for (const node of [chain.a, chain.b]) {
       const n = net.nodes[node], radius = joinRadius(net, node)
       if (radius && !joined.has(node) && inArea(n.x, n.z) && !(valley && onGrade(valley, n.x, n.z, n.links.length === 2 ? chain.grade : undefined))) patch(n.x, n.z, radius, chain.surface, n.links.some((l) => isMain(net.chains[l])))
+      if (!joined.has(node) && inArea(n.x, n.z)) corner(node)
       joined.add(node)
     }
     const side = points.map((q, i) => {
@@ -290,6 +324,7 @@ export function farRoads(far: Far, net: Network, chains: number[], area: [number
     // Where a lane runs into a main road its tarmac takes on that road's tone.
     const meets = (node: number) => (major ? 0 : Math.max(0, ...net.nodes[node].links.map((l) => (isMain(net.chains[l]) ? net.chains[l].half + 1.5 : 0))))
     const first = meets(chain.a), last = meets(chain.b)
+    const rounds = { 1: cutsOf(net, c, 1), [-1]: cutsOf(net, c, -1) } as Record<number, [number, number]>
     let along = 0
     for (let i = 1; i < points.length; i++) {
       const a = points[i - 1], b = points[i], sa = side[i - 1], sb = side[i]
@@ -331,7 +366,7 @@ export function farRoads(far: Far, net: Network, chains: number[], area: [number
           // Edge lines are yellow and worn away here and there.
           if (big) for (const s of [-1, 1]) for (let k = Math.floor(along / 1.5); k * 1.5 < next; k++) {
             const wear = hash(k, c * 3 + s)
-            if (wear < 0.16) continue
+            if (wear < 0.16 || k * 1.5 < rounds[s][0] - 0.8 || k * 1.5 > total - rounds[s][1] - 0.8) continue
             const f = Math.max(0, (k * 1.5 - along) / length), g = Math.min(1, (k * 1.5 + 1.5 - along) / length), fade = 0.5 + wear * 0.5, o = s * (half - 0.3)
             if (g > f) strip(paint, o - 0.05, o + 0.05, f, g, up, [0.2 + 0.52 * fade, 0.18 + 0.3 * fade, 0.12])
           }

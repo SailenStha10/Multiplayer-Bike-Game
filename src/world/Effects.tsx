@@ -108,12 +108,12 @@ void main() {
         tSoft: { value: null },
         tDiffuse: { value: null }, tDepth: { value: null }, texel: { value: new Vector2() }, near: { value: 0.4 }, far: { value: 1000 }, lens: { value: new Vector2(1, 1) },
         world: { value: new Matrix4() }, before: { value: new Matrix4() }, sun: { value: new Vector3() }, sunColour: { value: new Color() }, haze: { value: new Color() },
-        mist: { value: 0 }, clear: { value: 0 }, height: { value: 14 }, most: { value: 0.85 }, floorY: { value: 0 }, deep: { value: 8 }, sunAt: { value: new Vector2() }, shafts: { value: 0 }, shutter: { value: 0 },
+        mist: { value: 0 }, clear: { value: 0 }, dust: { value: 0 }, height: { value: 14 }, most: { value: 0.85 }, floorY: { value: 0 }, deep: { value: 8 }, sunAt: { value: new Vector2() }, shafts: { value: 0 }, shutter: { value: 0 },
       },
       vertexShader: GRADE.vertexShader,
       fragmentShader: `
 uniform sampler2D tDiffuse, tDepth, tSoft; uniform vec2 texel, lens, sunAt; uniform float near, far, mist, clear, height, most, floorY, shafts, shutter, deep;
-uniform mat4 world, before; uniform vec3 sun, sunColour, haze; varying vec2 vUv;
+uniform mat4 world, before; uniform vec3 sun, sunColour, haze; uniform float dust; varying vec2 vUv;
 float depthAt(vec2 uv) { float z = texture2D(tDepth, uv).r; return near * far / (far - z * (far - near)); }
 vec3 viewAt(vec2 uv) { float d = depthAt(uv); return vec3((uv * 2.0 - 1.0) * lens * d, -d); }
 void main() {
@@ -157,7 +157,9 @@ void main() {
   float low = exp(-clamp(eye.y - floorY, -5.0, 60.0) / height);
   float amount = mist * low * (abs(slope) < 1e-4 ? along : (1.0 - exp(-clamp(slope * along, -deep, 30.0))) / slope);
   float towards = max(dot(ray, sun), 0.0);
-  vec3 glow = haze + sunColour * (pow(towards, 6.0) * 0.45);
+  // Over the city the air is warm with dust; with distance it cools to the colour of the sky.
+  vec3 air = haze * mix(vec3(1.0), mix(vec3(1.22, 1.04, 0.79), vec3(1.06, 1.01, 0.95), smoothstep(500.0, 900.0, along)), dust * (1.0 - smoothstep(0.02, 0.3, ray.y)));
+  vec3 glow = air + sunColour * (pow(towards, 6.0) * 0.45 + dust * pow(towards, 2.0) * 0.1);
   colour.rgb = mix(colour.rgb, glow, clamp(1.0 - exp(-amount), 0.0, sky ? 0.12 : most));
 
   colour.rgb += sunColour * soft.g * shafts * 0.022;
@@ -191,13 +193,14 @@ void main() {
     const dawn = Math.max(0, 1 - Math.abs(hour - 6.3) / 2.2), dusk = Math.max(0, 1 - Math.abs(hour - 17.4) / 2)
     const country = 0.0007 + 0.0022 * dawn + 0.0009 * dusk
     // The city's own dusty air: enough to set one street's distance apart from the next.
-    const city = 0.0012 + 0.0012 * dawn + 0.0005 * dusk
+    const city = 0.0019 + 0.0012 * dawn + 0.0008 * dusk
     u.mist.value = country + (city - country) * SUN.valley
-    u.clear.value = 35 * SUN.valley
+    u.clear.value = 40 * SUN.valley
+    u.dust.value = SUN.valley
     // It stands higher than country mist, so the city is hazed from a roof or a hill too.
     u.height.value = 14 + 46 * SUN.valley
     // Never so thick that the far city is paler than the hills behind it.
-    u.most.value = 0.85 - 0.4 * SUN.valley
+    u.most.value = 0.85 - 0.33 * SUN.valley
     u.floorY.value = focus.y
     // In the valley the ground is never far below: without this, looking down on the city whites it out.
     u.deep.value = 8 - 6.8 * SUN.valley

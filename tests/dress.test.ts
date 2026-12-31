@@ -25,7 +25,8 @@ function dress(x: number, z: number): Dressed {
   for (;;) { const s = steps.next(); if (s.done) return s.value }
 }
 const made: Dressed[] = []
-const SPOTS = [[-5021, -476], [-4783, 1268], [-2970, 159], [2192, 1815], [-1350, -7720], [-4500, -1328]]
+// The fourth last lies in Bagbazar; the last two by the river and on the eastern hills.
+const SPOTS = [[-5021, -476], [-4783, 1268], [-2970, 159], [2192, 1815], [-1350, -7720], [-4500, -1328], [-4583, -1713], [5800, 1957], [-4640, 278]]
 
 beforeAll(() => {
   world = buildNepal(JSON.parse(readFileSync('public/world/nepal.json', 'utf8')))
@@ -50,6 +51,22 @@ describe('beside the roads', () => {
     expect(trees).toBeGreaterThan(60)
     expect(parts).toBeGreaterThan(1500)
     for (const d of made) for (const s of Object.values(d.built.tile.surfaces)) expect(s!.pos.every(Number.isFinite)).toBe(true)
+  })
+  it('gives people somewhere to walk that is not the middle of a road', () => {
+    const lines = made.flatMap((d) => d.paths)
+    expect(lines.length).toBeGreaterThan(30)
+    for (const { line, up } of lines) for (const [x, z] of line) {
+      // On a footpath clear of every carriageway; in a lane without one, along its very edge.
+      if (up) expect(world.net.covered(x, z, -1, 0), `${x} ${z}`).toBe(false)
+      else { const n = world.net.nearest(x, z, 1)!; expect(n.dist, `${x} ${z}`).toBeGreaterThan(n.half - 0.75) }
+    }
+  })
+  it('plants no street trees in Bagbazar, and barriers only on some roads', () => {
+    const d = made[6], v = world.valley!, on = (x: number, z: number) => Math.hypot(x - v.x + 4583, z - v.z + 1713) < 120
+    for (const kind of ['tree', 'poplar', 'blossom', 'jacaranda', 'bamboo'] as const) for (const [x, , z] of d.plants[kind]) if (on(x, z)) expect(world.net.nearest(x, z, 1)?.dist ?? 99, `${kind} ${x} ${z}`).toBeGreaterThan(4.5)
+    expect(made.some((m) => m.barriers.length > 4)).toBe(true)
+    expect(made.some((m) => !m.barriers.length)).toBe(true)
+    for (const m of made) for (const [a, b] of m.barriers) for (const [x, z] of [a, b]) expect(world.net.covered(x, z, -1, 0.1)).toBe(false)
   })
   it('comes out the same every time', () => { expect(JSON.stringify(dress(SPOTS[0][0], SPOTS[0][1]))).toBe(JSON.stringify(made[0])) }, 20_000)
 })

@@ -1,7 +1,7 @@
 // Original motorcycle models. Ground is y = 0, the bike faces -Z. The front end is a separate
 // group that turns about the steering axis; wheels spin; dash and mirrors are live surfaces.
 import {
-  CanvasTexture, CircleGeometry, Group, LatheGeometry, Mesh, MeshBasicMaterial, PlaneGeometry, Quaternion, SRGBColorSpace, Texture, TorusGeometry, Vector2, Vector3,
+  CanvasTexture, CircleGeometry, Group, LatheGeometry, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Quaternion, RepeatWrapping, SRGBColorSpace, Texture, TorusGeometry, Vector2, Vector3,
 } from 'three'
 import type { BikeConfig, BikeStyle } from '../config/bikes'
 import { PARKED } from './moves'
@@ -27,12 +27,45 @@ export const LOOK: Record<BikeStyle, Look> = {
   dirt: { wheel: 0.37, tyre: 0.1, seat: 0.92, bars: 1.2, rake: 0.46, tankW: 0.13, tankH: 0.12, pipe: 0.048, spoked: true, knobby: true, crouch: 0.2 },
 }
 
+let treads: Record<'road' | 'block', MeshStandardMaterial> | null = null
+/** Tyres with cut tread, a worn crown and lettering on the wall; the turned profile runs bead to bead up the picture. */
+function tyreOf(kind: 'road' | 'block') {
+  treads ??= Object.fromEntries((['road', 'block'] as const).map((k) => {
+    const W = 2048, H = 256, make = (height: boolean) => {
+      const canvas = document.createElement('canvas')
+      canvas.width = W; canvas.height = H
+      const g = canvas.getContext('2d')!, base = height ? '#9a9a9a' : '#17171a'
+      g.fillStyle = base; g.fillRect(0, 0, W, H)
+      // Road dust in the middle band, scrubbed rubber at the shoulders.
+      if (!height) { const f = g.createLinearGradient(0, 70, 0, 186); f.addColorStop(0, 'rgba(70,62,52,0)'); f.addColorStop(0.5, 'rgba(92,82,70,0.55)'); f.addColorStop(1, 'rgba(70,62,52,0)'); g.fillStyle = f; g.fillRect(0, 60, W, 136) }
+      g.strokeStyle = height ? '#101010' : '#060607'; g.lineCap = 'round'
+      const n = k === 'road' ? 44 : 30
+      for (let i = 0; i < n; i++) for (const s of [-1, 1]) {
+        const x = ((i + (s > 0 ? 0.5 : 0)) * W) / n
+        g.lineWidth = k === 'road' ? 7 : 11
+        g.beginPath(); g.moveTo(x, 128 + s * 6); g.quadraticCurveTo(x + 22, 128 + s * 26, x + 16, 128 + s * 58); g.stroke()
+        if (k === 'road') { g.lineWidth = 4; g.beginPath(); g.moveTo(x + 26, 128 + s * 40); g.lineTo(x + 32, 128 + s * 66); g.stroke() }
+      }
+      if (k === 'road') { g.lineWidth = 5; g.beginPath(); g.moveTo(0, 128); g.lineTo(W, 128); g.stroke() }
+      g.fillStyle = height ? '#e0e0e0' : '#3a3a3e'; g.font = 'bold 26px system-ui'; g.textAlign = 'center'
+      for (let i = 0; i < 4; i++) { g.fillText('TUBELESS   110/70-17', (i + 0.5) * W / 4, 40); g.save(); g.translate((i + 0.5) * W / 4, 216); g.rotate(Math.PI); g.fillText('TUBELESS   110/70-17', 0, 8); g.restore() }
+      const t = new CanvasTexture(canvas)
+      t.anisotropy = 8
+      t.wrapS = RepeatWrapping
+      if (!height) t.colorSpace = SRGBColorSpace
+      return t
+    }
+    return [k, new MeshStandardMaterial({ map: make(false), bumpMap: make(true), bumpScale: 2.5, roughness: 0.92 })]
+  })) as Record<'road' | 'block', MeshStandardMaterial>
+  return treads[kind]
+}
+
 function wheel(look: Look, width: number, rim: ReturnType<typeof std>, discs: number): Group {
   const b = new Builder()
   const r = look.wheel
   // Tyre: a rounded profile turned about the axle.
   const profile = [[r - 0.075, -width * 0.36], [r - 0.055, -width * 0.5], [r - 0.02, -width * 0.46], [r - 0.004, -width * 0.28], [r, 0], [r - 0.004, width * 0.28], [r - 0.02, width * 0.46], [r - 0.055, width * 0.5], [r - 0.075, width * 0.36]]
-  b.add(new LatheGeometry(profile.map(([x, y]) => new Vector2(x, y)), 48), MAT.rubber, [0, 0, 0], [0, 0, Math.PI / 2])
+  b.add(new LatheGeometry(profile.map(([x, y]) => new Vector2(x, y)), 48), tyreOf(look.knobby || look.spoked ? 'block' : 'road'), [0, 0, 0], [0, 0, Math.PI / 2])
   const rimR = r - 0.082
   for (const x of [-width * 0.3, width * 0.3]) b.add(new TorusGeometry(rimR, 0.016, 10, 48), rim, [x, 0, 0], [0, Math.PI / 2, 0])
   b.add(new LatheGeometry([new Vector2(rimR - 0.012, -width * 0.3), new Vector2(rimR + 0.01, 0), new Vector2(rimR - 0.012, width * 0.3)], 48), rim, [0, 0, 0], [0, 0, Math.PI / 2])
@@ -227,6 +260,10 @@ export function buildBike(bike: BikeConfig): BikeModel {
   }
   const dashAt: V3 = [0, bars + 0.045, barZ - 0.09]
 
+  // The bracket that carries the front plate.
+  const tagAt: V3 = [0, r * 2 + (trail ? 0.2 : 0.14), -half - (trail ? 0.14 : 0.12)]
+  front.rod([0, tagAt[1] - 0.02, tagAt[2] + 0.012], [0, tagAt[1] + 0.02, -half + 0.16], 0.008, MAT.black)
+  front.box([0, tagAt[1], tagAt[2] + 0.008], [0.145, 0.1, 0.006], MAT.black, [0.18, 0, 0])
   const steer = new Group()
   const steerParts = front.build(head)
   steer.add(steerParts)
@@ -262,6 +299,12 @@ export function buildBike(bike: BikeConfig): BikeModel {
     steer.add(glass)
     return glass
   })
+  // The front number plate, on its bracket over the mudguard.
+  const tag = plate()
+  tag.scale.setScalar(0.85)
+  tag.rotation.set(-0.18, Math.PI, 0, 'YXZ')
+  tag.position.set(0, tagAt[1] - head[1], tagAt[2] - head[2])
+  steer.add(tag)
   group.add(steer)
 
   // ---- rear wheel and frame ----
@@ -339,6 +382,9 @@ export function buildBike(bike: BikeConfig): BikeModel {
     { p: [0, seat - 0.035, 0.02], w: 0.07, h: 0.03 }, { p: [0, seat - 0.04, 0.14], w: 0.13, h: 0.045, n: 3 }, { p: [0, seat - 0.035, 0.27], w: 0.12, h: 0.04, n: 3 },
     { p: [0, seat + tailUp * 0.5, 0.4], w: 0.1, h: 0.038, n: 3 }, { p: [0, seat + tailUp, half - 0.1], w: 0.085, h: 0.032, n: 3 },
   ], MAT.leather)
+  // Welted seams along both edges, and a strap for the passenger.
+  for (const s of [-1, 1]) b.tube([[s * 0.105, seat - 0.012, 0.1], [s * 0.112, seat - 0.008, 0.24], [s * 0.093, seat + tailUp * 0.5 + 0.024, 0.4], [s * 0.074, seat + tailUp + 0.022, half - 0.12]], 0.0035, std('#4a4648', 0, 0.8))
+  b.box([0, seat + tailUp * 0.35 + 0.024, 0.335], [0.2, 0.008, 0.034], MAT.black, [0.12, 0, 0])
 
   // Tail section, lights, plate, rear mudguard
   const end = half + 0.1

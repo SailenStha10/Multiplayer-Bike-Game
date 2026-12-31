@@ -9,7 +9,7 @@ export function assemble(tile: Tile, kit: Kit, materials: Partial<Record<Surface
   for (const [surface, data] of Object.entries(tile.surfaces)) {
     const mesh = new Mesh(pack(data.pos, data.uv, data.col, 4), materials[surface as Surface] ?? kit.surfaces[surface as Surface])
     mesh.receiveShadow = surface !== 'shade'
-    mesh.castShadow = surface !== 'shade' && surface !== 'paving' && surface !== 'dark'
+    mesh.castShadow = surface !== 'shade' && surface !== 'decal' && surface !== 'paving' && surface !== 'dark'
     group.add(mesh)
   }
   const matrix = new Matrix4(), turn = new Quaternion(), euler = new Euler(0, 0, 0, 'YXZ'), at = new Vector3(), size = new Vector3(), color = new Color()
