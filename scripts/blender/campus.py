@@ -1,4 +1,5 @@
-# Three hospitals (Teaching Hospital, Norvic, Grande) and two engineering campuses (Thapathali, Pulchowk).
+# Three hospitals (Teaching Hospital, Norvic, Grande) and two engineering campuses (Thapathali, Pulchowk),
+# and what every campus shares: boundary walls, gates, drives and name boards.
 #
 # Measured: every outline, court and drive from OpenStreetMap (campus.json, by scripts/extract-campus.py);
 # roof heights from the Google Open Buildings 2.5D survey (2023, CC BY 4.0), to about a metre.
@@ -7,7 +8,7 @@
 # Hospital's outline is one shape on the map: which parts rise a floor higher is read off the survey.
 # Norvic is drawn with the front its owners published for the new building. NOT SEEN: every back.
 import json, math
-from common import DATA, Build, chance, clearance, inside
+from common import DATA, Build, Map, chance, clearance, inside, seg_distance
 from facade import GLASS, Site, Wall, boundary, column, flag, flowers, norfolk, outline, pane, sprig, tree
 from parks import lathe
 
@@ -354,25 +355,33 @@ def drive(b, line, half, ground, segments, detail, dashes=True, edge='#d8b23a'):
     """A campus road along the map's line: asphalt, a broken white middle and painted edges."""
     pts = []
     for a, c in zip(line, line[1:]):
-        n = max(1, math.ceil(math.dist(a, c) / (2.5, 4, 8)[detail]))
-        pts += [(a[0] + (c[0] - a[0]) * k / n, a[1] + (c[1] - a[1]) * k / n) for k in range(n)]
+        n = max(1, math.ceil(math.dist(a[:2], c[:2]) / (2.5, 4, 8)[detail]))
+        pts += [tuple(a[i] + (c[i] - a[i]) * k / n for i in range(len(a))) for k in range(n)]
     pts.append(tuple(line[-1]))
+    # A routed drive carries its own half width at every point.
+    wide = [p[2] if len(p) > 2 else half for p in pts]
+    pts = [p[:2] for p in pts]
     def side(i):
         a, c = pts[max(0, i - 1)], pts[min(len(pts) - 1, i + 1)]
         l = math.dist(a, c) or 1
         return (-(c[1] - a[1]) / l, (c[0] - a[0]) / l)
     def strip(i, o0, o1, lift, mat, colour):
+        """Between two offsets, each a share of half the width (-1 to 1) and metres on top of it."""
         p, q, n, m = pts[i], pts[i + 1], side(i), side(i + 1)
-        f = [(p[0] + n[0] * o1, p[1] + n[1] * o1), (q[0] + m[0] * o1, q[1] + m[1] * o1), (q[0] + m[0] * o0, q[1] + m[1] * o0), (p[0] + n[0] * o0, p[1] + n[1] * o0)]
-        if all(clearance(v, segments) > 0 for v in f):
-            b.face(mat, [(x, ground(x, z) + lift, z) for x, z in f], colour)
+        at = lambda v, u, k, o: (v[0] + u[0] * (wide[k] * o[0] + o[1]), v[1] + u[1] * (wide[k] * o[0] + o[1]))
+        f = [at(p, n, i, o1), at(q, m, i + 1, o1), at(q, m, i + 1, o0), at(p, n, i, o0)]
+        room = [clearance(v, segments) for v in f]
+        # The last pieces of tarmac slip under the road, whose drawn edge lies a little further out than
+        # the map's, so that no grass is left between them.
+        if min(room) > 0 or (mat == 'tarmac' and max(room) > -4):
+            b.face(mat, [(x, ground(x, z) + (lift if k > 0 else -0.012), z) for (x, z), k in zip(f, room)], colour)
     for i in range(len(pts) - 1):
-        strip(i, -half, half, 0.07, 'tarmac', '#ffffff')
+        strip(i, (-1, 0), (1, 0), 0.07, 'tarmac', '#ffffff')
         if detail < 2:
-            for o in (-half + 0.12, half - 0.22):
-                strip(i, o, o + 0.1, 0.075, 'marking', edge)
-            if dashes and i % 2 == 0 and half > 2.3:
-                strip(i, -0.06, 0.06, 0.075, 'marking', '#eceae2')
+            for o in ((-1, 0.12), (1, -0.22)):
+                strip(i, o, (o[0], o[1] + 0.1), 0.075, 'marking', edge)
+            if dashes and i % 2 == 0 and wide[i] > 2.3:
+                strip(i, (0, -0.06), (0, 0.06), 0.075, 'marking', '#eceae2')
 
 
 def hedge(b, a, c, ground, detail, segments, high=0.85, tone='#3f6330', flowers_=False):
@@ -400,44 +409,165 @@ def hedge(b, a, c, ground, detail, segments, high=0.85, tone='#3f6330', flowers_
             flowers(b, x + sy * 0.62, y, z + cy * 0.62, 0.38, ('#f0a21c', '#e8761a', '#f3c23a'), 12, k)
 
 
-def gateway(s, at, along, wide, segments, detail, colour='brick', high=3.4, keys=None):
-    """Two brick piers with lamps, iron leaves standing open, and an arch board over them."""
+def routed(line, plans, half, room=0.6, least=1.5):
+    """A drive's line bent round the buildings it brushes: points with half a width each, never nearer than `room`."""
+    pts = []
+    for a, c in zip(line, line[1:]):
+        n = max(1, math.ceil(math.dist(a, c) / 2.0))
+        pts += [mix2(a, c, k / n) for k in range(n)]
+    pts.append(tuple(line[-1]))
+    walls = [(a, c) for p in plans for a, c in zip(p, p[1:] + p[:1])]
+    def near(p):
+        d = min((seg_distance(p, a, c) for a, c in walls), default=99)
+        return -d if any(inside(p, q) for q in plans) else d
+    for _ in range(30):
+        moved = []
+        for i, p in enumerate(pts):
+            if 0 < i < len(pts) - 1:
+                if near(p) < half + room:
+                    p = max([p] + [(p[0] + 0.25 * math.cos(k * math.tau / 12), p[1] + 0.25 * math.sin(k * math.tau / 12)) for k in range(12)], key=lambda q: min(near(q), half + room) - 0.02 * math.dist(p, q))
+                else:
+                    m = mix2(pts[i - 1], pts[i + 1], 0.5)
+                    q = mix2(p, m, 0.3)
+                    p = q if near(q) >= half + room else p
+            moved.append(p)
+        pts = moved
+    return [(*p, max(least, min(half, near(p) - room))) for p in pts]
+
+
+def along(route):
+    """The ground a routed drive covers, as short four-cornered pieces."""
+    out = []
+    for i in range(0, len(route) - 1, 2):
+        p, q = route[i], route[min(len(route) - 1, i + 2)]
+        l = math.dist(p[:2], q[:2])
+        if l > 0.1:
+            n = (-(q[1] - p[1]) / l, (q[0] - p[0]) / l)
+            out.append([[round(v[0] + n[0] * o, 2), round(v[1] + n[1] * o, 2)] for v, o in ((p, -p[2] - 0.7), (q, -q[2] - 0.7), (q, q[2] + 0.7), (p, p[2] + 0.7))])
+    return out
+
+
+def gateway(s, at, along, wide, segments, detail, colour='brick', high=4.3, keys=None, tone=RED, panel='#1f5c46', iron='#23503f'):
+    """Two stout piers with lamps, iron leaves standing open, a side door for walkers, and the name on a board over the way."""
     b, ground, solid = s.b, s.ground, s.solid
     l = math.hypot(*along)
     e = (along[0] / l, along[1] / l)
     n, yaw = (-e[1], e[0]), math.atan2(-e[1], e[0])
     tops = []
     for side in (-1, 1):
-        x, z = at[0] + e[0] * side * (wide / 2 + 0.5), at[1] + e[1] * side * (wide / 2 + 0.5)
+        x, z = at[0] + e[0] * side * (wide / 2 + 0.6), at[1] + e[1] * side * (wide / 2 + 0.6)
         y = ground(x, z)
         tops.append(y)
-        b.box(colour, (x, y + high / 2 - 0.2, z), (0.95, high + 0.4, 0.95), RED, yaw, skip=('bottom',))
-        for h in (0.25, high):
-            b.box('render', (x, y + h, z), (1.15, 0.2, 1.15), CREAM, yaw)
+        b.box(colour, (x, y + high / 2 - 0.2, z), (1.15, high + 0.4, 1.15), tone, yaw, skip=('bottom',))
+        for h, more in ((0.25, 0.3), (1.6, 0.14), (high - 0.7, 0.14), (high, 0.35)):
+            b.box('render', (x, y + h, z), (1.15 + more, 0.2, 1.15 + more), CREAM, yaw)
         if detail < 2:
             b.tube('lamp', (x, y + high + 0.1, z), 0.16, 0.24, 0.42, 8, '#f4ecd2')
-            for k in range(12 if detail == 0 else 5):
-                f = 0.55 + k * (wide / 2 - 0.4) / (12 if detail == 0 else 5)
-                p = (x - e[0] * side * 0.5 + n[0] * f, z - e[1] * side * 0.5 + n[1] * f)
-                b.box('metal', (p[0], ground(*p) + 1.2, p[1]), (0.05, 2.1, 0.05), '#23503f', yaw)
-            for h in (0.3, 1.9):
-                p = (x - e[0] * side * 0.5 + n[0] * wide / 4, z - e[1] * side * 0.5 + n[1] * wide / 4)
-                b.box('metal', (p[0], ground(*p) + h, p[1]), (0.06, 0.08, wide / 2), '#23503f', yaw)
+            # A leaf of the gate, folded back along the drive.
+            bars = 12 if detail == 0 else 5
+            inner = (x - e[0] * side * 0.65, z - e[1] * side * 0.65)
+            for k in range(bars):
+                f = 0.7 + k * (wide / 2 - 0.4) / bars
+                q = (inner[0] + n[0] * f, inner[1] + n[1] * f)
+                b.box('metal', (q[0], ground(*q) + 1.3, q[1]), (0.05, 2.3 + 0.3 * math.sin(k * math.pi / bars), 0.05), iron, yaw)
+            for h in (0.3, 1.2, 2.2):
+                q = (inner[0] + n[0] * (wide / 4 + 0.6), inner[1] + n[1] * (wide / 4 + 0.6))
+                b.box('metal', (q[0], ground(*q) + h, q[1]), (0.06, 0.08, wide / 2 - 0.2), iron, yaw)
         if detail == 0:
-            solid.box('collision', (x, y + 1.6, z), (0.95, 3.6, 0.95), yaw=yaw)
+            solid.box('collision', (x, y + 1.6, z), (1.15, 4.0, 1.15), yaw=yaw)
     if keys:
-        y = max(tops) + high + 1.5
-        a, c = [(at[0] + e[0] * side * (wide / 2 + 0.9), at[1] + e[1] * side * (wide / 2 + 0.9)) for side in (-1, 1)]
+        y = max(tops) + high + 0.35
+        a, c = [(at[0] + e[0] * side * (wide / 2 + 1.3), at[1] + e[1] * side * (wide / 2 + 1.3)) for side in (-1, 1)]
         for w in (Wall(b, a, c, y), Wall(b, c, a, y)):
-            w.slab('paint', 0, w.length, 0, 1.25, 0.12, '#1f5c46')
-            w.slab('render', -0.1, w.length + 0.1, 1.25, 1.4, 0.18, CREAM, 0)
-            w.slab('render', -0.1, w.length + 0.1, -0.12, 0, 0.18, CREAM, 0)
-            if detail < 2:
-                w.write(keys[0], w.length / 2, 0.62, 0.46, 0.14, '#ffffff')
-                w.write(keys[1], w.length / 2, 0.16, 0.28, 0.14, '#f3d34a')
-        for side in (-1, 1):
-            x, z = at[0] + e[0] * side * (wide / 2 + 0.5), at[1] + e[1] * side * (wide / 2 + 0.5)
-            b.box('metal', (x, y - 0.75, z), (0.14, 1.7, 0.14), '#5b6064', yaw)
+            w.slab('render', -0.1, w.length + 0.1, 1.7, 1.9, 0.3, CREAM, 0)
+            w.slab('render', -0.1, w.length + 0.1, -0.2, 0, 0.3, CREAM, 0)
+            board(w, w.length / 2, 0, w.length, 1.7, 0.2, panel, [(keys[0], 0.72, '#ffffff'), (keys[1], 0.46, '#f3d34a')], detail)
+
+
+def compound(s, ring, segments, gates, avoid, detail, high=1.8, mat='brick', colour=RED, cap=CREAM, rail=None, limit=None, draw=True):
+    """A campus wall all the way round: it draws back from the public roads to leave their footpaths,
+    stops at houses that stand on the line, and opens only at the gates (x, z, half the opening)."""
+    b, solid, ground = s.b, s.solid, s.ground
+    ring = [tuple(q) for q in ring]
+    ring = ring[:-1] if math.dist(ring[0], ring[-1]) < 0.05 else ring
+    keep = lambda p, more=0.0: min((seg_distance(p, a, c) - h - (2.5 if h >= 3 else 1.0) - more for a, c, h in segments), default=9)
+    pts = []
+    for a, c in zip(ring, ring[1:] + ring[:1]):
+        n = max(1, math.ceil(math.dist(a, c) / 3.0))
+        pts += [mix2(a, c, k / n) for k in range(n)]
+    def settle(p):
+        if keep(p) >= 0:
+            return p
+        for r in [k * 0.4 for k in range(1, 28)]:
+            for k in range(16):
+                q = (p[0] + r * math.cos(k * math.tau / 16), p[1] + r * math.sin(k * math.tau / 16))
+                if keep(q) >= 0 and inside(q, ring):
+                    return q
+        return None
+    pts = [settle(p) for p in pts]
+    runs = []
+    for p, q in zip(pts, pts[1:] + pts[:1]):
+        if p and q and 0.4 < math.dist(p, q) < 9 and (not limit or limit(p) and limit(q)):
+            # Cut at a gate, a crossing lane or a house, to within a hand's breadth.
+            n = max(1, round(math.dist(p, q) / 0.5))
+            good = []
+            for k in range(n + 1):
+                m = mix2(p, q, k / n)
+                good.append(clearance(m, segments) > 0.9 and not any(math.dist(m, g[:2]) < g[2] for g in gates) and not any(inside(m, a) for a in avoid))
+            k = 0
+            while k < n:
+                if good[k] and good[k + 1]:
+                    j = k
+                    while j < n and good[j + 1]:
+                        j += 1
+                    if (j - k) / n * math.dist(p, q) > 0.45:
+                        runs.append((mix2(p, q, k / n), mix2(p, q, j / n)))
+                    k = j
+                k += 1
+    for p, q in runs if draw else ():
+        m, l, yaw = mix2(p, q, 0.5), math.dist(p, q), math.atan2(-(q[1] - p[1]), q[0] - p[0])
+        low, top = min(ground(*p), ground(*q)) - 0.35, max(ground(*p), ground(*q)) + high
+        near_gate = rail and any(math.dist(m, g[:2]) < 26 for g in gates)
+        body = top - (0.75 if near_gate else 0)
+        b.box(mat, (m[0], (low + body) / 2, m[1]), (l + 0.05, body - low, 0.24), colour, yaw, skip=('bottom',))
+        if detail < 2:
+            b.box('render', (m[0], body + 0.06, m[1]), (l + 0.05, 0.12, 0.4), cap, yaw)
+        if detail == 0:
+            b.box(mat, (p[0], (low + top) / 2 + 0.12, p[1]), (0.42, top - low + 0.24, 0.42), colour, yaw, skip=('bottom',))
+            b.box('render', (p[0], top + 0.28, p[1]), (0.54, 0.1, 0.54), cap, yaw)
+            if near_gate:
+                k = max(2, round(l / 0.24))
+                for i in range(k):
+                    r = mix2(p, q, (i + 0.5) / k)
+                    b.box('metal', (r[0], body + 0.42, r[1]), (0.035, 0.7, 0.035), rail, yaw, skip=('bottom',))
+                b.box('metal', (m[0], body + 0.68, m[1]), (l, 0.05, 0.05), rail, yaw)
+        solid.box('collision', (m[0], (low + top) / 2, m[1]), (l + 0.1, top - low, 0.4), yaw=yaw) if detail == 0 else None
+    return runs
+
+
+def painted(s, runs, at, key, size, ink, detail, mat='render', back='#f1e6c4', most=9.0):
+    """The campus's name lettered on the wall beside its gate, on the straightest stretch near `at`."""
+    if detail == 2 or not runs:
+        return
+    wide = min(most, SIGNS[key]['w'] / SIGNS[key]['h'] * size + 0.8)
+    best = None
+    for i in range(len(runs)):
+        j, p = i, runs[i][0]
+        while j + 1 < len(runs) and math.dist(runs[j][1], runs[j + 1][0]) < 0.1 and math.dist(p, runs[j][1]) < wide:
+            j += 1
+        q = runs[j][1]
+        bend = max(seg_distance(r[1], p, q) for r in runs[i:j + 1])
+        if math.dist(p, q) >= wide * 0.98 and bend < 0.12:
+            d = math.dist(mix2(p, q, 0.5), at)
+            if best is None or d < best[0]:
+                best = (d, p, q)
+    if not best or best[0] > 30:
+        return
+    _, p, q = best
+    m = mix2(p, q, 0.5)
+    y = s.ground(*m) + 0.42
+    for w in (Wall(s.b, p, q, y), Wall(s.b, q, p, y)):
+        board(w, w.length / 2, 0, wide, size + 0.35, 0.2, back, [(key, size, ink)], detail)
 
 
 def minors(site):
@@ -450,7 +580,7 @@ def minors(site):
             continue
         p = o['p'][:-1]
         m = middle(p)
-        if m[0] > -4300 and site == 'pulchowk' or not any(inside(m, g) for g in yard) or any(inside(m, q) or inside(middle(q), p) for q in own):
+        if m[0] > (-4300 if m[1] < 900 else -4470) and site == 'pulchowk' or not any(inside(m, g) for g in yard) or any(inside(m, q) or inside(middle(q), p) for q in own):
             continue
         area = abs(sum(a[0] * c[1] - c[0] * a[1] for a, c in zip(p, p[1:] + p[:1]))) / 2
         if area > 12:
@@ -462,7 +592,8 @@ def rest(s, site, segments, mat, colour, band):
     """Those buildings, plainly."""
     for ident, p, floors in minors(site):
         o = Block(s, off_road(p, segments), floors, 3.1, mat, colour)
-        brickwork(o, 3.6, 0.9, 1.4, 2, band=band, piers=False, wide=1.9)
+        # Simple windows: there are many of these, and they stand at the back.
+        brickwork(o, 4.6, 0.9, 1.4, 1 if site == 'pulchowk' else 2, band=band, piers=False, wide=1.7)
         o.parapet(0.5, mat, colour, band, 0.4, band)
         o.roof(ident % 67, 1, floors - 1, cabin=False)
 
@@ -886,7 +1017,7 @@ def thapathali(detail, ground, solid, data, world, lists):
         p = off_road(ring('thapathali', ident)['p'][:-1], segments)
         solid_plans.append(p)
         return Block(s, p, *a, **k)
-    lines = [o['p'] for o in PLAN['thapathali'] if o['kind'] == 'line' and 'highway' in o['tags'] and sum(inside(q, campus) for q in o['p']) > len(o['p']) * 0.6]
+    lines = thapathali_drives(segments)
     # The great workshop, 62 m long: four roofs side by side over one brick range.
     w1 = block(1173227150, 1, 4.6, colour=RED)
     workshop(w1, detail, RED, '#b5432b')
@@ -940,6 +1071,7 @@ def thapathali(detail, ground, solid, data, world, lists):
             board(w, w.length / 2, floors * rise - 0.75, min(7.5, w.length - 0.6), 0.75, 0.55, '#1f5c46', [(key, 0.4, '#ffffff')], detail)
     for line in lines:
         drive(b, line, 2.6, ground, segments, detail)
+    lines = [[p[:2] for p in line[::6] + line[-1:]] for line in lines]
     # The court where they play basketball.
     court = [tuple(q) for q in ring('thapathali', 215390888)['p'][:-1]]
     b.face('concrete', [(x, max(ground(*q) for q in court) + 0.1, z) for x, z in outline(court)], '#8d9a94')
@@ -961,15 +1093,38 @@ def thapathali(detail, ground, solid, data, world, lists):
                             p = (f[0][0] - e[1] * side * 1.7, f[0][1] + e[0] * side * 1.7)
                             if free(p, 2) and all(min(math.dist(p, v) for v in q) > 1.2 for q in solid_plans):
                                 tree(s, lists, *p, 1.15)
-    # The gate on the Thapathali road, with the arch board.
-    gateway(s, (-4515.5, -462.5), (0.62, -0.78), 6.2, segments, detail, keys=('thapathali', 'thapathaliEn'))
-    b_ring = campus + campus[:1]
-    boundary(s, b_ring, segments, clearance, 1.9, 'render', '#e6dcc4', '#9a3b2c', gates=[(-4515.5, -462.5, 7.5)] + [(*middle(q), 0) for q in solid_plans], step=5.0)
+    # The gate on the Thapathali road, where the map has it, square to the drive.
+    gx, gz, ex, ez, wide = THAPA_GATE
+    gateway(s, (gx, gz), (ex, ez), wide, segments, detail, keys=('thapathali', 'thapathaliEn'))
+    runs = compound(s, campus, segments, [(gx, gz, wide / 2 + 1.1)], solid_plans + [p for _, p, _ in minors('thapathali')], detail, 1.9, 'render', '#e6dcc4', '#9a3b2c', rail='#23503f')
+    for key, at in (('thapathaliEn', (gx - 8, gz + 9)), ('ioe', (gx + 9, gz - 10))):
+        painted(s, runs, at, key, 0.62, '#7c2418', detail)
     p = (-4527, -478)
     if free(p, 1):
         flag(b, *p, ground(*p), 10, detail)
     rest(s, 'thapathali', segments, 'render', '#eee0b4', '#b5432b')
     return b
+
+
+# The mapped gate: x, z, the way it runs, and how wide the drive passes.
+THAPA_GATE = (-4516.2, -456.9, 0.75, -0.66, 6.4)
+
+
+def thapathali_drives(segments):
+    """The campus's drives from the map, clear of every building; the first runs on out to the road."""
+    campus = [tuple(q) for q in ring('thapathali', 215390882)['p'][:-1]]
+    plans = [off_road(ring('thapathali', i)['p'][:-1], segments) for i in BUILDINGS['thapathali'][1]]
+    out = []
+    for o in PLAN['thapathali']:
+        if o['kind'] == 'line' and 'highway' in o['tags'] and o['tags']['highway'] not in ('footway', 'path') and sum(inside(q, campus) for q in o['p']) > len(o['p']) * 0.6:
+            line = [tuple(q) for q in o['p']]
+            for end in (0, -1):
+                if math.dist(line[end], THAPA_GATE[:2]) < 5:
+                    d = (-THAPA_GATE[3], THAPA_GATE[2])
+                    on = [(THAPA_GATE[0] + d[0] * k, THAPA_GATE[1] + d[1] * k) for k in range(0, 14, 2)]
+                    line = on[::-1] + line[1:] if end == 0 else line[:-1] + on
+            out.append(routed(line, plans, 2.6))
+    return out
 
 
 def seg(p, line):
@@ -986,7 +1141,7 @@ def pulchowk(detail, ground, solid, data, world, lists):
     s.segments = segments
     plans = []
     def block(ident, *a, **k):
-        p = off_road(ring('pulchowk', ident)['p'][:-1], segments)
+        p = off_road(ring('pulchowk', ident)['p'][:-1], segments, 1.5)
         plans.append(p)
         return Block(s, p, *a, **k)
     # ---- the old Rana palace, now the dean's office: white stucco, green shutters, round-headed windows ----
@@ -1095,8 +1250,8 @@ def pulchowk(detail, ground, solid, data, world, lists):
         o.parapet(0.75, colour=tone, eave=1.05, eave_colour='#d6ccb6')
         o.roof(seed, 3, 2)
         porch(o, w, L / 2 - 2.6, L / 2 + 2.6, 2.9, 2.8, '#d9cfb9', 2, 0.45, None)
-        if ident == 183402406:
-            board(w, L / 2, 3.5, 4.4, 0.9, 0.5, '#1f3f6e', [('library', 0.5, '#ffffff')], detail)
+        if ident in NAMED:
+            board(w, L / 2, 3.45, min(L - 1, 8.5 if ident != 183402406 else 4.4), 0.9, 0.5, '#1d3f73', [(NAMED[ident], 0.5, '#ffffff')], detail)
         if ident == 194878171 and detail < 2:
             # The round brick stair tower of the architecture block.
             v = o.facing(-4570, 1040, 8)
@@ -1158,10 +1313,16 @@ def pulchowk(detail, ground, solid, data, world, lists):
     x, _, z = front.at(m, 0, 15)
     if free((x, z), 1):
         flag(b, x, z, ground(x, z), 12, detail)
-    # The gate, and the name beside it, where the drive meets the Pulchowk road.
-    gx, gz, ex, ez = GATE
-    if free((gx, gz), -9):
-        standing(b, solid, ground, gx, gz, math.atan2(-ez, ex), 7.4, 1.9, '#1d3f73', [('pulchowk', 0.72, '#ffffff'), ('pulchowkEn', 0.44, '#f3d34a')], detail)
+    # The walls and the three mapped gates. The way in from the Pulchowk road has the name over it.
+    stands = plans + [p for _, p, _ in minors('pulchowk')] + PULCHOWK_KEPT
+    gates = [(x, z, wide / 2 + 1.1) for x, z, _, _, wide, _ in PULCHOWK_GATES]
+    runs = compound(s, WEST, segments, gates, stands, detail, 1.7, rail='#2f5fa0')
+    runs += compound(s, whole, segments, gates, stands, detail, 1.7, rail='#2f5fa0', limit=lambda p: p[0] < -4345 and p[1] > 735)
+    for x, z, ex, ez, wide, keys in PULCHOWK_GATES:
+        gateway(s, (x, z), (ex, ez), wide, segments, detail, keys=keys, panel='#1d3f73', iron='#2f5fa0')
+        n = 1 if keys[0] == 'pulchowk' else -1
+        painted(s, runs, (x + ex * 9 * n, z + ez * 9 * n), 'pulchowkEn', 0.7, '#ffffff', detail, 'paint', '#1d3f73', 10)
+        painted(s, runs, (x - ex * 10 * n, z - ez * 10 * n), 'ioe', 0.5, '#7c2418', detail)
     rest(s, 'pulchowk', segments, 'brick', RED, '#cbbfa8')
     return b
 
@@ -1175,9 +1336,13 @@ def mix2(a, c, f):
     return (a[0] + (c[0] - a[0]) * f, a[1] + (c[1] - a[1]) * f)
 
 
-# Where the name stands by the way in from the Pulchowk road: x, z and the way it runs. Chosen on open
-# ground beside the drive.
-GATE = (-4642, 994, 0.36, -0.93)
+# What stands over the doors, from the names on the map.
+NAMED = {183402406: 'library', 134726889: 'electrical', 194878171: 'architecture', 1511910887: 'civil', 183402395: 'mechanical', 183402396: 'science', 508330870: 'science'}
+# The mapped gates: x, z, the way each runs, how wide the lane passes, and the names over it.
+PULCHOWK_GATES = [(-4650.2, 957.5, 0.52, -0.85, 5.6, ('pulchowk', 'pulchowkEn')), (-4490.5, 875.3, 0.38, 0.92, 5.6, ('ioeNe', 'pulchowkEn')), (-4465.5, 862.4, -0.42, -0.91, 5.6, ('ioeNe', 'pulchowkEn'))]
+# The fence round the part west of the lane, from the map.
+WEST = [tuple(q) for q in next(o for o in PLAN['pulchowk'] if o['id'] == 328549408 and o['kind'] == 'line')['p'][:-1]]
+PULCHOWK_KEPT = [[tuple(q) for q in o['p'][:-1]] for o in PLAN['pulchowk'] if o['kind'] == 'area' and 'building' in o['tags']]
 
 BUILDINGS = {
     'teaching': ('teaching', (2421673, 649366172, 181427346, 181561299, 908433742, 649366168)),
@@ -1204,10 +1369,36 @@ def clears(name):
 
 def grounds(name):
     """Where the street's poles, wires and drains stay away."""
+    if name == 'pulchowk':
+        return [[list(q) for q in ring(name, GROUNDS[name])['p'][:-1]], [list(q) for q in WEST]]
     if name in GROUNDS:
         return [[list(q) for q in ring(name, GROUNDS[name])['p'][:-1]]]
+    if name != 'teaching':
+        return [[list(q) for q in ring(name, i)['p'][:-1]] for i in BUILDINGS[name][1]]
     s = Site(None, None, None, TEACH, TEACH_TURN, 0)
     return [[list(s.p(u, v)) for u, v in ((-125, -150), (62, -150), (62, 34), (-125, 34))]]
+
+
+def drives(name):
+    """Ground the drives drawn here cover, and the ways in at the gates: nothing may be set down there."""
+    if name == 'thapathali':
+        return [q for line in thapathali_drives(world_roads((-4640, -610, -4460, -400))) for q in along(line)]
+    if name == 'pulchowk':
+        return [mouth(x, z, ex, ez, wide) for x, z, ex, ez, wide, _ in PULCHOWK_GATES]
+    return []
+
+
+def mouth(x, z, ex, ez, wide, deep=5.5):
+    """The ground in a gateway, a little way in and out."""
+    u = wide / 2 + 1.6
+    return [[round(x + ex * a * u - ez * c * deep, 2), round(z + ez * a * u + ex * c * deep, 2)] for a, c in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+
+
+_world = None
+def world_roads(rect):
+    global _world
+    _world = _world or Map()
+    return _world.near(rect, 20)
 
 
 # Name, builder, the ground it covers.

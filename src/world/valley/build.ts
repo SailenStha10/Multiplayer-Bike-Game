@@ -34,7 +34,7 @@ const CARVED = ['#3a2416', '#4a2c18', '#5a3620']
 const FLAGS = ['#2a62b8', '#e8e8e4', '#c4302b', '#2f8f4e', '#e8c22c']
 
 /** What the Blender models change: ground a monument stands on, and New Road's fronts. */
-export interface Replaced { covered(x: number, z: number): boolean; newRoad(x: number, z: number): boolean; paved(x: number, z: number): boolean; /** Grounds with no street poles, wires or drains */ grounds?(x: number, z: number): boolean; fronts?(x: number, z: number): boolean }
+export interface Replaced { covered(x: number, z: number): boolean; newRoad(x: number, z: number): boolean; paved(x: number, z: number): boolean; /** Grounds with no street poles, wires or drains */ grounds?(x: number, z: number): boolean; fronts?(x: number, z: number): boolean; /** Inside a campus wall: no shops */ campus?(x: number, z: number): boolean }
 const NOTHING: Replaced = { covered: () => false, newRoad: () => false, paved: () => false }
 /** New Road as photographed in 2026: cream fronts, dark green windows. */
 const CREAM = ['#f3eee1', '#ece5d4', '#f7f3ea', '#e4dcc8']
@@ -75,7 +75,7 @@ export function* blockSteps(net: Network, houses: House[], chains: number[], are
     // Ganga Path, New Road to Basantapur: each building has a design of its own.
     const design = gangaDesign(p)
     if (design) return drawGanga(pen, building, design, {
-      street: (x, z, nx, nz) => roadDistance(x + nx * 2, z + nz * 2) < 6.5 || [2, 4, 7].some((k) => models.paved(x + nx * k, z + nz * k)),
+      street: (x, z, nx, nz) => !models.campus?.(x, z) && (roadDistance(x + nx * 2, z + nz * 2) < 6.5 || [2, 4, 7].some((k) => models.paved(x + nx * k, z + nz * k))),
       blocked: (x, z) => houses.some((o) => o !== building && inPolygon(x, z, o.p)),
       land: ground, room: (x, z) => !net.covered(x, z, -1, 0.05) && !models.covered(x, z),
     })

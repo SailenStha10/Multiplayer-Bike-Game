@@ -4,6 +4,22 @@ Updated after every piece of work. Newest state first; history at the bottom.
 
 ## Now
 
+**One road colour, bus parks, Dharahara's grounds, Nepal Telecom, campus gates and walls, Padma Kanya** (2026-12-31, your request with two screenshots): built, not committed, waiting for your approval. Our pictures: `references/compare/busparks/game.jpg`. The real photos looked at are press pictures, so no copy is kept here.
+
+- *Roads:* one dark tarmac everywhere, lanes, New Road Gate, New Road and the campuses' drives included. New Road's ground is fetched before the ride starts; at four stops from the gate towards Basantapur the road had the same shade on arrival as 3.5 seconds later.
+- *Bus parks* (12, `src/world/valley/busparks.ts`): Gongabu (terminal, roofed platforms, counters, 418 vehicles), Sundhara (30 micro-buses along the main road), Lagankhel, Bagbazar (Bhaktapur buses), Bhaktapur, Swayambhu, Tinkune, the tourist park near Lainchaur, Balkumari, Chabahil, Jorpati, Kirtipur. A new white micro-bus with luggage on its roof; white coaches among the buses. People wait and sell in the bigger ones.
+- *Dharahara* (`scripts/blender/dharahara.py`): gate with ringed drums, two curved pavilions round a fountain, glass cone over the old stump, the Sundhara tap court 3 m down with stairs and spouts, lawns, pines, lamps, benches, ticket counter, museum, forecourt with trees, red walls with railings.
+- *Nepal Telecom* (`scripts/blender/telecom.py`): the Sundhara tower and the central office, white with blue bands. In the photographs the central office has brick sides; it is white and blue because you asked.
+- *Campuses:* Thapathali, Pulchowk (three gates) and the new Padma Kanya (`scripts/blender/kanya.py`): closed walls, gates where the map has them, names in Nepali and English over the gate and on the wall, department boards, drives bent clear of every building and joined to the road. Shops and stalls no longer appear inside.
+- *Found and fixed by testing:* a gate post on Gongabu's lane, grass poking into the tap court, grass between Thapathali's gate and the road, seven piers in the air at Padma Kanya.
+- *Checked:* all 337 tests pass, 15 of them new (`tests/busparks.test.ts`), and `npm run build`. A rider was set down at 11 spots in the new places and stood firm at each, the bottom of the tap court included.
+- *Speed,* this Mac, 1440 x 810 Retina, Medium, frame limit lifted: gate 80 fps, Sundhara 83, Pulchowk 76, Gongabu 72, Lagankhel 72 (67 before this work).
+- *File sizes:* Pulchowk 5.8 MB (target 2.5), Thapathali 2.5, Dharahara 2.35, Padma Kanya 1.5, telecom tower 0.5, central office 0.2.
+- *Estimates:* every bay, counter, shed, lamp and board in the bus parks, and Gongabu's terminal front (no plan was found); Padma Kanya's gate, back blocks and heights; the telecom tower's crown; Dharahara's furniture, planting and the size of its pavilions; the depth of the tap court; wall colours.
+- *Map against photos:* the map draws the old Dharahara west of the tower, photos show the glass cone in front, to the east. The photos were followed.
+- *Left out:* the Old Bus Park at Ratnapark (closed for the View Tower) and Khulamanch (cleared in 2021); the trolley bus station at Tripureshwor. Buses stay parked: none drives in or out.
+- *Not checked:* two players side by side, a slower laptop, a phone.
+
 **Shital Niwas again, three hospitals, two campuses, overhead bridges and real birds** (2026-12-31, your request with two photos): built, not committed, waiting for your approval. Photos beside ours: `references/compare/campus/side-by-side.jpg` (photo left, game right).
 
 - *Shital Niwas:* rebuilt after your photos (`scripts/blender/shital.py`): open white porch behind six fluted columns, pink doors, pediment with diamond window, arch bands, shutters, lattice screens, blue lantern roofs, garden, fountain, striped gate towers, scalloped wall and name board.

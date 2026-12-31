@@ -15,9 +15,11 @@ import { PLANTS } from '../plants'
 import { stained, mottled, weathered } from '../shading'
 import { still } from '../still'
 import { parkedVehicle } from '../vehicles'
+import { asRoad } from './far'
 import { makeBirds, type Birds } from './birds'
 import { farCopy } from './coarse'
 import type { Kit, Surface } from './kit'
+import { WAITING } from './busparks'
 import { furnishSquare, layoutOf, type SquareData } from './square'
 import { carved, courses, flagstone } from './stone'
 import { SLAB_REPEAT, slabs } from './shopart'
@@ -29,7 +31,7 @@ type Rect = [number, number, number, number]
 /** Everything in metres from the valley middle */
 interface Manifest {
   tiles: { file: string; rect: Rect }[]
-  landmarks: { file: string; rect: Rect; clears: [number, number][][]; /** Its grounds: no street poles or wires */ grounds?: [number, number][][]; tall?: boolean }[]
+  landmarks: { file: string; rect: Rect; clears: [number, number][][]; /** Its grounds: no street poles or wires */ grounds?: [number, number][][]; /** A walled campus: inside there are only lawns and trees, never shops, stalls or street fences */ campus?: [number, number][][]; tall?: boolean }[]
   newRoad: [number, number][][]
   /** Outlines of the flagged ground of Basantapur Durbar Square */
   paved: [number, number][][]
@@ -63,12 +65,13 @@ interface Model {
 /** How near a tile must be for each level of detail */
 const DETAIL = { low: [40, 170], medium: [85, 260], high: [160, 420], ultra: [160, 420] }
 /** Ground surfaces and thin things throw no shadow worth drawing */
-const FLAT = new Set(['concrete', 'paving', 'road', 'sign', 'glass', 'lit', 'string', 'lamp', 'tarmac', 'marking', 'lawn', 'slabs'])
+const FLAT = new Set(['concrete', 'paving', 'road', 'sign', 'glass', 'lit', 'string', 'lamp', 'tarmac', 'marking', 'lawn', 'slabs', 'clear', 'blueglass'])
 
 /** A round outline. */
 const circle = (x: number, z: number, r: number): [number, number][] => Array.from({ length: 20 }, (_, k) => [x + Math.cos((k * Math.PI) / 10) * r, z + Math.sin((k * Math.PI) / 10) * r])
 /** The old squares besides Basantapur: where people sell and gather, from the valley's middle. The numbers are estimates. */
-const COURTS: { id: string; at: [number, number]; ring: [number, number][]; sellers: number; talkers: number; shrines?: number; rickshaws?: number; flags?: number; bollards?: [number, number, number, number][] }[] = [
+const COURTS: { id: string; at: [number, number]; ring: [number, number][]; sellers: number; talkers: number; shrines?: number; rickshaws?: number; flags?: number; bollards?: [number, number, number, number][]; /** Taken by something that is no model and no house */ blocked?(x: number, z: number): boolean }[] = [
+  ...WAITING,
   { id: 'patan', at: [-3932, 1862], ring: [[-3963, 1781], [-3907, 1781], [-3901, 1850], [-3904, 1944], [-3957, 1944], [-3963, 1870]], sellers: 8, talkers: 5, rickshaws: 2, bollards: [[-3961, 1784, -3909, 1784], [-3956, 1941, -3906, 1941]] },
   { id: 'boudha', at: [-295, -3480], ring: circle(-295, -3480, 49), sellers: 7, talkers: 5, shrines: 2, flags: 0 },
   { id: 'pashupati', at: [-1610, -2262], ring: [[-1690, -2330], [-1545, -2330], [-1545, -2195], [-1690, -2195]], sellers: 8, talkers: 5, shrines: 2, flags: 1 },
@@ -79,7 +82,7 @@ const COURTS: { id: string; at: [number, number]; ring: [number, number][]; sell
 const loader = new GLTFLoader()
 loader.setMeshoptDecoder(MeshoptDecoder)
 
-export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boolean) {
+export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boolean, /** The look of every road */ street: MeshStandardMaterial) {
   const flat = (p: ConstructorParameters<typeof MeshStandardMaterial>[0]) => new MeshStandardMaterial({ vertexColors: true, ...p })
   const plaster = kit.surfaces.plaster as MeshStandardMaterial, concrete = kit.surfaces.concrete as MeshStandardMaterial
   const worn = flagstone(), screen = carved(), brickway = courses(), long = slabs()
@@ -115,13 +118,19 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boo
     paint: flat({ roughness: 0.55 }),
     // The airfield lies flat on the ground and its markings on that: each is drawn in front of what
     // it covers, or it would flicker from far off.
-    tarmac: laid(kit.surfaces.road as MeshStandardMaterial, 2),
+    // The same tarmac as every other road; the airfield keeps its pale one.
+    tarmac: laid(street, 2),
+    road: laid(street, 2),
+    apron: laid(kit.surfaces.road as MeshStandardMaterial, 2),
     lawn: mottled(weathered(laid(flat({ roughness: 1, color: new Color('#4a6329') }), 1), 0.2), 0.3, '#5c6a2c'),
     marking: flat({ roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -16 }),
     gilt: flat({ roughness: 0.26, metalness: 0.9, envMapIntensity: 1.8, emissive: new Color('#3a2500'), emissiveIntensity: 0.25 }),
     metal: flat({ roughness: 0.38, metalness: 0.65 }),
     cloth: flat({ roughness: 0.85, side: DoubleSide }),
     foliage: flat({ roughness: 1, side: DoubleSide }),
+    /** Nepal Telecom's bands of blue, and clear panes: the cone over Dharahara's stump, jets of water */
+    blueglass: flat({ roughness: 0.14, metalness: 0.35, envMapIntensity: 1.6 }),
+    clear: flat({ color: new Color('#cfe6ea'), roughness: 0.06, metalness: 0.1, envMapIntensity: 2, transparent: true, opacity: 0.3, depthWrite: false, side: DoubleSide }),
     glass: new MeshStandardMaterial({ color: '#1d2a33', roughness: 0.06, metalness: 0.7, envMapIntensity: 2.4 }),
     lit: new MeshStandardMaterial({ color: '#2a3038', roughness: 0.15, metalness: 0.4, emissive: new Color('#ffbf66'), emissiveIntensity: 0 }),
     lamp: flat({ roughness: 0.3, emissive: new Color('#ffdf9a'), emissiveIntensity: 0.05 }),
@@ -166,7 +175,8 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boo
   /** 0 by day, 1 at night. */
   const night = (dark: number) => { for (const g of glow) g.material.emissiveIntensity = g.strength * dark }
   const BASANTAPUR = /basantapur|patan|boudha|pashupati|swayambhu|tiles\/15_2[45]/
-  const look = (name: string, file: string): Material => (BASANTAPUR.test(file) ? (redone as Record<string, Material>)[name] : undefined)
+  const airside = (file: string) => /airport|airfield/.test(file)
+  const look = (name: string, file: string): Material => name === 'tarmac' && airside(file) ? own.apron : (BASANTAPUR.test(file) ? (redone as Record<string, Material>)[name] : undefined)
     ?? (own as Record<string, Material>)[name] ?? kit.surfaces[name as Surface] ?? own.paint
   const plants = materials(maps)
 
@@ -264,6 +274,7 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boo
         const name = (o.material as Material).name
         ;(o.material as Material).dispose()
         o.material = look(name, model.file)
+        if (name === 'road' || (name === 'tarmac' && !airside(model.file))) asRoad(o)
         o.castShadow = !FLAT.has(name)
         o.receiveShadow = name !== 'lamp' && name !== 'string'
       })
@@ -313,6 +324,9 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boo
 
   const fly = (x: number, z: number, time: number, dt: number) => birds?.update(x, z, time, dt)
 
+  let yards: { ring: [number, number][]; x0: number; x1: number; z0: number; z1: number }[] | null = null
+  const boxed = (ring: [number, number][]) => ({ ring, x0: Math.min(...ring.map((q) => q[0])), x1: Math.max(...ring.map((q) => q[0])), z0: Math.min(...ring.map((q) => q[1])), z1: Math.max(...ring.map((q) => q[1])) })
+  const campuses = () => (yards ??= manifest?.landmarks.flatMap((l) => (l.campus ?? []).map(boxed)) ?? null) ?? []
   let bounds: { ring: [number, number][]; x0: number; x1: number; z0: number; z1: number }[] | null = null
   const within = (ring: [number, number][], x: number, z: number) => ring.reduce((odd, a, i) => {
     const b = ring[(i + 1) % ring.length]
@@ -326,11 +340,12 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boo
     areas: () => [...(manifest?.tiles ?? []), ...(manifest?.landmarks ?? []).filter((l) => l.grounds)].map((t) => toWorld(t.rect)),
     /** In the grounds of a public building, where no street poles or wires stand. */
     grounds: (x: number, z: number) => manifest?.landmarks.some((l) => l.grounds?.some((c) => within(c, x - valley.x, z - valley.z))) ?? false,
+    campus: (x: number, z: number) => campuses().some((c) => { const u = x - valley.x, v = z - valley.z; return u >= c.x0 && u <= c.x1 && v >= c.z0 && v <= c.z1 && within(c.ring, u, v) }),
     /** Is a monument standing here, in place of the generated buildings? */
     covered: (x: number, z: number) => {
       // Each outline with the box it fits in, as most spots are far from all of them.
       const u = x - valley.x, v = z - valley.z
-      bounds ??= manifest?.landmarks.flatMap((l) => l.clears.map((ring) => ({ ring, x0: Math.min(...ring.map((q) => q[0])), x1: Math.max(...ring.map((q) => q[0])), z0: Math.min(...ring.map((q) => q[1])), z1: Math.max(...ring.map((q) => q[1])) }))) ?? null
+      bounds ??= manifest?.landmarks.flatMap((l) => l.clears.map(boxed)) ?? null
       return bounds?.some((b) => u >= b.x0 && u <= b.x1 && v >= b.z0 && v <= b.z1 && within(b.ring, u, v)) ?? false
     },
     /** On a stretch of street made in Blender, footpaths and all. */
@@ -381,7 +396,7 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boo
         void Promise.all(near.map((f) => fetch(`/world/valley/t/${f}.json`).then((r) => r.json() as Promise<number[][]>).then((list) => {
           const [a, b] = f.split('_').map(Number)
           return list.map(([, , ...xz]) => Array.from({ length: xz.length / 2 }, (_, k) => [a * valley.file - valley.halfX + xz[k * 2] / 10, b * valley.file - valley.halfZ + xz[k * 2 + 1] / 10] as [number, number])).filter((p) => Math.hypot(p[0][0] - c.at[0], p[0][1] - c.at[1]) < 160)
-        }))).then((all) => { const houses = all.flat(); lay((u, v) => houses.some((p) => within(p, u, v))) }).catch(() => {})
+        }))).then((all) => { const houses = all.flat(); lay((u, v) => !!c.blocked?.(u, v) || houses.some((p) => within(p, u, v))) }).catch(() => {})
         break
       }
       for (const bikes of parked) bikes.update(x, z)
@@ -391,7 +406,8 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boo
       for (const m of models) {
         const [x0, z0, x1, z1] = m.rect
         const d = Math.hypot(Math.max(0, x0 - x, x - x1), Math.max(0, z0 - z, z - z1))
-        const reach = m.tall ? 6000 : far
+        // The ground of New Road is fetched from far off, so that it is there before anyone sees it.
+        const reach = m.tall ? 6000 : m.file.startsWith('tiles/') ? Math.max(far, 900) : far
         if (m.state === 'idle' && d < reach) load(m)
         if (m.state !== 'ready') continue
         m.group!.visible = d < reach + 120
@@ -401,6 +417,8 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boo
         else if (m.free && d > 220) { m.free(); m.free = null }
       }
     },
+    /** Is the ground round here in place? */
+    laid: (x: number, z: number, reach: number) => models.every((m) => !m.file.startsWith('tiles/') || m.state === 'ready' || m.state === 'failed' || Math.hypot(Math.max(0, m.rect[0] - x, x - m.rect[2]), Math.max(0, m.rect[1] - z, z - m.rect[3])) > reach),
     fly,
     night,
     dispose() {

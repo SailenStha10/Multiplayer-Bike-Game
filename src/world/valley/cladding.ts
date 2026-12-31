@@ -1,10 +1,13 @@
 // What modern Kathmandu is faced with: curtain-wall glass, cladding panels, and the painted name
 // boards of the malls, the Bhat-Bhateni stores and the parliament. All drawn here; no logo is copied.
+import busparks from './busparks.json'
 import { CanvasTexture, RepeatWrapping, SRGBColorSpace } from 'three'
 
 /** Name boards, each eight times as wide as high. */
 export const PLATES = ['bbsm', 'bhatbhateni', 'BOUDHA', 'MAHARAJGUNJ', 'KOTESHWOR', 'TANGAL', 'TOKHA', 'ANAMNAGAR', 'KALANKI', 'BALAJU', 'UWTC', 'PATAN', 'SATDOBATO', 'SANAGAUN', 'BHAKTAPUR',
-  'LABIM MALL', 'EYEPLEX MALL', 'CIVIL MALL', 'CITY CENTRE', 'CITY SQUARE MALL', 'parliament', 'parliament-en', 'entrance', 'parking', 'cinema', 'height', 'welcome', 'foodcourt'] as const
+  'LABIM MALL', 'EYEPLEX MALL', 'CIVIL MALL', 'CITY CENTRE', 'CITY SQUARE MALL', 'parliament', 'parliament-en', 'entrance', 'parking', 'cinema', 'height', 'welcome', 'foodcourt',
+  // The bus parks (busparks.ts)
+  'gongabu', 'sundhara', 'lagankhel', 'bagbazar', 'tinkune', 'greenline', 'bhaktapur', 'balkumari', 'chabahil', 'jorpati', 'kirtipur', 'swayambhu', 'ticket', 'waiting', 'east', 'west'] as const
 export type Plate = typeof PLATES[number]
 /** Square pictures: the store's gold badge, posters, and the parking sign. */
 export const SQUARES = ['badge', 'groceries', 'fashion', 'kitchen', 'toys', 'dashain', 'p', 'film'] as const
@@ -85,6 +88,11 @@ export function plates() {
     else if (id === 'cinema') { back('#15161a'); text('CINEMAS', m, c, 88, '#f4b51d', 900) }
     else if (id === 'height') { for (let k = -1; k < 17; k++) { g.save(); g.beginPath(); g.rect(x, y, 1024, ROW); g.clip(); g.fillStyle = k % 2 ? '#18181a' : '#f2c21a'; g.beginPath(); g.moveTo(x + k * 64, y + ROW); g.lineTo(x + k * 64 + 64, y + ROW); g.lineTo(x + k * 64 + 128, y); g.lineTo(x + k * 64 + 64, y); g.fill(); g.restore() } }
     else if (id === 'welcome') { back('#c8551b'); text('स्वागतम्  WELCOME', m, c, 74, '#fff8ec', 900, DEVA) }
+    else if (id === 'ticket') { back('#f2c21a'); text('टिकट काउन्टर  TICKET COUNTER', m, c, 60, '#1c1c1e', 960, DEVA) }
+    else if (id === 'waiting') { back('#1d6a45'); text('प्रतीक्षालय  WAITING AREA', m, c, 64, '#ffffff', 960, DEVA) }
+    else if (id === 'east') { back('#f4f2ea'); edge('#b5171f', 6); text('काठमाडौं – नारायणगढ – हेटौंडा – काकडभिट्टा', m, c, 48, '#b5171f', 960, DEVA) }
+    else if (id === 'west') { back('#f4f2ea'); edge('#1f4f8f', 6); text('काठमाडौं – मुग्लिङ – पोखरा – बुटवल', m, c, 52, '#1f4f8f', 960, DEVA) }
+    else if (n >= 28) { const park = busparks.find((b) => b.id === id); back('#1f4f8f'); edge('#ffffff', 4); text(park?.np ?? '', m, y + 46, 58, '#ffffff', 960, DEVA); text(park?.en ?? '', m, y + 101, 34, '#f4d27a', 960) }
     else { back('#2c6a45'); text('FOOD COURT  ·  फुड कोर्ट', m, c, 66, '#fdf4cf', 900, DEVA) }
   })
   SQUARES.forEach((id, n) => {

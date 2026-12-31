@@ -15,11 +15,12 @@ import { makePen, tint, type RGBA, type V } from './pen'
 import { farCopy } from './coarse'
 import { GROUNDS, hallGround, ICC, parliament } from './icc'
 import { BRIDGES, bridged, drawBridge, middleOf, reachOf } from './footbridges'
+import { drawPark, PARKS, parkOn } from './busparks'
 import { drawStore, gateOf, SITES, toFront, type Site } from './stores'
 import { thin, type Thin } from './thin'
 import { outside } from '../../shared/pads'
 import type { Network } from '../../shared/network'
-import { parkedVehicle } from '../vehicles'
+import { parkedVehicle, SIZE, type VehicleKind } from '../vehicles'
 
 type P2 = [number, number]
 export interface Made { frame: Frame; trees: [number, number, number][]; disc?: { pos: number[]; uv: number[] }; flag?: { x: number; z: number; y: number }; /** Smaller flags on poles of their own: x, y, z, turn */ flags?: number[][]; /** Standing vehicles: x, z, turn, look, 1 for a motorbike */ parked?: number[][] }
@@ -325,12 +326,22 @@ export function compoundGap(s: Site, x: number, z: number) {
 }
 /** Ground the stores, malls and parliament stand on: `houses` asks only where an ordinary house has to go. */
 export function builtOn(x: number, z: number, margin = 0, houses = false) {
+  if (parkOn(x, z, margin, houses)) return true
   if (x > -2900 && x < -2560 && z > -110 && z < 250 && (hallGround(x, z, margin) || (!houses && outside(GROUNDS, x, z) < 1 + margin && z > -30))) return true
   for (const s of SITES) {
     if (Math.abs(x - s.at[0]) > 150 || Math.abs(z - s.at[1]) > 150) continue
     if (compoundGap(s, x, z) < margin || (houses && s.gone.some((g) => Math.hypot(g[0] - x, g[1] - z) < 2.5))) return true
   }
   return false
+}
+
+/** What stands parked, by the last number of `Made.parked` */
+const STANDING: VehicleKind[] = ['car', 'motorbike', 'bus', 'microbus']
+/** A long vehicle leans with the ground under its four wheels. */
+function resting(m: Matrix4, x: number, z: number, turn: number, long: number, ground: (x: number, z: number) => number) {
+  const c = Math.cos(turn), s = Math.sin(turn), h = (a: number, b: number) => ground(x + a * c + b * s, z - a * s + b * c), front = h(0, -long), back = h(0, long), left = h(-0.9, 0), right = h(0.9, 0)
+  const side = new Vector3(c * 1.8, right - left, -s * 1.8).normalize(), rear = new Vector3(s * long * 2, back - front, c * long * 2).normalize(), up = rear.clone().cross(side).normalize()
+  return m.makeBasis(side, up, side.clone().cross(up)).setPosition(x, (front + back) / 2, z)
 }
 
 export function makePlaces(kit: Kit, valley: Valley, maps: boolean, collide: Collide, net: Network) {
@@ -361,6 +372,7 @@ float loose = uv.x, own = instanceMatrix[3].x * 0.7 + instanceMatrix[3].z; trans
     { x: valley.x - 4397, z: valley.z - 503, r: 40, make: () => maitighar(ground, valley) },
     { x: valley.x - 2740, z: valley.z + 95, r: 135, make: () => parliament(ground, valley, onRoad), wide: 1.5 },
     ...SITES.map((s) => ({ x: valley.x + s.at[0], z: valley.z + s.at[1], r: Math.max(...s.ring.map(([x, z]) => Math.hypot(x - s.at[0], z - s.at[1]))), make: () => drawStore(s, ground, valley, onRoad), wide: 1.5 })),
+    ...PARKS.map((p) => ({ x: valley.x + p.at[0], z: valley.z + p.at[1], r: p.r, make: () => drawPark(p, ground, valley), wide: 1.2 })),
     ...BRIDGES.map((b) => ({ x: valley.x + middleOf(b)[0], z: valley.z + middleOf(b)[1], r: reachOf(b), make: () => drawBridge(b, ground, valley, onRoad) })),
   ].map((p) => ({ ...p, fine: [] as Object3D[], thins: [] as Thin[], group: null as Group | null, solid: [] as number[], poles: [] as P2[], free: null as (() => void) | null }))
 
@@ -399,15 +411,15 @@ float loose = uv.x, own = instanceMatrix[3].x * 0.7 + instanceMatrix[3].z; trans
     }
     // Standing vehicles, alike ones together, plainer from further off.
     const sorts = new Map<string, number[][]>()
-    for (const v of made.parked ?? []) { const key = `${v[4] ? 'motorbike' : 'car'}|${v[3]}`; (sorts.get(key) ?? sorts.set(key, []).get(key)!).push(v) }
+    for (const v of made.parked ?? []) { const key = `${STANDING[v[4] ?? 0]}|${v[3]}`; (sorts.get(key) ?? sorts.set(key, []).get(key)!).push(v) }
     for (const [key, all] of sorts) {
-      const [kind, look] = key.split('|') as ['car' | 'motorbike', string], m = new Matrix4()
+      const [kind, look] = key.split('|') as [VehicleKind, string], m = new Matrix4(), [reach, plain, fine] = kind === 'bus' ? [260, 0.17, 19] : kind === 'microbus' ? [220, 0.1, 19] : kind === 'car' ? [190, 0.16, 18] : [120, 0.09, 18]
       for (const part of parkedVehicle(kind, +look).children as Mesh[]) {
-        const draw = (shape: BufferGeometry) => { const mesh = new InstancedMesh(shape, part.material as Material, all.length); all.forEach(([x, z, turn], i) => mesh.setMatrixAt(i, m.makeRotationY(turn).setPosition(x, ground(x, z), z))); mesh.computeBoundingSphere(); mesh.castShadow = mesh.receiveShadow = true; group.add(mesh); return mesh }
-        p.thins.push(thin(draw(part.geometry), kind === 'car' ? 190 : 120, draw(farCopy(part.geometry, kind === 'car' ? 0.16 : 0.09)), 18))
+        const draw = (shape: BufferGeometry) => { const mesh = new InstancedMesh(shape, part.material as Material, all.length); all.forEach(([x, z, turn], i) => mesh.setMatrixAt(i, kind === 'bus' || kind === 'microbus' ? resting(m, x, z, turn, SIZE[kind][2] * 0.65, ground) : m.makeRotationY(turn).setPosition(x, ground(x, z), z))); mesh.computeBoundingSphere(); mesh.castShadow = mesh.receiveShadow = true; group.add(mesh); return mesh }
+        p.thins.push(thin(draw(part.geometry), reach, draw(farCopy(part.geometry, plain)), fine))
       }
     }
-    for (const [x, z, turn, , bike] of made.parked ?? []) { const w = bike ? 0.36 : 0.82, l = bike ? 0.95 : 1.95, y = ground(x, z), c = Math.cos(turn), q = Math.sin(turn), k = [[-w, -l], [w, -l], [w, l], [-w, l]].map(([a, b]) => [x + a * c + b * q, z - a * q + b * c]); k.forEach((a, i) => { const b = k[(i + 1) % 4]; p.solid.push(a[0], y - 0.3, a[1], b[0], y - 0.3, b[1], b[0], y + 1.4, b[1], a[0], y - 0.3, a[1], b[0], y + 1.4, b[1], a[0], y + 1.4, a[1]) }) }
+    for (const [x, z, turn, , sort] of made.parked ?? []) { const [w, , l] = SIZE[STANDING[sort ?? 0]], y = ground(x, z), c = Math.cos(turn), q = Math.sin(turn), k = [[-w, -l], [w, -l], [w, l], [-w, l]].map(([a, b]) => [x + a * c + b * q, z - a * q + b * c]); k.forEach((a, i) => { const b = k[(i + 1) % 4]; p.solid.push(a[0], y - 0.3, a[1], b[0], y - 0.3, b[1], b[0], y + 1.4, b[1], a[0], y - 0.3, a[1], b[0], y + 1.4, b[1], a[0], y + 1.4, a[1]) }) }
     // The smaller pieces are left out from afar.
     const littles = new Set((Object.keys(built.tile.parts) as Part[]).filter((k) => PARTS[k].tier === 'near' && k !== 'box').map((k) => kit.parts[k][0]))
     p.fine = group.children.filter((o) => o instanceof InstancedMesh && littles.has(o.geometry))

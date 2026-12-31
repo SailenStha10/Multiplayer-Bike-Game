@@ -1,4 +1,4 @@
-"""Ground levelled by people (src/shared/pads.json): the two terraces set by hand, and every sizeable
+"""Ground levelled by people (src/shared/pads.json): the terraces and Sundhara's sunken court set by hand, and every sizeable
 pond on the map with a level bed. Run: python3 scripts/make-pools.py"""
 import json, math, os, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -6,7 +6,7 @@ sys.path.insert(0, f'{ROOT}/scripts/blender')
 from common import Map, inside, seg_distance
 
 path = f'{ROOT}/src/shared/pads.json'
-hand = [p for p in json.load(open(path)) if p['name'] in ('rani-pokhari', 'swayambhu')]
+hand = [p for p in json.load(open(path)) if p['name'] in ('rani-pokhari', 'swayambhu', 'sundhara')]
 world = Map()
 world.pads = []
 ponds = [[(a[i] / 10, a[i + 1] / 10) for i in range(1, len(a), 2)] for a in json.load(open(f'{ROOT}/public/world/valley/land.json'))['areas'] if a[0] == 5]

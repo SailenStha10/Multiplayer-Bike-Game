@@ -28,7 +28,7 @@ Browser-based 3D multiplayer motorcycle travel adventure set in Nepal. Relaxed a
 - Open-map rides are journeys (`src/shared/journey.ts`): start on the bike at New Road Gate (`START`; nobody has a home), plan in the phone group chat (P), gather, ride checkpoint to checkpoint, sleep, then ride back or further. The server owns it in a group; the browser runs the same rules solo.
 - Each journey has at least three checkpoints where the road allows: towns or highway service areas, with food and petrol. The group moves on only when every connected rider has arrived on their bike.
 - Falls damage the bike; petrol pumps repair it.
-- Journeys are planned between the valley's 20 landmarks (`src/shared/landmarks.ts`), or ten places across Nepal when that is open (`src/shared/destinations.ts`). On the full map (M) any place or tapped spot offers "Ride there" or "Spawn there" (`src/ui/FullMap.tsx`). A ride or jump waits for the valley's solid ground (`valleyFloor` in `src/state/live.ts`).
+- Journeys are planned between the valley's 27 landmarks (`src/shared/landmarks.ts`), or ten places across Nepal when that is open (`src/shared/destinations.ts`). On the full map (M) any place or tapped spot offers "Ride there" or "Spawn there" (`src/ui/FullMap.tsx`). A ride or jump waits for the valley's solid ground (`valleyFloor` in `src/state/live.ts`).
 - Snow lies above `SNOW_ALT` (`src/shared/nepal.ts`); the Thorong La road (`src/shared/pass.ts`) is added so riders can reach it.
 - Each of the ten places has a big hotel; a night ends for a group only when every rider has checked in.
 - Hard knocks throw the rider and whoever sits behind (`src/game/crash.ts`): both lie, get up through hands and knees and walk back; the rider lifts the bike. Friends see it from the pose's last number (`tests/crash.test.ts`). R skips all of it: from anywhere but the pillion seat it puts the rider on the bike at once.
@@ -106,6 +106,9 @@ The earlier work (valley terrain, major roads, minimap, locality names) is built
 - **Fronts and shops**: `dress` in `dwelling.ts` picks plain, classic or glass; `facade.ts` and `shops.ts` draw them. Rani Pokhari, Maitighar and the clock tower are in `places.ts`.
 - **Stores and malls** (2026-12-31): sites, outlines, bays and driveways come from `scripts/make-stores.py` (writes `src/world/valley/stores.json`; never edit that by hand). `stores.ts` draws them, `icc.ts` the convention centre (the parliament beside Min Bhawan), `cladding.ts` their glass and signs. Customers are pure functions of the clock in `shopping.ts`, drawn by `Shoppers.tsx`; no post may stand where they drive (`tests/stores.test.ts`). After moving a site run `node scripts/clear-city.mjs`.
 - **Hospitals and campuses** (2026-12-31): outlines from `scripts/extract-campus.py`; porches draw back from drives by themselves, a lane under a wing gets an archway (`lanes`), other mapped buildings on the site are built plainly (`minors`). Sills and frames near the ground must be `paint`, or `settle.mjs` carries them down to it. Pulchowk is 4.6 MB, over the 2.5 MB target.
+- **Bus parks** (2026-12-31): yards from OpenStreetMap (`scripts/blender/data/busparks.json`, cut by `extract-campus.py`), layouts from `scripts/make-busparks.py` (12 s; writes `src/world/valley/busparks.json`, never edit by hand), drawn by `busparks.ts`. Nothing may stand on a lane (`tests/busparks.test.ts`). The `microbus` vehicle is parked only. After moving a hall run `node scripts/clear-city.mjs`.
+- **Walled campuses** (2026-12-31): the manifest's `campus` rings keep shops, stalls and street furniture out (`campus` in `models.ts`, `dress.ts`, `build.ts`). `compound` closes the wall and `routed` bends drives round buildings (`campus.py`); Padma Kanya is in `kanya.py`, Nepal Telecom in `telecom.py` (white and blue, the user's wish), Dharahara's grounds in `dharahara.py`. The tap court is dug by the hand-set pad `sundhara` in `pads.json`.
+- **One tarmac** (2026-12-31, the user's wish): every road has the look of `roadLook` in `far.ts`, New Road's Blender ground too; its tiles load from 900 m and before the ride starts.
 - **Overhead bridges** (2026-12-31): `scripts/plan-footbridges.ts` (about 80 s) sets OpenStreetMap's decks and stairs on the game's roads and writes `src/world/valley/footbridges.json` (never edit by hand); run it again after changing roads, houses or `CLEAR`, `WIDE`. `footbridges.ts` draws four kinds; people cross them (`crossingOf`). Every stair must be climbable and nothing solid may stand on a road (`tests/footbridges.test.ts`).
 - **Birds** (2026-12-31, the user found the old ones cartoonish): `src/world/valley/birds.ts`, one shape a kind with folded and spread wings, moved by the graphics card; pigeons where the manifest has `flocks`, kites overhead. No bird sounds.
 - **Photos.** `references/<place>/`, looked at only, never used as textures or shipped. Each one used is credited in `CREDITS.md` with author and licence.
@@ -133,7 +136,7 @@ Keep working
 Landmarks (all mandatory; for each: footprint, height, tiers, colours, materials, courtyards, steps, paths, surrounding buildings)
 - [~] Basantapur (footprints from the map; heights, roofs and carvings estimated)
 - [~] New Road Gate (plan from the map; heights and carvings estimated)
-- [~] Dharahara (rebuilt tower; foot and platform from the map, heights estimated)
+- [~] Dharahara (rebuilt tower and its grounds; foot, platform and court from the map, the rest estimated)
 - [~] Swayambhu Stupa, on its hill with its stairway (base, spire height, towers and stairs from the map; the rest estimated)
 - [~] Pashupatinath, with the Bagmati, bridges and ghats (outlines and roof heights from the map; the rest estimated; no cremations)
 - [~] Boudhanath (wall and terraces from the map; dome and above estimated)
@@ -141,6 +144,7 @@ Landmarks (all mandatory; for each: footprint, height, tiers, colours, materials
 - [~] Patan Durbar Square (map pieces with heights and roofs; carving, windows and Krishna Mandir's crown estimated)
 - [~] Bhaktapur Durbar Square (map outlines, generic temples)
 - [~] Teaching Hospital, Norvic, Grande, Thapathali Campus, Pulchowk Campus (outlines from the map, heights from the survey, fronts from photos; sides, backs, gates estimated)
+- [~] Padma Kanya Campus, Nepal Telecom's two buildings, 12 bus parks (outlines from the map; layouts, heights and gates mostly estimated)
 - [~] 34 overhead pedestrian bridges, all climbable (lines and stairs from the map; widths, heights, colours estimated)
 - [~] Tribhuvan airport, Singha Durbar, Federal Parliament, Supreme Court, Shital Niwas (outlines from the map, Shital Niwas from the height survey; fronts from photos, the rest estimated)
 - [~] Kalanki underpass: both levels, ramps, walls, junction, service roads, lights, all rideable (`tests/ride.test.ts`); width, depth and beams estimated
@@ -218,7 +222,7 @@ Vite, React, TypeScript, React Three Fiber, drei, Rapier, Zustand. Colyseus 0.18
 - `npm run valley`: download the Kathmandu valley from OpenStreetMap and rebuild `public/world/valley/` and the valley roads
 - `npm run city`: heights for every valley building and the far city (first run downloads 4.4 GB)
 - `uv run --with osmium python3 scripts/extract-streets.py`: which valley roads are bumpy (`public/world/valley/streets.json`), about 3 minutes
-- `uv run --with osmium python3 scripts/extract-campus.py`: cut the hospitals, campuses and overhead bridges out of the map data, about 4 minutes
+- `uv run --with osmium python3 scripts/extract-campus.py`: cut the hospitals, campuses, bus parks and overhead bridges out of the map data, about 4 minutes
 - `npx tsx scripts/plan-footbridges.ts`: set the overhead bridges on the game's roads
 - `npm run blender`: rebuild the Blender tiles and landmarks (`-- --extract` cuts the map data again, downloading the 400 MB Geofabrik extract if missing)
 - `npm run models`: convert the user's downloaded models in `models-inbox/` into `public/models/`

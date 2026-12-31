@@ -404,6 +404,12 @@ Teaching Hospital, Norvic, Grande, Thapathali Campus and Pulchowk Campus are our
 
 Also only looked at (copyrighted, no copy in the project): press and official pictures, among them [Norvic's new building](https://thehimalayantimes.com/kathmandu/norvic-told-to-demolish-illegal-structures), [the bridges round Tundikhel](https://kathmandupost.com/art-culture/2019/10/14/spending-a-day-on-kathmandu-s-flyovers) and [the Babarmahal bridge](https://english.nepalnews.com/s/capital/babarmahal-overhead-bridge-to-open-for-public-this-week/).
 
+## Bus parks, Dharahara's grounds, Nepal Telecom and Padma Kanya
+
+Our own code and models (`src/world/valley/busparks.ts`, `scripts/blender/dharahara.py`, `telecom.py`, `kanya.py`). Outlines and lanes © OpenStreetMap contributors, ODbL. The lettering on boards is ours.
+
+Only looked at (copyrighted, no copy in the project): The Kathmandu Post on Gongabu ([2024](https://kathmandupost.com/visual-stories/2024/10/05/gongabu-bus-park-is-abuzz-with-dashain-travellers), [2023](https://kathmandupost.com/visual-stories/2023/06/18/micro-buses-start-operating-from-gongabu-bus-park), [2015](https://kathmandupost.com/valley/2015/08/23/new-buspark-to-get-facelift-with-photos)) and [Dharahara](https://kathmandupost.com/visual-stories/2024/09/19/dharahara-reopens-to-public), [The Rising Nepal](https://risingnepaldaily.com/news/53324), and press pictures of Nepal Telecom's offices ([The Himalayan Times](https://thehimalayantimes.com/ampArticle/1041242), [Nepali Telecom](https://nepalitelecom.com/ntc-offices-in-kathmandu-to-provide-customer-service-in-extra-hours)).
+
 ## Title and home screens
 
 Typeface: [Anek Devanagari](https://github.com/EkType/Anek) by the Anek Project Authors, SIL Open Font License 1.1 (`src/ui/fonts/OFL.txt`); the Nepali file is cut down to the letters of the game's name. The title pictures in `public/title/` are views of this game, with the contrast raised a little.

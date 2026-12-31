@@ -185,16 +185,17 @@ export function ValleyWorld() {
       const made = world.createCollider(rapier.ColliderDesc.trimesh(vertices, indices))
       return () => world.removeCollider(made, false)
     }
-    const models = valley && makeModels(kit, valley, collide, quality.normalMaps)
+    const far = makeFar(quality.normalMaps), models = valley && makeModels(kit, valley, collide, quality.normalMaps, far.road)
     const crossings = valley ? makeCrossings(kit, MAP.net, valley, collide) : null
     const places = valley ? makePlaces(kit, valley, quality.normalMaps, collide, MAP.net) : null
     const city = valley && shared.current ? makeCity(valley, MAP.net, shared.current.newar, name, (x, z) => !!models && (models.covered(x, z) || models.paved(x, z) || models.busy(x, z)) || !!places?.cleared(x, z, 1) || ['pitch', 'parking', 'pond', 'field'].includes(landOf(valley.x, valley.z).at(x, z) ?? '')) : null
-    const s = { city, models: models ?? null, places, crossings, cleared: 0, far: makeFar(quality.normalMaps), kit, plain: new Map<string, Plain>(), full: new Map<string, Full>(), beside: new Map<string, Beside>(), age: 0 }
+    const s = { city, models: models ?? null, places, crossings, cleared: 0, far, kit, plain: new Map<string, Plain>(), full: new Map<string, Full>(), beside: new Map<string, Beside>(), age: 0 }
     state.current = s
     if (valley) valleyFloor.laid = (x, z, reach) => {
       if (!inValley(valley, x, z)) return true
       if (crossings && !crossings.solid(x, z)) return false
       if (places && !places.solid(x, z)) return false
+      if (reach > 5 && models && !models.laid(x, z, 250)) return false
       const x0 = valley.x - valley.halfX, z0 = valley.z - valley.halfZ, at = (v: number) => Math.floor(v / TILE)
       for (let a = at(x - x0 - reach); a <= at(x - x0 + reach); a++) for (let b = at(z - z0 - reach); b <= at(z - z0 + reach); b++) {
         if (a >= 0 && b >= 0 && a * TILE < valley.halfX * 2 && b * TILE < valley.halfZ * 2 && !s.full.has(`${a},${b}`)) return false
@@ -252,6 +253,7 @@ export function ValleyWorld() {
       net: nepal.net, land: landOf(valley.x, valley.z), works: nepal.works!, houses, ground: valley.ground, town: shared.current!.town, stops: nepal.stops, x: valley.x, z: valley.z,
       zebras: shared.current!.zebras, rough: roughOf(nepal.net, valley.x, valley.z),
       stairs: (x, z) => bridged(x - valley.x, z - valley.z, 0.5, true),
+      campus: (x, z) => !!models?.campus(x, z),
       own: (x, z) => !!state.current?.places?.own(x, z, 0.6) || !!models && (models.tiled(x, z) || models.covered(x, z) || models.paved(x, z) || models.busy(x, z)),
     }, square.chains, square.area)
     const { group, thins } = yield* drawDress(made, kit, materials(QUALITY[name].normalMaps), valley.ground, reach)
@@ -266,6 +268,7 @@ export function ValleyWorld() {
       paved: (x, z) => models?.paved(x, z) ?? false,
       grounds: (x, z) => !!models?.grounds(x, z) || !!state.current?.places?.own(x, z, 0.6),
       fronts: (x, z) => models?.fronts(x, z) ?? false,
+      campus: (x, z) => models?.campus(x, z) ?? false,
     }, { net: MAP.net, houses: square.houses, x: valley.x, z: valley.z })
     const group = new Group()
     const matrix = new Matrix4(), turn = new Quaternion(), euler = new Euler(0, 0, 0, 'YXZ'), at = new Vector3(), size = new Vector3(), color = new Color()

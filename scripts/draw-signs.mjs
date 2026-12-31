@@ -14,6 +14,11 @@ const SIGNS = {
   presidentEn: 'OFFICE OF THE PRESIDENT', teaching: 'त्रिभुवन विश्वविद्यालय शिक्षण अस्पताल', teachingEn: 'T. U. TEACHING HOSPITAL', emergency: 'EMERGENCY', pharmacy: 'PHARMACY', manmohan: 'MANMOHAN CARDIOTHORACIC CENTER',
   norvic: 'Norvic International Hospital', norvicShort: 'Norvic', grande: 'GRANDE', grandeEn: 'INTERNATIONAL HOSPITAL',
   thapathali: 'थापाथली क्याम्पस', thapathaliEn: 'THAPATHALI CAMPUS', ioe: 'INSTITUTE OF ENGINEERING', pulchowk: 'पुल्चोक क्याम्पस', pulchowkEn: 'PULCHOWK CAMPUS', ict: 'IOE ICT', library: 'LIBRARY',
+  ioeNe: 'इन्जिनियरिङ अध्ययन संस्थान', padma: 'पद्मकन्या कलेज', padmaNe: 'पद्मकन्या बहुमुखी क्याम्पस', padmaEn: 'PADMA KANYA MULTIPLE CAMPUS', bagbazar: 'BAGBAZAR, KATHMANDU',
+  dean: 'DEAN\'S OFFICE', civil: 'DEPARTMENT OF CIVIL ENGINEERING', mechanical: 'DEPARTMENT OF MECHANICAL ENGINEERING', electrical: 'DEPARTMENT OF ELECTRICAL ENGINEERING', architecture: 'DEPARTMENT OF ARCHITECTURE', science: 'DEPARTMENT OF SCIENCE AND HUMANITIES',
+  administration: 'ADMINISTRATION', workshops: 'WORKSHOP', canteen: 'CANTEEN', dblock: 'BLOCK D', eblock: 'BLOCK E', guards: 'SECURITY',
+  telecom: 'नेपाल टेलिकम', telecomEn: 'NEPAL TELECOM', telecomHq: 'केन्द्रीय कार्यालय', telecomHqEn: 'CENTRAL OFFICE', exchange: 'TELEPHONE EXCHANGE',
+  dharahara: 'धरहरा', dharaharaEn: 'DHARAHARA', tickets: 'DHARAHARA TICKET COUNTER', ticketsNe: 'धरहरा टिकट काउन्टर', museum: 'MUSEUM', sundhara: 'सुनधारा',
 }
 const FILE = 'scripts/blender/data/signs.json', kept = existsSync(FILE) && !process.argv.includes('--all') ? JSON.parse(readFileSync(FILE, 'utf8')) : {}
 for (const key of Object.keys(kept)) delete SIGNS[key]

@@ -18,7 +18,7 @@ import { giveBack, SIZE, takeVehicle, warmVehicles, type Vehicle, type VehicleKi
 
 /** One vehicle for roughly this many metres of highway. */
 const SPACING = 420
-const SPEED: Record<VehicleKind, number> = { car: 9.5, bus: 7.5, truck: 6.5, motorbike: 10.5 } // about 25-35 km/h
+const SPEED: Record<VehicleKind, number> = { car: 9.5, bus: 7.5, truck: 6.5, motorbike: 10.5, microbus: 8.5 } // about 25-35 km/h
 const VIEW = 210
 /** In the city everything keeps one pace, about 27 km/h, and only so many are drawn. */
 const CITY = 7.5
@@ -180,7 +180,7 @@ export function Traffic() {
       Object.assign(entry, { x, z, dx, dz })
       if (blocked) {
         if (!tour) plan.lag += dt
-        if (seconds - plan.honked > 7 || seconds < plan.honked) { plan.honked = seconds; horn(plan.kind === 'motorbike' ? 'bike' : plan.kind, 0.8) }
+        if (seconds - plan.honked > 7 || seconds < plan.honked) { plan.honked = seconds; horn(plan.kind === 'motorbike' ? 'bike' : plan.kind === 'microbus' ? 'car' : plan.kind, 0.8) }
       }
 
       let yaw = Math.atan2(-dx, -dz)

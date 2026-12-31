@@ -1,4 +1,4 @@
-# Dharahara with its park, and Tundikhel with the army pavilion and the Shahid Gate.
+# Dharahara's tower (its park is in dharahara.py), and Tundikhel with the army pavilion and the Shahid Gate.
 #
 # Measured (OpenStreetMap): the new tower's round foot (15 m across) and its platform (27 m), the old
 # tower's stump and the walls round it, the park, the three grounds, the five stands of the
@@ -23,8 +23,7 @@ def at_a_stop(p):
     return any(math.dist(p, s) < ROOM for s in STOPS)
 
 
-TOWER, PLATFORM, STUMP = 1413193271, 1414854505, 257438046
-ARCS = (1408802021, 1408802022)
+TOWER, PLATFORM = 1413193271, 1414854505
 STANDS = (194732121, 906091980, 194732123, 906091979, 194732122)
 PARK, GROUNDS, MEMORIAL = 1363556903, (81148059, 81148060, 184884797), 193705373
 
@@ -130,40 +129,6 @@ def platform(b, solid, ring, ground, detail):
     solid.tube('collision', (x, y - 0.5, z), r, r, 2.6, 20)
 
 
-def stump(b, solid, data, ground, detail):
-    """What the 2015 earthquake left of the old tower, on its round base."""
-    x, z = middle(data['shapes'][str(STUMP)])
-    y = ground(x, z)
-    r = radius(data['shapes'][str(STUMP)])
-    sides = (32, 20, 10)[detail]
-    lathe(b, 'stone', x, z, [(r, y - 0.4), (r, y + 0.6)], sides, STONE)
-    disc(b, 'stone', x, z, y + 0.6, r, sides, STONE)
-    top = [y + 6.5 + 3.5 * chance(k // 2, 7) for k in range(sides)]
-    def ring(rad, heights):
-        return [(x + rad * math.cos(-k * math.tau / sides), heights[k], z + rad * math.sin(-k * math.tau / sides)) for k in range(sides)]
-    foot, outer, inner = ring(6.0, [y + 0.6] * sides), ring(5.6, top), ring(3.6, top)
-    for k in range(sides):
-        n = (k + 1) % sides
-        b.face('brick', [foot[k], foot[n], outer[n], outer[k]], BRICK, uv=[(k * 0.6, 0), (k * 0.6 + 0.6, 0), (k * 0.6 + 0.6, 3), (k * 0.6, 3)])
-        b.face('brick', [outer[k], outer[n], inner[n], inner[k]], '#a98f80')
-    solid.tube('collision', (x, y, z), 6.2, 6.0, 7, 12)
-    for line in data['walls']:
-        for a, c in zip(line, line[1:]):
-            wall(b, solid, a, c, ground, detail, 'brick', 1.2, 0.35, BRICK)
-
-
-def wall(b, solid, a, c, ground, detail, mat, height, thick, colour):
-    length = math.dist(a, c)
-    if length < 0.3:
-        return
-    mx, mz = (a[0] + c[0]) / 2, (a[1] + c[1]) / 2
-    yaw = math.atan2(-(c[1] - a[1]), c[0] - a[0])
-    y = ground(mx, mz)
-    b.box(mat, (mx, y + height / 2, mz), (length, height, thick), colour, yaw, skip=('bottom',))
-    if detail == 0:
-        solid.box('collision', (mx, y + height / 2, mz), (length, height, thick), yaw=yaw)
-
-
 def drape(b, mat, ring, ground, lift, colour, step, roads=(), s=2.0, shade=lambda i, j: 1.0):
     """Covers an outline with squares lying on the ground, keeping off the roads."""
     xs, zs = [p[0] for p in ring], [p[1] for p in ring]
@@ -179,51 +144,6 @@ def drape(b, mat, ring, ground, lift, colour, step, roads=(), s=2.0, shade=lambd
             i += 1
         z += step
         j += 1
-
-
-def dharahara(detail, ground, solid, data, world, lists):
-    b = Build()
-    hard = solid if detail == 0 else Build()
-    shapes = data['shapes']
-    park = data['grounds'][str(PARK)]
-    xs, zs = [p[0] for p in park], [p[1] for p in park]
-    roads = world.near((min(xs), min(zs), max(xs), max(zs)), 20)
-    if detail < 2:
-        drape(b, 'paving', park, ground, 0.05, '#cf9d88', 3.0 if detail == 0 else 6.0, roads, 1.6, lambda i, j: 0.88 + 0.12 * chance(i // 2, j // 2))
-    tower(b, hard, shapes[str(TOWER)], ground, detail)
-    platform(b, hard, shapes[str(PLATFORM)], ground, detail)
-    stump(b, hard, data, ground, detail)
-    # The two curved walls east of the tower (mapped as buildings; what they are is not known).
-    for key in ARCS:
-        ring = shapes[str(key)]
-        for a, c in zip(ring, ring[1:] + ring[:1]):
-            wall(b, hard, a, c, ground, detail, 'stone', 0.9, 0.4, STONE)
-    if detail == 0:
-        # Trees along the park's edge, and then lamps and young trees round the tower: by eye.
-        for a, c in zip(park, park[1:]):
-            n = int(math.dist(a, c) / 11)
-            for k in range(n):
-                px, pz = a[0] + (c[0] - a[0]) * (k + 0.5) / n, a[1] + (c[1] - a[1]) * (k + 0.5) / n
-                d = math.dist((px, pz), middle(park)) or 1
-                p = (px + (middle(park)[0] - px) / d * 4, pz + (middle(park)[1] - pz) / d * 4)
-                if clearance(p, roads) < 3 or not inside(p, park) or math.dist(p, middle(shapes[str(STUMP)])) < 17:
-                    continue
-                lists['trees'].append([round(p[0], 1), round(p[1], 1), round(0.9 + 0.4 * chance(p[1], p[0]), 2)])
-                hard.box('collision', (p[0], ground(*p) + 1.2, p[1]), (0.45, 2.4, 0.45))
-        for k in range(14):
-            a = k * math.tau / 14
-            x, z = -5209 + 26 * math.cos(a), -1165 + 24 * math.sin(a)
-            if clearance((x, z), roads) < 2 or math.dist((x, z), middle(shapes[str(STUMP)])) < 17:
-                continue
-            y = ground(x, z)
-            if k % 2:
-                lists['trees'].append([round(x, 1), round(z, 1), 0.8])
-                hard.box('collision', (x, y + 1.2, z), (0.4, 2.4, 0.4))
-            else:
-                b.tube('metal', (x, y, z), 0.1, 0.06, 4.2, 8, '#2c3036')
-                b.blob('lamp', (x, y + 4.3, z), 0.22, '#fff3d0', seed=k, squash=0.7)
-                hard.box('collision', (x, y + 1.2, z), (0.25, 2.4, 0.25))
-    return b
 
 
 def stand(b, solid, ring, ground, detail, main):
@@ -383,5 +303,4 @@ def tundikhel(detail, ground, solid, data, world, lists):
 
 def clears(data):
     """Ground where the generated town must leave no house."""
-    return ([data['shapes'][str(k)] for k in (TOWER, PLATFORM, STUMP) + ARCS + STANDS]
-            + [data['grounds'][str(k)] for k in GROUNDS + (MEMORIAL,)])
+    return [data['shapes'][str(k)] for k in STANDS] + [data['grounds'][str(k)] for k in GROUNDS + (MEMORIAL,)]

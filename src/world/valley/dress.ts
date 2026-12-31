@@ -48,6 +48,8 @@ export interface Setting {
   stairs?(x: number, z: number): boolean
   /** Ground with a design of its own: monuments, squares, modelled streets */
   own(x: number, z: number): boolean
+  /** Inside a campus wall: lawns and trees, and nothing of the street */
+  campus?(x: number, z: number): boolean
   /** Petrol pumps, hotels and the like */
   stops: { x: number; z: number }[]
   /** The middle of the valley */
@@ -135,7 +137,8 @@ export const walked = (c: Chain) => !!c.valley && !c.grade && !c.under && (c.hal
 
 /** Everything beside the roads and on the open ground of one square, a little at a time. */
 export function* dressSteps(set: Setting, chains: number[], area: [number, number, number, number]): Generator<void, Dressed> {
-  const { net, land, works, ground, own, stops } = set, crowded = crowdedBy(set.houses)
+  const { net, land, works, ground, stops } = set, crowded = crowdedBy(set.houses), campus = (x: number, z: number) => !!set.campus?.(x, z)
+  const own = (x: number, z: number) => set.own(x, z) || campus(x, z)
   const town = (x: number, z: number, wide = false) => crowded(x, z, wide) || set.town(x, z)
   /** The thick of a bazaar or an old quarter, where nothing grows but in pots. */
   const bazaar = (x: number, z: number) => TREELESS.some(([a, b, r]) => Math.hypot(x - set.x - a, z - set.z - b) < r) || crowded(x, z, false, 42) || quarterAt(x - set.x, z - set.z) === 'busy' && crowded(x, z, false, 26)
@@ -693,11 +696,11 @@ export function* dressSteps(set: Setting, chains: number[], area: [number, numbe
   for (let gx = Math.floor(x0 / GRID); gx * GRID < x1; gx++) {
     for (let gz = Math.floor(z0 / GRID); gz * GRID < z1; gz++) {
       const h = (k: number) => hash(gx, gz, k), x = (gx + 0.2 + h(1) * 0.6) * GRID, z = (gz + 0.2 + h(2) * 0.6) * GRID
-      if (!here(x, z) || own(x, z)) continue
+      if (!here(x, z) || set.own(x, z)) continue
       const g = gap(x, z)
       if (g < 0.9 || net.covered(x, z, -1, 1.1) || wet(x, z, 1.2) || works.dug(x, z, 1) || nearStop(x, z)) continue
       const flower = (n: number) => { for (let k = 0; k < n; k++) place('bush', x + Math.cos(k * 1.26) * 0.8, -0.12, z + Math.sin(k * 1.26) * 0.8, k, 1.1, 0.9, 1.1, pick(['#e58ab0', '#f2c24a', '#e8e2f0', '#d8506a', '#a98ae0'], h(60 + k))) }
-      const roomy = open(x, z, 3.1) && free(x, z, 2.6), use: Use | 'yard' | 'country' = land.at(x, z) ?? (town(x, z) || g < 6 ? 'yard' : 'country')
+      const roomy = open(x, z, 3.1) && free(x, z, 2.6), use: Use | 'yard' | 'country' = campus(x, z) || [0, 1, 2, 3, 4, 5, 6, 7].some((k) => campus(x + Math.cos((k * Math.PI) / 4) * 7, z + Math.sin((k * Math.PI) / 4) * 7)) ? 'grounds' : land.at(x, z) ?? (town(x, z) || g < 6 ? 'yard' : 'country')
       /** Grass over much of this cell, `n` patches of it; a few have flowers. */
       const tufts = (n: number, size: number) => { for (let k = 0; k < n; k++) { const u = x + (h(20 + k) - 0.5) * GRID * 1.1, v = z + (h(40 + k) - 0.5) * GRID * 1.1; if (gap(u, v) > 0.75 && [-2.5, 2.5].every((d) => land.at(u + d, v + d) === land.at(x, z) && land.at(u + d, v - d) === land.at(x, z)) && !net.covered(u, v, -1, 0.75) && !wet(u, v, 0.6)) plants[h(70 + k) < 0.13 ? 'meadow' : 'grass'].push([u, -0.09, v, size * (0.8 + h(80 + k) * 0.5)]) } }
       const tree = (chance: number, kind: Plant = 'tree', size = 1.2) => { if (h(3) < chance && g > 2 && free(x, z, 2.2) && !net.covered(x, z, -1, 2)) { plant(kind, x, z, -0.12, size + h(4) * 0.8); claim(x, z, 1.7); return true } return false }
