@@ -1,8 +1,10 @@
-# Progress: Kathmandu Valley in Chunari Chunari Group Ride
+# Progress: Kathmandu Valley in Ghumante Nepal
 
 Updated after every piece of work. Newest state first; history at the bottom.
 
 ## Now
+
+**New name and tyre marks** (2026-12-31, your request): built, not committed. The game is now called Ghumante Nepal (title and home screens, browser tab, the bike's name sticker, documents). Drifts, elephant turns, burnouts and stoppies leave marks (`src/world/TyreMarks.tsx`), black on tarmac, a faint scrape on earth or snow; they stay about 75 seconds and are gone after two minutes. Saved settings, the hosted server's name and the GitHub address keep the old name on purpose, so nothing is lost. Not checked: two players side by side.
 
 **Mouse lock** (2026-12-31, your request): built, not committed. A click on the ride locks the mouse, and moving it turns the view in all four cameras, riding and on foot. Esc frees it; a second Esc opens the menu. Map, phone, shops and menu free the mouse by themselves and take it back when closed. On the move the view swings back behind the bike 1.6 seconds after the mouse rests. "Mouse speed" is in Settings (`src/input/mouse.ts`, `tests/mouse.test.ts`). Checked in Chromium only.
 

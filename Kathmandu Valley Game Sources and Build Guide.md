@@ -1,6 +1,6 @@
 # Kathmandu Valley Game: Sources and Build Guide
 
-Prepared for Chunari Chunari Group Ride, 28 December 2026
+Prepared for Ghumante Nepal, 28 December 2026
 
 ## Recommendation
 

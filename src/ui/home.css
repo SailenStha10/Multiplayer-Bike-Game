@@ -5,7 +5,6 @@
 .wordmark { pointer-events: none; }
 .wordmark h1 { font-weight: 800; font-stretch: 75%; line-height: .74; letter-spacing: -.02em; text-transform: uppercase; }
 .wordmark h1 span { display: block; }
-.wordmark b { display: block; font-weight: 600; font-stretch: 125%; line-height: 1; }
 
 /* The opening: one left edge for the name, the road and the words under it. */
 .title { z-index: 20; background: var(--ink); cursor: pointer; transition: opacity .55s ease-in .15s; }
@@ -21,7 +20,6 @@
 /* Each line comes up from behind the one below. */
 .title .wordmark h1 span { overflow: hidden; padding-top: .1em; margin-top: -.1em; clip-path: inset(0 0 -4% 0); animation: up .8s cubic-bezier(.2, .8, .2, 1) backwards; }
 .title .wordmark h1 span + span { animation-delay: .1s; }
-.title .wordmark b { font-size: clamp(17px, 2.1vw, 36px); margin-top: .35em; animation: arrive .8s ease-out .5s backwards; }
 @keyframes up { from { transform: translateY(60%); opacity: 0 } }
 .road { position: absolute; z-index: 1; left: var(--edge-x); right: var(--edge-x); bottom: calc(var(--edge-y) + 42px); height: 2px; background: #ffffff40; }
 .road > i, .road > div { transition: transform 1.6s cubic-bezier(.3, .3, .3, 1); }
@@ -52,7 +50,6 @@ button.begin:focus-visible { outline: none; }
 .home > * { position: absolute; }
 .home > .wordmark { left: var(--edge-x); top: var(--edge-y); }
 .home .wordmark h1 { font-size: clamp(38px, 7.4vh, 68px); }
-.home .wordmark b { font-size: clamp(11px, 1.95vh, 18px); margin-top: .55em; }
 
 .homemenu { left: var(--edge-x); top: calc(var(--edge-y) + clamp(100px, 17vh, 150px)); bottom: calc(var(--edge-y) + 26px); width: min(430px, calc(100vw - 2 * var(--edge-x))); display: flex; flex-direction: column; justify-content: center; cursor: default; }
 .homemenu > nav { display: flex; flex-direction: column; align-items: flex-start; }
@@ -138,7 +135,7 @@ button.begin:focus-visible { outline: none; }
 }
 /* Little height: keep the menu clear of the name above it. */
 @media (max-height: 560px) {
-  .home .wordmark b, .plate dl { display: none; }
+  .plate dl { display: none; }
   .homemenu > nav button b { font-size: 25px; }
   .homemenu > nav button:focus small { height: 20px; font-size: 14px; }
 }

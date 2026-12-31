@@ -1,4 +1,4 @@
-# Chunari Chunari Group Ride: Plan
+# Ghumante Nepal: Plan
 
 A relaxed 3D group motorcycle journey across Nepal, in the browser. Friendship and travel, not racing.
 

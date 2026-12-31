@@ -13,8 +13,7 @@ const STEPS: [number, string][] = [[0.25, 'Unfolding the map'], [0.5, 'Waking th
 
 export const Wordmark = () => (
   <div className="wordmark">
-    <h1><span>Chunari</span><span>Chunari</span></h1>
-    <b>Group Ride</b>
+    <h1><span>Ghumante</span><span>Nepal</span></h1>
   </div>
 )
 

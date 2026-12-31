@@ -28,7 +28,7 @@ function decal(kind: string) {
     for (const [x, y, r] of [[105, 40, 7], [105, 76, 10]]) { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill() }
   }
   if (kind === 'mountain') { shape('#e9eef5', [10, 86, 80, 20, 115, 55, 160, 8, 248, 86]); shape('#5a6f8c', [40, 86, 85, 48, 120, 70, 165, 38, 220, 86]) }
-  if (kind === 'name') { g.fillStyle = '#fff'; g.font = 'italic bold 44px system-ui'; g.textAlign = 'center'; g.lineWidth = 8; g.strokeStyle = '#8a1220'; g.strokeText('CHUNARI', 128, 44); g.fillText('CHUNARI', 128, 44); g.strokeText('CHUNARI', 128, 88); g.fillText('CHUNARI', 128, 88) }
+  if (kind === 'name') { g.fillStyle = '#fff'; g.font = 'italic bold 40px system-ui'; g.textAlign = 'center'; g.lineWidth = 8; g.strokeStyle = '#8a1220'; g.strokeText('GHUMANTE', 128, 44); g.fillText('GHUMANTE', 128, 44); g.strokeText('NEPAL', 128, 88); g.fillText('NEPAL', 128, 88) }
   const map = new CanvasTexture(canvas)
   map.colorSpace = SRGBColorSpace
   decals.set(kind, (m = new MeshBasicMaterial({ map, transparent: true, depthWrite: false })))

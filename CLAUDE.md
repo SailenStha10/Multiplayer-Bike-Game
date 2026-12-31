@@ -1,4 +1,4 @@
-# Chunari Chunari Group Ride
+# Ghumante Nepal
 
 Browser-based 3D multiplayer motorcycle travel adventure set in Nepal. Relaxed adventure and friendship, not racing. Phases and status are in `PLAN.md`.
 
@@ -44,6 +44,8 @@ Browser-based 3D multiplayer motorcycle travel adventure set in Nepal. Relaxed a
 - The handlebar has ignition, auto or manual gears, indicators, headlight, wheelie, stoppie and gestures (`src/state/controls.ts`).
 - Stunts are worked out from torque and gravity in `src/physics/bikeSim.ts` (`balance`, `pivot`): wheelie (B), stoppie and stoppie turn (V), elephant turn (K), burnout (U), bunny hop (N). The rider balances by themselves while the key is held; only a boost throws a wheelie over. Friends see the spinning wheel and smoke from a flag in the pose (`src/world/TyreSmoke.tsx`).
 - Braking in a bend above about 20 km/h drifts (`drifting` in `bikeSim.ts`, the user asked, 2026-12-31); braking in a straight line must still stop the bike hard.
+- The game was called Chunari Chunari Group Ride until 2026-12-31. Browser storage keys and the service in `render.yaml` keep `chunari`: renaming them would lose saved progress and the server's address.
+- Sliding tyres leave marks (`src/world/TyreMarks.tsx`), driven by the pose's `spin` and `nose` flags so friends' marks show too.
 - Mouse lock is in `src/input/mouse.ts`: click locks, Esc frees, and any new overlay with buttons must count in `free` there or its buttons cannot be reached. The view's turn (`look` in `live.ts`) is added after the camera is worked out.
 - Ground lies `SUNK` (8 cm) under roads and plots, footpaths ramp down where they end, and junctions have tarmac under them, so there are no pits. No speed breakers or potholes: the user had them removed. Roads that are bumpy in reality are rough instead (the user asked, 2026-12-31): `rough.ts` says which, `bump` in `bikeSim.ts` is felt through the springs, never built into the ground.
 - Water levels follow from the land in `src/shared/nepal.ts`: always downhill, under every bridge, inside its own banks (`shore`, `tests/world.test.ts`). It drags, carries and splashes (`bikeSim.ts`, `walkSim.ts`, `src/world/Splash.tsx`).

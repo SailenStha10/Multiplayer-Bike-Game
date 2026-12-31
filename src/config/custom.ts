@@ -1,7 +1,7 @@
 // How a rider has done up their bike, kept as one short string so friends can be told.
 export const PAINTS = [['', 'Factory colour'], ['#c0261c', 'Red'], ['#1f4f9c', 'Blue'], ['#10131a', 'Black'], ['#e7e9ec', 'White'], ['#e8a013', 'Marigold'], ['#1d7a4c', 'Green'], ['#6b2f8a', 'Purple'], ['#e05a12', 'Orange']] as const
 export const EXHAUSTS = [['stock', 'Stock'], ['sport', 'Big sports can'], ['twin', 'Twin pipes'], ['short', 'Short chrome stub']] as const
-export const DECALS = [['none', 'None'], ['stripes', 'Racing stripes'], ['flames', 'Flames'], ['flag', 'Nepal flag'], ['mountain', 'Himalaya'], ['name', 'Chunari Chunari']] as const
+export const DECALS = [['none', 'None'], ['stripes', 'Racing stripes'], ['flames', 'Flames'], ['flag', 'Nepal flag'], ['mountain', 'Himalaya'], ['name', 'Ghumante Nepal']] as const
 export const RIMS = [['', 'Stock rims'], ['#d4af37', 'Gold'], ['#c0261c', 'Red'], ['#1e88e5', 'Blue'], ['#39d353', 'Green'], ['#f2f2f2', 'White']] as const
 export const TYRES = [['stock', 'Stock'], ['white', 'White-wall'], ['knobbly', 'Knobbly off-road'], ['redline', 'Red line']] as const
 
