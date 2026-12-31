@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { buildNepal, VALLEY_SUNK, type Nepal } from '../src/shared/nepal'
 import { GRADES } from '../src/shared/works'
+import { bridgesOf } from '../src/world/valley/bridges'
 import { drawCrossing } from '../src/world/valley/crossings'
 import { waterside } from '../src/world/valley/waterside'
 
@@ -20,7 +21,7 @@ describe('every road of the valley', () => {
       return a + b <= 1 ? h(i, j) * (1 - a - b) + h(i + 1, j) * a + h(i, j + 1) * b : h(i + 1, j + 1) * (a + b - 1) + h(i + 1, j) * (1 - b) + h(i, j + 1) * (1 - a)
     }
     // What else carries a bike: river banks, bridge decks, the underpass and the flyover, by 8 m squares.
-    const hard = [waterside(world.works!, world.net, v.ground, [x0, z0, v.x + v.halfX, v.z + v.halfZ], () => true).solid, ...GRADES.map((g) => drawCrossing(g, world.net, v).solid)]
+    const hard = [waterside(world.works!, world.net, v.ground, [x0, z0, v.x + v.halfX, v.z + v.halfZ], () => true).solid, ...GRADES.map((g) => drawCrossing(g, world.net, v).solid), ...bridgesOf(world.net, v, world.works!).map((b) => b.make().solid)]
     const cells = new Map<number, number[][]>(), key = (i: number, j: number) => i * 100003 + j
     for (const s of hard) for (let i = 0; i < s.length; i += 9) {
       const t = s.slice(i, i + 9), area = (t[3] - t[0]) * (t[8] - t[2]) - (t[6] - t[0]) * (t[5] - t[2])

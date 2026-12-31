@@ -33,7 +33,7 @@ Browser-based 3D multiplayer motorcycle travel adventure set in Nepal. Relaxed a
 - Each of the ten places has a big hotel; a night ends for a group only when every rider has checked in.
 - Hard knocks throw the rider and whoever sits behind (`src/game/crash.ts`): both lie, get up through hands and knees and walk back; the rider lifts the bike. Friends see it from the pose's last number (`tests/crash.test.ts`). R skips all of it: from anywhere but the pillion seat it puts the rider on the bike at once.
 - Climbing on and off behind someone is in `src/game/pillion.ts` (modes 9 and 10); the bike is held still meanwhile.
-- Walking feet must not slide (`tests/gait.test.ts`).
+- Walking feet must not slide, and walk, run and jump must stay smooth (`walkingPose` in `src/game/rider.ts`, `tests/gait.test.ts`); friends' jumps are worked out again from their height in `Remotes.tsx`.
 - Riders get on and off from either side and quickly (`hopOn`, `hopOff`), running to the bike from any direction; the helmet rests on the tank meanwhile (`tankHelmet` in `src/game/avatar.ts`).
 - Getting on, getting off and sitting are worked out from a clock in `src/game/moves.ts`, so friends see the same; planted feet stay put and legs never stretch (`tests/moves.test.ts`).
 - Room codes are six digits. `npm run play` serves the built game and rooms on one port.
@@ -119,6 +119,7 @@ The earlier work (valley terrain, major roads, minimap, locality names) is built
 - **Petrol pumps** (2026-12-31): the real ones from OpenStreetMap: `scripts/extract-fuel.py`, then `node scripts/make-pumps.mjs` (`valley.pumps` in `nepal.json`). `src/world/station.ts` draws them; avoid orange there, the baked material turns it into brick (`tests/pumps.test.ts`).
 - **Sellers and faces** (2026-12-31): open shops and stalls push `sellers`, drawn by `Vendors.tsx` for the nearest only. A face used in the streets must be in `CHARACTERS`, or Aasha silently stands in.
 - **Reversing** is walked by foot (`paddling` in `rider.ts`); planted boots must not slide (`tests/moves.test.ts`). Keep it slow (`WALK_BACK`); in a drift the inside boot is out on the road (`slide`).
+- **Bagmati Bridge and Bijulibazar** (2026-12-31): `src/shared/lifts.ts` sets the raised decks, the dipped road and the arches on OpenStreetMap's lines (`valley.lifts`); `src/world/valley/bridges.ts` draws them. Nothing solid may stand on a road over or under them (`tests/bridges.test.ts`, `tests/ride.test.ts`).
 - **Birds** (2026-12-31, the user found the old ones cartoonish): `src/world/valley/birds.ts`, one shape a kind with folded and spread wings, moved by the graphics card; pigeons where the manifest has `flocks`, kites overhead. No bird sounds.
 - **Photos.** `references/<place>/`, looked at only, never used as textures or shipped. Each one used is credited in `CREDITS.md` with author and licence.
 - **Multiplayer.** Models are static scenery and `public/world/nepal.json` stays the only thing the server reads. `npm test` and `npm run build` pass at every step.

@@ -29,6 +29,8 @@ close-up of materials is ideal. Do not use Google Maps or Street View images.
 | - | Supreme Court | Front from Ramshah Path, sides, gate | Sides and back; the state since the 2025 fires |
 | - | Shital Niwas | Sides, back, courtyard, the gate close up | Exact outline (not on the map), depths of the front, sides and back, the garden's sizes |
 | - | Teaching Hospital, Norvic, Grande | Every side but the front; Norvic as it stands today; Grande's entrance | Backs, sides, floor counts; whether Norvic's new front is finished as published; Grande's tower position on its base |
+| - | Bagmati Bridge (Thapathali to Kupondole) | From the river bank on both sides, the piers, the railing, the lamps, both ends | Number of spans, pier shape, railing, colours |
+| - | Bijulibazar arch bridges | Along the deck, the road underneath, both ends | Hanger spacing, depth of the road below, railings |
 | - | Thapathali and Pulchowk Campus | Gates, each department's front, the Rana palace from the garden | Gate and name board places, most department fronts, sides and backs |
 | - | Bus parks (Gongabu, Lagankhel, Sundhara) | The whole yard from above, the terminal's front, ticket counters, name boards | Every bay, counter, shed and board; the terminal's front |
 | - | Padma Kanya Campus | The gate from the road, the wall, the back blocks | Gate, wall colours, heights, backs |

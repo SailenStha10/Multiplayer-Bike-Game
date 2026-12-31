@@ -51,3 +51,53 @@ describe('walking and running', () => {
     expect(sim.phase).toBeCloseTo(rested, 5)
   })
 })
+
+describe('the body on foot', () => {
+  const round = Array.from({ length: 48 }, (_, i) => (i / 48) * Math.PI * 2)
+  it('moves smoothly all the way round, arms against legs, within the reach of arms and legs', () => {
+    for (const speed of [0.9, 1.6, 3, 4.8]) {
+      const poses = round.map((p) => walkingPose(p, speed)), far = strideRate(speed) ? 1 : 0
+      expect(far).toBe(1)
+      poses.forEach((p, i) => {
+        const n = poses[(i + 1) % poses.length]
+        for (const k of [0, 1]) {
+          expect(p.feet[k].distanceTo(n.feet[k]), `foot jumps at ${speed}`).toBeLessThan(speed * 0.045 + 0.09)
+          expect(p.hands[k].distanceTo(n.hands[k]), `hand jumps at ${speed}`).toBeLessThan(0.12)
+          expect(p.feet[k].y).toBeGreaterThan(0.0599)
+          expect(p.hands[k].distanceTo(p.chest)).toBeLessThan(0.76)
+        }
+      })
+      // The hand swings forward with the opposite foot.
+      const lead = walkingPose(0, speed)
+      expect(lead.feet[0].z).toBeLessThan(lead.feet[1].z)
+      expect(lead.hands[1].z).toBeLessThan(lead.hands[0].z)
+    }
+  })
+  it('flings the heel up behind at a run, and hardly lifts it at a walk', () => {
+    const top = (speed: number) => Math.max(...round.map((p) => walkingPose(p, speed).feet[0].y))
+    expect(top(1.6)).toBeLessThan(0.22)
+    expect(top(4.8)).toBeGreaterThan(0.5)
+  })
+  it('jumps with drawn-up legs at the top and straight ones to land, without a jolt', () => {
+    for (const run of [false, true]) {
+      const sim = new WalkSim(), flat = { below: () => 0, ahead: () => null }, go = (jump = false) => sim.step(1 / 60, { move: run ? 1 : 0, turn: 0, run, jump }, flat)
+      for (let i = 0; i < 90; i++) go()
+      const shown = () => walkingPose(sim.phase, sim.speed, sim), legs = (p: ReturnType<typeof walkingPose>) => Math.min(...p.feet.map((f) => p.hip.y - f.y))
+      go(true)
+      let before = shown(), high = Infinity, land = 0, gathered = 0
+      for (let i = 0; i < 80; i++) {
+        const was = sim.grounded
+        go()
+        const p = shown()
+        for (const k of [0, 1]) { expect(p.feet[k].distanceTo(before.feet[k]), `foot at ${i}`).toBeLessThan(0.2); expect(p.hands[k].distanceTo(before.hands[k]), `hand at ${i}`).toBeLessThan(0.2) }
+        gathered = Math.max(gathered, sim.load)
+        if (!sim.grounded && Math.abs(sim.rise) < 0.3) high = Math.min(high, legs(p))
+        if (sim.grounded && !was) land = Math.max(...p.feet.map((f) => p.hip.y - f.y))
+        before = p
+      }
+      expect(gathered).toBeGreaterThan(0.5)
+      expect(high).toBeLessThan(0.76)
+      expect(land).toBeGreaterThan(0.82)
+    }
+  })
+})

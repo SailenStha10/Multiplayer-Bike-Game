@@ -314,7 +314,7 @@ export function farRoads(far: Far, net: Network, chains: number[], area: [number
     const { points, half } = chain, major = isMain(chain)
     for (const node of [chain.a, chain.b]) {
       const n = net.nodes[node], radius = joinRadius(net, node)
-      if (radius && !joined.has(node) && inArea(n.x, n.z) && !(valley && onGrade(valley, n.x, n.z, n.links.length === 2 ? chain.grade : undefined))) patch(n.x, n.z, radius, chain.surface, n.links.some((l) => isMain(net.chains[l])))
+      if (radius && !joined.has(node) && inArea(n.x, n.z) && !(valley && onGrade(valley, n.x, n.z, n.links.length === 2 || valley.lifts?.all.some((l) => l.name === chain.grade) ? chain.grade : undefined))) patch(n.x, n.z, radius, chain.surface, n.links.some((l) => isMain(net.chains[l])))
       if (!joined.has(node) && inArea(n.x, n.z)) corner(node)
       joined.add(node)
     }
@@ -414,7 +414,7 @@ export function farRoads(far: Far, net: Network, chains: number[], area: [number
 
 /** Is this spot on the slope of the underpass or the flyover, which is drawn by crossings.ts? */
 export const onGrade = (valley: Valley, x: number, z: number, grade?: string) => {
-  const g = GRADES.find((q) => q.name === grade)
+  const g = GRADES.find((q) => q.name === grade) ?? valley.lifts?.all.find((q) => q.name === grade)
   if (!g) return false
   const a = alongLine(g.line, x - valley.x, z - valley.z)
   return !a.end && a.s > g.from && a.s < g.to

@@ -2,6 +2,7 @@
 // rest of Nepal is drawn far smaller, so everything outside the valley is moved outward to make
 // room for it. Pure and deterministic, like the rest of the shared map code.
 import { Network, type RoadPoint } from './network'
+import { layLifts, type Lifts } from './lifts'
 import { gradeRoads } from './works'
 import { outside, PADS, padsNear } from './pads'
 
@@ -33,6 +34,8 @@ export interface Valley {
   z: number; halfX: number; halfZ: number; file: number; files: string[]
   /** Height of the ground, real shape at life size */
   ground(x: number, z: number): number
+  /** Bagmati Bridge, and the dipped road and arches at Bijulibazar (lifts.ts) */
+  lifts?: Lifts
 }
 
 /** Ground levelled by people, easing out to the land over `blend` metres. */
@@ -166,6 +169,7 @@ export function addValleyRoads(net: Network, data: ValleyData, valley: Valley): 
   ease(net, made, valley)
   part(net, made)
   gradeRoads(net, made, valley)
+  valley.lifts = layLifts(net, made, valley)
   return made
 }
 

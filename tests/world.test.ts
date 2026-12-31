@@ -167,8 +167,9 @@ describe('open Nepal', () => {
       while (k < points.length - 1 && route.at[k] - route.at[at] < 7) k++
       let error = Math.atan2(points[k][0] - p.x, -(points[k][2] - p.z)) - sim.state.heading
       error = Math.atan2(Math.sin(error), Math.cos(error))
+      // Gently on the brakes: hard braking in a bend drifts.
       const want = Math.abs(error) > 0.25 ? 4 : 11
-      sim.step(1 / 60, { throttle: sim.state.speed < want ? 0.7 : 0, brake: sim.state.speed > want + 1 ? 0.8 : 0, steer: Math.max(-1, Math.min(1, error * 3)), rearBrake: false })
+      sim.step(1 / 60, { throttle: sim.state.speed < want ? 0.7 : 0, brake: sim.state.speed > want + 1 ? 0.45 : 0, steer: Math.max(-1, Math.min(1, error * 3)), rearBrake: false })
       physics.step()
     }
     expect(at).toBeGreaterThanOrEqual(points.length - 4)

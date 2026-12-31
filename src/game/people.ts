@@ -1,7 +1,7 @@
 import { helmetFor } from './helmet'
 // Scanned-quality people (Microsoft Rocketbox, MIT). Their skeletons follow the same poses as the
 // built-in riders, so one set of riding, walking and eating poses drives both.
-import { Color, Group, Mesh, MeshStandardMaterial, Quaternion, Vector3, type Bone, type Object3D, Box3, SkinnedMesh, Sphere } from 'three'
+import { Color, Euler, Group, Mesh, MeshStandardMaterial, Quaternion, Vector3, type Bone, type Object3D, Box3, SkinnedMesh, Sphere } from 'three'
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import type { Character } from '../config/characters'
 import { gltfLoader } from '../world/geometry'
@@ -44,6 +44,7 @@ export async function loadPeople() {
 }
 
 const a = new Vector3(), b = new Vector3(), c = new Vector3()
+const rolled = new Quaternion(), hipTurn = new Euler()
 const q = new Quaternion(), parentQ = new Quaternion(), worldQ = new Quaternion()
 
 /** Turn a bone so that the line to its child points along `direction` (world space). */
@@ -227,6 +228,7 @@ export function buildPerson(who: Character): Rider {
       pelvis.updateWorldMatrix(false, true)
 
       if (p.trunk) keepLevel('Pelvis', 0, 0, p.trunk)
+      else if (p.pelvis) keepLevel('Pelvis', 0, 0, rolled.setFromEuler(hipTurn.set(0, p.pelvis.yaw, p.pelvis.list, 'YXZ')))
       // Spine from hips to chest, then the neck up toward the head, with a little breathing.
       along(dir.subVectors(p.chest, p.hip), hint)
       aim(get('Spine'), get('Neck'), hint)

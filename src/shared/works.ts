@@ -1,6 +1,7 @@
 // Where the valley's ground is dug out or built over: river channels between their banks, the
 // Kalanki underpass and the Gwarko flyover. `valley.ground` stays the level that streets lie on;
 // this says how far the land goes down below it, and where a road leaves it. Pure and deterministic.
+import { DOBI } from './lifts'
 import type { Chain, Network, RoadPoint } from './network'
 import type { Valley, ValleyData } from './valley'
 import { outside, PADS, padsNear } from './pads'
@@ -231,6 +232,25 @@ export function layRivers(data: ValleyData, net: Network, valley: Valley): River
   return out
 }
 
+/**
+ * At Bijulibazar the Dhobi Khola lies deeper than the streets' own survey says, and is wide enough
+ * for the arches: the real ones span 50 m, over the stream and the road beside it.
+ */
+function lowerStream(rivers: River[], valley: Valley, dip: (x: number, z: number) => number) {
+  const river = rivers.find((r) => r.at.some((s) => Math.hypot(s.x - valley.x - DOBI.x, s.z - valley.z - DOBI.z) < 8))
+  if (!river) return
+  const at = river.at, mid = at.reduce((m, s, i) => (Math.hypot(s.x - valley.x - DOBI.x, s.z - valley.z - DOBI.z) < Math.hypot(at[m].x - valley.x - DOBI.x, at[m].z - valley.z - DOBI.z) ? i : m), 0)
+  const head = Math.max(0, mid - 7), start = Math.max(0, head - 22), from = at[start].y
+  at.forEach((s, i) => {
+    if (i < start) return
+    s.y = Math.min(s.y, i < head ? from + (DOBI.water - from) * smooth((i - start) / (head - start)) : DOBI.water - (i - head) * 0.004)
+    const wide = smooth((8.5 - Math.abs(i - mid)) / 5)
+    if (wide > 0) { s.top[1] = Math.max(s.top[1], s.top[1] + (16.5 - s.top[1]) * wide); s.wet[1] = s.top[1] - 4 - 3.4 * wide }
+    // The road runs along its eastern side in place of a bank.
+    if ([6, 9, 12, 15].some((o) => dip(s.x + s.uz * o, s.z - s.ux * o) > 0.12)) s.mouth[0] = true
+  })
+}
+
 export interface Works {
   rivers: River[]
   spans: Span[]
@@ -246,6 +266,16 @@ export interface Works {
 export function makeWorks(data: ValleyData, net: Network, valley: Valley, chains: number[]): Works {
   const modelled = (x: number, z: number) => MODELLED.some(([x0, z0, x1, z1]) => x - valley.x > x0 && x - valley.x < x1 && z - valley.z > z0 && z - valley.z < z1)
   const rivers = layRivers(data, net, valley)
+  const lifts = valley.lifts?.all ?? [], digs = lifts.filter((l) => l.dig), arched = new Set(valley.lifts?.arches.map((a) => a.chain))
+  const boxes = new Map(lifts.map((l) => { const xs = l.line.map((p) => p[0]), zs = l.line.map((p) => p[1]); return [l, [Math.min(...xs) - 20, Math.min(...zs) - 20, Math.max(...xs) + 20, Math.max(...zs) + 20]] as const }))
+  /** A lifted or dipped road at a spot, within `margin` of its edge. */
+  const onLift = (l: (typeof lifts)[number], x: number, z: number, margin: number) => {
+    const u = x - valley.x, v = z - valley.z, b = boxes.get(l)!
+    if (u < b[0] || u > b[2] || v < b[1] || v > b[3]) return null
+    const a = along(l.line, u, v)
+    return a.end || a.s < l.from || a.s > l.to || a.d > l.half(a.s) + margin ? null : a
+  }
+  if (digs.length) lowerStream(rivers, valley, (x, z) => { const a = onLift(digs[0], x, z, 0); return a ? valley.ground(x, z) - digs[0].level(a.s) : 0 })
   const CELL = 64
   const cells = new Map<number, number[]>(), key = (i: number, j: number) => i * 4096 + j
   rivers.forEach((r, n) => r.at.forEach((s, i) => {
@@ -296,15 +326,24 @@ export function makeWorks(data: ValleyData, net: Network, valley: Valley, chains
   const floor = (x: number, z: number) => {
     let y = Infinity
     for (const n of near(x, z)) {
-      if (n.e >= n.top) continue
+      // Behind a deep bank the land is cut further back, for its four-metre steps would show through the stone.
+      const top = n.top + Math.max(0, Math.min(3.2, (valley.ground(x, z) - n.y - 3.3) * 2))
+      if (n.e >= top) continue
       // The bed, then a bank that lies just behind its facing of stone.
-      const up = (n.e - n.wet) / Math.max(0.1, n.top - n.wet)
+      const up = (n.e - n.wet) / Math.max(0.1, top - n.wet)
       y = Math.min(y, up <= 0 ? n.y - 1.2 : n.y - 1.2 + (valley.ground(x, z) - n.y + 0.5) * up)
     }
     const p = pool(x, z)
     if (p && p.d < 0) y = Math.min(y, valley.y + p.y - 1.4)
     const a = pit(x, z, 5.8)
     if (a) { const mid = spotAt(KALANKI.line, a.s); y = Math.min(y, valley.ground(valley.x + mid.x, valley.z + mid.z) + KALANKI.rise(a.s) - 0.35) }
+    for (const l of lifts) {
+      const a = onLift(l, x, z, l.dig ? 6.2 : 3)
+      if (!a) continue
+      const level = l.level(a.s)
+      if (l.dig) { if (valley.ground(x, z) - level > 0.03) y = Math.min(y, level - 0.35) }
+      else if (level < valley.ground(x, z) + 0.9) y = Math.min(y, level - 0.3)
+    }
     // The foot of the flyover's ramps: where the street leans, its higher side would show through the deck.
     const u = x - valley.x, v = z - valley.z
     if (u > ramp[0] && u < ramp[2] && v > ramp[1] && v < ramp[3]) {
@@ -313,9 +352,13 @@ export function makeWorks(data: ValleyData, net: Network, valley: Valley, chains
     }
     return y
   }
+  /** The decks of the two arch bridges, with their footpaths: nothing of the street stands there. */
+  const decks = (valley.lifts?.arches ?? []).map((a) => { const p = net.chains[a.chain].points, q = p[p.length - 1], l = Math.hypot(q[0] - p[0][0], q[2] - p[0][2]); return { x: p[0][0], z: p[0][2], ux: (q[0] - p[0][0]) / l, uz: (q[2] - p[0][2]) / l, from: a.from - 1.6, to: a.to + 1.6, half: net.chains[a.chain].half + 3.5 } })
   const dug = (x: number, z: number, margin = 0) => {
+    for (const d of decks) { const s = (x - d.x) * d.ux + (z - d.z) * d.uz, o = (z - d.z) * d.ux - (x - d.x) * d.uz; if (s > d.from - margin && s < d.to + margin && Math.abs(o) < d.half + margin) return true }
     for (const n of near(x, z)) if (n.e < n.top + margin) return true
     if ((pool(x, z)?.d ?? 99) < margin) return true
+    for (const l of digs) { const a = onLift(l, x, z, margin); if (a && valley.ground(x, z) - l.level(a.s) > 0.1) return true }
     const a = pit(x, z, margin)
     return !!a && KALANKI.rise(a.s) < -0.1
   }
@@ -327,8 +370,11 @@ export function makeWorks(data: ValleyData, net: Network, valley: Valley, chains
   const spans: Span[] = [], verges: Verge[] = []
   /** Every point of a line that is a few metres on from the last. */
   const spaced = (line: P2[]) => { const out = [line[0]]; line.forEach((p, i) => { const l = out[out.length - 1]; if (i === line.length - 1 ? p !== l : Math.hypot(p[0] - l[0], p[1] - l[1]) > 2.4) out.push(p) }); return out }
+  /** Over or beside the dipped road at Bijulibazar */
+  const dip = (x: number, z: number, margin: number) => digs.some((l) => { const a = onLift(l, x, z, margin); return !!a && valley.ground(x, z) - l.level(a.s) > 0.1 })
   for (const id of chains) {
     const c = net.chains[id]
+    if (lifts.some((l) => l.name === c.grade) || arched.has(id)) continue
     let run: P2[] = [], river = -1, beside: P2[] = []
     const leave = () => { if (beside.length > 1) verges.push({ line: spaced(beside), half: c.half + 0.6 }); beside = [] }
     const end = () => {
@@ -338,15 +384,16 @@ export function makeWorks(data: ValleyData, net: Network, valley: Valley, chains
     for (let i = 1; i < c.points.length; i++) {
       const p = c.points[i - 1], q = c.points[i], l = Math.hypot(q[0] - p[0], q[2] - p[2]), n = Math.max(1, Math.ceil(l / 1.5))
       // Nothing near: most of the valley.
-      if (l < 30 && !shore((p[0] + q[0]) / 2, (p[2] + q[2]) / 2) && !pit(p[0], p[2], 45) && !beneath(p[0], p[2])) { end(); leave(); continue }
+      if (l < 30 && !shore((p[0] + q[0]) / 2, (p[2] + q[2]) / 2) && !lifts.some((l) => onLift(l, p[0], p[2], 45)) && !pit(p[0], p[2], 45) && !beneath(p[0], p[2])) { end(); leave(); continue }
       for (let k = i === 1 ? 0 : 1; k <= n; k++) {
         const x = p[0] + ((q[0] - p[0]) * k) / n, z = p[2] + ((q[2] - p[2]) * k) / n
-        let over = false, sags = !c.grade && (!!pit(x, z, 13) || beneath(x, z) || (pool(x, z)?.d ?? 99) < 7)
+        let over = false, sags = !c.grade && (!!pit(x, z, 13) || beneath(x, z) || (pool(x, z)?.d ?? 99) < 7 || dip(x, z, 14) || lifts.some((l) => !!onLift(l, x, z, 9)))
         const by = [...near(x, z)]
         for (const e of by) if (e.e < e.top + 7 || (e.e < e.top + 24 && AROUND.some(([u, w]) => floor(x + u, z + w) < valley.ground(x + u, z + w) - 0.2))) sags = true
         if (sags) beside.push([x, z])
         else leave()
         for (const e of by) if (e.e < e.top + 0.6) { over = true; river = rivers.findIndex((r) => r.at.includes(e.s)) }
+        if (c.over && dip(x, z, 0.6)) { over = true; if (river < 0) river = 0 }
         if (over && !modelled(x, z)) run.push([x, z])
         else end()
       }

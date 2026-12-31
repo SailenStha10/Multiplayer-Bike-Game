@@ -380,6 +380,15 @@ Built by `scripts/blender/bhaktapur.py` from OpenStreetMap outlines (ODbL, cut b
 
 Read for facts only: [Nyatapola on Wikipedia](https://en.wikipedia.org/wiki/Nyatapola_Temple), [Nyatapola on bhaktapur.com](https://www.bhaktapur.com/discover/nyatapola/), [Vatsala Durga restored, Nepali Times](https://nepalitimes.com/bhaktapur-2-0-d8m66qhb), [rebuilding in Bhaktapur, Kathmandu Post](https://kathmandupost.com/valley/2019/04/24/bhaktapur-sets-an-example-for-local-led-heritage-reconstruction-while-kathmandu-and-patan-fall-short).
 
+## Bagmati Bridge and Bijulibazar
+
+Built by `src/world/valley/bridges.ts` on OpenStreetMap lines (ODbL); original shapes. Looked at, never used as textures or shipped:
+
+- "Bijuli Bazar Arch Bridge over the Dhobi Khola, Kathmandu District (2023)" 01, 02 and 03 by Chainwit., CC BY 4.0, Wikimedia Commons
+- "Market stalls on the Bagmati river" by Francisco Anzola, CC BY 2.0, Wikimedia Commons (the river at Thapathali)
+- Photos from under the Thapathali bridges: [Engineering Gravity, 2014](http://engineeringgravity.blogspot.com/2014/05/analysis-of-thapathali-bridges.html), no free licence, so facts only
+- Figures: [Khabarhub, 2020](https://english.khabarhub.com/2020/14/68536/), [Kathmandu Post, 2019](https://kathmandupost.com/valley/2019/03/26/as-bijulibazar-arch-bridge-opens-youths-find-some-dangerous-adventure), [IOE Graduate Conference paper](http://conference.ioe.edu.np/publications/ioegc12/IOEGC-12-033-12057.pdf)
+
 ## Kalanki underpass, Gwarko flyover, Rani Pokhari and land use
 
 Original shapes, drawn by the game (`src/world/valley/crossings.ts`, `places.ts`, `dress.ts`). Road lines, ponds, parks, fields and car parks © OpenStreetMap contributors, ODbL (`scripts/extract-land.py`). Press reports and pictures read or looked at only, nothing copied or shipped:

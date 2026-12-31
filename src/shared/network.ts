@@ -1,4 +1,5 @@
 // A road network: junction nodes joined by chains of points. Used for surfaces, routing and directions.
+import type { Lift } from './lifts'
 
 /** x, height, z, surface (0 tarmac, 1 gravel) */
 export type RoadPoint = [number, number, number, number]
@@ -18,7 +19,7 @@ export interface Chain { a: number; b: number; points: RoadPoint[]; half: number
   layer?: number
   surface?: number
   /** One of the two roads that leave the ground (works.ts): its points carry their own heights */
-  grade?: 'kalanki' | 'gwarko'
+  grade?: 'kalanki' | 'gwarko' | Lift['name']
 }
 export interface Node { x: number; y: number; z: number; links: number[] }
 export interface Nearest { chain: number; i: number; dist: number; x: number; y: number; z: number; gravel: boolean; half: number }

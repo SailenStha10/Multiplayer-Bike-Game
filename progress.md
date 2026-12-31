@@ -4,13 +4,23 @@ Updated after every piece of work. Newest state first; history at the bottom.
 
 ## Now
 
-**New name and tyre marks** (2026-12-31, your request): built, not committed. The game is now called Ghumante Nepal (title and home screens, browser tab, the bike's name sticker, documents). Drifts, elephant turns, burnouts and stoppies leave marks (`src/world/TyreMarks.tsx`), black on tarmac, a faint scrape on earth or snow; they stay about 75 seconds and are gone after two minutes. Saved settings, the hosted server's name and the GitHub address keep the old name on purpose, so nothing is lost. Not checked: two players side by side.
+**Bagmati Bridge, Bijulibazar's arches, walking, running and jumping** (2026-12-31, your request): built, not committed, waiting for your approval.
 
-**Mouse lock** (2026-12-31, your request): built, not committed. A click on the ride locks the mouse, and moving it turns the view in all four cameras, riding and on foot. Esc frees it; a second Esc opens the menu. Map, phone, shops and menu free the mouse by themselves and take it back when closed. On the move the view swings back behind the bike 1.6 seconds after the mouse rests. "Mouse speed" is in Settings (`src/input/mouse.ts`, `tests/mouse.test.ts`). Checked in Chromium only.
+- *Bagmati Bridge* (Thapathali to Kupondole, `src/world/valley/bridges.ts`, lines and heights in `src/shared/lifts.ts`): twin decks 157 and 162 m long on their real lines, about 5 m clear of the river's bed, on concrete piers, with riveted plate girders, X bracing, water pipes under the newer one, footpaths, railings and lamps. The two riverside tracks used to cross it on the level; they now pass under it.
+- *Bijulibazar:* two network arches, 50.4 m long and 9.68 m high as published, with crossing hangers, K bracing, footpaths and brackets, on the outer roads; the two older decks lie between. The riverside road dips 4.3 m under all four, as on the map; the Dhobi Khola is deeper and wider there.
+- *Movement* (`walkingPose` in `src/game/rider.ts`, `src/physics/walkSim.ts`): heel strike and roll, hips that turn and drop, arms swung from the shoulder (the shoulders used to turn the wrong way); at a run the heel is flung up and the knee drives; a jump gathers, stretches, tucks and lands on bent knees, and at a run lands on the leading foot. Friends and people in the streets move the same way.
+- *Speed,* this Mac, Medium, standing / riding: Bijulibazar 97 / 96 fps, the dip 100 / 88, Bagmati Bridge 92 / 89; the slowest 1% while riding fell to 30 at Bijulibazar.
+- *Tests:* `tests/bridges.test.ts` (every road over and under them free), `tests/gait.test.ts`. The long ride to Bhaktapur in `tests/world.test.ts` had failed since drifting came in, as its rider braked hard in a bend; it now brakes gently.
+- *Estimates:* Bagmati Bridge's spans (six), pier shape, deck height, railings, lamps and colours (sources disagree on five or six spans, and no free photo of it from the side was found); at Bijulibazar the dip's depth, walls, railings, lamps, the hangers' spacing and which roads run under the arches; its decks are a little wider than the real 12 m.
+- *Not checked:* two players side by side, a slower laptop, a phone.
 
-**Drifting** (2026-12-31, your request): built, not committed. Turning while braking (Space, S or X) above about 20 km/h slides the back out with opposite lock, smoke and tyre noise; the throttle held with the brake makes it last. The inside boot is held out on the road meanwhile, for friends too. Reversing is now a slow walk (0.7 m/s, was 1.6) in small low steps, without the bobbing. Letting go straightens the bike (`drift` in `src/physics/bikeSim.ts`, `tests/bike.test.ts`, all 18 bikes). The angle and slowing are chosen for feel, not measured. Not checked: two players side by side.
+**New name and tyre marks** (2026-12-31, your request): built, committed. The game is now called Ghumante Nepal (title and home screens, browser tab, the bike's name sticker, documents). Drifts, elephant turns, burnouts and stoppies leave marks (`src/world/TyreMarks.tsx`), black on tarmac, a faint scrape on earth or snow; they stay about 75 seconds and are gone after two minutes. Saved settings, the hosted server's name and the GitHub address keep the old name on purpose, so nothing is lost. Not checked: two players side by side.
 
-**Entrances, Garden of Dreams, Narayanhiti, Tundikhel, real petrol pumps, sellers, helmets, walking the bike back** (2026-12-31, your request with two screenshots): built, not committed, waiting for your approval. The two screenshots could not be opened (macOS had deleted them), so the wall and the things to remove are our best guess.
+**Mouse lock** (2026-12-31, your request): built, committed. A click on the ride locks the mouse, and moving it turns the view in all four cameras, riding and on foot. Esc frees it; a second Esc opens the menu. Map, phone, shops and menu free the mouse by themselves and take it back when closed. On the move the view swings back behind the bike 1.6 seconds after the mouse rests. "Mouse speed" is in Settings (`src/input/mouse.ts`, `tests/mouse.test.ts`). Checked in Chromium only.
+
+**Drifting** (2026-12-31, your request): built, committed. Turning while braking (Space, S or X) above about 20 km/h slides the back out with opposite lock, smoke and tyre noise; the throttle held with the brake makes it last. The inside boot is held out on the road meanwhile, for friends too. Reversing is now a slow walk (0.7 m/s, was 1.6) in small low steps, without the bobbing. Letting go straightens the bike (`drift` in `src/physics/bikeSim.ts`, `tests/bike.test.ts`, all 18 bikes). The angle and slowing are chosen for feel, not measured. Not checked: two players side by side.
+
+**Entrances, Garden of Dreams, Narayanhiti, Tundikhel, real petrol pumps, sellers, helmets, walking the bike back** (2026-12-31, your request with two screenshots): built, committed, waiting for your approval. The two screenshots could not be opened (macOS had deleted them), so the wall and the things to remove are our best guess.
 
 - *The wall:* the map's own line of the Garden of Dreams' wall was drawn as a second brick wall across its gate. Street walls no longer run along a landmark's own (`beside` in `src/world/valley/dress.ts`). A new test looks at the way into all 35 landmarks; it also found a yard wall before the Federal Parliament, now gone, and Norvic's marker in a back alley, now at its gate.
 - *Removed from open places:* water tanks, drums, brick heaps, lone pots and unattended stalls; the leaf lumps on the garden's wall; every tree and stall in the middle of Tundikhel.
@@ -30,7 +40,7 @@ Updated after every piece of work. Newest state first; history at the bottom.
 
 **TU cricket ground's gate opened** (2026-12-31, your report): the boundary wall ran across the drive 6 m in front of the gate. The gate now stands in the wall, with the wall open there (`CRICKET_GATE` in `scripts/blender/arena.py`). A new test in `tests/models.test.ts` checks the way through the gates of the new places and the three hospitals.
 
-**Eight new places, three better hospitals, better buses and bus parks** (2026-12-31, your request): built, not committed, waiting for your approval. Photos beside ours: `references/compare/places/side-by-side.jpg` (photo left, game right); more of ours in `game.jpg` there.
+**Eight new places, three better hospitals, better buses and bus parks** (2026-12-31, your request): built, committed, waiting for your approval. Photos beside ours: `references/compare/places/side-by-side.jpg` (photo left, game right); more of ours in `game.jpg` there.
 
 - *New, all on the full map to ride to or spawn at (35 landmarks now):* Dasharath Stadium and the TU cricket ground (`scripts/blender/arena.py`), the Army headquarters and Bhadrakali temple (`army.py`), Narayanhiti Palace and the Garden of Dreams (`royal.py`), Ratna Park and the Kathmandu Fun Park (`funpark.py`).
 - *The Fun Park moves* (`src/world/valley/rides.ts`): giant wheel, carousel, Columbus ship, flying chairs, train, dragon coaster, pedal boats, bumper cars. They follow the game clock, so friends should see the same, and run from 8:00 to 19:00.
@@ -59,7 +69,7 @@ Updated after every piece of work. Newest state first; history at the bottom.
 - *Seen:* a bike can ride up Fasidega's stairs.
 - *Not checked:* two players together there, and a phone.
 
-**One road colour, bus parks, Dharahara's grounds, Nepal Telecom, campus gates and walls, Padma Kanya** (2026-12-31, your request with two screenshots): built, not committed, waiting for your approval. Our pictures: `references/compare/busparks/game.jpg`. The real photos looked at are press pictures, so no copy is kept here.
+**One road colour, bus parks, Dharahara's grounds, Nepal Telecom, campus gates and walls, Padma Kanya** (2026-12-31, your request with two screenshots): built, committed, waiting for your approval. Our pictures: `references/compare/busparks/game.jpg`. The real photos looked at are press pictures, so no copy is kept here.
 
 - *Roads:* one dark tarmac everywhere, lanes, New Road Gate, New Road and the campuses' drives included. New Road's ground is fetched before the ride starts; at four stops from the gate towards Basantapur the road had the same shade on arrival as 3.5 seconds later.
 - *Bus parks* (12, `src/world/valley/busparks.ts`): Gongabu (terminal, roofed platforms, counters, 418 vehicles), Sundhara (30 micro-buses along the main road), Lagankhel, Bagbazar (Bhaktapur buses), Bhaktapur, Swayambhu, Tinkune, the tourist park near Lainchaur, Balkumari, Chabahil, Jorpati, Kirtipur. A new white micro-bus with luggage on its roof; white coaches among the buses. People wait and sell in the bigger ones.
@@ -75,7 +85,7 @@ Updated after every piece of work. Newest state first; history at the bottom.
 - *Left out:* the Old Bus Park at Ratnapark (closed for the View Tower) and Khulamanch (cleared in 2021); the trolley bus station at Tripureshwor. Buses stay parked: none drives in or out.
 - *Not checked:* two players side by side, a slower laptop, a phone.
 
-**Shital Niwas again, three hospitals, two campuses, overhead bridges and real birds** (2026-12-31, your request with two photos): built, not committed, waiting for your approval. Photos beside ours: `references/compare/campus/side-by-side.jpg` (photo left, game right).
+**Shital Niwas again, three hospitals, two campuses, overhead bridges and real birds** (2026-12-31, your request with two photos): built, committed, waiting for your approval. Photos beside ours: `references/compare/campus/side-by-side.jpg` (photo left, game right).
 
 - *Shital Niwas:* rebuilt after your photos (`scripts/blender/shital.py`): open white porch behind six fluted columns, pink doors, pediment with diamond window, arch bands, shutters, lattice screens, blue lantern roofs, garden, fountain, striped gate towers, scalloped wall and name board.
 - *New places:* Teaching Hospital, Norvic, Grande, Thapathali Campus, Pulchowk Campus (`scripts/blender/campus.py`), on their OpenStreetMap outlines; the other mapped buildings on each site are there too, plainer. All five are on the full map to ride to or spawn at (20 landmarks now). 77 ordinary houses on these grounds were taken out of the far city.
@@ -89,7 +99,7 @@ Updated after every piece of work. Newest state first; history at the bottom.
 - *Left out:* the bridge at Shantinagar (being built in September 2026) and one near Koteshwor with no room for its stairs.
 - *Not checked:* two players side by side, a slower laptop, a phone.
 
-**Bhat-Bhateni, the malls and the parliament at New Baneshwor** (2026-12-31, your request): built, not committed, waiting for your approval. Real photos beside ours: `references/compare/stores/side-by-side.jpg` (photo left, game right).
+**Bhat-Bhateni, the malls and the parliament at New Baneshwor** (2026-12-31, your request): built, committed, waiting for your approval. Real photos beside ours: `references/compare/stores/side-by-side.jpg` (photo left, game right).
 
 - *13 Bhat-Bhateni stores:* each on its own OpenStreetMap outline with its own front, sign, canopy and lit shop windows, trolleys, cash machine, guard, and a compound with painted bays, wall, gate and lamps where there is room.
 - *5 malls:* Labim, Eyeplex, Civil, City Square, City Centre, each with its own front.
@@ -105,7 +115,7 @@ Updated after every piece of work. Newest state first; history at the bottom.
 - *Not checked:* two players side by side at a store, and a phone.
 - *Seen, and older than this work:* after a jump the bike can drop under the ground for a moment before it is put back, and the physics once crashed while the last commit was loading.
 
-**Roads put in order, wall paintings, signals, traffic, calmer trees** (2026-12-31, your request): built, not committed, waiting for your approval.
+**Roads put in order, wall paintings, signals, traffic, calmer trees** (2026-12-31, your request): built, committed, waiting for your approval.
 
 - *Crossings and paint:* all 779 zebra crossings are settled together, so none overlaps another or lies on another road. Middle and edge lines stop at junctions, crossings and other roads; the yellow line round corners and the yellow posts at turns are gone; yellow edge lines only on the main roads.
 - *Dividers:* only where both halves run straight side by side, at least 7 m past the corner of a junction and clear of crossings, 16 m or longer, low at their ends.
@@ -122,7 +132,7 @@ Updated after every piece of work. Newest state first; history at the bottom.
 - *Estimates:* which walls are painted and with what, where each hoarding stands and what it shows, the reach of each no-parking area, where bays are, signal timing, how hard each road shakes.
 - *Not checked:* which hoardings stand today (the city keeps removing them); road repairs since the map and reports; a slower laptop, a phone; two browsers side by side for the traffic.
 
-**Ground, roads, nature, traffic and people over the whole valley** (2026-12-31, your request with pictures 11 and 12): built, not committed, waiting for your approval.
+**Ground, roads, nature, traffic and people over the whole valley** (2026-12-31, your request with pictures 11 and 12): built, committed, waiting for your approval.
 
 - *Houses:* a scan of all 342,435 found about half with 0.5 m or more of ground above their floor somewhere, about 69,700 with 1 m or more. Every ordinary house now stands on a stone or concrete base with steps to its door (`footing.ts`), near and far.
 - *Monuments:* about 540 plinths, steps, columns and walls hung over falling ground; they are carried down to it (`scripts/settle.mjs`, also run by every Blender build).
@@ -138,7 +148,7 @@ Updated after every piece of work. Newest state first; history at the bottom.
 - *Not checked:* a slower laptop, a phone; the old and new versions were not timed in turn.
 - *Still weak:* 245 kinks remain; figures in Swayambhu's small shrines; generic Bhaktapur temples; pale far rivers; a tapped "Spawn there" inside a building shows it hollow.
 
-**The whole valley filled in: buildings, roads, squares, water, crossings** (2026-12-31, your request, from your 10 pictures): built, not committed, waiting for your approval.
+**The whole valley filled in: buildings, roads, squares, water, crossings** (2026-12-31, your request, from your 10 pictures): built, committed, waiting for your approval.
 
 - *Everywhere in the valley:* footpaths with painted kerbs, trees, fences, planted dividers, zebra crossings, lamps, parked bikes and cars, stalls, benches, police umbrellas; parks, fields, woods, pitches and car parks where OpenStreetMap has them (`land.json`). Fronts with columns, pediments, louvred shutters, air conditioners, stains and peeling plaster, some of glass; shops with goods, awnings and hanging signs. Chosen by place: classic fronts in the old cities, glass on main roads, fields and trees outside.
 - *Kalanki underpass:* four lanes in one concrete trough with beams, a covered part under the junction, height bars, railings, lamps. *Gwarko flyover:* 576 m, white parapets, middle barrier, panelled walls, open span with piers, oleanders below.
@@ -152,7 +162,7 @@ Updated after every piece of work. Newest state first; history at the bottom.
 - *Estimates, not surveyed:* Kalanki's width, depth and beam spacing; Gwarko's slopes and colours; bridge shapes, river depths, all shop fronts and names, what stands on which footpath, Rani Pokhari's heights, everything set out in the squares.
 - *Still weak:* figures in Swayambhu's small shrines are crude; far river water looks pale; Bhaktapur's temples are generic; some junctions show a faint patch in the tarmac.
 
-**Ganga Path, the street from the statue to Basantapur** (2026-12-30, your request, from your clip `references/compare/place-reference.mov`): built, not committed, waiting for your approval. Side by side: `references/compare/ganga/side-by-side.png` (their game left, ours right).
+**Ganga Path, the street from the statue to Basantapur** (2026-12-30, your request, from your clip `references/compare/place-reference.mov`): built, committed, waiting for your approval. Side by side: `references/compare/ganga/side-by-side.png` (their game left, ours right).
 
 - *Buildings:* 12 along the street, each with its own design on its real outline: white corner block, white terrace with columns, red brick with cream window gables, plain cream and grey blocks, old brick houses with struts, a yellow house with green shutters.
 - *Shops:* rooms set back into the walls, boards in Nepali and English, awnings, shutters, marigolds, malas and clay pots. All drawn by our own code; shop names are invented.
@@ -162,7 +172,7 @@ Updated after every piece of work. Newest state first; history at the bottom.
 - *Measured on this Mac, 1440 x 810 Retina, riding the street:* 59 fps at Medium and High, 55 at Low. All 254 tests pass (4 new, `tests/ganga.test.ts`).
 - *Still different from the clip:* our light is brighter with softer shade, walls are less stained, and there are no dogs, bicycles or bins here yet.
 
-**One home page, valley only, new look** (2026-12-30, your request): built, not committed, waiting for your approval.
+**One home page, valley only, new look** (2026-12-30, your request): built, committed, waiting for your approval.
 
 - *Home:* the rider and bike setup pages are gone. Two riders, a man and a woman, with sharper skin and cloth; picked on the home page beside the bike, whose picker is unchanged. A Garage holds paint, stickers, rims, tyres, exhaust, parts and gears. A room's lobby is on the home page too.
 - *Valley only:* places outside the Kathmandu valley show as locked and journeys stay between 15 valley places. A rider who reaches the edge is put back on the road inside. One switch, `VALLEY_ONLY`, opens the rest again.

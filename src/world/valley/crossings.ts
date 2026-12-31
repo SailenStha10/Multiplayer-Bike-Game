@@ -4,9 +4,10 @@
 import { Group, InstancedMesh, type Object3D } from 'three'
 import type { Network } from '../../shared/network'
 import type { Valley } from '../../shared/valley'
-import { GWARKO, KALANKI, LANE, spotAt, type Grade } from '../../shared/works'
+import { GWARKO, KALANKI, LANE, spotAt, type Grade, type Works } from '../../shared/works'
 import { still } from '../still'
 import { assemble } from './assemble'
+import { bridgesOf } from './bridges'
 import type { Kit, Surface } from './kit'
 import { SCALE } from './kit'
 import { makePen, tint, type RGBA, type V } from './pen'
@@ -176,13 +177,14 @@ export function drawCrossing(g: Grade, net: Network, valley: Valley) {
   return pen.built
 }
 
-/** Both crossings, built when first ridden near, and solid when close. */
-export function makeCrossings(kit: Kit, net: Network, valley: Valley, collide: Collide) {
+/** Both crossings, Bagmati Bridge and Bijulibazar, built when first ridden near, and solid when close. */
+export function makeCrossings(kit: Kit, net: Network, valley: Valley, works: Works, collide: Collide) {
   const root = new Group()
-  const all = [KALANKI, GWARKO].map((g) => {
+  const great = [KALANKI, GWARKO].map((g) => {
     const xs = g.line.map((p) => p[0]), zs = g.line.map((p) => p[1])
-    return { g, box: [Math.min(...xs) + valley.x, Math.min(...zs) + valley.z, Math.max(...xs) + valley.x, Math.max(...zs) + valley.z], group: null as Object3D | null, solid: null as Float32Array | null, free: null as (() => void) | null }
+    return { make: () => drawCrossing(g, net, valley), box: [Math.min(...xs) + valley.x, Math.min(...zs) + valley.z, Math.max(...xs) + valley.x, Math.max(...zs) + valley.z] }
   })
+  const all = [...great, ...bridgesOf(net, valley, works)].map((c) => ({ ...c, group: null as Object3D | null, solid: null as Float32Array | null, free: null as (() => void) | null }))
   return {
     root,
     /** False while the rider is near a crossing that is not yet solid. */
@@ -191,7 +193,7 @@ export function makeCrossings(kit: Kit, net: Network, valley: Valley, collide: C
       for (const c of all) {
         const d = Math.hypot(Math.max(0, c.box[0] - x, x - c.box[2]), Math.max(0, c.box[1] - z, z - c.box[3]))
         if (!c.group && d < far) {
-          const built = drawCrossing(c.g, net, valley)
+          const built = c.make()
           root.add((c.group = still(assemble(built.tile, kit))))
           c.solid = new Float32Array(built.solid)
         }

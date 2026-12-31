@@ -192,7 +192,7 @@ export function ValleyWorld() {
       return () => world.removeCollider(made, false)
     }
     const far = makeFar(quality.normalMaps), models = valley && makeModels(kit, valley, collide, quality.normalMaps, far.road)
-    const crossings = valley ? makeCrossings(kit, MAP.net, valley, collide) : null
+    const crossings = valley ? makeCrossings(kit, MAP.net, valley, (MAP as Nepal).works!, collide) : null
     const places = valley ? makePlaces(kit, valley, quality.normalMaps, collide, MAP.net) : null
     const city = valley && shared.current ? makeCity(valley, MAP.net, shared.current.newar, name, (x, z) => OPEN_GROUNDS.some((ring) => inside(x - valley.x, z - valley.z, ring)) || !!models && (models.covered(x, z) || models.paved(x, z) || models.busy(x, z)) || !!places?.cleared(x, z, 1) || ['pitch', 'parking', 'pond', 'field'].includes(landOf(valley.x, valley.z).at(x, z) ?? '')) : null
     const s = { city, models: models ?? null, places, crossings, cleared: 0, far, kit, plain: new Map<string, Plain>(), full: new Map<string, Full>(), beside: new Map<string, Beside>(), age: 0 }

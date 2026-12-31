@@ -24,9 +24,9 @@ export interface Footing {
 export const WALK = 1.6, RUN = 4.8, BACKWARD = 1.1
 const GRAVITY = 9.81
 /** Leaves the ground at this speed: a jump of a little under half a metre, as people really manage */
-const LEAP = 3
+export const LEAP = 3
 /** Knees bend this long before the feet leave the ground */
-const WIND_UP = 0.08
+const WIND_UP = 0.11, WIND_UP_RUNNING = 0.07
 /** Highest kerb or stair that can simply be stepped onto */
 const STEP = 0.35
 const RADIUS = 0.3
@@ -46,6 +46,9 @@ export const spinning = (rate: number, speed: number) => {
   return Math.sign(rate) * ease((Math.abs(rate) - 0.15) / 0.6) * (1 - ease(Math.abs(speed) / 0.5))
 }
 
+/** In the air the legs are carried on to just before the next footfall, so that the leading foot lands. */
+export const nextStep = (phase: number) => Math.max(phase, (Math.floor(phase / Math.PI) + 1) * Math.PI - 0.12)
+
 export class WalkSim {
   readonly position = new Vector3()
   heading = 0
@@ -58,6 +61,10 @@ export class WalkSim {
   depth = 0
   /** 0..1 how far the knees are bent, before a jump and on landing */
   crouch = 0
+  /** Upward speed in the air; once down, what it was on landing */
+  flight = 0
+  /** 0..1 gathering for a jump */
+  load = 0
   /** 0..1 fades the jumping pose in and out */
   air = 0
   /** Radians, one turn per cycle of both legs */
@@ -84,7 +91,7 @@ export class WalkSim {
   place(x: number, y: number, z: number, heading: number) {
     this.position.set(x, y, z)
     this.heading = heading
-    this.speed = this.rise = this.crouch = this.air = this.lean = this.bank = this.lift = this.spin = 0
+    this.speed = this.rise = this.flight = this.load = this.crouch = this.air = this.lean = this.bank = this.lift = this.spin = 0
     this.vx = this.vz = this.turning = this.grade = this.bending = this.wanted = this.since = 0
     this.windUp = -1
     this.grounded = true
@@ -128,7 +135,7 @@ export class WalkSim {
     this.since = this.grounded ? 0 : this.since + dt
     this.wanted -= dt
     if (this.wanted > 0 && this.windUp < 0 && this.since < 0.1 && this.rise <= 0) {
-      this.windUp = WIND_UP
+      this.windUp = Math.abs(this.speed) > 2.4 ? WIND_UP_RUNNING : WIND_UP
       this.wanted = 0
     }
     if (this.windUp >= 0 && (this.windUp -= dt) < 0) {
@@ -178,13 +185,16 @@ export class WalkSim {
     }
 
     // ---- how the body shows it ----
+    if (!this.grounded) this.flight = this.rise
     this.lift *= Math.exp(-12 * dt)
     const pull = this.windUp >= 0 ? 0.55 : 0
     this.bending += ((pull - this.crouch) * (this.windUp >= 0 ? 900 : 170) - this.bending * (this.windUp >= 0 ? 40 : 23)) * dt
     this.crouch = Math.max(0, Math.min(1, this.crouch + this.bending * dt))
+    this.load += ((this.windUp >= 0 ? 1 : 0) - this.load) * (1 - Math.exp(-(this.windUp >= 0 ? 24 : 11) * dt))
     this.air += ((this.grounded ? 0 : 1) - this.air) * (1 - Math.exp(-14 * dt))
     this.spin = this.grounded ? spinning(this.turning, this.speed) : 0
     this.phase += (Math.abs(this.turning * this.spin) * dt / TURN_STRIDE) * Math.PI * 2
+    if (!this.grounded && this.speed > 0.5) this.phase += (nextStep(this.phase) - this.phase) * (1 - Math.exp(-6 * dt))
     if (this.grounded) this.phase += ((gone * Math.sign(this.speed)) / strideLength(this.speed)) * Math.PI * 2
     const ease = 1 - Math.exp(-9 * dt)
     this.lean += (Math.max(-0.16, Math.min(0.16, ((this.speed - before) / dt) * 0.028)) + Math.max(0, this.grade) * 0.2 - this.lean) * ease

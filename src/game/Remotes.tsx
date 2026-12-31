@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { CanvasTexture, Sprite, SpriteMaterial, SRGBColorSpace, type Group } from 'three'
 import { bikeById } from '../config/bikes'
 import { useNet } from '../net/client'
-import { spinning, strideLength, TURN_STRIDE } from '../physics/walkSim'
+import { nextStep, spinning, strideLength, TURN_STRIDE } from '../physics/walkSim'
 import type { PlayerInfo } from '../shared/protocol'
 import { myPose, remotePoses } from '../state/live'
 import { engine, footstep, type Engine } from '../audio/sound'
@@ -49,7 +49,7 @@ function Remote({ player, color, owner, lent }: { player: PlayerInfo; color: str
   const avatar = useMemo(() => buildAvatar(bikeById(bikeId), characterById(player.character), style), [bikeId, player.character, style])
   const spring = useMemo(() => suspension(avatar, bikeById(bikeId)), [avatar, bikeId])
   const flash = useMemo(() => signals(bikeById(bikeId)), [bikeId])
-  const gait = useRef({ phase: 0, x: 0, z: 0, at: 0, vx: 0, vz: 0, speed: 0, air: 0, rate: 0, on: false })
+  const gait = useRef({ phase: 0, x: 0, z: 0, at: 0, vx: 0, vz: 0, speed: 0, air: 0, rate: 0, y: 0, rise: 0, crouch: 0, bending: 0, lean: 0, on: false })
   const pace = useRef(0)
   /** Pushing their bike backwards with their feet */
   const backing = useRef({ paddle: 0, back: 0, slide: 0 })
@@ -215,7 +215,8 @@ function Remote({ player, color, owner, lent }: { player: PlayerInfo; color: str
         const known = m.on && gap < 0.6 && Math.hypot(px - m.x, pz - m.z) < 5
         m.vx = known ? (px - m.x) / gap : 0
         m.vz = known ? (pz - m.z) / gap : 0
-        Object.assign(m, { x: px, z: pz, at: remote.at })
+        m.rise = known ? (py - m.y) / gap : 0
+        Object.assign(m, { x: px, y: py, z: pz, at: remote.at })
       }
       const late = Math.min(0.15, (performance.now() - remote.at) / 1000)
       const goX = px + m.vx * late, goZ = pz + m.vz * late
@@ -227,13 +228,20 @@ function Remote({ player, color, owner, lent }: { player: PlayerInfo; color: str
       rider.group.rotation.set(0, rider.group.rotation.y + turn * near, 0)
       const going = m.vx * Math.sin(ph) - m.vz * Math.cos(ph)
       m.rate += (jumped ? -m.rate : (-turn * near / Math.max(dt, 1e-3) - m.rate) * (1 - Math.exp(-10 * dt)))
+      const paced = m.speed
       m.speed += (going - m.speed) * (1 - Math.exp(-8 * dt))
+      m.lean += ((jumped ? 0 : Math.max(-0.14, Math.min(0.14, ((m.speed - paced) / Math.max(dt, 1e-3)) * 0.028))) - m.lean) * (1 - Math.exp(-8 * dt))
+      // Back on the ground: their knees give as one's own do.
+      if (mode !== 3 && m.air > 0.8) { m.bending = 13; m.air = 0.79 }
+      m.bending += (-m.crouch * 170 - m.bending * 23) * dt
+      m.crouch = Math.max(0, Math.min(1, m.crouch + m.bending * dt))
       m.air += ((mode === 3 ? 1 : 0) - m.air) * (1 - Math.exp(-14 * dt))
       const before = Math.floor(m.phase / Math.PI), spin = mode === 3 ? 0 : spinning(m.rate, m.speed)
       m.phase += (Math.abs(m.rate * spin) * dt / TURN_STRIDE) * Math.PI * 2
+      if (mode === 3 && m.speed > 0.5) m.phase += (nextStep(m.phase) - m.phase) * (1 - Math.exp(-6 * dt))
       if (mode !== 3) m.phase += ((m.speed * dt) / strideLength(m.speed)) * Math.PI * 2
       if (Math.abs(m.speed) > 0.3 && Math.floor(m.phase / Math.PI) !== before && Math.hypot(px - myPose[9], pz - myPose[11]) < 12) footstep('paved', Math.abs(m.speed) > 2.4)
-      rider.pose(withGesture(walkingPose(m.phase, m.speed, { air: m.air, spin }), gesture))
+      rider.pose(withGesture(walkingPose(m.phase, m.speed, { air: m.air, flight: mode === 3 ? m.rise : -3, crouch: m.crouch, lean: m.lean, spin }), gesture))
     }
 
     // The name follows the person, not the parked bike.

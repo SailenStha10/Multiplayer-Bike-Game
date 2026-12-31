@@ -3,7 +3,7 @@
 import { translucent } from '../world/shading'
 import { BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, Group, Mesh, MeshStandardMaterial, Quaternion, SphereGeometry, TorusGeometry, Vector3, type Material, type Object3D } from 'three'
 import type { Character } from '../config/characters'
-import { strideLength, TURN_STRIDE } from '../physics/walkSim'
+import { LEAP, strideLength, TURN_STRIDE } from '../physics/walkSim'
 import { buildPerson, hasPerson } from './people'
 import { Builder, lacquer, loft, MAT, std, UP, type Ring } from './builder'
 
@@ -260,6 +260,8 @@ export interface Pose {
   legs?: [Vector3, Vector3]
   /** Shoulders turned about the spine, radians */
   twist?: number
+  /** Hips turned about the spine, left (+), and dropped on the right (-), radians, as in walking */
+  pelvis?: { yaw: number; list: number }
   /** Which way each elbow points, when the arms do different things; replaces `elbows` */
   arms?: [Vector3, Vector3]
   /** How hips and head are turned from upright and facing forward, for bending, lying and rolling */
@@ -605,30 +607,45 @@ export const strideRate = (speed: number) => (Math.PI * 2) / strideLength(speed)
 export interface Moves {
   /** 0..1 off the ground */
   air?: number
+  /** Upward speed in the air, metres per second; once down, what it was on landing */
+  flight?: number
   /** 0..1 knees bent */
   crouch?: number
+  /** 0..1 gathering for a jump, arms drawn back */
+  load?: number
   /** Leaning forward (+) or back (-), radians */
   lean?: number
   /** Turning on the spot, right (+) or left (-), up to 1 */
   spin?: number
 }
 
+/** Upper arm and forearm, and where the shoulder sits from the chest, for swinging arms */
+const ARM = [0.285, 0.265], SHOULDER = v(0.185, -0.06, 0.005)
+/** A curve from a to b that sets out and arrives at the given speeds. */
+const glide = (a: number, b: number, out: number, into: number, t: number) => { const u = t * t, w = u * t; return (2 * w - 3 * u + 1) * a + (w - 2 * u + t) * out + (3 * u - 2 * w) * b + (w - u) * into }
+
 /**
  * Standing, walking and running. `phase` (radians) goes round once per `strideLength(speed)`
  * metres, so a planted foot stays where it is on the ground while the body passes over it. When
  * someone turns on the spot it goes round once per `TURN_STRIDE` radians: the feet step round.
+ * In a jump the legs stretch at take-off, are drawn up at the top and reach for the ground again;
+ * at a run one leads and the other trails, and the leading foot is the one that lands.
  */
-export function walkingPose(phase: number, speed: number, { air = 0, crouch = 0, lean = 0, spin = 0 }: Moves = {}): Pose {
+export function walkingPose(phase: number, speed: number, { air = 0, flight: speedUp, crouch = 0, load = 0, lean = 0, spin = 0 }: Moves = {}): Pose {
   const now = performance.now() / 1000
   const pace = Math.abs(speed)
   const amount = smooth(pace / 0.7)
-  const run = smooth((pace - 1.9) / 1.6)
+  const run = smooth((pace - 1.9) / 1.6), sprint = smooth((pace - 3) / 1.8)
   const idle = 1 - amount
   // Walking always has a foot down; running has moments with neither.
   const planted = mix(0.6, 0.3, run)
   const reach = planted * strideLength(pace)
   const front = reach * mix(0.47, 0.42, run), back = reach - front
-  const heel = mix(0.55, 0.95, run)
+  const heel = mix(0.6, 1.02, run)
+  // Where in the jump: 1 leaving the ground, 0 at the top, -1 coming down.
+  const flight = speedUp === undefined ? 0 : Math.max(-1, Math.min(1, speedUp / LEAP))
+  const tuck = air * smooth((0.88 - flight) / 0.55) * smooth((flight + 1) / 0.6), launch = air * smooth((flight - 0.45) / 0.4), falling = air * smooth(-flight / 0.7)
+  const bound = smooth(pace / 3.2), ahead = (((phase / (Math.PI * 2)) % 1) + 1) % 1 >= 0.5 ? -1 : 1
 
   const leg = (side: number) => {
     const u = (((phase / (Math.PI * 2) + (side > 0 ? 0.5 : 0)) % 1) + 1) % 1
@@ -640,45 +657,64 @@ export function walkingPose(phase: number, speed: number, { air = 0, crouch = 0,
       z = mix(-front, back, t)
       yaw *= t * 2 - 1
       // Lands on the heel, rolls over the sole and pushes off with the toes.
-      toe = -0.22 * (1 - smooth(t / 0.22)) * (1 - run) + heel * smooth((t - 0.55) / 0.45)
+      toe = -0.27 * (1 - smooth(t / 0.2)) * (1 - run) + heel * smooth((t - 0.52) / 0.48)
     } else {
-      const t = (u - planted) / (1 - planted)
-      z = mix(back, -front, smooth(t))
+      const t = (u - planted) / (1 - planted), pull = (reach / planted) * (1 - planted)
+      // The foot trails off the ground, is carried through and is already drawing back as it lands.
+      z = glide(back, -front, pull * mix(0.55, 0.42, run), pull * mix(0.25, 0.3, run), t)
       yaw *= 1 - smooth(t) * 2
-      toe = mix(heel, -0.22 * (1 - run), smooth(t * 1.15))
-      up = Math.sin(Math.PI * t ** 0.8) * mix(0.07, 0.3, run)
+      // Walking, the sole skims past the ground; running, the heel is flung up behind before the knee drives on.
+      const kick = Math.max(0, Math.sin(Math.PI * Math.min(1, t / 0.72)))
+      toe = mix(mix(heel, -0.27, smooth(t * 1.25)), mix(heel, -0.05, smooth((t - 0.15) / 0.75)) + kick * 0.42 * (0.5 + sprint * 0.5), run)
+      up = mix(Math.sin(Math.PI * t ** 0.62) * 0.062, Math.sin(Math.PI * t ** 0.74) ** 1.15 * mix(0.26, 0.42, sprint), run)
       up = Math.max(up * amount, Math.sin(Math.PI * t) * 0.045 * Math.abs(spin))
     }
-    toe *= amount * (1 - air)
-    // In the air the knees come up, one ahead of the other when running.
-    const tucked = v(side * 0.11, 0.2 + (side < 0 ? 0.08 : 0) * amount, side * 0.24 * run + 0.04)
-    const at = v(side * mix(0.1, 0.075, amount), 0.06 + up + Math.max(0, Math.sin(toe)) * 0.14, z * amount)
-    return { at: at.applyAxisAngle(UP_Y, yaw).lerp(tucked, air), toe: toe + air * 0.45, yaw }
+    toe *= amount
+    const lead = side === ahead, tiptoe = launch * 0.95 * (1 - run * (lead ? 1 : 0.2))
+    const at = v(side * mix(0.1, 0.075, amount), 0.06 + up + Math.max(0, Math.sin(Math.max(toe, tiptoe))) * 0.14, z * amount)
+    // Drawn up under the body from a stand; at a run one knee drives forward and the other leg trails.
+    const drawn = v(side * 0.12, 0.23 + (side < 0 ? 0.05 : 0), 0.06), stride = lead ? v(side * 0.09, 0.33, -0.47) : v(side * 0.09, 0.34, 0.5)
+    return { at: at.applyAxisAngle(UP_Y, yaw).lerp(drawn.lerp(stride, bound), tuck), toe: mix(Math.max(toe, tiptoe), mix(0.5, lead ? 0.12 : 1.25, bound), tuck) - falling * (1 - tuck) * 0.12 * (1 - bound), yaw }
   }
   const left = leg(-1), right = leg(1)
 
   // Walking vaults over a straight leg; running sinks onto it and springs off.
-  const over = Math.cos(2 * (phase - planted * Math.PI))
-  const bob = over * mix(0.016, -0.034, run) * amount * (1 - air)
-  const hipY = 0.985 - mix(0.028, 0.06, run) * amount + bob - crouch * 0.22
-  const sway = Math.sin(now * 0.7) * 0.012 * idle - Math.cos(phase - planted * Math.PI) * 0.02 * amount * (1 - run * 0.5) * (1 - air)
-  const tilt = 0.045 * amount + 0.13 * run + lean + crouch * 0.45
-  const chest = v(sway * 0.4, hipY + Math.cos(tilt) * 0.485, crouch * 0.07 - Math.sin(tilt) * 0.485)
+  const over = Math.cos(2 * (phase - planted * Math.PI)), onto = Math.cos(phase - planted * Math.PI)
+  const bob = over * mix(0.017, -0.04, run) * amount * (1 - air)
+  const hipY = 0.985 - mix(0.028, 0.06, run) * amount + bob - crouch * 0.25 + launch * 0.03
+  const sway = Math.sin(now * 0.7) * 0.012 * idle - onto * 0.024 * amount * (1 - run * 0.5) * (1 - air)
+  const tilt = 0.035 * amount + 0.15 * run + lean + crouch * 0.52 + tuck * 0.12 * (1 - bound * 0.5) - launch * 0.06
+  const chest = v(sway * 0.4, hipY + Math.cos(tilt) * 0.485, crouch * 0.09 - Math.sin(tilt) * 0.485)
 
-  // Arms swing against the legs: long and loose at a walk, bent at the elbow at a run.
-  const swing = Math.cos(phase - planted * Math.PI * 0.2) * amount
+  // The hips turn with the leading leg and drop toward the one in the air; the shoulders go the other way.
+  const swing = Math.cos(phase - planted * Math.PI * 0.2) * amount * (1 - tuck * 0.4)
+  const hips = -swing * mix(0.085, 0.13, run), shoulders = swing * mix(0.07, 0.17, run)
   const hand = (side: number) => {
-    const s = swing * -side
-    const loose = v(side * 0.25, chest.y - 0.59 + Math.abs(s) * 0.05, chest.z + s * 0.2 - 0.02)
-    const pumping = v(side * (0.21 - Math.max(0, -s) * 0.07), chest.y - 0.29 - s * 0.14, chest.z - 0.1 + s * 0.19)
-    const flung = v(side * 0.4, chest.y - 0.32, chest.z - 0.12 + s * 0.12)
-    return loose.lerp(pumping, run).lerp(flung, air * 0.75).add(v(0, 0, crouch * 0.22 * (1 - air)))
+    const s = swing * side
+    // Angles of the upper arm (forward +) and the elbow, and how far the arm is held out.
+    let arm = mix(s > 0 ? s * 0.36 : s * 0.42, s > 0 ? s * 0.55 - 0.12 : s * 0.85 - 0.12, run), elbow = mix(0.2 + Math.max(0, s) * 0.3, 1.5 + s * 0.28, run), out = mix(0.11, 0.16, run)
+    // Drawn back to gather, thrown up at take-off, wide to come down, and forward to steady the landing.
+    const steady = Math.max(0, crouch - load * 0.6) * (1 - air)
+    arm += -0.8 * load + steady * 0.75
+    elbow += 0.35 * load + steady * 0.5
+    out += steady * 0.25
+    const high = air * smooth((1 - flight) / 0.8) * smooth((flight + 1) / 0.6) * (1 - bound * 0.65)
+    arm = mix(arm, 1.4, high)
+    elbow = mix(elbow, 0.55, high)
+    out = mix(out, 0.45, Math.max(high, tuck * bound * 0.8))
+    arm = mix(arm, 0.55, falling * (1 - tuck) * (1 - bound * 0.6))
+    out = mix(out, 0.75, falling * (1 - tuck) * (1 - bound * 0.4))
+    const at = v(side * SHOULDER.x, SHOULDER.y, SHOULDER.z).applyAxisAngle(UP_Y, shoulders).add(chest)
+    const flat = (angle: number, length: number, o: number) => v(side * Math.sin(o) * length, -Math.cos(angle) * Math.cos(o) * length, -Math.sin(angle) * Math.cos(o) * length)
+    // Running, the forearm crosses a little in front of the chest.
+    return at.add(flat(arm, ARM[0], out)).add(flat(arm + elbow, ARM[1], out * 0.6 - run * (0.3 + Math.max(0, s) * 0.3) * (1 - tuck)))
   }
 
   return {
-    hip: v(sway, hipY, crouch * 0.07),
+    hip: v(sway, hipY, crouch * 0.09),
     chest,
-    head: v(sway * 0.2, chest.y + 0.235, chest.z - 0.01 - tilt * 0.03),
+    // The head rides level over it all.
+    head: v(sway * 0.2, chest.y + 0.235 - bob * 0.25, chest.z - 0.01 - tilt * 0.03),
     hands: [hand(-1), hand(1)],
     feet: [left.at, right.at],
     toes: [left.toe, right.toe],
@@ -688,8 +724,8 @@ export function walkingPose(phase: number, speed: number, { air = 0, crouch = 0,
     }),
     loose: true,
     curl: 0.75 * run * (1 - air * 0.6),
-    // Shoulders turn against the hips, with the arms.
-    twist: -swing * mix(0.09, 0.16, run) * (1 - air),
+    pelvis: { yaw: hips * (1 - air), list: -onto * mix(0.06, 0.045, run) * amount * (1 - air) },
+    twist: shoulders - hips * (1 - air),
     elbows: v(0.4, -0.3 * run, 1),
     knees: v(0, 0, -1),
     // Standing still, look about now and then.
