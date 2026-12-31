@@ -455,7 +455,7 @@ Also fixed: a faint dark line across the picture when its height was an odd numb
 **Tests:** 223 pass in all; the road test was changed to read shared corners, with the same checks.
 
 
-## Own character: Aayush (2026-12-31)
+## Own character: Sailen (2026-12-31; id `aayush`)
 
 The request: use the character made in Blender from the user's photo in the game, with jumping, turning, every activity, riding, and getting on and off the bike.
 
