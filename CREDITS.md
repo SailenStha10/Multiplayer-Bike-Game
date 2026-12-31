@@ -363,6 +363,20 @@ Tribhuvan International Airport, Singha Durbar, the Federal Parliament, the Supr
 
 The Parliament's outside was also checked against a press photo in [The Kathmandu Post, 9 March 2026](https://kathmandupost.com/national/2026/03/09/parliament-building-still-under-construction-where-will-new-lawmakers-convene) (copyrighted; only looked at, no copy kept in the project).
 
+## Bhat-Bhateni, malls and the convention centre
+
+18 stores and malls and the Birendra International Convention Centre at New Baneshwor, drawn by our own code (`src/world/valley/stores.ts`, `icc.ts`). Outlines © OpenStreetMap contributors, ODbL, fetched by `scripts/make-stores.py`; those of Tokha, Civil Mall and City Square are partly estimated. The signs are our own drawing; no logo file was copied. The names belong to their owners, who have nothing to do with this game. Photos looked at, never used as textures or shipped:
+
+- [Birendra International Convention Center.jpg](https://commons.wikimedia.org/wiki/File:Birendra_International_Convention_Center.jpg) by Nirmal Dulal, CC BY-SA 4.0
+- [International Convention Centre, Nepal (BICC).jpg](https://commons.wikimedia.org/wiki/File:International_Convention_Centre,_Nepal_(BICC).jpg) by Mithunkunwar9, CC BY-SA 4.0
+- [Sansad Bhavan of Nepal (International Convention Centre Nepal)-070A4427.jpg](https://commons.wikimedia.org/wiki/File:Sansad_Bhavan_of_Nepal_(International_Convention_Centre_Nepal)-070A4427.jpg) by Bijay Chaurasia, CC BY-SA 4.0
+- [Nepalese Constituent Assembly Building.jpg](https://commons.wikimedia.org/wiki/File:Nepalese_Constituent_Assembly_Building.jpg) by ผู้สร้างสรรค์ผลงาน/ส่งข้อมูลเก็บในคลังข้อมูลเสรีวิกิมีเดียคอมมอนส์ - เทวประภาส มากคล้าย, CC BY-SA 3.0
+- [Bhat-Bhateni Supermarket and Departmental Store.jpg](https://commons.wikimedia.org/wiki/File:Bhat-Bhateni_Supermarket_and_Departmental_Store.jpg) by Gaurav Dhwaj Khadka, CC BY-SA 4.0
+- [Labim mall.jpeg](https://commons.wikimedia.org/wiki/File:Labim_mall.jpeg) by Nirjal stha, CC BY-SA 3.0
+- [Labim mall from inside.jpeg](https://commons.wikimedia.org/wiki/File:Labim_mall_from_inside.jpeg) by Nirjal stha, CC BY-SA 4.0
+
+Also only looked at (copyrighted, no copy in what ships): the branch photos on [bbsm.com.np](https://www.bbsm.com.np/stores), mall photos on [Wanderlog](https://wanderlog.com/place/details/10045442/city-square-mall) and [Vymaps](https://vymaps.com/NP/Civil-Mall-62992/), and the Online Khabar photo of the convention centre sent by the user.
+
 ## Title and home screens
 
 Typeface: [Anek Devanagari](https://github.com/EkType/Anek) by the Anek Project Authors, SIL Open Font License 1.1 (`src/ui/fonts/OFL.txt`); the Nepali file is cut down to the letters of the game's name. The title pictures in `public/title/` are views of this game, with the contrast raised a little.

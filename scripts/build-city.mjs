@@ -2,6 +2,7 @@
 // whole city small, for drawing it to the horizon.
 //   npm run city        (run again after npm run valley)
 // Writes public/world/valley/h/<i>_<j>.json (floors, in the order of t/<i>_<j>.json) and city.bin.
+import { storeClears } from './store-clears.mjs'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { fromFile } from 'geotiff'
 
@@ -81,7 +82,7 @@ function box(p) {
 }
 
 // Where a modelled monument stands (npm run blender), the far city leaves its ground bare.
-const landmarks = JSON.parse(readFileSync('public/models/valley/manifest.json', 'utf8')).landmarks.flatMap((l) => l.clears)
+const landmarks = JSON.parse(readFileSync('public/models/valley/manifest.json', 'utf8')).landmarks.flatMap((l) => l.clears).concat(storeClears)
 let cleared = 0
 
 const CELL = 1000

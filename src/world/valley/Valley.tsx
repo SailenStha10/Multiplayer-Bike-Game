@@ -178,8 +178,8 @@ export function ValleyWorld() {
     }
     const models = valley && makeModels(kit, valley, collide, quality.normalMaps)
     const crossings = valley ? makeCrossings(kit, MAP.net, valley, collide) : null
-    const places = valley ? makePlaces(kit, valley, quality.normalMaps, collide) : null
-    const city = valley && shared.current ? makeCity(valley, MAP.net, shared.current.newar, name, (x, z) => !!models && (models.covered(x, z) || models.paved(x, z) || models.busy(x, z)) || !!places?.own(x, z, 2) || ['pitch', 'parking', 'pond', 'field'].includes(landOf(valley.x, valley.z).at(x, z) ?? '')) : null
+    const places = valley ? makePlaces(kit, valley, quality.normalMaps, collide, MAP.net) : null
+    const city = valley && shared.current ? makeCity(valley, MAP.net, shared.current.newar, name, (x, z) => !!models && (models.covered(x, z) || models.paved(x, z) || models.busy(x, z)) || !!places?.cleared(x, z, 1) || ['pitch', 'parking', 'pond', 'field'].includes(landOf(valley.x, valley.z).at(x, z) ?? '')) : null
     const s = { city, models: models ?? null, places, crossings, cleared: 0, far: makeFar(quality.normalMaps), kit, plain: new Map<string, Plain>(), full: new Map<string, Full>(), beside: new Map<string, Beside>(), age: 0 }
     state.current = s
     if (valley) valleyFloor.laid = (x, z, reach) => {
@@ -255,7 +255,7 @@ export function ValleyWorld() {
       covered: (x, z) => models?.covered(x, z) ?? false,
       newRoad: (x, z) => models?.newRoad(x, z) ?? false,
       paved: (x, z) => models?.paved(x, z) ?? false,
-      grounds: (x, z) => models?.grounds(x, z) ?? false,
+      grounds: (x, z) => !!models?.grounds(x, z) || !!state.current?.places?.own(x, z, 0.6),
       fronts: (x, z) => models?.fronts(x, z) ?? false,
     }, { net: MAP.net, houses: square.houses, x: valley.x, z: valley.z })
     const group = new Group()
@@ -493,7 +493,7 @@ export function ValleyWorld() {
       for (const [key, t] of s.plain) if (touches(key)) { drop(t.group); s.plain.delete(key); s.city?.near(...(key.split(',').map(Number) as [number, number]), false) }
     }
     const square = (a: number, b: number): Square | null => {
-      const houses = sh.files.get(a, b)?.filter((h) => { const x = h.p.reduce((t, q) => t + q[0] / h.p.length, 0), z = h.p.reduce((t, q) => t + q[1] / h.p.length, 0); return !s.models?.covered(x, z) && !s.places?.own(x, z, 0) })
+      const houses = sh.files.get(a, b)?.filter((h) => { const x = h.p.reduce((t, q) => t + q[0] / h.p.length, 0), z = h.p.reduce((t, q) => t + q[1] / h.p.length, 0); return !s.models?.covered(x, z) && !s.places?.cleared(x, z) })
       return !houses ? null : { i: a, j: b, houses, chains: [...(sh.roads.get(`${a},${b}`) ?? [])], area: [x0 + a * TILE, z0 + b * TILE, x0 + (a + 1) * TILE, z0 + (b + 1) * TILE] }
     }
     // One square a frame, the nearest first: full streets before plain blocks.
@@ -606,6 +606,8 @@ export function ValleyWorld() {
     s.kit.glow.lit.emissiveIntensity = night * 1.2
     s.kit.glow.signs.emissiveIntensity = night * 0.55
     s.kit.glow.rooms.emissiveIntensity = 0.42 + night * 0.5
+    s.kit.glow.panes.emissiveIntensity = night * 0.8
+    s.kit.glow.plates.emissiveIntensity = night * 0.75
     for (const lamp of s.kit.glow.lamps) lamp.emissiveIntensity = night * 3
     s.far.houses.emissiveIntensity = night * 0.8
     s.models?.update(focus.x, focus.z, name, range.far, night)

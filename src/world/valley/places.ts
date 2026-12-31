@@ -1,7 +1,7 @@
 // Places drawn whole from their own plans: Rani Pokhari with its temple, causeway and wall, the clock
-// tower beside it, and the Maitighar mandala. Outlines are from OpenStreetMap; heights, courses and
+// tower beside it, and the Maitighar mandala; also where the parliament (icc.ts) and the stores (stores.ts) go up. Outlines are from OpenStreetMap; heights, courses and
 // colours are estimates from press photographs (CREDITS.md). The pond's level bed comes from pads.ts.
-import { BufferGeometry, CanvasTexture, DoubleSide, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace, Vector3, type Material } from 'three'
+import { BufferGeometry, CanvasTexture, DoubleSide, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace, Vector3, type Material, type Object3D } from 'three'
 import type { Valley } from '../../shared/valley'
 import { FORE, ISLAND, PADS, planned, TOWER } from '../../shared/pads'
 import { materials } from '../materials'
@@ -9,17 +9,24 @@ import { FAR_PLANTS, PLANTS } from '../plants'
 import { still } from '../still'
 import { assemble } from './assemble'
 import { hash, pick } from './dwelling'
-import { SCALE, type Kit, type Surface } from './kit'
+import { PARTS, SCALE, type Kit, type Part, type Surface } from './kit'
 import { makePen, tint, type RGBA, type V } from './pen'
+import { farCopy } from './coarse'
+import { GROUNDS, hallGround, ICC, parliament } from './icc'
+import { drawStore, gateOf, SITES, toFront, type Site } from './stores'
+import { thin, type Thin } from './thin'
+import { outside } from '../../shared/pads'
+import type { Network } from '../../shared/network'
+import { parkedVehicle } from '../vehicles'
 
 type P2 = [number, number]
-interface Made { frame: Frame; trees: [number, number, number][]; disc?: { pos: number[]; uv: number[] }; flag?: { x: number; z: number; y: number } }
+export interface Made { frame: Frame; trees: [number, number, number][]; disc?: { pos: number[]; uv: number[] }; flag?: { x: number; z: number; y: number }; /** Smaller flags on poles of their own: x, y, z, turn */ flags?: number[][]; /** Standing vehicles: x, z, turn, look, 1 for a motorbike */ parked?: number[][] }
 type Collide = (vertices: Float32Array, indices: Uint32Array) => () => void
 
 const RANI = PADS.find((p) => p.name === 'rani-pokhari')!
 
 /** A frame of its own: `u` along, `v` to the right of that seen from above (south when u runs east). */
-function makeFrame(ground: (x: number, z: number) => number, ox: number, oz: number, angle: number, level: number) {
+export function makeFrame(ground: (x: number, z: number) => number, ox: number, oz: number, angle: number, level: number) {
   const pen = makePen(ground), c = Math.cos(angle), s = Math.sin(angle)
   pen.level = level
   const at = (u: number, v: number): P2 => [ox + u * c - v * s, oz + u * s + v * c], V3 = (u: number, y: number, v: number): V => { const [x, z] = at(u, v); return [x, y, z] }
@@ -48,7 +55,7 @@ function makeFrame(ground: (x: number, z: number) => number, ox: number, oz: num
   const put = (part: Parameters<typeof pen.place>[0], u: number, y: number, v: number, sx = 1, sy = 1, sz = 1, color = '#ffffff', t = 0, tilt = 0) => { const [x, z] = at(u, v); pen.place(part, x, y, z, t - angle, sx, sy, sz, color, tilt) }
   return { pen, at, V3, face, block, turn, put, hard }
 }
-type Frame = ReturnType<typeof makeFrame>
+export type Frame = ReturnType<typeof makeFrame>
 
 const BRICK = tint('#ffd9c8', 1.12), DARKER = tint('#e2b8a4', 0.92), CREAM = tint('#f6f2e8', 1.42), STONE = tint('#cfc8ba'), COPING = tint('#d98a66', 1.1), GOLD = tint('#e0a82c', 1.25), SHADE: RGBA = [0.035, 0.026, 0.02, 1]
 
@@ -307,23 +314,52 @@ function maitighar(ground: (x: number, z: number) => number, valley: Valley): Ma
   return { frame: f, trees, disc, flag: { x: fx, z: fz, y: ground(fx, fz) + 30.6 } }
 }
 
-export function makePlaces(kit: Kit, valley: Valley, maps: boolean, collide: Collide) {
+/** The compound of a store with the way in from its road. Metres from the valley's middle; negative inside. */
+export function compoundGap(s: Site, x: number, z: number) {
+  if (Math.hypot(x - s.at[0], z - s.at[1]) > 150) return 99
+  const [u, v] = toFront(s, x, z), [u0, u1, depth] = s.lot, lot = Math.max(u0 - u, u - u1, -v, v - depth)
+  const [a, b] = gateOf(s), [c, d] = toFront(s, s.into[s.into.length - 1][0], s.into[s.into.length - 1][1]), l = Math.hypot(c - a, d - b) || 1, t = Math.max(0, Math.min(1, ((u - a) * (c - a) + (v - b) * (d - b)) / (l * l)))
+  return Math.min(lot, outside(s.ring, x, z), Math.hypot(u - a - (c - a) * t, v - b - (d - b) * t) - 3.4)
+}
+/** Ground the stores, malls and parliament stand on: `houses` asks only where an ordinary house has to go. */
+export function builtOn(x: number, z: number, margin = 0, houses = false) {
+  if (x > -2900 && x < -2560 && z > -110 && z < 250 && (hallGround(x, z, margin) || (!houses && outside(GROUNDS, x, z) < 1 + margin && z > -30))) return true
+  for (const s of SITES) {
+    if (Math.abs(x - s.at[0]) > 150 || Math.abs(z - s.at[1]) > 150) continue
+    if (compoundGap(s, x, z) < margin || (houses && s.gone.some((g) => Math.hypot(g[0] - x, g[1] - z) < 2.5))) return true
+  }
+  return false
+}
+
+export function makePlaces(kit: Kit, valley: Valley, maps: boolean, collide: Collide, net: Network) {
   const root = new Group(), plants = materials(maps), ground = (x: number, z: number) => valley.ground(x, z)
   const pictures = [mandalaPicture(), flagPicture()]
   const bed = new MeshStandardMaterial({ map: pictures[0], roughness: 0.95 }), cloth = new MeshStandardMaterial({ map: pictures[1], alphaTest: 0.5, side: DoubleSide, roughness: 0.85 })
   const banner = new PlaneGeometry(9.6, 12, 14, 8)
   const waves = { value: 0 }
+  let beat = 0
   cloth.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = waves
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime;').replace('#include <begin_vertex>', `#include <begin_vertex>
 float loose = uv.x; transformed.z += sin(uv.x * 7.0 - uTime * 3.2 + uv.y * 1.5) * 0.55 * loose; transformed.y -= loose * loose * (1.1 + 0.25 * sin(uTime * 1.3));`)
   }
   cloth.customProgramCacheKey = () => 'greatflag'
+  // The parliament's rows of flags: smaller, and no two waving in step.
+  const small = new PlaneGeometry(1.76, 2.2, 8, 5).translate(0.95, -1.1, 0), smallCloth = new MeshStandardMaterial({ map: pictures[1], color: '#d8c8c8', alphaTest: 0.5, side: DoubleSide, roughness: 0.85 })
+  smallCloth.onBeforeCompile = (shader) => {
+    shader.uniforms.uTime = waves
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime;').replace('#include <begin_vertex>', `#include <begin_vertex>
+float loose = uv.x, own = instanceMatrix[3].x * 0.7 + instanceMatrix[3].z; transformed.z += sin(uv.x * 6.0 - uTime * 4.1 + uv.y + own) * 0.16 * loose; transformed.y -= loose * loose * (0.35 + 0.12 * sin(uTime * 1.7 + own));`)
+  }
+  smallCloth.customProgramCacheKey = () => 'smallflag'
+  const onRoad = (x: number, z: number, margin: number) => net.covered(x, z, -1, margin)
   const list = [
     { x: valley.x - 4895, z: valley.z - 1970, r: 110, make: () => raniPokhari(ground, valley) },
     { x: valley.x + TOWER[0], z: valley.z + TOWER[1], r: 10, make: () => clockTower(ground, valley) },
     { x: valley.x - 4397, z: valley.z - 503, r: 40, make: () => maitighar(ground, valley) },
-  ].map((p) => ({ ...p, group: null as Group | null, solid: [] as number[], poles: [] as P2[], free: null as (() => void) | null }))
+    { x: valley.x - 2740, z: valley.z + 95, r: 135, make: () => parliament(ground, valley, onRoad), wide: 1.5 },
+    ...SITES.map((s) => ({ x: valley.x + s.at[0], z: valley.z + s.at[1], r: Math.max(...s.ring.map(([x, z]) => Math.hypot(x - s.at[0], z - s.at[1]))), make: () => drawStore(s, ground, valley, onRoad), wide: 1.5 })),
+  ].map((p) => ({ ...p, fine: [] as Object3D[], thins: [] as Thin[], group: null as Group | null, solid: [] as number[], poles: [] as P2[], free: null as (() => void) | null }))
 
   function build(p: (typeof list)[number]) {
     const made = p.make(), built = made.frame.pen.built, group = assemble(built.tile, kit)
@@ -351,6 +387,27 @@ float loose = uv.x; transformed.z += sin(uv.x * 7.0 - uTime * 3.2 + uv.y * 1.5) 
       flag.castShadow = true
       group.add(disc, flag)
     }
+    if (made.flags?.length) {
+      const mesh = new InstancedMesh(small, smallCloth, made.flags.length), m = new Matrix4()
+      made.flags.forEach(([x, y, z, turn, size = 1], i) => mesh.setMatrixAt(i, m.makeRotationY(turn).scale(new Vector3(size, size, size)).setPosition(x, y, z)))
+      mesh.computeBoundingSphere()
+      mesh.castShadow = true
+      group.add(mesh)
+    }
+    // Standing vehicles, alike ones together, plainer from further off.
+    const sorts = new Map<string, number[][]>()
+    for (const v of made.parked ?? []) { const key = `${v[4] ? 'motorbike' : 'car'}|${v[3]}`; (sorts.get(key) ?? sorts.set(key, []).get(key)!).push(v) }
+    for (const [key, all] of sorts) {
+      const [kind, look] = key.split('|') as ['car' | 'motorbike', string], m = new Matrix4()
+      for (const part of parkedVehicle(kind, +look).children as Mesh[]) {
+        const draw = (shape: BufferGeometry) => { const mesh = new InstancedMesh(shape, part.material as Material, all.length); all.forEach(([x, z, turn], i) => mesh.setMatrixAt(i, m.makeRotationY(turn).setPosition(x, ground(x, z), z))); mesh.computeBoundingSphere(); mesh.castShadow = mesh.receiveShadow = true; group.add(mesh); return mesh }
+        p.thins.push(thin(draw(part.geometry), kind === 'car' ? 190 : 120, draw(farCopy(part.geometry, kind === 'car' ? 0.16 : 0.09)), 18))
+      }
+    }
+    for (const [x, z, turn, , bike] of made.parked ?? []) { const w = bike ? 0.36 : 0.82, l = bike ? 0.95 : 1.95, y = ground(x, z), c = Math.cos(turn), q = Math.sin(turn), k = [[-w, -l], [w, -l], [w, l], [-w, l]].map(([a, b]) => [x + a * c + b * q, z - a * q + b * c]); k.forEach((a, i) => { const b = k[(i + 1) % 4]; p.solid.push(a[0], y - 0.3, a[1], b[0], y - 0.3, b[1], b[0], y + 1.4, b[1], a[0], y - 0.3, a[1], b[0], y + 1.4, b[1], a[0], y + 1.4, a[1]) }) }
+    // The smaller pieces are left out from afar.
+    const littles = new Set((Object.keys(built.tile.parts) as Part[]).filter((k) => PARTS[k].tier === 'near' && k !== 'box').map((k) => kit.parts[k][0]))
+    p.fine = group.children.filter((o) => o instanceof InstancedMesh && littles.has(o.geometry))
     root.add(still(group))
     p.group = group
   }
@@ -359,14 +416,24 @@ float loose = uv.x; transformed.z += sin(uv.x * 7.0 - uTime * 3.2 + uv.y * 1.5) 
     root,
     /** Ground with a plan of its own: no ordinary house, wall or tree here. */
     own(x: number, z: number, margin = 0) {
-      return planned(x - valley.x, z - valley.z, margin)
+      return planned(x - valley.x, z - valley.z, margin) || builtOn(x - valley.x, z - valley.z, margin)
+    },
+    /** Where an ordinary house has made way. */
+    cleared(x: number, z: number, margin = 0) {
+      return planned(x - valley.x, z - valley.z, margin) || builtOn(x - valley.x, z - valley.z, margin, true)
     },
     update(x: number, z: number, far: number, time: number) {
       waves.value = time
+      beat++
       for (const p of list) {
         const d = Math.hypot(p.x - x, p.z - z) - p.r
-        if (!p.group && d < far) { build(p); break }
-        if (p.group) p.group.visible = d < far * 1.4
+        const reach = far * (('wide' in p && p.wide) || 1)
+        if (!p.group && d < reach) { build(p); for (const t of p.thins) t.update(x, z); break }
+        if (p.group) {
+          p.group.visible = d < reach * 1.4
+          for (const o of p.fine) o.visible = d < 110
+          if (p.group.visible && beat % 20 === 0) for (const t of p.thins) t.update(x, z)
+        }
         if (p.group && !p.free && d < 90) {
           const solid = [...p.solid]
           // A trunk or post is a slim square pillar.
@@ -379,8 +446,8 @@ float loose = uv.x; transformed.z += sin(uv.x * 7.0 - uTime * 3.2 + uv.y * 1.5) 
     solid: (x: number, z: number) => list.every((p) => p.free || Math.hypot(p.x - x, p.z - z) - p.r > 15),
     dispose() {
       for (const p of list) { p.free?.(); p.group?.traverse((o) => { if (o instanceof InstancedMesh) o.dispose(); else if (o instanceof Mesh && !o.userData.shared) o.geometry.dispose() }) }
-      banner.dispose()
-      for (const m of [bed, cloth] as Material[]) m.dispose()
+      banner.dispose(); small.dispose()
+      for (const m of [bed, cloth, smallCloth] as Material[]) m.dispose()
       for (const t of pictures) t.dispose()
       root.removeFromParent()
     },

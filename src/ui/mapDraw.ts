@@ -11,6 +11,7 @@ import { useHud } from '../state/store'
 import { useJourney } from '../state/journey'
 import { currentTarget } from '../state/target'
 import { MAP, type Route } from '../world/map'
+import STORES from '../world/valley/stores.json'
 
 export const MARK = { meet: '#ffc53d', checkpoint: '#7fe0b0', destination: '#ffc53d', place: '#ffc53d' }
 
@@ -28,7 +29,15 @@ export function mapSpots(): Spot[] {
   const towns: Spot[] = MAP.places.map((p) => ({ name: p.name, kind: 'town', x: p.x, z: p.z, rank: 0, about: p.info, locked: closed(p.x, p.z) }))
   // Each landmark at the roadside where a rider arrives.
   const sights: Spot[] = v ? (MAP.sights ?? []).map((p) => ({ name: p.name, kind: 'sight', x: p.x, z: p.z, rank: 1, about: p.info, toward: p.toward })) : []
-  return [...towns, ...sights]
+  return [...towns, ...sights, ...(v ? venues(v) : [])]
+}
+/** The stores, the malls and the parliament by Min Bhawan, at the spot on the road where one turns in: named only close up. */
+function venues(v: { x: number; z: number }): Spot[] {
+  const hall = MAP.net.snap(v.x - 2745, v.z + 222)
+  return [
+    { name: 'Federal Parliament, New Baneshwor', kind: 'sight', x: hall.x, z: hall.z, rank: 1, about: 'The convention centre beside Min Bhawan', toward: [v.x - 2724.8, v.z + 71.3] },
+    ...STORES.map((s): Spot => { const [x, z] = s.into[s.into.length - 1]; return { name: s.name, kind: 'sight', x: v.x + x, z: v.z + z, rank: 2, about: s.id.startsWith('bb-') ? `Supermarket and parking · भाटभटेनी ${s.np}` : `Shopping mall · ${s.np}`, toward: [v.x + s.at[0], v.z + s.at[1]] } }),
+  ]
 }
 /** Is this spot outside the part of the map that can be ridden for now? */
 export function closed(x: number, z: number) {
@@ -212,7 +221,7 @@ export function drawMap(canvas: HTMLCanvasElement, view: View, route: Route, ext
   // Towns and landmarks, landmarks once you are close enough to tell them apart.
   const zoom = view.scale / ratio
   for (const s of extras.spots) {
-    if ((s.rank > 0 && zoom < 0.05) || !near(s.x, s.z) || (extras.show && !extras.show.has(s.kind))) continue
+    if ((s.rank > 0 && zoom < (s.rank > 1 ? 0.14 : 0.05)) || !near(s.x, s.z) || (extras.show && !extras.show.has(s.kind))) continue
     const [sx, sy] = toScreen(view, s.x, s.z)
     if (sx < -20 || sy < -20 || sx > width + 20 || sy > height + 20) continue
     // On the small map a name must not cover your own arrow.

@@ -99,6 +99,7 @@ The earlier work (valley terrain, major roads, minimap, locality names) is built
 - **Beside the roads** (2026-12-31, from the user's 10 pictures: no empty spaces, fitting the location). `dress.ts` plans footpaths, trees, dividers, stalls and parked vehicles from the road, the houses and the mapped land (`land.ts`, `land.json`); `drawdress.ts` draws them. Nothing solid may stand on a carriageway (`tests/dress.test.ts`). Anything detailed and repeated needs a far shape (`coarse.ts`): parked vehicles alone once cost a third of the frame.
 - **Dug and raised ground** is in `src/shared/works.ts` (river channels, Kalanki, Gwarko, bridge spans) and `src/shared/pads.ts` (levelled ground and ponds, made by `scripts/make-pools.py`). `valley.ground` stays the street's level. The ground's 4 m collision grid sags beside a dig, so roads there have solid strips (`verges`); `tests/ride.test.ts` rides every road over what really carries a bike.
 - **Fronts and shops**: `dress` in `dwelling.ts` picks plain, classic or glass; `facade.ts` and `shops.ts` draw them. Rani Pokhari, Maitighar and the clock tower are in `places.ts`.
+- **Stores and malls** (2026-12-31): sites, outlines, bays and driveways come from `scripts/make-stores.py` (writes `src/world/valley/stores.json`; never edit that by hand). `stores.ts` draws them, `icc.ts` the convention centre (the parliament beside Min Bhawan), `cladding.ts` their glass and signs. Customers are pure functions of the clock in `shopping.ts`, drawn by `Shoppers.tsx`; no post may stand where they drive (`tests/stores.test.ts`). After moving a site run `node scripts/clear-city.mjs`.
 - **Photos.** `references/<place>/`, looked at only, never used as textures or shipped. Each one used is credited in `CREDITS.md` with author and licence.
 - **Multiplayer.** Models are static scenery and `public/world/nepal.json` stays the only thing the server reads. `npm test` and `npm run build` pass at every step.
 
@@ -135,6 +136,7 @@ Landmarks (all mandatory; for each: footprint, height, tiers, colours, materials
 - [~] Kalanki underpass: both levels, ramps, walls, junction, service roads, lights, all rideable (`tests/ride.test.ts`); width, depth and beams estimated
 - [~] Gwarko flyover (published lengths and deck width; slopes and colours estimated)
 - [~] Rani Pokhari, Maitighar and the clock tower (outlines from the map; heights and the tower's spot estimated)
+- [~] 13 Bhat-Bhateni stores, five malls and the convention centre at New Baneshwor (outlines from the map; heights, compounds and some fronts estimated)
 - [ ] Bikes stop outside temple compounds and players walk in (not at Boudhanath: riders may ride in, the user decided on 2026-12-29)
 
 Roads and environment

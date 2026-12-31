@@ -28,6 +28,9 @@ close-up of materials is ideal. Do not use Google Maps or Street View images.
 | - | Federal Parliament | All sides, the gate, as finished | Which block carries the dome, most of the outside |
 | - | Supreme Court | Front from Ramshah Path, sides, gate | Sides and back; the state since the 2025 fires |
 | - | Shital Niwas | Front from the gate, sides, the gate itself | Exact outline (not on the map), sides and back |
+| - | Bhat-Bhateni stores | Outside of Patan, Satdobato and Tokha; the compound and gate of each | Heights, gates, bays, sides and backs; Tokha's outline |
+| - | Labim, Eyeplex, Civil, City Square, City Centre | Fronts of City Square and City Centre; the parking entrance of each | Heights, where cars go in, backs; City Square's outline |
+| - | Convention centre (parliament at New Baneshwor) | Sides and back before the 2025 fire, the gate | All heights, the grounds, the state today |
 | 6 | Roads | New Road lanes, Tripureshwor to Kopundole, Ring Road, a highway out of the valley | Lanes, dividers, flyovers, surface |
 
 Map data has no building height for most buildings (277 of 349,447 give a

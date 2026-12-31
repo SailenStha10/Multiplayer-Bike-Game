@@ -4,6 +4,22 @@ Updated after every piece of work. Newest state first; history at the bottom.
 
 ## Now
 
+**Bhat-Bhateni, the malls and the parliament at New Baneshwor** (2026-12-31, your request): built, not committed, waiting for your approval. Real photos beside ours: `references/compare/stores/side-by-side.jpg` (photo left, game right).
+
+- *13 Bhat-Bhateni stores:* each on its own OpenStreetMap outline with its own front, sign, canopy and lit shop windows, trolleys, cash machine, guard, and a compound with painted bays, wall, gate and lamps where there is room.
+- *5 malls:* Labim, Eyeplex, Civil, City Square, City Centre, each with its own front.
+- *Shopping:* cars and motorbikes turn in from the road, park, their drivers walk in and come out with bags, and they leave; others come on foot. It follows from the game clock, so it is meant to look the same to friends. Open 7:15 to 20:00. They wait for a rider in the way.
+- *Parliament:* the convention centre beside Min Bhawan as in your photo: white hall, brown tiered roofs, arches, fountain, 44 flags, lawns, gate, official cars. It burned in September 2025 and had not been rebuilt by March 2026; it is drawn as before the fire. The new parliament at Putali Bagaicha stays.
+- *Places:* your table's points are rounded, some up to about 1.3 km off (Boudha's is on the stupa), so the mapped outline of each named branch was used. City Square Mall is on the Ring Road at Samakhusi.
+- *Old houses on these spots* are gone near and far (28 buildings, `scripts/store-clears.mjs`). All 18 and the parliament are named on the full map when zoomed in.
+- *Found and fixed by testing:* canopy columns, gateposts and lamps stood where vehicles drive at six places; parked customers' cars were drawn in too many pieces.
+- *Checked:* a bike ridden in at all 18 gates. All 270 tests pass, 10 of them new (`tests/stores.test.ts`); three ran past their time limit when the suite was run in two halves at once, and passed by themselves. `npm run build` passes.
+- *Speed,* Windows laptop with Intel Iris Xe, 1280 x 720, Medium, old and new in turn three times: Boudha's door 42 to 36 fps, Tangal 40 to 35, Maharajgunj 47 to 44. The old version was already under 60 there. The store data is 20 KB.
+- *Estimates, not surveyed:* every height and floor count the map does not give, compounds, bays, gates, sides and backs; the outlines of Tokha, Civil Mall and City Square; the fronts of Patan, Satdobato, Tokha, City Centre and City Square, for which no usable outside photo was found; the parliament's sizes.
+- *Still different from the photos:* Labim is really lower and wider, with a rounded glass roof; Boudha's yard is walled close to the road and its glass is greener; our parliament's roofs are redder and its trees fewer.
+- *Not checked:* two players side by side at a store, and a phone.
+- *Seen, and older than this work:* after a jump the bike can drop under the ground for a moment before it is put back, and the physics once crashed while the last commit was loading.
+
 **The whole valley filled in: buildings, roads, squares, water, crossings** (2026-12-31, your request, from your 10 pictures): built, not committed, waiting for your approval.
 
 - *Everywhere in the valley:* footpaths with painted kerbs, trees, fences, planted dividers, zebra crossings, lamps, parked bikes and cars, stalls, benches, police umbrellas; parks, fields, woods, pitches and car parks where OpenStreetMap has them (`land.json`). Fronts with columns, pediments, louvred shutters, air conditioners, stains and peeling plaster, some of glass; shops with goods, awnings and hanging signs. Chosen by place: classic fronts in the old cities, glass on main roads, fields and trees outside.
