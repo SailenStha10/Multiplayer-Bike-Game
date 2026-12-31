@@ -4,10 +4,10 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { coarse } from './valley/coarse'
 import { Builder, lacquer, MAT, std, type Ring, type V3 } from '../game/builder'
 
-export type VehicleKind = 'car' | 'bus' | 'truck' | 'motorbike'
+export type VehicleKind = 'car' | 'bus' | 'truck' | 'motorbike' | 'microbus'
 export interface Vehicle { group: Group; wheels: Group[]; radius: number; /** Draw it in full, or simply when far off */ detail(full: boolean): void }
 /** [half width, half height, half length] */
-export const SIZE: Record<VehicleKind, V3> = { car: [0.82, 0.75, 1.95], bus: [1.18, 1.45, 4.1], truck: [1.16, 1.4, 3.5], motorbike: [0.36, 0.8, 1] }
+export const SIZE: Record<VehicleKind, V3> = { car: [0.82, 0.75, 1.95], bus: [1.18, 1.45, 4.1], truck: [1.16, 1.4, 3.5], motorbike: [0.36, 0.8, 1], microbus: [0.95, 1.1, 2.7] }
 
 const glass = std('#1c2b38', 0.7, 0.08)
 const paint = ['#c42b2b', '#e7e9ec', '#1f4f9c', '#3b3f45', '#d98c1f', '#2f7d5b']
@@ -75,7 +75,7 @@ function wheel(kind: VehicleKind, radius: number, width: number) {
     for (let i = 0; i < 10; i++) { const a = (i * Math.PI) / 5, r = radius - 0.1; b.add(new CylinderGeometry(0.004, 0.004, r, 4), STEEL, [i % 2 ? 0.02 : -0.02, (Math.cos(a) * r) / 2, (Math.sin(a) * r) / 2], [a, 0, 0]) }
     return b.build()
   }
-  const heavy = kind !== 'car', rim = radius * (heavy ? 0.56 : 0.66)
+  const heavy = kind === 'bus' || kind === 'truck', rim = radius * (heavy ? 0.56 : 0.66)
   b.cyl([0, 0, 0], radius - 0.02, width - 0.06, MAT.rubber, undefined, 28)
   for (const x of [-1, 1]) hoop(b, [x * (width / 2 - 0.045), 0, 0], radius - 0.045, 0.045, MAT.rubber, Math.PI * 2, 8, 28)
   for (const x of [-1, 1]) {
@@ -212,8 +212,45 @@ function car(b: Builder, v: number) {
   }
 }
 
+/** The white Hiace that carries most of the valley: one long box, a coloured stripe, luggage under a tarpaulin on the roof. */
+function microbus(b: Builder, v: number) {
+  const body = lacquer(['#f1f0ea', '#e9e8e2', '#f1f0ea', '#d5d8da'][v % 4]), band = std(['#2f7d3a', '#b3262a', '#1f4f9c', '#2f7d3a'][v % 4], 0.1, 0.4)
+  const shell = (rings: Ring[], mat: Material = body) => b.shell(rings, mat as MeshStandardMaterial)
+  shell([{ p: [0, 0.74, -2.7], w: 0.8, h: 0.34, n: 6 }, { p: [0, 0.8, -2.58], w: 0.9, h: 0.42, n: 8 }, { p: [0, 0.82, -2.0], w: 0.94, h: 0.45, n: 9 }, { p: [0, 0.82, 2.45], w: 0.94, h: 0.45, n: 9 }, { p: [0, 0.8, 2.7], w: 0.88, h: 0.42, n: 8 }])
+  shell([{ p: [0, 1.24, -2.5], w: 0.85, h: 0.04, n: 6 }, { p: [0, 1.56, -2.0], w: 0.87, h: 0.36, n: 7 }, { p: [0, 1.6, -1.5], w: 0.88, h: 0.4, n: 8 }, { p: [0, 1.6, 2.35], w: 0.88, h: 0.4, n: 8 }, { p: [0, 1.56, 2.64], w: 0.84, h: 0.34, n: 7 }], glass)
+  shell([{ p: [0, 1.96, -1.9], w: 0.74, h: 0.04, n: 6 }, { p: [0, 2.03, -1.35], w: 0.86, h: 0.08, n: 7 }, { p: [0, 2.03, 2.25], w: 0.86, h: 0.08, n: 7 }, { p: [0, 1.97, 2.62], w: 0.76, h: 0.04, n: 6 }])
+  for (const x of [-1, 1]) {
+    b.rod([x * 0.87, 1.22, -2.48], [x * 0.78, 1.99, -1.84], 0.045, body)
+    for (const z of [-1.0, 0.15, 1.3, 2.4]) b.box([x * 0.885, 1.6, z], [0.035, 0.8, 0.13], body)
+    b.box([x * 0.95, 1.05, 0], [0.012, 0.09, 4.7], band)
+    b.box([x * 0.95, 0.92, 0], [0.012, 0.03, 4.7], band)
+    b.box([x * 0.95, 1.18, 0.75], [0.012, 0.03, 2.5], MAT.black) // the sliding door's rail
+    b.rod([x * 0.88, 1.35, -2.3], [x * 1.05, 1.45, -2.38], 0.014, MAT.black)
+    b.box([x * 1.08, 1.5, -2.38], [0.15, 0.26, 0.07], MAT.black)
+    b.box([x * 1.08, 1.5, -2.342], [0.12, 0.22, 0.01], LENS)
+    b.blob([x * 0.66, 0.9, -2.64], [0.36, 0.22, 0.14], LENS)
+    b.blob([x * 0.66, 0.9, -2.68], [0.15, 0.15, 0.09], MAT.lamp)
+    b.box([x * 0.84, 1.05, 2.68], [0.12, 0.42, 0.05], MAT.tail)
+    for (const z of [-1.72, 1.5]) { b.cyl([x * 0.86, 0.35, z], 0.43, 0.18, MAT.black); hoop(b, [x * 0.945, 0.35, z], 0.43, 0.025, MAT.plastic, Math.PI, 6, 16) }
+    for (const y of [2.16, 2.3]) b.box([x * 0.78, y, 0.5], [0.03, 0.03, 3.6], STEEL)
+  }
+  for (let z = -1.3; z <= 2.3; z += 0.72) { b.box([0, 2.16, z], [1.56, 0.025, 0.035], STEEL); for (const x of [-1, 1]) b.box([x * 0.78, 2.2, z], [0.025, 0.2, 0.025], STEEL) }
+  // Luggage under a tarpaulin on most, tied down.
+  if (v % 4 !== 1) {
+    shell([{ p: [0, 2.32, -1.0], w: 0.55, h: 0.1, n: 4 }, { p: [0, 2.4, -0.5], w: 0.68, h: 0.2, n: 5 }, { p: [0, 2.44, 0.7], w: 0.7, h: 0.25, n: 5 }, { p: [0, 2.36, 1.9], w: 0.6, h: 0.14, n: 4 }], std(['#2f5f9a', '#2f5f9a', '#4a6a45', '#b5652a'][v % 4], 0, 0.85))
+    for (const z of [-0.4, 0.5, 1.4]) b.tube([[-0.78, 2.2, z], [-0.66, 2.62, z], [0.66, 2.62, z], [0.78, 2.2, z]], 0.01, INDIA)
+  }
+  b.box([0, 1.86, -2.12], [1.0, 0.16, 0.03], std('#f7e9b0', 0, 0.5))
+  b.box([0, 0.86, -2.71], [0.78, 0.15, 0.03], GRILLE)
+  b.box([0, 0.55, -2.68], [1.76, 0.22, 0.16], body)
+  b.box([0, 0.5, 2.7], [1.76, 0.18, 0.14], MAT.plastic)
+  for (const x of [-0.45, 0.25]) b.rod([x, 1.27, -2.5], [x + 0.42, 1.5, -2.32], 0.009, MAT.black)
+  plate(b, 0, 0.55, -2.78, GRILLE)
+  plate(b, 0, 0.72, 2.77, GRILLE)
+}
+
 function bus(b: Builder, v: number) {
-  const body = lacquer(['#1d6fb8', '#c0392b', '#1f8a5a', '#e0a21b'][v % 4]), band = lacquer(['#f2f2ee', '#f4c430', '#e8552e'][v % 3])
+  const body = lacquer(['#1d6fb8', '#eeeee8', '#c0392b', '#e9e7dd', '#1f8a5a', '#f1efe8', '#1d6fb8', '#eeeee8', '#d99a1b', '#e9e7dd', '#1f8a5a', '#c0392b'][v]), band = lacquer(['#f2f2ee', '#d8542a', '#f4c430', '#1f5fa8', '#f2f2ee', '#2f8a4a', '#f4c430', '#8a2f7a', '#b3262a', '#e07a1e', '#e8552e', '#f2f2ee'][v])
   const shell = (rings: Ring[], mat: Material) => b.shell(rings, mat as MeshStandardMaterial)
   // Rounded corners, a raked front, and a belt of glass right round.
   shell([{ p: [0, 0.98, -4.12], w: 1.02, h: 0.42, n: 8 }, { p: [0, 0.98, -3.95], w: 1.17, h: 0.5, n: 12 }, { p: [0, 0.98, 3.95], w: 1.17, h: 0.5, n: 12 }, { p: [0, 0.98, 4.12], w: 1.06, h: 0.44, n: 8 }], body)
@@ -412,10 +449,10 @@ function standing(b: Builder, v: number, stand = true) {
 }
 
 /** How many different paint jobs each kind has */
-const LOOKS: Record<VehicleKind, number> = { car: 6, bus: 12, truck: 12, motorbike: 6 }
+const LOOKS: Record<VehicleKind, number> = { car: 6, bus: 12, truck: 12, motorbike: 6, microbus: 4 }
 const moulds = new Map<string, { body: Group; wheel: Group; far: Group }>()
 const wheels = new Map<VehicleKind, Group>()
-const radiusOf = (kind: VehicleKind) => (kind === 'car' ? 0.34 : kind === 'motorbike' ? 0.31 : 0.52)
+const radiusOf = (kind: VehicleKind) => (kind === 'car' ? 0.34 : kind === 'microbus' ? 0.35 : kind === 'motorbike' ? 0.31 : 0.52)
 
 /** Shapes are made once for each look, and every vehicle after that shares them. */
 function mould(kind: VehicleKind, variant: number) {
@@ -423,9 +460,9 @@ function mould(kind: VehicleKind, variant: number) {
   let made = moulds.get(key)
   if (!made) {
     const b = new Builder()
-    ;({ car, bus, truck, motorbike })[kind](b, look)
+    ;({ car, bus, truck, motorbike, microbus })[kind](b, look)
     let rim = wheels.get(kind)
-    if (!rim) wheels.set(kind, (rim = merged(wheel(kind, radiusOf(kind), kind === 'car' ? 0.22 : kind === 'motorbike' ? 0.11 : 0.34))))
+    if (!rim) wheels.set(kind, (rim = merged(wheel(kind, radiusOf(kind), kind === 'car' || kind === 'microbus' ? 0.22 : kind === 'motorbike' ? 0.11 : 0.34))))
     const body = merged(b.build(), true), far = new Group()
     // The whole thing in far fewer triangles, wheels standing still, for the other end of the street.
     const whole = body.clone()
@@ -434,7 +471,7 @@ function mould(kind: VehicleKind, variant: number) {
     const lists = new Map<Material, BufferGeometry[]>()
     whole.traverse((o) => { if (o instanceof Mesh) (lists.get(o.material) ?? lists.set(o.material, []).get(o.material)!).push(o.geometry.clone().applyMatrix4(o.matrixWorld)) })
     for (const [material, list] of lists) {
-      const mesh = new Mesh(coarse(mergeGeometries(list), kind === 'motorbike' ? 0.08 : kind === 'car' ? 0.13 : 0.2), material)
+      const mesh = new Mesh(coarse(mergeGeometries(list), kind === 'motorbike' ? 0.08 : kind === 'car' ? 0.13 : kind === 'microbus' ? 0.16 : 0.2), material)
       mesh.castShadow = mesh.userData.shared = true
       far.add(mesh)
     }
@@ -454,7 +491,7 @@ export function warmVehicles(): boolean {
 /** Its wheels, each in its place. */
 function wheelsOf(kind: VehicleKind, rim: Group): Group[] {
   const [hw, , hl] = SIZE[kind], out: Group[] = []
-  const axles = kind === 'motorbike' ? [-0.7, 0.7] : kind === 'car' ? [-1.27, 1.22] : kind === 'bus' ? [-2.8, 2.5] : [-2.5, 1.4, 2.6]
+  const axles = kind === 'motorbike' ? [-0.7, 0.7] : kind === 'car' ? [-1.27, 1.22] : kind === 'microbus' ? [-1.72, 1.5] : kind === 'bus' ? [-2.8, 2.5] : [-2.5, 1.4, 2.6]
   for (const z of axles) for (const side of kind === 'motorbike' ? [0] : [-1, 1]) {
     const w = rim.clone()
     w.position.set(side * (hw - 0.08), radiusOf(kind), kind === 'motorbike' ? z : z * (hl / Math.max(hl, Math.abs(z) + 0.5)))

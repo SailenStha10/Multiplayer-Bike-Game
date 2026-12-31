@@ -36,6 +36,7 @@ import { drawWaterside, waterside } from './waterside'
 import { OLD_TOWNS } from './tones'
 import { setBack } from './setback'
 import { makeModels, type Models } from './models'
+import { bridged, BRIDGES, crossingOf } from './footbridges'
 import { makePlaces, type Places } from './places'
 import { makeKit, PARTS, SMALL, SMALL_TO, type Kit, type Part, type Surface } from './kit'
 
@@ -95,6 +96,13 @@ function roadsBySquare(world: Nepal, valley: Valley) {
 }
 
 /** Buildings arrive a file at a time; a house under a stop or a road from outside is left out. */
+let overways: Dressed['paths'] | null = null
+/** The ways over the overhead bridges, worked out once. */
+const overhead = (valley: Valley) => (overways ??= BRIDGES.flatMap((b) => b.stairs.flatMap((a, i) => b.stairs.slice(i + 1).flatMap((c) => {
+  const way = crossingOf(b, a, c, (x, z) => valley.ground(valley.x + x, valley.z + z) - valley.y)
+  return way ? [{ line: way.line.map(([x, z]): [number, number] => [valley.x + x, valley.z + z]), up: 1, ys: way.ys.map((y) => y + valley.y) }] : []
+}))))
+
 function loader(world: Nepal, valley: Valley) {
   const x0 = valley.x - valley.halfX, z0 = valley.z - valley.halfZ
   const have = new Set(valley.files)
@@ -177,16 +185,17 @@ export function ValleyWorld() {
       const made = world.createCollider(rapier.ColliderDesc.trimesh(vertices, indices))
       return () => world.removeCollider(made, false)
     }
-    const models = valley && makeModels(kit, valley, collide, quality.normalMaps)
+    const far = makeFar(quality.normalMaps), models = valley && makeModels(kit, valley, collide, quality.normalMaps, far.road)
     const crossings = valley ? makeCrossings(kit, MAP.net, valley, collide) : null
     const places = valley ? makePlaces(kit, valley, quality.normalMaps, collide, MAP.net) : null
     const city = valley && shared.current ? makeCity(valley, MAP.net, shared.current.newar, name, (x, z) => !!models && (models.covered(x, z) || models.paved(x, z) || models.busy(x, z)) || !!places?.cleared(x, z, 1) || ['pitch', 'parking', 'pond', 'field'].includes(landOf(valley.x, valley.z).at(x, z) ?? '')) : null
-    const s = { city, models: models ?? null, places, crossings, cleared: 0, far: makeFar(quality.normalMaps), kit, plain: new Map<string, Plain>(), full: new Map<string, Full>(), beside: new Map<string, Beside>(), age: 0 }
+    const s = { city, models: models ?? null, places, crossings, cleared: 0, far, kit, plain: new Map<string, Plain>(), full: new Map<string, Full>(), beside: new Map<string, Beside>(), age: 0 }
     state.current = s
     if (valley) valleyFloor.laid = (x, z, reach) => {
       if (!inValley(valley, x, z)) return true
       if (crossings && !crossings.solid(x, z)) return false
       if (places && !places.solid(x, z)) return false
+      if (reach > 5 && models && !models.laid(x, z, 250)) return false
       const x0 = valley.x - valley.halfX, z0 = valley.z - valley.halfZ, at = (v: number) => Math.floor(v / TILE)
       for (let a = at(x - x0 - reach); a <= at(x - x0 + reach); a++) for (let b = at(z - z0 - reach); b <= at(z - z0 + reach); b++) {
         if (a >= 0 && b >= 0 && a * TILE < valley.halfX * 2 && b * TILE < valley.halfZ * 2 && !s.full.has(`${a},${b}`)) return false
@@ -243,6 +252,8 @@ export function ValleyWorld() {
     const made = yield* dressSteps({
       net: nepal.net, land: landOf(valley.x, valley.z), works: nepal.works!, houses, ground: valley.ground, town: shared.current!.town, stops: nepal.stops, x: valley.x, z: valley.z,
       zebras: shared.current!.zebras, rough: roughOf(nepal.net, valley.x, valley.z),
+      stairs: (x, z) => bridged(x - valley.x, z - valley.z, 0.5, true),
+      campus: (x, z) => !!models?.campus(x, z),
       own: (x, z) => !!state.current?.places?.own(x, z, 0.6) || !!models && (models.tiled(x, z) || models.covered(x, z) || models.paved(x, z) || models.busy(x, z)),
     }, square.chains, square.area)
     const { group, thins } = yield* drawDress(made, kit, materials(QUALITY[name].normalMaps), valley.ground, reach)
@@ -257,6 +268,7 @@ export function ValleyWorld() {
       paved: (x, z) => models?.paved(x, z) ?? false,
       grounds: (x, z) => !!models?.grounds(x, z) || !!state.current?.places?.own(x, z, 0.6),
       fronts: (x, z) => models?.fronts(x, z) ?? false,
+      campus: (x, z) => models?.campus(x, z) ?? false,
     }, { net: MAP.net, houses: square.houses, x: valley.x, z: valley.z })
     const group = new Group()
     const matrix = new Matrix4(), turn = new Quaternion(), euler = new Euler(0, 0, 0, 'YXZ'), at = new Vector3(), size = new Vector3(), color = new Color()
@@ -453,16 +465,18 @@ export function ValleyWorld() {
         if (Math.random() > 0.05) continue
         // Any pavement within sight; now and then the edge of a lane that has none.
         const near = [...s.beside.values()].flatMap((b) => b.made.paths).filter((p) => p.line.some(([x, z]) => Math.hypot(x - focus.x, z - focus.z) < 58))
-        const kerbed = near.filter((p) => p.up > 0), pool = kerbed.length && Math.random() < 0.85 ? kerbed : near
+        const kerbed = near.filter((p) => p.up > 0), over = overhead(valley).filter((p) => p.line.some(([x, z]) => Math.hypot(x - focus.x, z - focus.z) < 58))
+        // One in three takes an overhead bridge where there is one.
+        const pool = over.length && Math.random() < 0.33 ? over : kerbed.length && Math.random() < 0.85 ? kerbed : near
         if (!pool.length) continue
         w.path = pool[Math.floor(Math.random() * pool.length)]
         w.along = Math.random() * (w.path.line.length - 1)
         w.way = Math.random() < 0.5 ? 1 : -1
         w.pace = 0.95 + ((n * 7) % 5) * 0.09
-        w.room = w.path.up ? 2 : 0
+        w.room = w.path.up && !w.path.ys ? 2 : 0
         w.still = 0
       }
-      const { line, up } = w.path!, at = Math.min(line.length - 2, Math.floor(w.along)), a = line[at], b = line[at + 1]
+      const { line, up, ys } = w.path!, at = Math.min(line.length - 2, Math.floor(w.along)), a = line[at], b = line[at + 1]
       const long = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, resting = w.still > now
       if (!resting) w.along += (w.way * w.pace * Math.min(dt, 0.1)) / long
       if (w.along <= 0 || w.along >= line.length - 1) {
@@ -473,7 +487,7 @@ export function ValleyWorld() {
       } else if (!resting && Math.random() < dt * 0.025) { w.still = now + 4 + Math.random() * 9; w.doing = Math.random() < 0.55 ? 'phone' : 'look' }
       const i = Math.min(line.length - 2, Math.floor(w.along)), p = line[i], q = line[i + 1], t = w.along - i
       const px = p[0] + (q[0] - p[0]) * t, pz = p[1] + (q[1] - p[1]) * t
-      g.position.set(px, valley.ground(px, pz) + up, pz)
+      g.position.set(px, ys ? ys[i] + (ys[i + 1] - ys[i]) * t : valley.ground(px, pz) + up, pz)
       // Never appear right on top of the rider.
       if (!g.visible && Math.hypot(px - focus.x, pz - focus.z) < 12) continue
       const heading = -Math.atan2((q[0] - p[0]) * w.way, -(q[1] - p[1]) * w.way)

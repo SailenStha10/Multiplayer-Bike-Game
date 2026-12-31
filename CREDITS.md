@@ -42,6 +42,8 @@
 
 The lifelike riders and passers-by are avatars from [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), © 2020 Microsoft Corporation, [MIT licence](https://github.com/microsoft/Microsoft-Rocketbox/blob/master/LICENSE.md): Female_Adult_03, 07, 09, 12 and Male_Adult_05, 06, 07, 09, 10. Textures were resized and compressed.
 
+The rider Sailen was made for this game in Blender. His body is based on the Blender Studio Human Base Meshes, public domain ([CC0](https://creativecommons.org/publicdomain/zero/1.0/)); hair, clothes and textures are our own.
+
 ## Sound and speech
 
 All sound effects are synthesised by the game. The spoken Nepali clips in `public/voice/` were made with [Piper](https://github.com/OHF-Voice/piper1-gpl) and two voices from [rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices):
@@ -445,6 +447,26 @@ The Parliament's outside was also checked against a press photo in [The Kathmand
 - [Labim mall from inside.jpeg](https://commons.wikimedia.org/wiki/File:Labim_mall_from_inside.jpeg) by Nirjal stha, CC BY-SA 4.0
 
 Also only looked at (copyrighted, no copy in what ships): the branch photos on [bbsm.com.np](https://www.bbsm.com.np/stores), mall photos on [Wanderlog](https://wanderlog.com/place/details/10045442/city-square-mall) and [Vymaps](https://vymaps.com/NP/Civil-Mall-62992/), and the Online Khabar photo of the convention centre sent by the user.
+
+## Hospitals, campuses, Shital Niwas and overhead bridges
+
+Teaching Hospital, Norvic, Grande, Thapathali Campus and Pulchowk Campus are our own models (`scripts/blender/campus.py`), as is Shital Niwas (`scripts/blender/shital.py`). Outlines, drives and the overhead bridges' lines and stairs © OpenStreetMap contributors, ODbL, cut by `scripts/extract-campus.py`; heights from Google Open Buildings 2.5D Temporal (CC BY 4.0). Shital Niwas follows two photos supplied by the user. Bridges and birds are drawn by our own code (`src/world/valley/footbridges.ts`, `birds.ts`). Photos looked at, none shipped:
+
+- [Shital Nivas.jpg](https://commons.wikimedia.org/wiki/File:Shital_Nivas.jpg) by Nirmal Dulal, CC BY-SA 3.0
+- [Norvic Hospital Kathmandu - 1](https://commons.wikimedia.org/wiki/File:Norvic_Hospital_Kathmandu_-_1.jpg), [4](https://commons.wikimedia.org/wiki/File:Norvic_Hospital_Kathmandu_-_4.jpg), [5](https://commons.wikimedia.org/wiki/File:Norvic_Hospital_Kathmandu_-_5.jpg), [8](https://commons.wikimedia.org/wiki/File:Norvic_Hospital_Kathmandu_-_8.jpg), [9](https://commons.wikimedia.org/wiki/File:Norvic_Hospital_Kathmandu_-_9.jpg), [12](https://commons.wikimedia.org/wiki/File:Norvic_Hospital_Kathmandu_-_12.jpg), [13](https://commons.wikimedia.org/wiki/File:Norvic_Hospital_Kathmandu_-_13.jpg), [20](https://commons.wikimedia.org/wiki/File:Norvic_Hospital_Kathmandu_-_20.jpg) by सरोज कुमार ढकाल, CC BY-SA 3.0
+- [Grande Hospital Shiva Mandir.jpg](https://commons.wikimedia.org/wiki/File:Grande_Hospital_Shiva_Mandir.jpg) by Manishpangeni, CC BY-SA 4.0
+- [Thapathali Campus.jpg](https://commons.wikimedia.org/wiki/File:Thapathali_Campus.jpg) by Franked2004, CC BY-SA 4.0
+- [IOE, Central Campus.jpg](https://commons.wikimedia.org/wiki/File:IOE,Central_Campus.jpg) by Preetchettri, CC BY-SA 4.0
+- [Overhead Bridge at Koteshwor.jpg](https://commons.wikimedia.org/wiki/File:Overhead_Bridge_at_Koteshwor.jpg) by Gaurav Dhwaj Khadka, CC BY-SA 4.0
+- [Light Trails under the moon](https://commons.wikimedia.org/wiki/File:Light_Trails_under_the_moon_(4077607996).jpg) by Prashant Shrestha, CC BY 2.0
+
+Also only looked at (copyrighted, no copy in the project): press and official pictures, among them [Norvic's new building](https://thehimalayantimes.com/kathmandu/norvic-told-to-demolish-illegal-structures), [the bridges round Tundikhel](https://kathmandupost.com/art-culture/2019/10/14/spending-a-day-on-kathmandu-s-flyovers) and [the Babarmahal bridge](https://english.nepalnews.com/s/capital/babarmahal-overhead-bridge-to-open-for-public-this-week/).
+
+## Bus parks, Dharahara's grounds, Nepal Telecom and Padma Kanya
+
+Our own code and models (`src/world/valley/busparks.ts`, `scripts/blender/dharahara.py`, `telecom.py`, `kanya.py`). Outlines and lanes © OpenStreetMap contributors, ODbL. The lettering on boards is ours.
+
+Only looked at (copyrighted, no copy in the project): The Kathmandu Post on Gongabu ([2024](https://kathmandupost.com/visual-stories/2024/10/05/gongabu-bus-park-is-abuzz-with-dashain-travellers), [2023](https://kathmandupost.com/visual-stories/2023/06/18/micro-buses-start-operating-from-gongabu-bus-park), [2015](https://kathmandupost.com/valley/2015/08/23/new-buspark-to-get-facelift-with-photos)) and [Dharahara](https://kathmandupost.com/visual-stories/2024/09/19/dharahara-reopens-to-public), [The Rising Nepal](https://risingnepaldaily.com/news/53324), and press pictures of Nepal Telecom's offices ([The Himalayan Times](https://thehimalayantimes.com/ampArticle/1041242), [Nepali Telecom](https://nepalitelecom.com/ntc-offices-in-kathmandu-to-provide-customer-service-in-extra-hours)).
 
 ## Title and home screens
 

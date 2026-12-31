@@ -47,13 +47,13 @@ export function ControlBar() {
   const { engine, lamp, indicator } = useControls()
   const manual = useSettings((s) => s.manual)
   const prompt = useUi((s) => (s.panel ? '' : s.prompt))
-  const riding = useUi((s) => s.mode === 'riding')
+  const riding = useUi((s) => s.mode === 'riding'), walking = useUi((s) => s.mode === 'walking')
   const [more, setMore] = useState(false)
   const { warning, warnedAt } = useRoad()
   const [, tick] = useState(0)
   useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 500); return () => clearInterval(t) }, [])
   // A button that goes away while held must not stay held.
-  useEffect(() => () => { for (const code of ['KeyB', 'KeyV', 'KeyK', 'KeyU', 'KeyN']) press(code, false) }, [more, riding])
+  useEffect(() => () => { for (const code of ['KeyB', 'KeyV', 'KeyK', 'KeyU', 'KeyN', 'Space']) press(code, false) }, [more, riding])
   return (
     <div className="controlbar">
       {Date.now() - warnedAt < 4000 && <div className="roadwarning">{warning}</div>}
@@ -85,6 +85,7 @@ export function ControlBar() {
             <Control code="KeyH" hint="H" icon="horn" label="Horn" />
           </>
         )}
+        {walking && <Control code="Space" hint="Space" icon="up" label="Jump" />}
         <Control code="KeyC" hint="C" icon="camera" label="Camera" />
         <button className={`key ${more ? 'on' : ''}`} aria-label="More controls" aria-expanded={more} onPointerDown={(e) => e.preventDefault()} onClick={() => setMore(!more)}>
           <Icon name="more" /><span>More</span>

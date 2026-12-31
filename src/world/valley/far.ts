@@ -2,9 +2,7 @@
 // Cheap enough to draw thousands of.
 import { pack } from './pack'
 import { VALLEY_SUNK } from '../../shared/nepal'
-import {
-  BufferGeometry, CanvasTexture, Color, Group, Mesh, MeshStandardMaterial, RepeatWrapping, ShapeUtils, SRGBColorSpace, Vector2,
-} from 'three'
+import { BufferGeometry, CanvasTexture, Color, Group, Mesh, MeshStandardMaterial, RepeatWrapping, ShapeUtils, SRGBColorSpace, Vector2, BufferAttribute, Vector3 } from 'three'
 import type { Network } from '../../shared/network'
 import type { Valley } from '../../shared/valley'
 import { along as alongLine, GRADES } from '../../shared/works'
@@ -228,13 +226,26 @@ const DASH = 4
 const VERGE = 0.5, DOWN = -VALLEY_SUNK - 0.02, DUST = [1.15, 1.06, 0.9]
 /** Tarmac lies a little over brick and dirt, so where they cross one is plainly on top. */
 const lift = (surface?: number, major = false) => (surface === 2 || surface === 3 ? 0.012 : major ? 0.021 : 0.017)
+const TARMAC = [0.33, 0.34, 0.365]
+/** Gives the tarmac of a Blender model the look of every other road, spot by spot, so that nothing changes where or when it appears. */
+export function asRoad(mesh: Mesh) {
+  mesh.updateWorldMatrix(true, false)
+  const p = mesh.geometry.getAttribute('position'), col = new Float32Array(p.count * 3), uv = new Float32Array(p.count * 2), v = new Vector3()
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i).applyMatrix4(mesh.matrixWorld)
+    col.set(roadLook(1, v.x, v.z), i * 3)
+    uv.set([v.x / 4, v.z / 4], i * 2)
+  }
+  mesh.geometry.setAttribute('color', new BufferAttribute(col, 3))
+  mesh.geometry.setAttribute('uv', new BufferAttribute(uv, 2))
+}
 /**
  * Colour and texture follow from the spot, not the road, so where two pieces of road lie over each
  * other they look the same and cannot flicker.
  */
-function roadLook(surface: number | undefined, x: number, z: number, major = false, worn = 0) {
-  // Main roads are dark tarmac; lanes are older, greyer and dustier.
-  const tone = surface === 3 ? [1.05, 0.66, 0.52] : surface === 2 ? [1.2, 0.98, 0.72] : major ? [0.33, 0.34, 0.365] : [0.52, 0.515, 0.51]
+function roadLook(surface: number | undefined, x: number, z: number, worn = 0) {
+  // Every tarmac road is the same dark grey, lanes and main roads alike (the user's wish, 2026-12-31).
+  const tone = surface === 3 ? [1.05, 0.66, 0.52] : surface === 2 ? [1.2, 0.98, 0.72] : TARMAC
   const shade = 0.965 + 0.035 * Math.sin(x * 0.11) * Math.sin(z * 0.13)
   if (!worn || surface === 2) return tone.map((v) => v * shade)
   // Broken tarmac: dust and bare earth show through in patches.
@@ -264,7 +275,7 @@ export function farRoads(far: Far, net: Network, chains: number[], area: [number
   const inArea = (x: number, z: number) => x >= x0 && x < x1 && z >= z0 && z < z1
   /** A round patch of road, filling whatever notch the ribbons leave. */
   const patch = (x: number, z: number, radius: number, surface?: number, major = false) => {
-    const P = (px: number, pz: number) => ({ at: [px, ground(px, pz) + lift(surface, major), pz], uv: [px / 4, pz / 4], col: roadLook(surface, px, pz, major) })
+    const P = (px: number, pz: number) => ({ at: [px, ground(px, pz) + lift(surface, major), pz], uv: [px / 4, pz / 4], col: roadLook(surface, px, pz) })
     const SIDES = 24
     const at = (s: number, r: number, up: number) => {
       const px = x + Math.cos(s) * r, pz = z + Math.sin(s) * r
@@ -285,7 +296,7 @@ export function farRoads(far: Far, net: Network, chains: number[], area: [number
   const corner = (node: number) => {
     for (const q of cornersOf(net, node)) {
       const major = q.ends.some((e) => isMain(net.chains[e.chain])), up = lift(q.surface, major)
-      const flat = (x: number, z: number, y: number, dust = false) => ({ at: [x, ground(x, z) + y, z], uv: [x / 4, z / 4], col: dust ? DUST : roadLook(q.surface, x, z, major) })
+      const flat = (x: number, z: number, y: number, dust = false) => ({ at: [x, ground(x, z) + y, z], uv: [x / 4, z / 4], col: dust ? DUST : roadLook(q.surface, x, z) })
       const put = (...v: ReturnType<typeof flat>[]) => { for (const w of v) { tar.pos.push(...w.at); tar.uv.push(...w.uv); tar.col.push(...w.col) } }
       const n = net.nodes[node]
       for (let i = 1; i < q.arc.length; i++) {
@@ -321,9 +332,6 @@ export function farRoads(far: Far, net: Network, chains: number[], area: [number
     const clear = (node: number) => (net.nodes[node].links.length > 2 ? joinRadius(net, node) + 1.5 : 0)
     const from = clear(chain.a), to = clear(chain.b)
     const total = points.reduce((s, q, i) => (i ? s + Math.hypot(q[0] - points[i - 1][0], q[2] - points[i - 1][2]) : 0), 0)
-    // Where a lane runs into a main road its tarmac takes on that road's tone.
-    const meets = (node: number) => (major ? 0 : Math.max(0, ...net.nodes[node].links.map((l) => (isMain(net.chains[l]) ? net.chains[l].half + 1.5 : 0))))
-    const first = meets(chain.a), last = meets(chain.b)
     // Paint keeps clear of crossings and of every other road's tarmac, and a short link between two junctions has none.
     const bars = zebras?.(c) ?? [], beside = besideRoad(net, c), worn = rough?.get(c) ?? 0
     const linked = [chain.a, chain.b].every((n) => net.nodes[n].links.length > 2), lined = worn < 2 && total - from - to > (linked ? 16 : 4)
@@ -340,7 +348,7 @@ export function farRoads(far: Far, net: Network, chains: number[], area: [number
         // Cut shorter where the land curves: a long flat piece sinks into a crest and hangs over a dip.
         const at = (t: number) => ground(a[0] + (b[0] - a[0]) * t, a[2] + (b[2] - a[2]) * t)
         const curved = [0.25, 0.5, 0.75].some((t) => Math.abs(at(0) + (at(1) - at(0)) * t - at(t)) > 0.025)
-        const cuts = curved ? Math.max(2, Math.ceil(length / 2.5)) : (first || last || worn) && length > 4 ? Math.ceil(length / 4) : 1
+        const cuts = curved ? Math.max(2, Math.ceil(length / 2.5)) : worn && length > 4 ? Math.ceil(length / 4) : 1
         /** A strip from `l` to `r` metres right of the middle, between fractions f and g of this piece. */
         const strip = (out: typeof tar, l: number, r: number, f: number, g: number, up: number, color?: number[], upRight = up) => {
           if (out === paint) {
@@ -350,7 +358,7 @@ export function farRoads(far: Far, net: Network, chains: number[], area: [number
           }
           const P = (t: number, o: number, up: number) => {
             const x = a[0] + (b[0] - a[0]) * t + (sa[0] + (sb[0] - sa[0]) * t) * o, z = a[2] + (b[2] - a[2]) * t + (sa[1] + (sb[1] - sa[1]) * t) * o
-            return { at: [x, ground(x, z) + up, z], uv: [x / 4, z / 4], col: color ?? roadLook(chain.surface, x, z, major || along + length * t < first || total - along - length * t < last, worn) }
+            return { at: [x, ground(x, z) + up, z], uv: [x / 4, z / 4], col: color ?? roadLook(chain.surface, x, z, worn) }
           }
           for (let j = 0; j < cuts; j++) {
             const from = Math.max(f, j / cuts), to = Math.min(g, (j + 1) / cuts)

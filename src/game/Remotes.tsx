@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { CanvasTexture, Sprite, SpriteMaterial, SRGBColorSpace, type Group } from 'three'
 import { bikeById } from '../config/bikes'
 import { useNet } from '../net/client'
-import { strideLength } from '../physics/walkSim'
+import { spinning, strideLength, TURN_STRIDE } from '../physics/walkSim'
 import type { PlayerInfo } from '../shared/protocol'
 import { myPose, remotePoses } from '../state/live'
 import { engine, footstep, type Engine } from '../audio/sound'
@@ -49,7 +49,7 @@ function Remote({ player, color, owner, lent }: { player: PlayerInfo; color: str
   const avatar = useMemo(() => buildAvatar(bikeById(bikeId), characterById(player.character), style), [bikeId, player.character, style])
   const spring = useMemo(() => suspension(avatar, bikeById(bikeId)), [avatar, bikeId])
   const flash = useMemo(() => signals(bikeById(bikeId)), [bikeId])
-  const gait = useRef({ phase: 0, x: 0, z: 0, at: 0, vx: 0, vz: 0, speed: 0, air: 0, on: false })
+  const gait = useRef({ phase: 0, x: 0, z: 0, at: 0, vx: 0, vz: 0, speed: 0, air: 0, rate: 0, on: false })
   const pace = useRef(0)
   const move = useRef({ mode: 0, t: 0, load: 1, side: -1 as Side })
   /** Whose bike they sit behind on, remembered while they climb off, and what kind it is */
@@ -217,12 +217,14 @@ function Remote({ player, color, owner, lent }: { player: PlayerInfo; color: str
       const turn = Math.atan2(Math.sin(-ph - rider.group.rotation.y), Math.cos(-ph - rider.group.rotation.y))
       rider.group.rotation.set(0, rider.group.rotation.y + turn * near, 0)
       const going = m.vx * Math.sin(ph) - m.vz * Math.cos(ph)
+      m.rate += (jumped ? -m.rate : (-turn * near / Math.max(dt, 1e-3) - m.rate) * (1 - Math.exp(-10 * dt)))
       m.speed += (going - m.speed) * (1 - Math.exp(-8 * dt))
       m.air += ((mode === 3 ? 1 : 0) - m.air) * (1 - Math.exp(-14 * dt))
-      const before = Math.floor(m.phase / Math.PI)
+      const before = Math.floor(m.phase / Math.PI), spin = mode === 3 ? 0 : spinning(m.rate, m.speed)
+      m.phase += (Math.abs(m.rate * spin) * dt / TURN_STRIDE) * Math.PI * 2
       if (mode !== 3) m.phase += ((m.speed * dt) / strideLength(m.speed)) * Math.PI * 2
       if (Math.abs(m.speed) > 0.3 && Math.floor(m.phase / Math.PI) !== before && Math.hypot(px - myPose[9], pz - myPose[11]) < 12) footstep('paved', Math.abs(m.speed) > 2.4)
-      rider.pose(withGesture(walkingPose(m.phase, m.speed, { air: m.air }), gesture))
+      rider.pose(withGesture(walkingPose(m.phase, m.speed, { air: m.air, spin }), gesture))
     }
 
     // The name follows the person, not the parked bike.

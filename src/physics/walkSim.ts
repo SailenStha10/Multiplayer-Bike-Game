@@ -38,6 +38,14 @@ const toward = (from: number, to: number, by: number) => (from < to ? Math.min(t
 /** Metres covered by one full cycle of both legs: longer steps, not just quicker ones, at speed. */
 export const strideLength = (speed: number) => 0.7 + 0.5 * Math.abs(speed)
 
+/** Radians turned on the spot in one full cycle of both legs */
+export const TURN_STRIDE = 1.8
+/** How much someone turning at `rate` (radians a second, right positive) at this speed is stepping round on the spot, -1..1 */
+export const spinning = (rate: number, speed: number) => {
+  const ease = (x: number) => { const t = Math.max(0, Math.min(1, x)); return t * t * (3 - 2 * t) }
+  return Math.sign(rate) * ease((Math.abs(rate) - 0.15) / 0.6) * (1 - ease(Math.abs(speed) / 0.5))
+}
+
 export class WalkSim {
   readonly position = new Vector3()
   heading = 0
@@ -58,6 +66,8 @@ export class WalkSim {
   lean = 0
   /** Leaning into a corner, right positive, radians */
   bank = 0
+  /** Stepping round on the spot, right positive, -1..1 */
+  spin = 0
   /** Lags behind the feet, so that stairs and kerbs do not jolt the body */
   lift = 0
 
@@ -74,7 +84,7 @@ export class WalkSim {
   place(x: number, y: number, z: number, heading: number) {
     this.position.set(x, y, z)
     this.heading = heading
-    this.speed = this.rise = this.crouch = this.air = this.lean = this.bank = this.lift = 0
+    this.speed = this.rise = this.crouch = this.air = this.lean = this.bank = this.lift = this.spin = 0
     this.vx = this.vz = this.turning = this.grade = this.bending = this.wanted = this.since = 0
     this.windUp = -1
     this.grounded = true
@@ -173,6 +183,8 @@ export class WalkSim {
     this.bending += ((pull - this.crouch) * (this.windUp >= 0 ? 900 : 170) - this.bending * (this.windUp >= 0 ? 40 : 23)) * dt
     this.crouch = Math.max(0, Math.min(1, this.crouch + this.bending * dt))
     this.air += ((this.grounded ? 0 : 1) - this.air) * (1 - Math.exp(-14 * dt))
+    this.spin = this.grounded ? spinning(this.turning, this.speed) : 0
+    this.phase += (Math.abs(this.turning * this.spin) * dt / TURN_STRIDE) * Math.PI * 2
     if (this.grounded) this.phase += ((gone * Math.sign(this.speed)) / strideLength(this.speed)) * Math.PI * 2
     const ease = 1 - Math.exp(-9 * dt)
     this.lean += (Math.max(-0.16, Math.min(0.16, ((this.speed - before) / dt) * 0.028)) + Math.max(0, this.grade) * 0.2 - this.lean) * ease

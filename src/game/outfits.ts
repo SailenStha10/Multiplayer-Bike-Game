@@ -1,6 +1,6 @@
 // Dresses a lifelike person: the same face and body, with the chosen clothes worn over their own.
 // Each vertex knows which part of the body it is, so a shader can cut, colour and pad the cloth.
-import { BufferAttribute, CatmullRomCurve3, TorusGeometry, TubeGeometry, Color, Group, Mesh, MeshStandardMaterial, SphereGeometry, CylinderGeometry, SkinnedMesh, Vector3, type Object3D } from 'three'
+import { BufferAttribute, CatmullRomCurve3, TorusGeometry, TubeGeometry, Color, Group, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, SphereGeometry, CylinderGeometry, SkinnedMesh, Vector3, type Object3D } from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import type { Character } from '../config/characters'
 
@@ -54,10 +54,12 @@ export function dress(body: Object3D, who: Character) {
     if (!source.name.includes('body')) return
     const material = source.clone()
     material.roughness = cut.rough
+    if (cut.rough < 0.5 && material instanceof MeshPhysicalMaterial) material.specularIntensity = 1 // leather shines, whatever is under it
     material.onBeforeCompile = (shader) => {
       const u = o.userData.units as number
       Object.assign(shader.uniforms, Object.fromEntries(['cTop', 'cLeg', 'cTrim', 'cGlove', 'cBoot', 'cSkin'].map((n, i) => [n, { value: colors[i] }])), { uPrint: { value: who.print ?? 0 } })
       const flags = `
+#define HEM ${(who.hem ?? 0.955).toFixed(3)}
 #define PAD ${(cut.pad * u).toFixed(5)}
 #define RIDGE ${(cut.ridges * u).toFixed(5)}
 #define TUNIC ${cut.tunic.toFixed(3)}
@@ -83,7 +85,7 @@ float thread(float at, float x, float w) { return 1.0 - smoothstep(w * 0.5, w, a
 {
   float part = floor(vCloth.x + 0.5), h = vCloth.y;
   // Straight hems: at the waist, the boot's top and the trouser cuff, whatever the bones say.
-  if (part > 0.5 && part < 4.5 && abs(vCloth.z) < 0.24 && h > 0.82 && h < 1.12) part = h > 0.955 ? 1.0 : 4.0;
+  if (part > 0.5 && part < 4.5 && abs(vCloth.z) < 0.24 && h > 0.82 && h < 1.12) part = h > HEM ? 1.0 : 4.0;
   if (part > 4.5) part = h > (BOOTS == 1 ? 0.21 : 0.095) ? 5.0 : 6.0;
   // Keep the folds and seams of the scanned cloth as light and shade.
   float shade = clamp(0.62 + 1.5 * sqrt(dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114))) * 0.6, 0.55, 1.3);
@@ -94,7 +96,7 @@ float thread(float at, float x, float w) { return 1.0 - smoothstep(w * 0.5, w, a
   else if (part == 4.0 || part == 5.0) dyed = (h > TUNIC && TUNIC > 0.0 ? cTop : cLeg) * shade;
   else if (part == 6.0 && BOOTS == 1) dyed = cBoot * shade;
   if (STRIPE == 1 && (part == 1.0 || part == 2.0) && h > 1.27 && h < 1.325) dyed = cTrim * shade;
-  if (part == 1.0 && h < 0.985 && h > 0.955) dyed *= 0.5; // hem or belt
+  if (part == 1.0 && h < HEM + 0.03 && h > HEM) dyed *= 0.5; // hem or belt
 #if BOOTS == 1
   // A boot: its cuff, laces up the front, and a dark sole.
   if (part == 6.0) { if (h > 0.19) dyed *= 1.5; if (h < 0.028) dyed = vec3(0.012); if (vCloth.w > 0.0 && h > 0.09 && fract(h * 42.0) > 0.7) dyed *= 0.4; }
@@ -136,7 +138,7 @@ float thread(float at, float x, float w) { return 1.0 - smoothstep(w * 0.5, w, a
   diffuseColor.rgb = dyed;
 }`)
     }
-    material.customProgramCacheKey = () => `dressed-${who.outfit}`
+    material.customProgramCacheKey = () => `dressed-${who.outfit}-${who.hem ?? ''}`
     o.material = material
   })
 }

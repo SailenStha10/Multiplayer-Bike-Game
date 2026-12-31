@@ -274,6 +274,7 @@ export class Stroll {
     const floor = below(p.x, p.y, p.z)
     if (floor !== null && Math.abs(floor - p.y) < 0.6) p.y += (floor - p.y) * (1 - Math.exp(-18 * dt))
     // Turning on the spot takes little steps too.
+    me.spin = 0
     me.speed = Math.max(this.speed, Math.abs(this.turning) * 0.24)
     me.phase += ((me.speed * dt) / strideLength(me.speed)) * Math.PI * 2
     me.lean = this.run ? Math.min(0.12, this.speed * 0.025) : 0

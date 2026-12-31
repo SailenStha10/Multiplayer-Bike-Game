@@ -5,12 +5,13 @@ import importlib, json, os, sys
 import bpy  # first: outside Blender itself, its other modules exist only after this
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import airport, bhaktapur, boudha, civic, common, facade, gate, parks, pashupati, patan, swayambhu, temples, tile
+import airport, bhaktapur, boudha, campus, civic, common, dharahara, facade, gate, kanya, parks, pashupati, patan, shital, swayambhu, telecom, temples, tile
 # A live Blender keeps modules between runs.
-for module in (common, gate, parks, facade, civic, airport, boudha, swayambhu, pashupati, patan, temples, tile, bhaktapur):
+for module in (common, gate, parks, facade, shital, civic, campus, kanya, telecom, dharahara, airport, boudha, swayambhu, pashupati, patan, temples, tile, bhaktapur):
     importlib.reload(module)
 from common import DATA, GATE, TILES, Build, Map, export, tile_rect
 
+CAMPUSES = {'thapathali': campus, 'pulchowk': campus, 'padmakanya': kanya}
 # Where pigeons gather: x, z in local metres, radius, how many (placed from the 2024 photos, roughly)
 FLOCKS = [[-5668, -1606, 6, 70], [-5728, -1592, 7, 60], [-5802, -1537, 5, 40]]
 
@@ -21,7 +22,7 @@ def box(x0, z0, x1, z1):
 
 def public_buildings(world, meta, landmark, only=None):
     """The airport and the government's buildings; each entry says which trees and flocks it brings."""
-    made = [(name, make, rect, civic.clears(name)) for name, make, rect in civic.SITES] + [(name, make, rect, airport.clears(name)) for name, make, rect in airport.SITES]
+    made = [(name, make, rect, civic.clears(name)) for name, make, rect in civic.SITES] + [(name, make, rect, airport.clears(name)) for name, make, rect in airport.SITES] + [(name, make, rect, campus.clears(name)) for module in (campus, kanya, telecom) for name, make, rect in module.SITES]
     for name, make, rect, clears in made:
         if only and name not in only:
             continue
@@ -31,9 +32,25 @@ def public_buildings(world, meta, landmark, only=None):
             lods[0].subdivide(5)
             lods[0].bake(world.ground, rays=8)
         landmark(name, lods, solid, rect, clears)
-        meta['landmarks'][-1].update(tall=True, brings=lists, grounds=airport.grounds(name) if name in ('airport', 'airfield') else civic.grounds(name))
+        meta['landmarks'][-1].update(tall=True, brings=lists, grounds=airport.grounds(name) if name in ('airport', 'airfield') else campus.grounds(name) if name in campus.BUILDINGS else civic.grounds(name))
+        # A walled campus is a world of its own: no street clutter inside, only trees and grass, and
+        # nothing at all on its drives.
+        if name in CAMPUSES:
+            meta['landmarks'][-1].update(campus=campus.grounds(name), clears=clears + CAMPUSES[name].drives(name))
         for key, items in lists.items():
             meta[key] += items
+
+
+def dharahara_park(world, data, meta, landmark):
+    solid, lists = Build(), {'trees': [], 'shrubs': []}
+    lods = [dharahara.dharahara(k, world.ground, solid, data, world, lists) for k in (0, 1, 2)]
+    lods[0].subdivide(3.5)
+    lods[0].bake(world.ground, rays=8)
+    landmark('dharahara', lods, solid, dharahara.RECT, dharahara.clears(data))
+    # It is seen from all over the city, so it is drawn from far off (`tall`).
+    meta['landmarks'][-1].update(tall=True, brings=lists, grounds=dharahara.clears(data), sweep=dharahara.RECT)
+    for key, items in lists.items():
+        meta[key] += items
 
 
 def swayambhu_hill(world, data, meta, landmark):
@@ -115,6 +132,8 @@ def main(out, only=None):
                 swayambhu_hill(world, data, meta, landmark)
             if 'boudha' in only:
                 boudha_stupa(world, data, meta, landmark)
+            if 'dharahara' in only:
+                dharahara_park(world, data, meta, landmark)
             if 'patan' in only:
                 patan_square(world, data, meta, landmark)
             if 'bhaktapur' in only or 'taumadhi' in only:
@@ -137,10 +156,9 @@ def main(out, only=None):
     lods[1].bake(world.ground, rays=6)
     landmark('basantapur', lods, solid, [-5860, -1710, -5570, -1490], temples.footprints(data['shapes']))
 
-    # Dharahara is seen from all over the city, so it is drawn from far off (`tall`).
+    dharahara_park(world, data, meta, landmark)
     for name, make, rect, clears, tall in (
-            ('dharahara', parks.dharahara, [-5268, -1246, -5092, -1122], [data['shapes'][str(k)] for k in (parks.TOWER, parks.PLATFORM, parks.STUMP) + parks.ARCS], True),
-            ('tundikhel', parks.tundikhel, [-5070, -1750, -4780, -1040], [data['shapes'][str(k)] for k in parks.STANDS] + [data['grounds'][str(parks.MEMORIAL)]], False)):
+            ('tundikhel', parks.tundikhel, [-5070, -1750, -4780, -1040], [data['shapes'][str(k)] for k in parks.STANDS] + [data['grounds'][str(parks.MEMORIAL)]], False),):
         solid, lists = Build(), {'trees': []}
         lods = [make(k, world.ground, solid, data, world, lists) for k in (0, 1, 2)]
         lods[0].subdivide(3.5)

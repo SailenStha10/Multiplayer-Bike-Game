@@ -18,6 +18,36 @@ Updated after every piece of work. Newest state first; history at the bottom.
 - *Seen:* a bike can ride up Fasidega's stairs.
 - *Not checked:* two players together there, and a phone.
 
+**One road colour, bus parks, Dharahara's grounds, Nepal Telecom, campus gates and walls, Padma Kanya** (2026-12-31, your request with two screenshots): built, not committed, waiting for your approval. Our pictures: `references/compare/busparks/game.jpg`. The real photos looked at are press pictures, so no copy is kept here.
+
+- *Roads:* one dark tarmac everywhere, lanes, New Road Gate, New Road and the campuses' drives included. New Road's ground is fetched before the ride starts; at four stops from the gate towards Basantapur the road had the same shade on arrival as 3.5 seconds later.
+- *Bus parks* (12, `src/world/valley/busparks.ts`): Gongabu (terminal, roofed platforms, counters, 418 vehicles), Sundhara (30 micro-buses along the main road), Lagankhel, Bagbazar (Bhaktapur buses), Bhaktapur, Swayambhu, Tinkune, the tourist park near Lainchaur, Balkumari, Chabahil, Jorpati, Kirtipur. A new white micro-bus with luggage on its roof; white coaches among the buses. People wait and sell in the bigger ones.
+- *Dharahara* (`scripts/blender/dharahara.py`): gate with ringed drums, two curved pavilions round a fountain, glass cone over the old stump, the Sundhara tap court 3 m down with stairs and spouts, lawns, pines, lamps, benches, ticket counter, museum, forecourt with trees, red walls with railings.
+- *Nepal Telecom* (`scripts/blender/telecom.py`): the Sundhara tower and the central office, white with blue bands. In the photographs the central office has brick sides; it is white and blue because you asked.
+- *Campuses:* Thapathali, Pulchowk (three gates) and the new Padma Kanya (`scripts/blender/kanya.py`): closed walls, gates where the map has them, names in Nepali and English over the gate and on the wall, department boards, drives bent clear of every building and joined to the road. Shops and stalls no longer appear inside.
+- *Found and fixed by testing:* a gate post on Gongabu's lane, grass poking into the tap court, grass between Thapathali's gate and the road, seven piers in the air at Padma Kanya.
+- *Checked:* all 337 tests pass, 15 of them new (`tests/busparks.test.ts`), and `npm run build`. A rider was set down at 11 spots in the new places and stood firm at each, the bottom of the tap court included.
+- *Speed,* this Mac, 1440 x 810 Retina, Medium, frame limit lifted: gate 80 fps, Sundhara 83, Pulchowk 76, Gongabu 72, Lagankhel 72 (67 before this work).
+- *File sizes:* Pulchowk 5.8 MB (target 2.5), Thapathali 2.5, Dharahara 2.35, Padma Kanya 1.5, telecom tower 0.5, central office 0.2.
+- *Estimates:* every bay, counter, shed, lamp and board in the bus parks, and Gongabu's terminal front (no plan was found); Padma Kanya's gate, back blocks and heights; the telecom tower's crown; Dharahara's furniture, planting and the size of its pavilions; the depth of the tap court; wall colours.
+- *Map against photos:* the map draws the old Dharahara west of the tower, photos show the glass cone in front, to the east. The photos were followed.
+- *Left out:* the Old Bus Park at Ratnapark (closed for the View Tower) and Khulamanch (cleared in 2021); the trolley bus station at Tripureshwor. Buses stay parked: none drives in or out.
+- *Not checked:* two players side by side, a slower laptop, a phone.
+
+**Shital Niwas again, three hospitals, two campuses, overhead bridges and real birds** (2026-12-31, your request with two photos): built, not committed, waiting for your approval. Photos beside ours: `references/compare/campus/side-by-side.jpg` (photo left, game right).
+
+- *Shital Niwas:* rebuilt after your photos (`scripts/blender/shital.py`): open white porch behind six fluted columns, pink doors, pediment with diamond window, arch bands, shutters, lattice screens, blue lantern roofs, garden, fountain, striped gate towers, scalloped wall and name board.
+- *New places:* Teaching Hospital, Norvic, Grande, Thapathali Campus, Pulchowk Campus (`scripts/blender/campus.py`), on their OpenStreetMap outlines; the other mapped buildings on each site are there too, plainer. All five are on the full map to ride to or spawn at (20 landmarks now). 77 ordinary houses on these grounds were taken out of the far city.
+- *Overhead bridges:* 34, with 84 stairs you can climb, in four kinds: yellow city ones with adverts, sellers and umbrellas (Ratnapark), concrete Ring Road ones, Babarmahal's steel bow, Maitighar's brown mesh. People walk over them.
+- *Birds:* pigeons with real wings that walk, peck, burst up one after another, wheel and land; black kites circle overhead. The old file listed most flocks three times; each is drawn once now.
+- *Found and fixed by testing:* two entrance porches and one hospital wing stood across mapped lanes (porches now draw back, the wing has an archway); stair fronts could be seen through; hospital letters were wider than their board.
+- *Checked:* all 312 tests pass, 6 of them new (`tests/footbridges.test.ts`); two ran past their time limit while the Mac was busy and passed alone. After the last sign fix only the model and bridge tests were run again. `npm run build` passes.
+- *Speed,* this Mac, 1440 x 810 Retina, Medium, frame limit lifted, against the last commit at six spots: 64 to 79 fps standing in the calmer runs, no clear difference from before. The Mac was busy with other programs, so small losses would not show.
+- *File sizes:* Pulchowk 4.6 MB (target 2.5), Teaching 2.5, Thapathali 2.3, Shital Niwas 1.9, Norvic 0.8, Grande 0.6.
+- *Estimates:* every bridge's width, height and colour, and which carry adverts; the line of Babarmahal's bridge; backs, sides, gates and planting of all six places; Grande's floor count and where its tower stands on its base. Norvic has the front from the published picture of its new building.
+- *Left out:* the bridge at Shantinagar (being built in September 2026) and one near Koteshwor with no room for its stairs.
+- *Not checked:* two players side by side, a slower laptop, a phone.
+
 **Bhat-Bhateni, the malls and the parliament at New Baneshwor** (2026-12-31, your request): built, not committed, waiting for your approval. Real photos beside ours: `references/compare/stores/side-by-side.jpg` (photo left, game right).
 
 - *13 Bhat-Bhateni stores:* each on its own OpenStreetMap outline with its own front, sign, canopy and lit shop windows, trolleys, cash machine, guard, and a compound with painted bays, wall, gate and lamps where there is room.
@@ -454,3 +484,17 @@ Also fixed: a faint dark line across the picture when its height was an odd numb
 
 **Tests:** 223 pass in all; the road test was changed to read shared corners, with the same checks.
 
+
+## Own character: Sailen (2026-12-31; id `aayush`)
+
+The request: use the character made in Blender from the user's photo in the game, with jumping, turning, every activity, riding, and getting on and off the bike.
+
+- *Rider:* a third face on the home page. The game's one set of poses drives him (`people.ts`), so he walks, runs, jumps, sits, eats, rides all 18 bikes, does the stunts, rides pillion, falls and gets on and off like the others. `node scripts/build-hero.mjs` packs him from `~/Documents/GameCharacter/GameCharacter.blend` (57 MB to 2.8 MB); he blinks, and his jaw no longer follows his neck.
+- *Clothes:* his own, riding suit, leather and hoodie. T-shirt, puffer and daura do not sit well over his jacket, so they are not offered (`fits`), and the hem follows his longer jacket (`hem`).
+- *Turning on the spot (everyone):* the feet step round instead of sliding (`spin` in `walkingPose`, `spinning` in `walkSim.ts`); friends see it too.
+- *Greetings (everyone):* namaste joins the palms, thumbs up closes the fist, wave and follow me hold the hand properly (`shape` in `Pose`).
+- *Jump* has a button on screen when on foot.
+- *Hands and feet (everyone):* empty hands hang relaxed and close to loose fists at a run (`curl` in `Pose`); toes bend when pushing off and the hips come down as far as the legs need, so feet neither sink into the ground nor float.
+- *Blender file:* holds the same movements as the game, 24 of them baked from its poses (`scripts/moves.py` and `moves.json` beside the .blend), as well as Idle.
+
+**Tests:** 315 pass, with new ones for turning (`gait.test.ts`) and for the riders (`riders.test.ts`). Played through in the game: ride, brake, get off, turn, walk, jump, namaste, get on. **Not tested:** two players together on screen, and frame rate; he has several times the triangles of the other riders. The hosted server must be updated before friends see him: the old one shows Dawa instead.
