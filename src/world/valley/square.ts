@@ -192,7 +192,8 @@ export function layoutOf(ring: Ring, blocked: (x: number, z: number) => boolean,
     at: [(x0 + x1) / 2, (z0 + z1) / 2], blocked, benches: [], goats: [], wires: [], flags, bollards: many.bollards ?? [],
     umbrellas: apart([...edge], n, 5), mats: apart([...edge].reverse(), n, 5), vegetables: apart([...edge].slice(20), Math.ceil(n / 4), 8), bins: apart([...edge].slice(40), 3, 14), boards: apart([...edge].slice(60), 2, 20),
     rickshaws: apart([...open].reverse(), many.rickshaws ?? 0, 4), balloons: apart([...open].slice(8), n > 4 ? 2 : 1, 20), dogs: apart([...open].slice(30), 3, 14), scooters: apart([...edge].slice(80), many.rickshaws ? 2 : 0, 3),
-    offerings: apart([...edge].slice(30), n > 5 ? 2 : 1, 22), lampstands: apart([...edge].slice(55), 3, 16), lights: apart([...edge].slice(10), n > 5 ? 4 : 2, 26),
+    // Butter lamps and offerings belong to temples, not to parks and bus yards.
+    offerings: many.shrines === 0 ? [] : apart([...edge].slice(30), n > 5 ? 2 : 1, 22), lampstands: many.shrines === 0 ? [] : apart([...edge].slice(55), 3, 16), lights: apart([...edge].slice(10), n > 5 ? 4 : 2, 26),
     ganesh: apart([...edge].slice(100), many.shrines ?? 1, 20), chaitya: apart([...open].slice(50), many.shrines ?? 1, 18), shrine: [], talkers: apart([...open].slice(14), many.talkers, 9),
   }
 }

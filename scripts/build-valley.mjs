@@ -89,6 +89,10 @@ for (const file of await readdir(dir)) {
 // ---------------------------------------------------------------- roads
 const inside = ([x, z]) => Math.abs(x) <= HALF_X && Math.abs(z) <= HALF_Z
 const at = new Map()
+// A point dragged 300 m out of place on the map, which drew a barracks lane to and fro across the
+// stadium: [where the map has it, where its two lanes meet].
+const SLIPS = [[-5148.4, -725.3, -4816, -684]]
+const mended = (p) => { const s = SLIPS.find(([x, z]) => Math.hypot(p[0] - x, p[1] - z) < 0.3); return s ? [s[2], s[3]] : p }
 let ways = []
 for (const [id, tags] of roadsById) {
   const type = tags.highway.replace('_link', '')
@@ -103,7 +107,7 @@ for (const [id, tags] of roadsById) {
   const end = () => { if (run.length > 1) ways.push({ half, info, nodes: tags.oneway === '-1' ? run.reverse() : run }); run = [] }
   nodes.forEach((n, i) => {
     if (!geometry[i]) return end()
-    const p = xz(geometry[i].lat, geometry[i].lon)
+    const p = mended(xz(geometry[i].lat, geometry[i].lon))
     if (!inside(p)) return end()
     at.set(n, p)
     run.push(n)

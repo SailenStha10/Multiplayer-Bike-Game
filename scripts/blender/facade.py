@@ -293,7 +293,18 @@ def norfolk(b, x, y, z, high, detail, seed=0):
             tone = ('#2f5029', '#3a6030', '#274524')[(k + t) % 3]
             at = lambda d, lift, side: (x + c * d - s * side, h + lift, z + s * d + c * side)
             # Each branch dips and turns up again at its tip, with needles spread on both sides.
-            for w, up in ((0.1, 0.0),) if detail == 0 else ((0.2, 0.0),):
+            if detail == 0:
+                # A thin stem with sprays of needles in pairs along it, shorter toward the tip.
+                lift = lambda d: 0.04 - q * 0.4 * (d / q) * (1 - d / q) + q * 0.02
+                b.face('foliage', [at(0, lift(0), 0.03), at(q, lift(q), 0.012), at(q, lift(q), -0.012), at(0, lift(0), -0.03)], '#4a4a30')
+                for i in range(6):
+                    d = q * (0.16 + i * 0.145)
+                    far, w = q * (0.27 - i * 0.03) + 0.04, q * 0.055 + 0.02
+                    for sg in (-1, 1):
+                        f = [at(d - w, lift(d), 0), at(d + w, lift(d), 0), at(d + far * 0.75 + w * 0.4, lift(d) + far * 0.12, sg * far), at(d + far * 0.75 - w * 0.4, lift(d) + far * 0.12, sg * far)]
+                        b.face('foliage', f if sg < 0 else f[::-1], tone)
+                continue
+            for w, up in ((0.2, 0.0),):
                 wide = q * w + 0.05
                 b.face('foliage', [at(0, 0.04 + up, wide * 0.4), at(q * 0.55, -q * 0.1 + up, wide), at(q * 0.55, -q * 0.1 + up, -wide), at(0, 0.04 + up, -wide * 0.4)], tone)
                 b.face('foliage', [at(q * 0.55, -q * 0.1 + up, wide), at(q, -q * 0.03 + up * 0.5, wide * 0.25), at(q, -q * 0.03 + up * 0.5, -wide * 0.25), at(q * 0.55, -q * 0.1 + up, -wide)], tone)

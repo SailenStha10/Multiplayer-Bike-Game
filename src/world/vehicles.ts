@@ -1,6 +1,7 @@
 // The cars, buses and trucks of a Nepali highway, built in code. Fronts face local -Z.
-import { BoxGeometry, BufferAttribute, CapsuleGeometry, Color, CylinderGeometry, Group, Mesh, TorusGeometry, MeshPhysicalMaterial, MeshStandardMaterial, type BufferGeometry, type Material } from 'three'
+import { BoxGeometry, BufferAttribute, BufferGeometry as Shape, CapsuleGeometry, Color, CylinderGeometry, Group, IcosahedronGeometry, Mesh, TorusGeometry, MeshPhysicalMaterial, MeshStandardMaterial, type BufferGeometry, type Material } from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import art from './busart.json'
 import { coarse } from './valley/coarse'
 import { Builder, lacquer, MAT, std, type Ring, type V3 } from '../game/builder'
 
@@ -99,6 +100,21 @@ function plate(b: Builder, x: number, y: number, z: number, mat: Material = PLAT
   b.box([x, y, z], [0.46, 0.13, 0.015], mat)
   for (let i = 0; i < 6; i++) b.box([x - 0.17 + i * 0.068, y + (i % 2 ? 0.008 : -0.004), z + out * 0.009], [0.036, 0.062, 0.004], ink)
 }
+
+type Word = keyof typeof art
+/** Lettering painted on flat bodywork: as wide as `wide`, no taller than `high`. `turn` 0 faces +Z, PI faces -Z, +-PI/2 the sides. */
+function letter(b: Builder, word: Word, [x, y, z]: V3, turn: number, wide: number, high: number, mat: Material) {
+  const { w, h, rects } = art[word], k = Math.min(wide / w, high / h), pos: number[] = [], nor: number[] = []
+  for (const [x0, y0, x1, y1] of rects) for (const [u, v] of [[x0, y0], [x1, y0], [x1, y1], [x0, y0], [x1, y1], [x0, y1]]) { pos.push((u - w / 2) * k, (v - h / 2) * k, 0); nor.push(0, 0, 1) }
+  const g = new Shape()
+  g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3))
+  g.setAttribute('normal', new BufferAttribute(new Float32Array(nor), 3))
+  g.setAttribute('uv', new BufferAttribute(new Float32Array((pos.length / 3) * 2), 2))
+  b.add(g, mat, [x, y, z], [0, turn, 0])
+}
+const bead = (b: Builder, at: V3, size: V3, mat: Material) => b.add(new IcosahedronGeometry(0.5, 0), mat, at, [0, 0, 0], size)
+const ROUTES: Word[] = ['pokhara', 'chitwan', 'butwal', 'ringroad', 'dharan', 'biratnagar', 'lagankhel', 'hetauda', 'janakpur', 'ratnapark', 'nepalgunj', 'bhaktapur']
+const FIRMS: Word[] = ['himshikhar', 'sagun', 'laligurans', 'pancharatna']
 
 type Body = 'hatch' | 'taxi' | 'suv' | 'van'
 const BODIES: Body[] = ['hatch', 'taxi', 'hatch', 'suv', 'van', 'suv']
@@ -245,8 +261,28 @@ function microbus(b: Builder, v: number) {
   b.box([0, 0.55, -2.68], [1.76, 0.22, 0.16], body)
   b.box([0, 0.5, 2.7], [1.76, 0.18, 0.14], MAT.plastic)
   for (const x of [-0.45, 0.25]) b.rod([x, 1.27, -2.5], [x + 0.42, 1.5, -2.32], 0.009, MAT.black)
-  plate(b, 0, 0.55, -2.78, GRILLE)
-  plate(b, 0, 0.72, 2.77, GRILLE)
+  const ink = std('#b3201f', 0, 0.6), white = std('#f4f2ea', 0, 0.55), curtain = std(['#7a2f3a', '#2f5f7a', '#8a6a2f', '#3f6a4a'][v % 4], 0, 0.9)
+  letter(b, ROUTES[(v * 3 + 3) % 12], [0, 1.86, -2.14], Math.PI, 0.9, 0.12, ink)
+  for (const [z, side] of [[-2.79, Math.PI], [2.781, 0]] as const) { b.box([0, z < 0 ? 0.55 : 0.72, z], [0.5, 0.15, 0.012], GRILLE); letter(b, `plate${v % 4}` as Word, [0, z < 0 ? 0.55 : 0.72, z + Math.sign(z) * 0.009], side, 0.44, 0.09, white) }
+  letter(b, FIRMS[v % 4], [0, 1.02, 2.735], 0, 1.1, 0.13, ink)
+  letter(b, 'tourist', [0, 1.98, 2.69], 0, 0.6, 0.1, ink)
+  for (const x of [-1, 1]) {
+    letter(b, FIRMS[v % 4], [x * 0.962, 1.27, 1.1], (x * Math.PI) / 2, 1.7, 0.13, ink)
+    // Curtains, handles, the lines of the doors, mud flaps and a second pair of lamps below.
+    for (const z of [-0.42, 0.72, 1.85]) for (const s of [-1, 1]) b.box([x * 0.884, 1.6, z + s * 0.36], [0.012, 0.56, 0.2], curtain)
+    for (const z of [-1.02, 0.28, -0.05]) b.box([x * 0.957, 1.16, z], [0.02, 0.035, 0.16], STEEL)
+    for (const z of [-1.12, -0.2, 1.05]) b.box([x * 0.944, 0.9, z], [0.012, 0.74, 0.012], MAT.black)
+    for (const z of [-1.2, 2.02]) b.box([x * 0.86, 0.3, z], [0.2, 0.26, 0.02], MAT.rubber)
+    b.blob([x * 0.68, 0.55, -2.75], [0.17, 0.13, 0.08], LENS)
+    b.box([x * 0.9, 0.74, -2.62], [0.12, 0.1, 0.1], MAT.amber)
+    b.box([x * 0.5, 2.1, -1.5], [0.1, 0.05, 0.07], MAT.amber)
+  }
+  // A garland behind the windscreen, the aerial, the step at the back, the exhaust.
+  for (let i = 0; i < 9; i++) bead(b, [-0.4 + i * 0.1, 1.66 - 0.09 * (1 - ((i - 4) / 4) ** 2), -2.09 - 0.12 * (1 - ((i - 4) / 4) ** 2)], [0.055, 0.055, 0.04], std(i % 2 ? '#e8762a' : '#f0b41c', 0, 0.9))
+  b.rod([0.7, 2.08, -1.6], [0.78, 2.75, -1.3], 0.006, MAT.black)
+  b.box([0, 0.4, 2.8], [1.1, 0.04, 0.16], STEEL)
+  b.rod([0.55, 0.3, 2.3], [0.55, 0.3, 2.86], 0.03, MAT.cast)
+  b.rod([-0.3, 1.36, 2.7], [0.35, 1.5, 2.67], 0.009, MAT.black)
 }
 
 function bus(b: Builder, v: number) {
@@ -280,22 +316,73 @@ function bus(b: Builder, v: number) {
   b.box([-1.18, 1.46, -3.0], [0.02, 1.8, 0.86], GRILLE)
   for (const z of [-3.2, -2.8]) b.box([-1.187, 1.52, z], [0.018, 1.45, 0.34], glass)
   b.rod([-1.2, 1.0, -2.52], [-1.2, 2.0, -2.52], 0.018, STEEL)
-  // Roof rack with bundles under rope, a ladder up the back.
-  for (const x of [-1, 1]) for (const y of [2.74, 2.92]) b.box([x, y, 0.4], [0.035, 0.035, 6], STEEL)
-  for (let z = -2.6; z <= 3.4; z += 1) { b.box([0, 2.74, z], [2, 0.03, 0.04], STEEL); for (const x of [-1, 1]) b.box([x, 2.82, z], [0.03, 0.2, 0.03], STEEL) }
-  for (let i = 0; i < 6; i++) b.blob([-0.5 + (i % 2) * 1, 2.95, -1.6 + Math.floor(i / 2) * 1.5], [0.95, 0.5, 1.25], std(['#6b4a2e', '#2f4a6b', '#7a2f3a', '#4a6a4a'][i % 4], 0, 0.9))
+  // A third are tourist coaches with a cooler on a clean roof; the others carry luggage under rope.
+  const coach = v % 3 === 1, ink = std(['#1f3f8f', '#b3201f', '#1f3f8f', '#7a1f4a'][v % 4], 0, 0.6), white = std('#f4f2ea', 0, 0.55), pale = v % 2 === 1, name = pale ? ink : white
+  if (coach) {
+    b.shell([{ p: [0, 2.76, -1.5], w: 0.5, h: 0.05, n: 5 }, { p: [0, 2.8, -1.2], w: 0.72, h: 0.14, n: 6 }, { p: [0, 2.8, 1.2], w: 0.72, h: 0.14, n: 6 }, { p: [0, 2.76, 1.6], w: 0.55, h: 0.06, n: 5 }], std('#e3e5e4', 0.1, 0.5))
+    for (let i = 0; i < 9; i++) for (const x of [-1, 1]) b.box([x * 0.68, 2.82, -0.95 + i * 0.24], [0.12, 0.08, 0.13], GRILLE)
+    for (const z of [-2.6, 2.7]) b.box([0, 2.7, z], [0.7, 0.07, 0.6], std('#d5d8d8', 0, 0.6))
+  } else {
+    for (const x of [-1, 1]) for (const y of [2.74, 2.92]) b.box([x, y, 0.4], [0.035, 0.035, 6], STEEL)
+    for (let z = -2.6; z <= 3.4; z += 1) { b.box([0, 2.74, z], [2, 0.03, 0.04], STEEL); for (const x of [-1, 1]) b.box([x, 2.82, z], [0.03, 0.2, 0.03], STEEL) }
+    const load = (i: number) => std(['#6b4a2e', '#2f4a6b', '#7a2f3a', '#4a6a4a', '#8a7a5a', '#3a5a7a'][(i + v) % 6], 0, 0.9)
+    for (let i = 0; i < 6; i++) b.blob([-0.5 + (i % 2) * 1, 2.95, -1.6 + Math.floor(i / 2) * 1.5], [0.95, 0.5, 1.25], load(i))
+    // Suitcases, a sack or two, a spare wheel, a basket of chickens' size, and the rope over it all.
+    for (let i = 0; i < 4; i++) b.box([-0.62 + (i % 2) * 1.1, 2.94 + (i % 3) * 0.04, 2.1 + Math.floor(i / 2) * 0.75], [0.7, 0.34 + (i % 2) * 0.14, 0.5], load(i + 2), [0, 0.12 * (i - 1.5), 0])
+    b.cyl([0.1, 2.86, -2.2], 0.42, 0.2, MAT.rubber, [0, 0, 0], 18)
+    b.cyl([0.1, 2.87, -2.2], 0.22, 0.21, MAT.cast, [0, 0, 0], 14)
+    b.cyl([-0.65, 2.93, -2.25], 0.24, 0.36, std('#b08a52', 0, 0.95), [0, 0, 0], 12)
+    for (const z of [-1.9, -0.8, 0.6, 1.9]) b.tube([[-1, 2.8, z], [-0.8, 3.16, z], [0, 3.24, z + 0.1], [0.8, 3.16, z], [1, 2.8, z]], 0.011, std('#c9b88a', 0, 0.95))
+  }
   for (const x of [0.35, 0.75]) b.rod([x, 0.6, 4.18], [x, 2.75, 4.18], 0.018, STEEL)
   for (let y = 0.8; y < 2.7; y += 0.32) b.box([0.55, y, 4.18], [0.4, 0.025, 0.025], STEEL)
+  // Curtains behind the glass, tied back; rivets, reflectors, fuel cap, vents, the outlines of the hold's doors.
+  const drape = std(['#8a2f3a', '#2f5f8a', '#a9762a', '#3f7a5a'][v % 4], 0, 0.9)
+  for (const x of [-1, 1]) {
+    for (let z = -2.39; z <= 3.2; z += 1.01) for (const s of [-1, 1]) { b.box([x * 1.146, 1.95, z + s * 0.38], [0.012, 0.6, 0.15], drape); b.box([x * 1.146, 1.6, z + s * 0.41], [0.012, 0.12, 0.09], drape) }
+    b.box([x * 1.146, 2.25, 0.3], [0.012, 0.07, 6.9], drape)
+    // The sweep of colours that every coach painter does his own way.
+    for (let i = 0; i < 7; i++) b.box([x * 1.182, 1.04 + i * 0.045, 1.5 + i * 0.28], [0.01, 0.05, 1.5 - i * 0.12], i % 2 ? band : STEEL, [0.1, 0, 0])
+    for (const z of [-0.05, 0.7, 1.45]) b.box([x * 1.188, 0.62, z], [0.012, 0.36, 0.02], STEEL)
+    for (const z of [0.32, 1.08]) b.box([x * 1.19, 0.7, z], [0.02, 0.03, 0.14], STEEL)
+    b.cyl([x * 1.18, 0.95, -1.7], 0.075, 0.02, STEEL)
+    for (const z of [-3.6, -1.3, 0.2, 3.5]) b.box([x * 1.19, 0.52, z], [0.012, 0.05, 0.12], MAT.tail)
+    for (let i = 0; i < 6; i++) b.box([x * 1.182, 0.86 + i * 0.045, 3.45], [0.012, 0.018, 0.5], GRILLE)
+    letter(b, FIRMS[v % 4], [x * 1.189, 1.3, x > 0 ? 0.2 : 0.5], (x * Math.PI) / 2, 3.6, 0.17, name)
+    if (coach) letter(b, 'deluxe', [x * 1.189, 2.45, 1.7], (x * Math.PI) / 2, 1.3, 0.13, name)
+    letter(b, x > 0 ? 'ktm' : 'tourist', [x * 1.189, 2.45, -1.2], (x * Math.PI) / 2, 1.7, 0.13, name)
+    // Fog lamps, a chrome ring round each headlight, repeaters on the corners of the roof.
+    hoop(b, [x * 0.8, 0.86, -4.165], 0.13, 0.014, STEEL)
+    b.blob([x * 0.55, 0.5, -4.21], [0.2, 0.13, 0.08], LENS)
+    b.box([x * 0.85, 2.62, -3.98], [0.16, 0.06, 0.08], MAT.amber)
+    b.box([x * 0.85, 2.62, 4.02], [0.16, 0.06, 0.08], MAT.tail)
+    b.rod([x * 1.1, 0.28, -4.2], [x * 1.1, 0.95, -4.3], 0.012, STEEL)
+  }
+  letter(b, 'door', [-1.2, 2.33, -3.0], -Math.PI / 2, 0.4, 0.1, name)
+  // The back: a wide window's frame, the firm, the sayings, the engine's louvres, a number plate, the exhaust.
+  for (const y of [1.45, 2.2]) b.box([0, y, 4.115], [1.7, 0.03, 0.03], STEEL)
+  for (const x of [-0.86, 0.86]) b.box([x, 1.83, 4.112], [0.03, 0.78, 0.03], STEEL)
+  letter(b, FIRMS[v % 4], [-0.2, 2.42, 4.135], 0, 1.25, 0.16, name)
+  letter(b, v % 2 ? 'horn' : 'again', [-0.28, 1.27, 4.135], 0, 1.05, 0.13, name)
+  letter(b, 'seeyou', [-0.28, 1.08, 4.135], 0, 0.5, 0.09, name)
+  for (let i = 0; i < 5; i++) b.box([-0.3, 0.62 + i * 0.05, 4.135], [0.42, 0.018, 0.014], GRILLE)
+  b.rod([-0.8, 0.32, 3.8], [-0.8, 0.32, 4.3], 0.045, MAT.cast)
   // The board over the windscreen, split glass, wipers and grille.
   b.box([0, 2.44, -4.09], [1.7, 0.24, 0.03], std('#f7e9b0', 0, 0.5, { emissive: new Color('#6b5a20') }))
-  for (let i = 0; i < 7; i++) b.box([-0.6 + i * 0.2, 2.44, -4.108], [0.12, 0.13, 0.006], PLATE)
+  letter(b, 'kathmandu', [0.45, 2.44, -4.108], Math.PI, 0.72, 0.17, std('#b3201f', 0, 0.6))
+  letter(b, ROUTES[v], [-0.45, 2.44, -4.108], Math.PI, 0.72, 0.17, std('#1f3f8f', 0, 0.6))
+  b.box([0, 2.44, -4.107], [0.12, 0.022, 0.004], GRILLE)
   b.box([0, 1.84, -4.09], [0.05, 0.86, 0.04], body)
+  // The painted band across the top of the windscreen with a blessing, a garland, a dashboard shrine.
+  b.box([0, 2.2, -4.095], [1.86, 0.15, 0.03], band)
+  letter(b, v % 3 === 2 ? 'express' : 'blessing', [0, 2.2, -4.113], Math.PI, 1.5, 0.11, v === 0 || v === 2 || v === 4 || v === 6 || v === 11 ? std('#a3201f', 0, 0.6) : white)
+  for (let i = 0; i < 13; i++) { const s = (i - 6) / 6; bead(b, [s * 0.8, 1.98 - 0.13 * (1 - s * s), -4.115], [0.07, 0.07, 0.05], std(i % 2 ? '#e8762a' : '#f0b41c', 0, 0.9)) }
+  b.box([0, 1.45, -4.1], [2.0, 0.05, 0.05], STEEL)
   for (const x of [-0.75, 0.2]) b.rod([x, 1.42, -4.13], [x + 0.45, 1.85, -4.13], 0.01, MAT.black)
   b.box([0, 0.95, -4.13], [0.95, 0.3, 0.03], GRILLE)
   for (let i = 0; i < 4; i++) b.box([0, 0.85 + i * 0.07, -4.15], [0.93, 0.014, 0.014], STEEL)
   for (const z of [-4.12, 4.12]) b.box([0, 0.5, z], [2.3, 0.24, 0.2], MAT.plastic)
-  plate(b, 0, 0.52, -4.24, GRILLE)
-  plate(b, 0, 0.72, 4.16, GRILLE)
+  for (const [y, z] of [[0.52, -4.23], [0.42, 4.23]]) { b.box([0, y, z], [0.62, 0.17, 0.014], GRILLE); letter(b, `plate${v % 4}` as Word, [0, y, z + Math.sign(z) * 0.01], z < 0 ? Math.PI : 0, 0.55, 0.11, white) }
 }
 
 function truck(b: Builder, v: number) {

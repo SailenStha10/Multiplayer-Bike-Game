@@ -4,6 +4,21 @@ Updated after every piece of work. Newest state first; history at the bottom.
 
 ## Now
 
+**Eight new places, three better hospitals, better buses and bus parks** (2026-12-31, your request): built, not committed, waiting for your approval. Photos beside ours: `references/compare/places/side-by-side.jpg` (photo left, game right); more of ours in `game.jpg` there.
+
+- *New, all on the full map to ride to or spawn at (35 landmarks now):* Dasharath Stadium and the TU cricket ground (`scripts/blender/arena.py`), the Army headquarters and Bhadrakali temple (`army.py`), Narayanhiti Palace and the Garden of Dreams (`royal.py`), Ratna Park and the Kathmandu Fun Park (`funpark.py`).
+- *The Fun Park moves* (`src/world/valley/rides.ts`): giant wheel, carousel, Columbus ship, flying chairs, train, dragon coaster, pedal boats, bumper cars. They follow the game clock, so friends should see the same, and run from 8:00 to 19:00.
+- *Hospitals* (`scripts/blender/clinic.py`): Teaching, Norvic and Grande have a wall all round, a gate at every mapped lane, the name in Nepali and English over the gate and on the wall, department boards, ambulances, waiting shelters, lamps, benches and planting. Shops and stalls stay out.
+- *Buses and micro-buses* (`src/world/vehicles.ts`): route boards in Nepali, made-up company names, sayings on the back, curtains, garland, number plates, roof luggage with ropes, a coach kind. *Yards* (`busparks.ts`): wheel stops with Nepali bay numbers, timetables, luggage, bins, tyres, oil drums, oil stains.
+- *Lawns:* every modelled lawn, older places included, now has the valley's grass texture in place of flat green.
+- *Found and fixed by testing:* rides missing or far under the ground; walls or steps on lanes at Teaching, the Army headquarters and Narayanhiti; a palace wing across a lane (it now stops short, with a room over the lane); Bhadrakali's and the Fun Park's gates facing the wrong way; the cricket pitch under its grass; an ordinary house before the palace.
+- *Speed,* this Mac, 1440 x 810 Retina, Medium, frame limit lifted, standing / riding: gate 97 / 94 fps, stadium 102 / 98, Fun Park 93 / 85, Bhadrakali 98 / 89, Garden of Dreams 83 / 80, Gongabu 73 / 66 (its worst moments about 20); in a later run Narayanhiti 72 / 69, cricket 66 / 65, Army 70 / 71, Teaching 68 / 68, Grande 80 / 80, Lagankhel 67 / 66 (72 before this work). Norvic and Ratna Park were not measured.
+- *File sizes* (target 2.5 MB): Teaching 3.9, Army 3.8, Narayanhiti 3.3 are over; Ratna Park 2.2, Garden of Dreams 2.1, Fun Park 1.8, cricket 1.8, Bhadrakali 1.7, Grande 1.5, Norvic 1.3, stadium 1.2.
+- *Estimates:* the whole look of the Army headquarters (no outside photo was found; outline from the map, seven storeys and joined blocks from press reports), and that it is the "White House" you mean; where each ride stands and its size; the stadium's gate and roof side; the Teaching Hospital's wall line (the map has none); gate shapes, board places, planting; heights of the smaller buildings; all bus park furniture.
+- *Left plain:* about 160 staff buildings at the back of Narayanhiti's grounds stay ordinary houses.
+- *Not checked:* two players side by side, a slower laptop, a phone.
+- *Tests:* all 357 pass, 20 of them new; one in `tests/street.test.ts` ran past its time limit when three groups ran at once and was run again alone. `npm run build` passes.
+
 **One road colour, bus parks, Dharahara's grounds, Nepal Telecom, campus gates and walls, Padma Kanya** (2026-12-31, your request with two screenshots): built, not committed, waiting for your approval. Our pictures: `references/compare/busparks/game.jpg`. The real photos looked at are press pictures, so no copy is kept here.
 
 - *Roads:* one dark tarmac everywhere, lanes, New Road Gate, New Road and the campuses' drives included. New Road's ground is fetched before the ride starts; at four stops from the gate towards Basantapur the road had the same shade on arrival as 3.5 seconds later.

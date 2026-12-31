@@ -29,4 +29,12 @@ export const LANDMARKS: Landmark[] = [
   { id: 'v:lagankhel', name: 'Lagankhel Bus Park', about: 'Buses to the south of the valley', lat: 27.66730, lon: 85.32288 },
   { id: 'v:bagbazar', name: 'Bhaktapur Bus Park', about: 'Packed buses behind Bagbazar', lat: 27.70587, lon: 85.31715 },
   { id: 'v:swayambhu-buspark', name: 'Swayambhu Bus Park', about: 'Buses below the hill', lat: 27.71812, lon: 85.28520 },
+  { id: 'v:stadium', name: 'Dasharath Stadium', about: 'Football, athletics and coloured stands at Tripureshwor', lat: 27.69430, lon: 85.31418 },
+  { id: 'v:army', name: 'Nepali Army Headquarters', about: 'The great white building at Bhadrakali', lat: 27.69761, lon: 85.31585 },
+  { id: 'v:bhadrakali', name: 'Bhadrakali Temple', about: 'A brick shrine in the middle of the road', lat: 27.69905, lon: 85.31692 },
+  { id: 'v:ratnapark', name: 'Ratna Park', about: 'Shade, benches and ponds beside Rani Pokhari', lat: 27.70647, lon: 85.31519 },
+  { id: 'v:funpark', name: 'Kathmandu Fun Park', about: 'A giant wheel at Bhrikutimandap', lat: 27.70193, lon: 85.31969 },
+  { id: 'v:cricket', name: 'TU Cricket Ground', about: 'Nepal’s cricket ground in Kirtipur', lat: 27.67923, lon: 85.29045 },
+  { id: 'v:narayanhiti', name: 'Narayanhiti Palace', about: 'The old royal palace, now a museum', lat: 27.71343, lon: 85.31787 },
+  { id: 'v:dreams', name: 'Garden of Dreams', about: 'A quiet Rana garden by Thamel', lat: 27.71382, lon: 85.31469 },
 ]

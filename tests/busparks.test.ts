@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { buildNepal } from '../src/shared/nepal'
 import { outside } from '../src/shared/pads'
-import { drawPark, HALF, PARKS, parkOn, taken, WAITING } from '../src/world/valley/busparks'
+import { clutter, drawPark, HALF, PARKS, parkOn, taken, WAITING } from '../src/world/valley/busparks'
 
 const map = buildNepal(JSON.parse(readFileSync('public/world/nepal.json', 'utf8'))), valley = map.valley!
 const ground = (x: number, z: number) => valley.ground(x, z)
@@ -34,6 +34,11 @@ describe('bus parks', () => {
       if (Math.max(...ys) > g + 0.35 && Math.min(...ys) < g + 3.2 && map.net.covered(x, z, -1, 0)) bad.push(`${(x - valley.x).toFixed(1)},${(z - valley.z).toFixed(1)}`)
     }
     expect(bad).toEqual([])
+  })
+  it('sets its luggage, bins and boards down clear of the lanes', () => {
+    let many = 0
+    for (const p of PARKS) for (const [kind, x, z] of clutter(p, (x, z) => !map.net.covered(valley.x + x, valley.z + z, -1, 0.3))) { many++; expect(map.net.covered(valley.x + x, valley.z + z, -1, 0), `${p.id} ${kind}`).toBe(false) }
+    expect(many).toBeGreaterThan(300)
   })
   it('knows its own ground, and only clears the houses it stands in for', () => {
     const p = PARKS.find((q) => q.id === 'gongabu')!, [h] = p.halls, x = h.reduce((s, q) => s + q[0] / h.length, 0), z = h.reduce((s, q) => s + q[1] / h.length, 0)

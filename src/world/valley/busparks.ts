@@ -6,7 +6,8 @@ import { ShapeUtils, Vector2 } from 'three'
 import { outside } from '../../shared/pads'
 import type { Valley } from '../../shared/valley'
 import data from './busparks.json'
-import type { Plate } from './cladding'
+import { platePlace, type Plate } from './cladding'
+import { markGround } from './decals'
 import { SCALE, type Part, type Surface } from './kit'
 import { tint, type RGBA, type V } from './pen'
 import { makeFrame, type Frame, type Made } from './places'
@@ -52,6 +53,25 @@ export function taken(p: Park, x: number, z: number, margin = 0) {
     || [...p.lamps, ...p.trees].some((b) => Math.hypot(b[0] - x, b[1] - z) < 0.4 + margin) || [...p.halls, ...p.roofs, ...p.greens].some((h) => outside(h as P2[], x, z) < margin)
 }
 
+/** The small things of a busy yard, in the order they lie round it: kind, x, z, turn, a number to vary it by.
+ *  They keep to the ends and fronts of counters and sheds and the heads of bays, where nobody drives. */
+export type Clutter = ['luggage' | 'bin' | 'tyres' | 'times' | 'drums' | 'stop', number, number, number, number]
+export function clutter(p: Park, free: (x: number, z: number) => boolean = () => true): Clutter[] {
+  const out: Clutter[] = []
+  const add = (kind: Clutter[0], q: number[], u: number, v: number, n: number, r: number) => {
+    const c = Math.cos(q[2]), s = Math.sin(q[2]), x = q[0] + u * c - v * s, z = q[1] - u * s - v * c
+    if (![[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].every(([a, b]) => free(x + a, z + b))) return
+    if (p.bays.some((b) => off(x, z, b, HALF[b[3]][0], HALF[b[3]][1]) < r) || out.some((o) => o[0] !== 'stop' && Math.hypot(o[1] - x, o[2] - z) < 1.3) || [...p.lamps, ...p.trees].some((b) => Math.hypot(b[0] - x, b[1] - z) < r + 0.4)) return
+    out.push([kind, x, z, q[2], n])
+  }
+  p.counters.forEach((q, n) => { const e = q[3] / 2; add('times', q, e + 1.7, 0.4, n, 1.2); add('luggage', q, -e - 1.1, 0.2, n * 3, 0.7); add('bin', q, -e - 0.7, -1.2, n, 0.35); add('luggage', q, e * 0.4, 2.1, n * 5 + 1, 0.6) })
+  p.sheds.forEach((q, n) => { const e = q[3] / 2; add('luggage', q, e * 0.45, 0.55, n * 7 + 2, 0); add('luggage', q, -e * 0.5, 0.6, n * 3 + 1, 0); add('bin', q, e + 0.6, 0.5, n + 1, 0.35); add(n % 2 ? 'tyres' : 'drums', q, -e - 1.0, -0.4, n, 0.7) })
+  if (!p.strip) p.bays.forEach((q, n) => { const l = HALF[q[3]][1]; out.push(['stop', q[0] + Math.sin(q[2]) * (l + 0.32), q[1] + Math.cos(q[2]) * (l + 0.32), q[2], n + 1]) })
+  return out.filter((o) => o[0] !== 'stop' || free(o[1], o[2]))
+}
+const BAGS = ['#a83232', '#2a5a9a', '#3a3d42', '#2f7a4c', '#c9862e', '#6a4a8a', '#8a5a3a', '#d8d2c2']
+const vary = (a: number, b: number) => { const s = Math.sin(a * 91.7 + b * 47.3) * 43758.5; return s - Math.floor(s) }
+
 const GREY = tint('#8f98a6', 1), KERB = tint('#d8d4c8', 1.1), WALL = tint('#e9e2cf', 1.2), PLINTH = tint('#b0aaa0'), BLUE = tint('#3f78b8', 1.15), GREEN = tint('#4d8a5c', 1.1), RUST = tint('#a9552f'), WHITE = tint('#f2f0ea', 1.15), DARK: RGBA = [0.03, 0.03, 0.034, 1]
 
 /** The part of a polygon on one side of an upright line. */
@@ -65,7 +85,7 @@ function cut(p: P2[], axis: 0 | 1, at: number, keep: 1 | -1): P2[] {
   return out
 }
 
-export function drawPark(p: Park, ground: (x: number, z: number) => number, valley: Valley): Made {
+export function drawPark(p: Park, ground: (x: number, z: number) => number, valley: Valley, clear: (x: number, z: number) => boolean = () => true): Made {
   const main = makeFrame(ground, valley.x + p.at[0], valley.z + p.at[1], 0, 0), { pen } = main, { built } = pen
   pen.level = null
   const X = valley.x, Z = valley.z
@@ -115,6 +135,34 @@ export function drawPark(p: Park, ground: (x: number, z: number) => number, vall
     const [w, l] = HALF[micro]
     for (const s of [-1, 1]) { const c = Math.cos(turn), q = Math.sin(turn); drape('concrete', rect(x + s * (w + 0.28) * c, z - s * (w + 0.28) * q, turn, 0.06, l), PAVED + 0.012, WHITE, false, 9) }
   }
+
+  // Wear and use: oil under every engine, cracks and patches over the yard.
+  p.bays.forEach(([x, z, turn, micro], n) => {
+    if (p.strip || vary(n, 1) < 0.35) return
+    const l = HALF[micro][1] * (vary(n, 2) - 0.5), a = X + x + Math.sin(turn) * l, b = Z + z + Math.cos(turn) * l, w = 1.2 + vary(n, 3) * 1.4
+    markGround(pen, 'oil', a, b, vary(n, 4) * 6, w, w * 1.3, ground(a, b) + PAVED + 0.03, 0.85)
+  })
+  for (const [kind, x, z, turn, n] of clutter(p, clear)) stand(x, z, turn, kind === 'stop' ? ground(X + x, Z + z) + PAVED : ground(X + x, Z + z) + (p.sheds.some((q) => off(x, z, q, q[3] / 2, 1.2) < 0) ? 0.14 : 0), (f) => {
+    if (kind === 'stop') {
+      // A kerb for the wheels, and the bay's number painted before it.
+      for (const s of [-1, 1]) f.block('concrete', s * 0.62 - 0.36, s * 0.62 + 0.36, -0.08, 0.08, 0, 0.13, n % 2 ? tint('#e8c53a') : KERB)
+      const text = String(n), [a, b, c, d] = platePlace('digits'), w = 0.34
+      ;[...text].forEach((t, k) => { const u = (text.length / 2 - k) * w, i = Number(t), l = a + ((c - a) * (i + 0.12)) / 10, r = a + ((c - a) * (i + 0.88)) / 10; pen.quad('plate', [f.V3(u, 0.03, -0.85), f.V3(u - w, 0.03, -0.85), f.V3(u - w, 0.03, -0.35), f.V3(u, 0.03, -0.35)], [[l, b], [r, b], [r, d], [l, d]], Array(4).fill([1, 1, 1, 1])) })
+    } else if (kind === 'luggage') for (let i = 0; i < 5 + (n % 4); i++) {
+      // Cases, sacks and boxes for the roof racks.
+      const u = (vary(n, i) - 0.5) * 1.1, v = (vary(i, n + 3) - 0.5) * 0.7, up = i > 3 ? 0.36 : 0, tone = BAGS[Math.floor(vary(n + 1, i * 3) * BAGS.length)]
+      if (i % 3 === 2) f.put('sack', u, up, v, 0.8, 0.8, 0.8, i % 2 ? '#d9cfb4' : '#e6e2d6'); else { f.put('goods', u, up + 0.18, v, 0.52, 0.36, 0.3, tone); f.put('goods', u, up + 0.38, v, 0.16, 0.04, 0.03, '#26282b') }
+    }
+    else if (kind === 'bin') for (const [s, tone] of [[-0.3, '#2f8a4c'], [0.3, '#2a62b0']] as const) { f.put('drum', s, 0, 0, 0.44, 0.78, 0.44, tone); f.put('drum', s, 0.78, 0, 0.48, 0.07, 0.48, '#26282b') }
+    else if (kind === 'tyres') for (const [u, v, h] of [[-0.45, 0, 4], [0.5, 0.15, 3], [0.05, -0.75, 2]]) for (let i = 0; i < h; i++) { f.put('drum', u + (vary(i, n) - 0.5) * 0.08, i * 0.25, v, 0.92, 0.23, 0.92, '#1d1f21'); if (i === h - 1) f.put('drum', u, i * 0.25 + 0.232, v, 0.5, 0.006, 0.5, '#55595c') }
+    else if (kind === 'drums') for (let i = 0; i < 4; i++) { const u = (i % 2) * 0.72 - 0.36, v = (i >> 1) * 0.72 - 0.36; f.put('drum', u, 0, v, 0.6, 0.88, 0.6, ['#2f5f9a', '#a83a2a', '#3a5a44', '#2f5f9a'][(i + n) % 4]); f.put('drum', u, 0.88, v, 0.52, 0.02, 0.52, '#6b6f72') }
+    else {
+      // The timetable on two posts.
+      for (const s of [-1, 1]) f.block('concrete', s * 1.14 - 0.05, s * 1.14 + 0.05, -0.05, 0.05, -0.4, 2.45, tint('#5d7f9c'))
+      f.block('concrete', -1.2, 1.2, -0.03, 0.03, 0.88, 2.42, tint('#3d5a78'))
+      ;(['times', 'line-0', 'line-1', 'line-2', 'line-3'] as const).forEach((id, i) => { plate(f, id, 0, 2.25 - i * 0.295, 0.04, 2.3, 0.29); plate(f, id, 0, 2.25 - i * 0.295, -0.04, 2.3, 0.29, true) })
+    }
+  })
 
   /** A sheet roof on a slope, from the back (v0, y0) to the front (v1, y1), seen from above and below. */
   const sheet = (f: Frame, u0: number, u1: number, v0: number, y0: number, v1: number, y1: number, color: RGBA) => {

@@ -372,7 +372,7 @@ float loose = uv.x, own = instanceMatrix[3].x * 0.7 + instanceMatrix[3].z; trans
     { x: valley.x - 4397, z: valley.z - 503, r: 40, make: () => maitighar(ground, valley) },
     { x: valley.x - 2740, z: valley.z + 95, r: 135, make: () => parliament(ground, valley, onRoad), wide: 1.5 },
     ...SITES.map((s) => ({ x: valley.x + s.at[0], z: valley.z + s.at[1], r: Math.max(...s.ring.map(([x, z]) => Math.hypot(x - s.at[0], z - s.at[1]))), make: () => drawStore(s, ground, valley, onRoad), wide: 1.5 })),
-    ...PARKS.map((p) => ({ x: valley.x + p.at[0], z: valley.z + p.at[1], r: p.r, make: () => drawPark(p, ground, valley), wide: 1.2 })),
+    ...PARKS.map((p) => ({ x: valley.x + p.at[0], z: valley.z + p.at[1], r: p.r, make: () => drawPark(p, ground, valley, (x, z) => !onRoad(valley.x + x, valley.z + z, 0.3)), wide: 1.2 })),
     ...BRIDGES.map((b) => ({ x: valley.x + middleOf(b)[0], z: valley.z + middleOf(b)[1], r: reachOf(b), make: () => drawBridge(b, ground, valley, onRoad) })),
   ].map((p) => ({ ...p, fine: [] as Object3D[], thins: [] as Thin[], group: null as Group | null, solid: [] as number[], poles: [] as P2[], free: null as (() => void) | null }))
 

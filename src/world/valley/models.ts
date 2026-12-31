@@ -3,7 +3,7 @@
 // shapes, colours and material names; the look comes from here, out of the same textures as the
 // generated streets.
 import {
-  BufferGeometry, Color, DoubleSide, Group, InstancedMesh, Material, Matrix4, Mesh, MeshStandardMaterial, Object3D, Quaternion, Vector3,
+  BufferAttribute, BufferGeometry, Color, DoubleSide, Group, InstancedMesh, Material, Matrix4, Mesh, MeshStandardMaterial, Object3D, Quaternion, Vector3,
 } from 'three'
 import { noParking } from './known'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
@@ -18,12 +18,13 @@ import { parkedVehicle } from '../vehicles'
 import { asRoad } from './far'
 import { makeBirds, type Birds } from './birds'
 import { farCopy } from './coarse'
-import type { Kit, Surface } from './kit'
+import { SCALE, type Kit, type Surface } from './kit'
 import { WAITING } from './busparks'
 import { furnishSquare, layoutOf, type SquareData } from './square'
 import { carved, courses, flagstone } from './stone'
 import { SLAB_REPEAT, slabs } from './shopart'
 import { makeStatue } from './statue'
+import { makeRides } from './rides'
 import { thin, type Thin } from './thin'
 
 /** x0, z0, x1, z1 */
@@ -77,6 +78,13 @@ const COURTS: { id: string; at: [number, number]; ring: [number, number][]; sell
   { id: 'pashupati', at: [-1610, -2262], ring: [[-1690, -2330], [-1545, -2330], [-1545, -2195], [-1690, -2195]], sellers: 8, talkers: 5, shrines: 2, flags: 1 },
   { id: 'swayambhu', at: [-7354, -2756], ring: circle(-7354.3, -2755.9, 27), sellers: 5, talkers: 3, flags: 0 },
   { id: 'bhaktapur', at: [6220, 1969], ring: circle(6220, 1969, 58), sellers: 8, talkers: 5, shrines: 2, rickshaws: 3 },
+  { id: 'bhadrakali', at: [-4757, -1019], ring: [[-4775, -1026], [-4737, -1026], [-4736, -1004], [-4775, -1003]], sellers: 5, talkers: 3, shrines: 1, flags: 0 },
+  { id: 'ratnapark', at: [-4906, -1772], ring: [[-4975, -1828], [-4915, -1806], [-4860, -1786], [-4845, -1715], [-4900, -1732], [-4975, -1755]], sellers: 5, talkers: 7, shrines: 0, flags: 0 },
+  { id: 'funpark', at: [-4482, -1230], ring: [[-4512, -1300], [-4452, -1290], [-4446, -1200], [-4460, -1182], [-4510, -1190]], sellers: 7, talkers: 6, shrines: 0, flags: 2 },
+  { id: 'dreams', at: [-4943, -2663], ring: [[-4990, -2690], [-4915, -2690], [-4915, -2645], [-4990, -2645]], sellers: 0, talkers: 5, shrines: 0, flags: 0 },
+  { id: 'narayanhiti', at: [-4640, -2690], ring: [[-4675, -2715], [-4590, -2705], [-4600, -2640], [-4670, -2640]], sellers: 0, talkers: 4, shrines: 0, flags: 0 },
+  { id: 'stadium', at: [-4992, -478], ring: [[-5003, -490], [-4975, -488], [-4972, -462], [-4996, -462]], sellers: 3, talkers: 2, shrines: 0, flags: 0 },
+  { id: 'cricket', at: [-7340, 1225], ring: [[-7362, 1246], [-7336, 1243], [-7330, 1222], [-7350, 1222]], sellers: 2, talkers: 3, shrines: 0, flags: 1 },
 ]
 
 const loader = new GLTFLoader()
@@ -110,6 +118,8 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boo
   const own = {
     // Painted stucco and dressed stone: the grain of the textures, in their own colours.
     render: weathered(flat({ roughness: 0.62, normalMap: plaster.normalMap, aoMap: plaster.aoMap }), 0.16),
+    /** The army headquarters: fresh white paint, bright in the shade too. */
+    whitewash: flat({ roughness: 0.6, normalMap: plaster.normalMap, emissive: new Color('#ffffff'), emissiveIntensity: 0.1 }),
     stone: weathered(flat({ roughness: 0.72, map: worn, normalMap: concrete.normalMap, color: new Color('#cdc8c0') }), 0.38),
     lattice: flat({ roughness: 0.7, map: screen }),
     slabs: weathered(flat({ roughness: 0.82, map: long.map, normalMap: maps ? long.normalMap : null }), 0.3),
@@ -122,7 +132,8 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boo
     tarmac: laid(street, 2),
     road: laid(street, 2),
     apron: laid(kit.surfaces.road as MeshStandardMaterial, 2),
-    lawn: mottled(weathered(laid(flat({ roughness: 1, color: new Color('#4a6329') }), 1), 0.2), 0.3, '#5c6a2c'),
+    // The same grass as on every other green in the valley.
+    lawn: laid(kit.surfaces.lawn as MeshStandardMaterial, 1),
     marking: flat({ roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -16 }),
     gilt: flat({ roughness: 0.26, metalness: 0.9, envMapIntensity: 1.8, emissive: new Color('#3a2500'), emissiveIntensity: 0.25 }),
     metal: flat({ roughness: 0.38, metalness: 0.65 }),
@@ -174,9 +185,9 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boo
   })
   /** 0 by day, 1 at night. */
   const night = (dark: number) => { for (const g of glow) g.material.emissiveIntensity = g.strength * dark }
-  const BASANTAPUR = /basantapur|patan|boudha|pashupati|swayambhu|tiles\/15_2[45]/
+  const BASANTAPUR = /basantapur|bhadrakali|patan|boudha|pashupati|swayambhu|tiles\/15_2[45]/
   const airside = (file: string) => /airport|airfield/.test(file)
-  const look = (name: string, file: string): Material => name === 'tarmac' && airside(file) ? own.apron : (BASANTAPUR.test(file) ? (redone as Record<string, Material>)[name] : undefined)
+  const look = (name: string, file: string): Material => name === 'tarmac' && airside(file) ? own.apron : name === 'render' && file.includes('army') ? own.whitewash : (BASANTAPUR.test(file) ? (redone as Record<string, Material>)[name] : undefined)
     ?? (own as Record<string, Material>)[name] ?? kit.surfaces[name as Surface] ?? own.paint
   const plants = materials(maps)
 
@@ -191,6 +202,8 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boo
   const courts = COURTS.map((c) => ({ ...c, made: null as ReturnType<typeof furnishSquare> | null, asked: false }))
   let square: ReturnType<typeof furnishSquare> | null = null
   let statue: ReturnType<typeof makeStatue> | null = null
+  let rides: ReturnType<typeof makeRides> | null = null
+  let dark = 0
   let gone = false
   /** Goes up once the town the models replace is known */
   let version = 0
@@ -260,8 +273,18 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boo
     root.add(square.root)
     statue = makeStatue(valley)
     root.add(statue.root)
+    rides = makeRides(valley)
+    root.add(rides.root)
     version++
   }).catch(() => {})
+
+  /** Lawns come without texture coordinates: the grass is laid on the ground itself, by the metre. */
+  function asGrass(o: Mesh) {
+    const p = o.geometry.getAttribute('position'), uv = new Float32Array(p.count * 2), v = new Vector3()
+    o.updateWorldMatrix(true, false)
+    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld); uv[i * 2] = v.x / SCALE.lawn; uv[i * 2 + 1] = v.z / SCALE.lawn }
+    o.geometry.setAttribute('uv', new BufferAttribute(uv, 2))
+  }
 
   function load(model: Model) {
     model.state = 'loading'
@@ -274,6 +297,7 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boo
         const name = (o.material as Material).name
         ;(o.material as Material).dispose()
         o.material = look(name, model.file)
+        if (name === 'lawn') asGrass(o)
         if (name === 'road' || (name === 'tarmac' && !airside(model.file))) asRoad(o)
         o.castShadow = !FLAT.has(name)
         o.receiveShadow = name !== 'lamp' && name !== 'string'
@@ -322,7 +346,7 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boo
     return (x: number, z: number) => cells.has(key(x, z))
   }
 
-  const fly = (x: number, z: number, time: number, dt: number) => birds?.update(x, z, time, dt)
+  const fly = (x: number, z: number, time: number, dt: number) => { birds?.update(x, z, time, dt); rides?.update(x, z, dark) }
 
   let yards: { ring: [number, number][]; x0: number; x1: number; z0: number; z1: number }[] | null = null
   const boxed = (ring: [number, number][]) => ({ ring, x0: Math.min(...ring.map((q) => q[0])), x1: Math.max(...ring.map((q) => q[0])), z0: Math.min(...ring.map((q) => q[1])), z1: Math.max(...ring.map((q) => q[1])) })
@@ -372,7 +396,9 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boo
       })) ?? false
     },
     update(x: number, z: number, quality: keyof typeof DETAIL, far: number, night: number) {
+      dark = night
       own.lit.emissiveIntensity = night * 1.2
+      own.whitewash.emissiveIntensity = 0.1 * (1 - night)
       own.lamp.emissiveIntensity = 0.05 + night * 2.2
       own.string.emissiveIntensity = night * 2.4
       for (const wall of [own.brick, own.oldbrick]) (wall as MeshStandardMaterial).emissiveIntensity = 0.2 * (1 - night)
@@ -427,6 +453,7 @@ export function makeModels(kit: Kit, valley: Valley, collide: Collide, maps: boo
       square?.dispose()
       for (const c of courts) c.made?.dispose()
       statue?.dispose()
+      rides?.dispose()
       long.map.dispose()
       long.normalMap.dispose()
       worn.dispose()

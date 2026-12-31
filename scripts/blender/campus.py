@@ -564,10 +564,11 @@ def painted(s, runs, at, key, size, ink, detail, mat='render', back='#f1e6c4', m
     if not best or best[0] > 30:
         return
     _, p, q = best
+    runs[:] = [r for r in runs if seg_distance(mix2(*r, 0.5), p, q) > 0.6]
     m = mix2(p, q, 0.5)
     y = s.ground(*m) + 0.42
     for w in (Wall(s.b, p, q, y), Wall(s.b, q, p, y)):
-        board(w, w.length / 2, 0, wide, size + 0.35, 0.2, back, [(key, size, ink)], detail)
+        board(w, w.length / 2, 0, wide, size + 0.35, 0.34, back, [(key, size, ink)], detail)
 
 
 def minors(site):
@@ -686,6 +687,7 @@ def teaching(detail, ground, solid, data, world, lists):
     if clearance(p, segments) > 1:
         flag(b, *p, ground(*p), 11, detail)
     rest(s, 'teaching', segments, 'brick', ORANGE, '#d9cdb6')
+    clinic.enclose(s, 'teaching', segments, detail, lists)
     return b
 
 
@@ -820,6 +822,7 @@ def norvic(detail, ground, solid, data, world, lists):
             if all(inside(p, lot) and clearance(p, segments) > 0.3 for p in q):
                 b.face('tarmac', [(x, ground(x, z) + 0.08, z) for x, z in q], '#ffffff')
     rest(s, 'norvic', segments, 'render', '#ece9de', '#4fae6e')
+    clinic.enclose(s, 'norvic', segments, detail, lists)
     return b
 
 
@@ -977,6 +980,7 @@ def grande(detail, ground, solid, data, world, lists):
         if clearance((x, z), segments) > 1:
             flag(b, x, z, ground(x, z), 9, detail)
     rest(s, 'grande', segments, 'render', '#efece2', '#e8d489')
+    clinic.enclose(s, 'grande', segments, detail, lists)
     return b
 
 
@@ -1375,8 +1379,7 @@ def grounds(name):
         return [[list(q) for q in ring(name, GROUNDS[name])['p'][:-1]]]
     if name != 'teaching':
         return [[list(q) for q in ring(name, i)['p'][:-1]] for i in BUILDINGS[name][1]]
-    s = Site(None, None, None, TEACH, TEACH_TURN, 0)
-    return [[list(s.p(u, v)) for u, v in ((-125, -150), (62, -150), (62, 34), (-125, 34))]]
+    return [[list(q) for q in clinic.TEACH_RING]]
 
 
 def drives(name):
@@ -1385,6 +1388,8 @@ def drives(name):
         return [q for line in thapathali_drives(world_roads((-4640, -610, -4460, -400))) for q in along(line)]
     if name == 'pulchowk':
         return [mouth(x, z, ex, ez, wide) for x, z, ex, ez, wide, _ in PULCHOWK_GATES]
+    if name in clinic.BOX:
+        return [mouth(*g, 7) for g in clinic.gates(name, world_roads(clinic.BOX[name]))]
     return []
 
 
@@ -1402,5 +1407,7 @@ def world_roads(rect):
 
 
 # Name, builder, the ground it covers.
-SITES = [('teaching', teaching, [-3605, -5185, -3345, -4985]), ('norvic', norvic, [-4560, -50, -4465, 58]), ('grande', grande, [-4050, -7015, -3788, -6895]),
+SITES = [('teaching', teaching, [-3606, -5187, -3343, -4985]), ('norvic', norvic, [-4560, -50, -4465, 58]), ('grande', grande, [-4050, -7015, -3788, -6895]),
          ('thapathali', thapathali, [-4635, -603, -4464, -409]), ('pulchowk', pulchowk, [-4650, 735, -4345, 1110])]
+
+import clinic  # noqa: E402  (it needs what is above)

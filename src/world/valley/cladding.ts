@@ -7,7 +7,9 @@ import { CanvasTexture, RepeatWrapping, SRGBColorSpace } from 'three'
 export const PLATES = ['bbsm', 'bhatbhateni', 'BOUDHA', 'MAHARAJGUNJ', 'KOTESHWOR', 'TANGAL', 'TOKHA', 'ANAMNAGAR', 'KALANKI', 'BALAJU', 'UWTC', 'PATAN', 'SATDOBATO', 'SANAGAUN', 'BHAKTAPUR',
   'LABIM MALL', 'EYEPLEX MALL', 'CIVIL MALL', 'CITY CENTRE', 'CITY SQUARE MALL', 'parliament', 'parliament-en', 'entrance', 'parking', 'cinema', 'height', 'welcome', 'foodcourt',
   // The bus parks (busparks.ts)
-  'gongabu', 'sundhara', 'lagankhel', 'bagbazar', 'tinkune', 'greenline', 'bhaktapur', 'balkumari', 'chabahil', 'jorpati', 'kirtipur', 'swayambhu', 'ticket', 'waiting', 'east', 'west'] as const
+  'gongabu', 'sundhara', 'lagankhel', 'bagbazar', 'tinkune', 'greenline', 'bhaktapur', 'balkumari', 'chabahil', 'jorpati', 'kirtipur', 'swayambhu', 'ticket', 'waiting', 'east', 'west',
+  // Painted numbers for the bays, and the lines of a timetable
+  'digits', 'times', 'line-0', 'line-1', 'line-2', 'line-3'] as const
 export type Plate = typeof PLATES[number]
 /** Square pictures: the store's gold badge, posters, and the parking sign. */
 export const SQUARES = ['badge', 'groceries', 'fashion', 'kitchen', 'toys', 'dashain', 'p', 'film'] as const
@@ -92,6 +94,9 @@ export function plates() {
     else if (id === 'waiting') { back('#1d6a45'); text('प्रतीक्षालय  WAITING AREA', m, c, 64, '#ffffff', 960, DEVA) }
     else if (id === 'east') { back('#f4f2ea'); edge('#b5171f', 6); text('काठमाडौं – नारायणगढ – हेटौंडा – काकडभिट्टा', m, c, 48, '#b5171f', 960, DEVA) }
     else if (id === 'west') { back('#f4f2ea'); edge('#1f4f8f', 6); text('काठमाडौं – मुग्लिङ – पोखरा – बुटवल', m, c, 52, '#1f4f8f', 960, DEVA) }
+    else if (id === 'digits') { back('#f2c21a'); for (let k = 0; k < 10; k++) text('०१२३४५६७८९'[k], x + (k + 0.5) * 102.4, c, 96, '#1c1c1e', 90, DEVA) }
+    else if (id === 'times') { back('#1f4f8f'); text('समय तालिका  TIME TABLE', m, c, 66, '#ffffff', 960, DEVA) }
+    else if (id.startsWith('line-')) { const k = Number(id.slice(5)); back(k % 2 ? '#fbf8ee' : '#e9ecf0'); g.fillStyle = '#9aa4b0'; for (const u of [470, 740]) g.fillRect(x + u, y, 4, ROW); text(['पोखरा', 'चितवन', 'बिरगञ्ज', 'जनकपुर'][k], x + 235, c, 62, '#b5171f', 430, DEVA); text(['७:००', '८:३०', '६:१५', '१७:४५'][k], x + 606, c, 58, '#1c1c1e', 240, DEVA); text(['रु ८००', 'रु ६००', 'रु ९५०', 'रु १२००'][k], x + 884, c, 56, '#1f4f8f', 250, DEVA) }
     else if (n >= 28) { const park = busparks.find((b) => b.id === id); back('#1f4f8f'); edge('#ffffff', 4); text(park?.np ?? '', m, y + 46, 58, '#ffffff', 960, DEVA); text(park?.en ?? '', m, y + 101, 34, '#f4d27a', 960) }
     else { back('#2c6a45'); text('FOOD COURT  ·  फुड कोर्ट', m, c, 66, '#fdf4cf', 900, DEVA) }
   })

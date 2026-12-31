@@ -19,13 +19,31 @@ const SIGNS = {
   administration: 'ADMINISTRATION', workshops: 'WORKSHOP', canteen: 'CANTEEN', dblock: 'BLOCK D', eblock: 'BLOCK E', guards: 'SECURITY',
   telecom: 'नेपाल टेलिकम', telecomEn: 'NEPAL TELECOM', telecomHq: 'केन्द्रीय कार्यालय', telecomHqEn: 'CENTRAL OFFICE', exchange: 'TELEPHONE EXCHANGE',
   dharahara: 'धरहरा', dharaharaEn: 'DHARAHARA', tickets: 'DHARAHARA TICKET COUNTER', ticketsNe: 'धरहरा टिकट काउन्टर', museum: 'MUSEUM', sundhara: 'सुनधारा',
+  rangasala: 'दशरथ रंगशाला', rangasalaEn: 'DASHARATH RANGASALA', vip: 'VIP', gate1: 'GATE 1', gate2: 'GATE 2', gate3: 'GATE 3', gate4: 'GATE 4',
+  tuCricket: 'त्रिभुवन विश्वविद्यालय क्रिकेट मैदान', tuCricketEn: 'TU INTERNATIONAL CRICKET GROUND', nepalTeam: 'NEPAL', visitors: 'VISITORS', overs: 'OVERS 18.4', media: 'MEDIA CENTRE',
+  army: 'नेपाली सेना', armyHq: 'जङ्गी अड्डा', armyEn: 'NEPALI ARMY HEADQUARTERS', noEntry: 'सैनिक क्षेत्र',
+  bhadrakali: 'श्री भद्रकाली मन्दिर', bhadrakaliEn: 'BHADRAKALI TEMPLE', ratna: 'रत्नपार्क', ratnaEn: 'RATNA PARK',
+  fun: 'काठमाडौं फन पार्क', funEn: 'KATHMANDU FUN PARK', ticketsEn: 'TICKETS', columbus: 'COLUMBUS', horror: 'HOUSE OF HORROR', boating: 'BOATING', carousel: 'MERRY GO ROUND', coaster: 'ROLLER COASTER', wheel: 'GIANT WHEEL', cars: 'BUMPER CARS', train: 'TOY TRAIN', snacks: 'MOMO · CHIYA · ICE CREAM',
+  narayanhiti: 'नारायणहिटी दरबार संग्रहालय', narayanhitiEn: 'NARAYANHITI PALACE MUSEUM', ticketNe: 'टिकट काउन्टर', dreams: 'स्वप्न बगैंचा', dreamsEn: 'GARDEN OF DREAMS', cafe: 'CAFE', basanta: 'BASANTA', barkha: 'BARKHA',
+  opd: 'बहिरङ्ग विभाग', opdEn: 'OUT PATIENT DEPARTMENT', emergencyNe: 'आकस्मिक कक्ष', ambulance: 'AMBULANCE', ambulanceNe: 'एम्बुलेन्स', bloodBank: 'BLOOD BANK', laboratory: 'LABORATORY', radiology: 'RADIOLOGY', noHorn: 'NO HORN', parking: 'PARKING', iom: 'INSTITUTE OF MEDICINE, MAHARAJGUNJ',
+  norvicNe: 'नर्भिक अन्तर्राष्ट्रिय अस्पताल', grandeNe: 'ग्राण्डी अन्तर्राष्ट्रिय अस्पताल', grandeFull: 'GRANDE INTERNATIONAL HOSPITAL', wayIn: 'IN', wayOut: 'OUT',
 }
-const FILE = 'scripts/blender/data/signs.json', kept = existsSync(FILE) && !process.argv.includes('--all') ? JSON.parse(readFileSync(FILE, 'utf8')) : {}
+// With --buses it letters the buses instead, into src/world/busart.json: places on the route boards, made-up
+// firms, the sayings painted on them, and number plates.
+const BUSES = {
+  pokhara: 'पोखरा', chitwan: 'चितवन', butwal: 'बुटवल', dharan: 'धरान', biratnagar: 'विराटनगर', hetauda: 'हेटौंडा', janakpur: 'जनकपुर', nepalgunj: 'नेपालगन्ज', ringroad: 'चक्रपथ', lagankhel: 'लगनखेल', ratnapark: 'रत्नपार्क', bhaktapur: 'भक्तपुर',
+  himshikhar: 'हिमशिखर यातायात', sagun: 'सगुन ट्राभल्स', laligurans: 'LALIGURANS DELUXE', pancharatna: 'पञ्चरत्न एक्सप्रेस', ktm: 'KATHMANDU', kathmandu: 'काठमाडौं',
+  blessing: 'माता पिताको आशीर्वाद', again: 'फेरि भेटौंला', horn: 'HORN PLEASE', seeyou: 'SEE YOU', tourist: 'TOURIST', deluxe: 'DELUXE', ac: 'A/C', express: 'EXPRESS', door: 'ढोका', exit: 'EMERGENCY EXIT',
+  plate0: 'बा ३ ख ४५२१', plate1: 'बा ५ ख १८०७', plate2: 'ग १ ख ७३९६', plate3: 'ना ४ ख २६५८',
+}
+const buses = process.argv.includes('--buses')
+if (buses) { for (const key of Object.keys(SIGNS)) delete SIGNS[key]; Object.assign(SIGNS, BUSES) }
+const FILE = buses ? 'src/world/busart.json' : 'scripts/blender/data/signs.json', kept = existsSync(FILE) && !process.argv.includes('--all') ? JSON.parse(readFileSync(FILE, 'utf8')) : {}
 for (const key of Object.keys(kept)) delete SIGNS[key]
 const page = `<body><script>
 const out = {}
 for (const [key, text] of Object.entries(${JSON.stringify(SIGNS)})) {
-  const c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }), font = '700 34px "Nirmala UI","Noto Sans Devanagari","Kohinoor Devanagari",Arial'
+  const c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }), font = '700 ${buses ? 22 : 34}px "Nirmala UI","Noto Sans Devanagari","Kohinoor Devanagari",Arial'
   g.font = font
   const w = c.width = Math.ceil(g.measureText(text).width) + 4, h = c.height = 60
   g.font = font; g.fillText(text, 2, 42)
