@@ -364,7 +364,7 @@ export function Bike() {
       h.nearWater = Math.max(0, 1 - d / 80)
     }
     const town = 'paved' in MAP ? (MAP as import('../shared/nepal').Nepal).paved(focus.x, focus.z) : false
-    ambience({ speed: riding ? speed : 0, surface: s.surface, braking: riding && throttle.current === 0 && s.speed > 8 && readRideInput().brake > 0.5, spin: riding ? s.spin : 0, town, water: h.nearWater, quiet: ui.menu })
+    ambience({ speed: riding ? speed : 0, surface: s.surface, braking: riding && throttle.current === 0 && s.speed > 8 && readRideInput().brake > 0.5, spin: riding ? (Math.abs(s.drift) > 0.12 ? 5 : s.spin) : 0, town, water: h.nearWater, quiet: ui.menu })
     const female = !!characterById(look).female
 
     // ---- getting off, walking, eating, refuelling ----
@@ -817,7 +817,7 @@ export function Bike() {
     const doing = riding ? 0 : ui.mode === 'pillion' ? { walk: 1, on: 9, seated: 4, fallen: 4, off: 10 }[back.phase] : ui.mode === 'mounting' ? 5 : ui.mode === 'dismounting' ? 6 : sitting ? (q.up >= 0 ? 8 : settling ? 7 : 2) : me.grounded ? 1 : 3
     const since = [crash.current.t * crash.current.side, 0, 0, 0, 0, moving.current * hop.current.side, moving.current * hop.current.side, clock.current.eating, q.up, back.worn ? -back.t : back.t, back.t][doing]
     myPose.splice(0, 16, pos.x, pos.y - RIDE_HEIGHT, pos.z, s.heading, s.lean, s.slope + s.stunt, s.speed, sitting ? q.swivel : s.steer,
-      doing, me.position.x, me.position.y, me.position.z, me.heading, since, packFlags(braking.current && riding, riding && s.spin > 1), gesturing())
+      doing, me.position.x, me.position.y, me.position.z, me.heading, since, packFlags(braking.current && riding, riding && (s.spin > 1 || Math.abs(s.drift) > 0.12)), gesturing())
     // Not on the very frame a move ends, when place and pose belong to different moments.
     if (connected() && (c.send += dt) >= 1 / 15 && useUi.getState().mode === ui.mode) {
       c.send = 0

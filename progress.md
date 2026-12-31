@@ -4,6 +4,8 @@ Updated after every piece of work. Newest state first; history at the bottom.
 
 ## Now
 
+**Drifting** (2026-12-31, your request): built, not committed. Turning while braking (Space, S or X) above about 20 km/h slides the back out with opposite lock, smoke and tyre noise; the throttle held with the brake makes it last. Letting go straightens the bike (`drift` in `src/physics/bikeSim.ts`, `tests/bike.test.ts`, all 18 bikes). The angle and slowing are chosen for feel, not measured. Not checked: two players side by side.
+
 **Entrances, Garden of Dreams, Narayanhiti, Tundikhel, real petrol pumps, sellers, helmets, walking the bike back** (2026-12-31, your request with two screenshots): built, not committed, waiting for your approval. The two screenshots could not be opened (macOS had deleted them), so the wall and the things to remove are our best guess.
 
 - *The wall:* the map's own line of the Garden of Dreams' wall was drawn as a second brick wall across its gate. Street walls no longer run along a landmark's own (`beside` in `src/world/valley/dress.ts`). A new test looks at the way into all 35 landmarks; it also found a yard wall before the Federal Parliament, now gone, and Norvic's marker in a back alley, now at its gate.

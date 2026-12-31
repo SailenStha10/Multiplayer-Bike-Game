@@ -70,6 +70,8 @@ export interface BikeState {
   depth: number
   /** How fast the back tyre slips over the ground while the front brake holds the bike, m/s */
   spin: number
+  /** Sliding round a bend on the brakes: how far the nose points inside the way it travels, radians, positive in a right turn */
+  drift: number
   /** Turning on the spot about the planted front wheel */
   pivoting: boolean
   /** Both springs squashed by a crouch or a landing, metres; the whole bike sinks by this much */
@@ -127,6 +129,12 @@ const FULL_LOCK = 0.61
 const BURNOUT_LOCK = 0.2
 /** Twisting the planted front tyre on the spot, newton metres */
 const SCRUB = 40
+/** Drifting: angle of the slide at full lock (radians), speeds it starts and ends at (m/s), and the share of the brakes left, off and on the throttle */
+const DRIFT_ANGLE = 0.62
+const DRIFT_FROM = 5.5
+const DRIFT_UNTIL = 2.5
+const DRIFT_BRAKES = 0.34
+const DRIFT_POWER = 0.12
 /** Leaned on to the inside foot for an elephant turn, radians */
 const PIVOT_LEAN = 0.36
 /** Work done by legs and springs in a full hop, joules: a light bike goes higher than a heavy one */
@@ -176,7 +184,7 @@ const CURRENT = 0.55
  * Call step() once before every physics step.
  */
 export class BikeSim {
-  readonly state: BikeState = { speed: 0, lean: 0, pitch: 0, slope: 0, fork: 0, shock: 0, heading: 0, gear: 1, gearLabel: 'N', rpm: 1200, boostLeft: 0, boostWait: 0, grounded: false, surface: 'asphalt', steer: 0, impact: 0, stunt: 0, tipped: false, depth: 0, spin: 0, pivoting: false, bounce: 0, flying: false }
+  readonly state: BikeState = { speed: 0, lean: 0, pitch: 0, slope: 0, fork: 0, shock: 0, heading: 0, gear: 1, gearLabel: 'N', rpm: 1200, boostLeft: 0, boostWait: 0, grounded: false, surface: 'asphalt', steer: 0, impact: 0, stunt: 0, tipped: false, depth: 0, spin: 0, drift: 0, pivoting: false, bounce: 0, flying: false }
   private selected = 1
   private lift = 0
   /** Thrust or braking the rider allows themselves while balancing on one wheel, m/s² */
@@ -200,6 +208,8 @@ export class BikeSim {
   private driftZ = 0
   /** Seconds the brake has been held at a standstill */
   private held = 0
+  /** In a drift, or coming out of one */
+  private drifting = false
 
   constructor(
     private rapier: typeof RapierApi,
@@ -221,8 +231,9 @@ export class BikeSim {
     this.body.setRotation({ x: 0, y: Math.sin(-heading / 2), z: 0, w: Math.cos(-heading / 2) }, true)
     this.steer = this.steerRate = this.yawRate = this.pitchRate = 0
     this.throttle = this.pedal = this.rearPedal = this.held = 0
-    Object.assign(this.state, { speed: 0, lean: 0, pitch: 0, slope: 0, fork: 0, shock: 0, heading, gear: 1, boostLeft: 0, impact: 0, stunt: 0, tipped: false, spin: 0, pivoting: false, bounce: 0, flying: false })
+    Object.assign(this.state, { speed: 0, lean: 0, pitch: 0, slope: 0, fork: 0, shock: 0, heading, gear: 1, boostLeft: 0, impact: 0, stunt: 0, tipped: false, spin: 0, drift: 0, pivoting: false, bounce: 0, flying: false })
     this.selected = 1
+    this.drifting = false
     this.lift = this.driftX = this.driftZ = this.crouch = this.bounceRate = this.bumpy = 0
     this.feathered = Infinity
   }
@@ -292,9 +303,17 @@ export class BikeSim {
     this.pedal = squeeze(this.pedal, Math.max(forward > 0.3 ? input.brake : 0, input.stop ? 1 : 0, trick ? 0.8 : 0))
     this.rearPedal = squeeze(this.rearPedal, input.rearBrake ? 1 : 0)
 
+    // Braking in a bend lets the tail slide out; letting go, or straightening the bars, gathers it up again.
+    const pace = Math.hypot(forward, side), slid = this.drifting ? Math.atan2(-side, forward) : 0
+    const sliding = grounded && forward > 0 && state.stunt === 0 && !trick && !input.stoppie && !input.wheelie && depth < 0.3
+      && (input.brake > 0.5 || !!input.stop || input.rearBrake) && Math.abs(input.steer) > 0.3 && pace > (this.drifting ? DRIFT_UNTIL : DRIFT_FROM)
+    this.drifting = sliding || (this.drifting && grounded && forward > 0 && pace > 1 && Math.abs(slid) > 0.03)
+
     // Extra bite as the speed rises, or fast bends become impossible to make.
     const bite = 1 + 0.6 * clamp((Math.abs(forward) - 8) / 18, 0, 1)
 
+    /** Forward speed before the engine and brakes act on it */
+    const entry = forward
     let thrust = 0, braking = 0, spinning = false
     if (grounded) {
       const mass = bike.weight + RIDER_KG
@@ -333,7 +352,9 @@ export class BikeSim {
       // Ease off over the last few km/h, as a rider does, so it settles instead of stopping dead.
       const rolling = Math.abs(forward)
       const feather = rolling < 0.4 ? 1 : lerp(0.5, 1, clamp(rolling / 5, 0, 1))
-      braking = this.pedal * BRAKING * feather * grip * G
+      // A sliding tyre slows the bike far less, so the drift carries on round the bend.
+      const held = sliding ? lerp(DRIFT_BRAKES, DRIFT_POWER, input.throttle) : 1
+      braking = this.pedal * BRAKING * feather * grip * G * held
       if (state.stunt < 0) braking = Math.min(braking, this.feathered)
       const brakeForce = braking + this.rearPedal * 0.45 * feather * grip * G
       push = thrust - (rolling > 0.4 ? Math.sign(forward) * brakeForce : 0)
@@ -350,7 +371,7 @@ export class BikeSim {
 
       // Tyres resist sliding sideways, up to what the surface allows.
       const sideGrip = grip * G * 1.8 * lerp(1, 0.45, this.rearPedal)
-      side -= Math.sign(side) * Math.min(Math.abs(side), sideGrip * dt)
+      if (!this.drifting) side -= Math.sign(side) * Math.min(Math.abs(side), sideGrip * dt)
 
       // Turning: tight at walking pace, limited by lean angle and grip at speed.
       const v = Math.abs(forward)
@@ -369,6 +390,14 @@ export class BikeSim {
         this.yawRate += (this.steer * swing - this.yawRate) * ease(5, dt)
         side = -half * this.yawRate
         if (v > 0.5) forward += half * this.yawRate * this.yawRate * dt
+      } else if (this.drifting) {
+        // The bike keeps to its bend while the nose turns further in, up to the angle asked for.
+        const speed = Math.max(0, pace + forward - entry), bend = this.steer * limit
+        const want = sliding ? this.steer * DRIFT_ANGLE * clamp(pace / 9, 0.5, 1) : 0
+        this.yawRate += (bend + (want - slid) * (sliding ? 4.5 : 6) - this.yawRate) * ease(14, dt)
+        const angle = slid - bend * dt
+        forward = speed * Math.cos(angle)
+        side = -speed * Math.sin(angle)
       } else {
         // Eased, so running from tarmac on to gravel does not snatch at the bars.
         this.yawRate += (this.steer * limit * Math.sign(forward) - this.yawRate) * ease(25, dt)
@@ -414,7 +443,7 @@ export class BikeSim {
 
     // Over a crest it keeps its lean rather than snapping upright.
     // The extra bite is not leaned for, which keeps the roll from side to side even and in bounds.
-    const lean = Math.atan((forward * this.yawRate) / (G * bite))
+    const lean = Math.atan((forward * (this.drifting ? this.yawRate * 0.4 + this.steer * 0.6 * Math.min(1, 9 / Math.max(pace, 1)) : this.yawRate)) / (G * bite))
     state.lean += ((spinning && input.elephant ? this.steer * PIVOT_LEAN : lean) - state.lean) * ease(spinning || Math.abs(forward) < 1 ? 7 : 16, dt)
     state.pivoting = spinning
     if (!spinning) state.spin *= 1 - ease(9, dt)
@@ -427,8 +456,10 @@ export class BikeSim {
     body.setAngvel({ x: 0, y: -this.yawRate, z: 0 }, true)
     this.balance(input, grounded, running, Math.abs(forward), thrust, braking, slope, dt)
 
-    state.speed = forward
-    state.steer = this.steer
+    state.drift = this.drifting ? Math.atan2(-side, forward) : 0
+    state.speed = this.drifting ? Math.hypot(forward, side) : forward
+    // The front wheel keeps pointing where the bike is going: opposite lock.
+    state.steer = clamp(this.steer * (1 - Math.min(1, Math.abs(state.drift) * 1.6)) - state.drift * 1.1, -1, 1)
     state.slope = slope
     state.heading = heading
     state.grounded = grounded

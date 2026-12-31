@@ -394,3 +394,46 @@ describe('test road', () => {
     expect(worst).toBeLessThan(0.5)
   })
 })
+
+describe('drifting', () => {
+  const ways: [string, Partial<RideInput>][] = [['Space', { stop: true }], ['the brake', { brake: 1 }], ['the back brake', { rearBrake: true }]]
+  it.each(ways)('a turn with %s slides the tail out, holds the angle and gathers up again', (_, brakes) => {
+    for (const id of BIKES.map((b) => b.id)) for (const steer of [-1, 1]) {
+      const { run, sim, body } = rig(id)
+      let t = 0
+      while (run(0.1, { throttle: 1 }).speed < 14 && t < 20) t += 0.1
+      const from = sim.state.speed, before = sim.state.heading
+      run(0.2, { steer, throttle: 0.3 })
+      let most = 0, seconds = 0
+      for (let i = 0; i < 1.2 / DT; i++) {
+        const s = run(DT / 2, { steer, ...brakes })
+        most = Math.max(most, s.drift * steer); if (s.drift * steer > 0.25) seconds += DT
+        expect(Math.abs(s.drift)).toBeLessThan(0.8)
+        expect(Math.abs(s.lean)).toBeLessThan(0.95)
+        expect(s.tipped).toBe(false)
+      }
+      expect(most, id).toBeGreaterThan(0.35)
+      expect(seconds, id).toBeGreaterThan(0.6)
+      expect(sim.state.speed).toBeGreaterThan(from * 0.3)
+      expect(sim.state.speed).toBeLessThan(from)
+      expect(Math.sin(sim.state.heading - before) * steer, id).not.toBe(0)
+      const s = run(1, { throttle: 0.5 }), v = body.linvel()
+      expect(Math.abs(s.drift)).toBeLessThan(0.05)
+      expect(Math.abs(Math.sin(Math.atan2(v.x, -v.z) - s.heading))).toBeLessThan(0.06)
+    }
+  })
+  it('does not start when braking straight, crawling, or only turning', () => {
+    const { run } = rig('himalayan450')
+    expect(run(4, { throttle: 1 }).drift).toBe(0)
+    expect(run(0.5, { steer: 1 }).drift).toBe(0)
+    run(0.6, {})
+    expect(run(0.5, { stop: true }).drift).toBe(0)
+    run(4, { stop: true })
+    run(0.8, { throttle: 0.4 })
+    expect(run(0.5, { stop: true, steer: 1 }).drift).toBe(0)
+  })
+  it('goes on longer with the throttle open', () => {
+    const left = [0, 1].map((throttle) => { const { run } = rig('himalayan450'); run(5, { throttle: 1 }); return run(1.5, { steer: 1, stop: true, throttle }).speed })
+    expect(left[1]).toBeGreaterThan(left[0] + 1.5)
+  })
+})

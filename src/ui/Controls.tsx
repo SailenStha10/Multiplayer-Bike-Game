@@ -2,6 +2,7 @@ const ROWS: [string, string, string][] = [
   ['Forward / brake and reverse', 'W S  or  ↑ ↓', 'RT / LT'],
   ['Steer', 'A D  or  ← →', 'Left stick'],
   ['Brake', 'Space', 'A'],
+  ['Drift', 'turn + Space or S', 'stick + A or LT'],
   ['Boost (4 s, then recharges)', 'Shift', 'B'],
   ['Rear brake (slide)', 'X', 'LB'],
   ['Camera · pick one', 'C · 1–4', 'X'],
