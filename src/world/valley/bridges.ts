@@ -8,12 +8,16 @@ import type { Network } from '../../shared/network'
 import type { Valley } from '../../shared/valley'
 import { along as beside, type Works } from '../../shared/works'
 import { SCALE, type Surface } from './kit'
+import { drawGate } from './thanksgate'
+import { drawTinkune } from './tinkune'
 import { makePen, tint, type RGBA, type V } from './pen'
 
-const PALE = tint('#d9d5cb', 1.2), CAST = tint('#bdb7ab', 1.1), DAMP = tint('#837d72', 0.8), SOFFIT = tint('#8e8a82', 0.7), TAR: RGBA = [0.42, 0.42, 0.43, 1], LINE: RGBA = [0.82, 0.82, 0.78, 1]
+export const PALE = tint('#d9d5cb', 1.2), CAST = tint('#bdb7ab', 1.1), DAMP = tint('#837d72', 0.8), SOFFIT = tint('#8e8a82', 0.7), TAR: RGBA = [0.42, 0.42, 0.43, 1], LINE: RGBA = [0.82, 0.82, 0.78, 1]
 /** Painted concrete, a cool light grey */
 const GREY: RGBA = [0.86, 0.98, 1.16, 1]
 const ARCH: RGBA = [0.6, 0.75, 1.02, 1], CABLE = tint('#c9cdcd', 0.95)
+/** Bagmati Bridge's walls and gate, after the user's photograph */
+export const RED: RGBA = tint('#cf7350', 1.12), COPE: RGBA = tint('#b9603f', 1.08), NICHE: RGBA = tint('#4d211a', 0.75)
 /** The older bridge's steel has gone brown; the newer one's is still grey green. */
 const STEEL = { bagmati: tint('#7d7468', 0.9), bagmati2: tint('#8d9a94', 1) } as const
 const hash = (a: number, b: number) => { const s = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return s - Math.floor(s) }
@@ -22,7 +26,7 @@ const cross = (a: V, b: V): V => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] 
 const unit = (a: V): V => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l] }
 
 /** Drawing along a line: `P(s, o, y)` is the spot s along it, o to its right, at height y. */
-function kitFor(P: (s: number, o: number, y: number) => V) {
+export function kitFor(P: (s: number, o: number, y: number) => V) {
   const pen = makePen(() => 0), { solid } = pen.built
   const push = (q: V[]) => { for (const i of [0, 1, 2, 0, 2, 3]) solid.push(...q[i]) }
   const quad = (surface: Surface, p: [V, V, V, V], w: number, h: number, c: RGBA | RGBA[], hard = false, u = 0) => {
@@ -75,25 +79,40 @@ function kitFor(P: (s: number, o: number, y: number) => V) {
     for (let q = Math.ceil(s / posts) * posts; q < t - 0.01; q += posts) block('concrete', q, 0.22, f(q) - 0.12, f(q) + 0.12, y(q), y(q) + tall, c)
     stop(s, t, o, (q) => y(q) - 0.05, (q) => y(q) + 1.1)
   }
+  /** Bagmati Bridge's red wall: small arched niches in both faces, a coping, and a stouter pillar now and then. */
+  const parapet = (s: number, t: number, o: number | H, y: H) => {
+    const f = (q: number) => (typeof o === 'number' ? o : o(q)), tall = 0.98
+    beam('plaster', s, t, o, 0.26, (q) => y(q) - 0.05, (q) => y(q) + tall, RED)
+    beam('plaster', s, t, o, 0.36, (q) => y(q) - 0.05, (q) => y(q) + 0.16, RED)
+    beam('plaster', s, t, o, 0.4, (q) => y(q) + tall, (q) => y(q) + tall + 0.1, COPE, false, true)
+    for (const [u, v] of steps(s, t, 0.87)) for (const e of [-1, 1]) {
+      const m = (u + v) / 2, w = 0.17, face = (q: number) => f(q) + e * 0.142, spring = 0.6
+      upright('dark', m - w, m + w, face, e, (q) => y(q) + 0.27, (q) => y(q) + spring, NICHE)
+      upright('dark', m - w * 0.72, m + w * 0.72, face, e, (q) => y(q) + spring, (q) => y(q) + spring + 0.1, NICHE)
+      upright('dark', m - w * 0.32, m + w * 0.32, face, e, (q) => y(q) + spring + 0.1, (q) => y(q) + spring + 0.17, NICHE)
+    }
+    if (Math.floor(s / 10.4) !== Math.floor(t / 10.4)) { block('plaster', t, 0.42, f(t) - 0.21, f(t) + 0.21, y(t) - 0.05, y(t) + 1.2, RED); block('plaster', t, 0.54, f(t) - 0.27, f(t) + 0.27, y(t) + 1.2, y(t) + 1.3, COPE) }
+    stop(s, t, o, (q) => y(q) - 0.05, (q) => y(q) + 1.1)
+  }
   const lamp = (s: number, o: number, y: number, side: number) => {
     const p = P(s, o, y), q = P(s, o - side, y), turn = Math.atan2(-(q[2] - p[2]), q[0] - p[0])
     pen.place('lamppost', p[0], p[1], p[2], turn, 1, 1.35, 1.6)
     pen.place('lampglass', p[0], p[1] + 1.3, p[2], turn, 1, 1, 1.6)
   }
-  return { pen, solid, quad, bar, flat, upright, beam, stop, block, railing, lamp, push }
+  return { pen, solid, quad, bar, flat, upright, beam, stop, block, railing, parapet, lamp, push }
 }
 
-const lineFrame = (line: [number, number][], valley: Valley) => {
+export const lineFrame = (line: [number, number][], valley: Valley) => {
   const at = along(line)
   const way = (s: number) => { const a = at(s - 1.2), b = at(s + 1.2), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l] }
   const P = (s: number, o: number, y: number): V => { const [x, z] = at(s), [ux, uz] = way(s); return [valley.x + x - uz * o, y, valley.z + z + ux * o] }
   return { at, way, P, ground: (s: number, o = 0) => { const p = P(s, o, 0); return valley.ground(p[0], p[2]) } }
 }
-const steps = (a: number, b: number, step: number) => { const n = Math.max(1, Math.round((b - a) / step)); return Array.from({ length: n }, (_, i) => [a + ((b - a) * i) / n, a + ((b - a) * (i + 1)) / n] as [number, number]) }
+export const steps = (a: number, b: number, step: number) => { const n = Math.max(1, Math.round((b - a) / step)); return Array.from({ length: n }, (_, i) => [a + ((b - a) * i) / n, a + ((b - a) * (i + 1)) / n] as [number, number]) }
 
 /** One carriageway of Bagmati Bridge, with its walled approach on the Kupondole side. */
 export function drawBagmati(lift: Lift, valley: Valley, works: Works) {
-  const { P, ground } = lineFrame(lift.line, valley), { pen, quad, bar, flat, upright, beam, block, railing, lamp } = kitFor(P)
+  const { P, ground } = lineFrame(lift.line, valley), { pen, quad, bar, flat, upright, beam, block, parapet } = kitFor(P)
   // The footpath is on the outer side of each deck.
   const out = lift.name === 'bagmati' ? 1 : -1, y = lift.level, half = lift.half, steel = STEEL[lift.name as 'bagmati']
   const WALK = 1.65, FIRST = 14, inner = (s: number) => -out * (half(s) + 0.45), outer = (s: number) => out * (half(s) + WALK + 0.15), SLAB = 0.3, DEEP = 1.35
@@ -110,8 +129,9 @@ export function drawBagmati(lift: Lift, valley: Valley, works: Works) {
     for (let k = 0; k < 3; k++) { const a = s + ((t - s) * k) / 3, b = s + ((t - s) * (k + 1)) / 3, tone = Math.floor(a / 0.9) % 2 ? tint('#26262a') : tint('#d8b23a', 1.1); upright('dark', a, b, edge, -out, y, step, tone); flat('dark', a, b, (q) => low(edge(q), edge(q) + out * 0.18), (q) => high(edge(q), edge(q) + out * 0.18), up(0.172 * Math.min(ease(a), ease(b))), tone) }
     flat('paving', s, t, (q) => low(edge(q) + out * 0.15, far(q)), (q) => high(edge(q) + out * 0.15, far(q)), step, tint('#b7aea0', 1.05), true)
     flat('concrete', s, t, (q) => low(-edge(q), inner(q)), (q) => high(-edge(q), inner(q)), up(0.02), CAST, true)
-    railing(s, t, outer, step, PALE, [0.5, 0.78, 1.04], 2.2)
-    railing(s, t, inner, up(0.02), PALE, [0.5, 0.78, 1.04], 2.2)
+    parapet(s, t, outer, step)
+    // Toward Kupondole the inner wall ends at the island with the gate (thanksgate.ts).
+    if (t < ISLAND + 0.6) parapet(s, t, inner, up(0.02))
     // Lines: yellow at the edges, dashes between lanes.
     for (const e of [-1, 1]) flat('dark', s, t, (q) => e * (half(q) - 0.3) - 0.05, (q) => e * (half(q) - 0.3) + 0.05, up(0.012), [0.72, 0.5, 0.12, 1])
     const lanes = lift.name === 'bagmati' && s < lift.deck ? [-1.5, 1.5] : [0]
@@ -180,7 +200,7 @@ export function drawBagmati(lift: Lift, valley: Valley, works: Works) {
     // Grass and drift caught against it.
     for (const e of [-1, 1]) { const p = P(s + e * 1.5, (l + r) / 2 + (hash(s, e) - 0.5) * 5, 0), g = floor(s + e * 1.5, 0); if (!works.dug(p[0], p[2], 1)) pen.place('bush', p[0], g - 0.2, p[2], s * e, 1.5, 0.9, 1.4, '#7c8a4c') }
   })
-  for (let s = FIRST + 8; s < lift.to - 6; s += 26) lamp(s, outer(s) * 0.985, y(s) + 0.17, out)
+  for (let s = FIRST + 8; s < lift.to - 6; s += 26) { const p = P(s, outer(s) - out * 0.4, y(s) + 0.17), q = P(s, 0, 0), turn = Math.atan2(q[0] - p[0], q[2] - p[2]); pen.place('light', p[0], p[1], p[2], turn); pen.place('lens', p[0], p[1], p[2], turn) }
   return pen.built
 }
 
@@ -192,14 +212,15 @@ export function drawDip(lift: Lift, others: Lift[], net: Network, valley: Valley
   const W = lift.half(0), WALL = tint('#b9b2a5', 1.15)
   // The river's own bank stops in lengths of eight metres, and further up the road's edge hangs over it:
   // the low wall and the stone are carried on past both ends of the dip.
-  const bare = lift.name === 'dobi' ? works.rivers.flatMap((r) => r.at.filter((a, i) => (a.mouth[0] || r.at[i + 1]?.mouth[0] || r.at[i - 1]?.mouth[0]) && Math.hypot(a.x - P(lift.length / 2, 0, 0)[0], a.z - P(lift.length / 2, 0, 0)[2]) < 150)) : []
+  const bare = lift.bank ? works.rivers.flatMap((r) => r.at.filter((a, i) => (a.mouth[0] || r.at[i + 1]?.mouth[0] || r.at[i - 1]?.mouth[0]) && Math.hypot(a.x - P(lift.length / 2, 0, 0)[0], a.z - P(lift.length / 2, 0, 0)[2]) < 150)) : []
   const open = (s: number) => { const p = P(s, 0, 0); return bare.some((a) => Math.hypot(a.x - p[0], a.z - p[2]) < 16.5) || (works.shore(p[0], p[2])?.d ?? 99) < 8.4 }
+  const yard = (x: number, z: number) => valley.lifts!.yards.some((q) => { const a = beside(q.line, x - valley.x, z - valley.z); return !a.end && a.s > q.from - 1 && a.s < q.to + 1 && a.d < q.half + 2 })
   const before = Math.max(0, lift.from - 13), after = Math.min(lift.length, lift.to + 13)
   for (const [s, t] of [...(bare.length ? [...steps(before, lift.from, 2.6), ...steps(lift.to, after, 2.6)] : []), ...steps(lift.from, lift.to, 2.6)]) {
     const m = (s + t) / 2, deep = ground(m) - y(m), beyond = t <= lift.from + 0.01 || s >= lift.to - 0.01
     if (beyond && !open(m)) continue
     if (beyond) { /* the street's own tarmac */ }
-    else if (lift.name === 'dobi') { flat('road', s, t, -W, 0, y, TAR, true); flat('road', s, t, 0, W, y, TAR, true) }
+    else if (lift.bank) { flat('road', s, t, -W, 0, y, TAR, true); flat('road', s, t, 0, W, y, TAR, true) }
     else {
       // Only what lies beside the road it leaves, with a kerbed face where it has climbed above that.
       const edge = (q: number) => { for (let o = -W; o < W; o += 0.2) { const p = P(q, o, 0); if (!inOther(p[0], p[2], -0.02)) return o } return W }, a = edge(s), b = edge(t), l = (q: number) => a + ((b - a) * (q - s)) / (t - s)
@@ -214,8 +235,13 @@ export function drawDip(lift: Lift, others: Lift[], net: Network, valley: Valley
       const o = side * (W + 0.02)
       if ([[m, 0.1], [s, 0.5], [t, 0.5]].some(([q, k]) => { const p = P(q, side * (W + 0.35), 0); return inOther(p[0], p[2], k) })) continue
       const middle = P(m, 0, 0), shore = works.shore(middle[0], middle[2])
-      const stream = side > 0 && lift.name === 'dobi' && shore && shore.d < 12.8
+      const stream = side > 0 && lift.bank && shore && shore.d < 12.8
       if (level && !stream) continue
+      // Under the ends of Tinkune's bridge the ground is open on the road's level.
+      const by = P(m, side * (W + 0.35), 0)
+      if (!stream && yard(by[0], by[2])) continue
+      // Nothing stands on another road where they meet.
+      if (lift.name.startsWith('tin') && [s, m, t].some((q) => { const p = P(q, side * (W + 0.35), 0); return net.covered(p[0], p[2], (c) => net.chains[c].grade === lift.name || !!net.chains[c].over, 0.35) })) continue
       const kerb = (q: number) => y(q) + 0.16
       flat('concrete', s, t, side > 0 ? W - 0.45 : -W, side > 0 ? W : -W + 0.45, kerb, CAST, true)
       upright('concrete', s, t, side * (W - 0.45), -side, y, kerb, CAST, true)
@@ -362,17 +388,22 @@ export function drawArch(arch: Arch, net: Network, valley: Valley, works: Works)
   return pen.built
 }
 
+/** How far along Bagmati Bridge the island between its two ends begins */
+export const ISLAND = 159
 export interface Drawn { box: [number, number, number, number]; make(): ReturnType<typeof makePen>['built'] }
 
 /** All of it, each piece with the ground it covers, to be built when first ridden near. */
 export function bridgesOf(net: Network, valley: Valley, works: Works): Drawn[] {
-  const { all, arches } = valley.lifts ?? { all: [], arches: [] }
+  const { all, arches } = valley.lifts ?? { all: [], arches: [] }, named = (n: Lift['name']) => all.find((l) => l.name === n)
+  const [old, young, north, south] = [named('bagmati'), named('bagmati2'), named('tinkune'), named('tinkune2')]
   const boxOf = (p: number[][], x = 0, z = 0): Drawn['box'] => [Math.min(...p.map((q) => q[0])) + x, Math.min(...p.map((q) => q[1])) + z, Math.max(...p.map((q) => q[0])) + x, Math.max(...p.map((q) => q[1])) + z]
   return [
-    ...all.map((l): Drawn => {
+    ...all.filter((l) => l !== north && l !== south).map((l): Drawn => {
       const at = along(l.line), p = Array.from({ length: 12 }, (_, i) => at(l.from + ((l.to - l.from) * i) / 11))
       return { box: boxOf(p, valley.x, valley.z), make: () => (l.dig ? drawDip(l, all.filter((o) => o.dig && o !== l), net, valley, works) : drawBagmati(l, valley, works)) }
     }),
+    ...(north && south ? [{ box: boxOf(north.line, valley.x, valley.z), make: () => drawTinkune(north, south, valley, works) }] : []),
+    ...(old && young ? [{ box: boxOf([150, 200].map(along(old.line)), valley.x, valley.z), make: () => drawGate(old, young, valley) }] : []),
     ...arches.map((a): Drawn => ({ box: boxOf(net.chains[a.chain].points.map((p) => [p[0], p[2]])), make: () => drawArch(a, net, valley, works) })),
   ]
 }

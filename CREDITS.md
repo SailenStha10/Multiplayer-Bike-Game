@@ -387,6 +387,9 @@ Built by `src/world/valley/bridges.ts` on OpenStreetMap lines (ODbL); original s
 - "Bijuli Bazar Arch Bridge over the Dhobi Khola, Kathmandu District (2023)" 01, 02 and 03 by Chainwit., CC BY 4.0, Wikimedia Commons
 - "Market stalls on the Bagmati river" by Francisco Anzola, CC BY 2.0, Wikimedia Commons (the river at Thapathali)
 - Photos from under the Thapathali bridges: [Engineering Gravity, 2014](http://engineeringgravity.blogspot.com/2014/05/analysis-of-thapathali-bridges.html), no free licence, so facts only
+- The red walls and the THANKS gate: a photograph from the user, author unknown
+- Tinkune bridge: photo and figures in [Clickmandu, 2026](https://english.clickmandu.com/2026/02/6447/), no free licence
+- Ring bridge at Kusunti: a picture from the user (Pen of Nepal), and press photos in [Artha Sarokar](https://english.arthasarokar.com/2026/10/lalitpurs-overhead-bridge-becomes-viral-before-construction-is-completed-how-is-it-being-built-at-a-cost-of-rs-4-68-crore-pictures-2.html), [Ratopati](https://www.ratopati.com/story/601159/sky-bridge-with-elevator-in-kusunti-lalitpur-is-in-the-news-photos) and [Bizmandu](https://bizmandu.com/content/20261025173259.html), no free licence; place name from [Bizness News](https://biznessnews.com/posts/57722)
 - Figures: [Khabarhub, 2020](https://english.khabarhub.com/2020/14/68536/), [Kathmandu Post, 2019](https://kathmandupost.com/valley/2019/03/26/as-bijulibazar-arch-bridge-opens-youths-find-some-dangerous-adventure), [IOE Graduate Conference paper](http://conference.ioe.edu.np/publications/ioegc12/IOEGC-12-033-12057.pdf)
 
 ## Kalanki underpass, Gwarko flyover, Rani Pokhari and land use

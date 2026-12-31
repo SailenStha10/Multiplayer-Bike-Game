@@ -1,7 +1,9 @@
-// Bagmati Bridge (Thapathali to Kupondole) and the arch bridges at Bijulibazar.
+// Bagmati Bridge (Thapathali to Kupondole), the arch bridges at Bijulibazar and the bridge at Tinkune.
 import { readFileSync } from 'node:fs'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { buildNepal, type Nepal } from '../src/shared/nepal'
+import { along } from '../src/shared/lifts'
+import { along as beside } from '../src/shared/works'
 import { bridgesOf } from '../src/world/valley/bridges'
 
 let world: Nepal, solid: number[][]
@@ -24,14 +26,14 @@ const meets = (a: number[], b: number[]) => {
 }
 /** The roads of both places, near the bridges. */
 const roads = () => {
-  const v = world.valley!, near = (p: number[]) => [[-4755, 75, 105], [-3612, -38, 60]].some(([x, z, r]) => Math.hypot(p[0] - v.x - x, p[2] - v.z - z) < r)
+  const v = world.valley!, near = (p: number[]) => [[-4755, 75, 105], [-3612, -38, 60], [-2080, 400, 85]].some(([x, z, r]) => Math.hypot(p[0] - v.x - x, p[2] - v.z - z) < r)
   return world.net.chains.filter((c) => c.valley && c.points.some(near)).map((c) => ({ c, points: c.points.filter(near) }))
 }
 
-describe('the two bridges', () => {
+describe('the great bridges', () => {
   it('has both decks of Bagmati Bridge, the dipped road and two arches', () => {
     const { all, arches } = world.valley!.lifts!
-    expect(all.map((l) => l.name)).toEqual(['bagmati', 'bagmati2', 'dobi', 'dobi2'])
+    expect(all.map((l) => l.name)).toEqual(['bagmati', 'bagmati2', 'dobi', 'dobi2', 'tinkune', 'tinkune2', 'tinwest', 'tineast'])
     expect(all[0].deck).toBeCloseTo(156.6, 0)
     expect(arches.length).toBe(2)
     for (const a of arches) expect(a.to - a.from).toBeCloseTo(50.4, 1)
@@ -48,6 +50,19 @@ describe('the two bridges', () => {
     }
     expect(metres).toBeGreaterThan(1200)
   }, 60_000)
+  it('takes a road along the river under each end of the bridge at Tinkune, clear of the water', () => {
+    const v = world.valley!, decks = v.lifts!.all.slice(4, 6)
+    for (const dip of v.lifts!.all.slice(6)) {
+      let under = 0
+      const at = along(dip.line)
+      for (let s = 1; s < dip.length; s += 0.5) {
+        const [x, z] = at(s), w = world.works!.shore(v.x + x, v.z + z)!
+        if (w.d < 12) expect(dip.level(s)).toBeGreaterThan(w.y + 0.8)
+        for (const d of decks) { const b = beside(d.line, x, z); if (!b.end && b.d < d.half(b.s)) { under++; expect(d.level(b.s) - dip.level(s), `${dip.name} at ${s}`).toBeGreaterThan(3.9) } }
+      }
+      expect(under).toBeGreaterThan(15)
+    }
+  })
   it('keeps the dipped road above the stream beside it', () => {
     const v = world.valley!, dip = v.lifts!.all[2]
     for (let s = dip.from + 30; s < dip.to - 30; s += 3) expect(dip.level(s)).toBeGreaterThan(84.45 + 0.3)

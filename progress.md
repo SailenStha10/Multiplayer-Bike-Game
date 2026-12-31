@@ -4,7 +4,18 @@ Updated after every piece of work. Newest state first; history at the bottom.
 
 ## Now
 
-**Bagmati Bridge, Bijulibazar's arches, walking, running and jumping** (2026-12-31, your request): built, not committed, waiting for your approval.
+**Ring bridge at Ekantakuna, red Bagmati Bridge with its gate, Tinkune bridge with roads under it** (2026-12-31, your request with two pictures): built, not committed, waiting for your approval.
+
+- *Ring bridge* (`src/world/valley/skyring.ts`, set out by `scripts/plan-skyring.ts`): the picture is the new lift bridge at Kusunti Height on the Ring Road, some 540 m east of Ekantakuna; one paper calls the place Ekantakuna. The spot was read off overhead photos: just west of the bend, 38 m from the lane on the north. An ellipse of steel truss, 43 by 20 m, on four round columns, two landings, two stairs that can be climbed, two lift towers. The southern service road moved 1.7 m to leave a divider for the columns. People walk over it.
+- *Bagmati Bridge:* red walls with arched niches, tall lamps, and at Kupondole an island with red posts, white rails, shrubs and the THANKS pavilion (`thanksgate.ts`).
+- *Tinkune to Shantinagar* (`tinkune.ts`, heights in `src/shared/lifts.ts`): after a press photo, concrete beams on round columns, white openwork parapet, black water main. The map has a road under each end; both crossed the bridge on the level before and now dip under it, about 2.9 m clear.
+- *Bijulibazar:* the map has one road under the bridges, on the east bank, and it was already built; no other was found, so nothing was added.
+- *Speed,* this Mac, Medium, standing / riding: ring 138 / 137 fps, the gate 99 / 93. Final code, with the Mac busy with other work: Tinkune 78 / 77, the gate 82 / 75 (slowest 1% 28 to 30). All 396 tests pass. Ride server 290 MB.
+- *Estimates:* the ring's exact size, height, floor, railings and lift cages (it was unfinished in the photos); the gate's place on the island, size and back; every height, span and footpath width at Tinkune, and how deep its lower roads lie.
+- *Left out:* the lifts do not run; the arches planned at Tinkune, as no source shows them built; a separate footbridge the map has north of that bridge.
+- *Not checked:* two players side by side, a slower laptop, a phone.
+
+**Bagmati Bridge, Bijulibazar's arches, walking, running and jumping** (2026-12-31, your request): built, committed (`56200e5`).
 
 - *Bagmati Bridge* (Thapathali to Kupondole, `src/world/valley/bridges.ts`, lines and heights in `src/shared/lifts.ts`): twin decks 157 and 162 m long on their real lines, about 5 m clear of the river's bed, on concrete piers, with riveted plate girders, X bracing, water pipes under the newer one, footpaths, railings and lamps. The two riverside tracks used to cross it on the level; they now pass under it.
 - *Bijulibazar:* two network arches, 50.4 m long and 9.68 m high as published, with crossing hangers, K bracing, footpaths and brackets, on the outer roads; the two older decks lie between. The riverside road dips 4.3 m under all four, as on the map; the Dhobi Khola is deeper and wider there.

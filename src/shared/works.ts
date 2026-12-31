@@ -275,6 +275,21 @@ export function makeWorks(data: ValleyData, net: Network, valley: Valley, chains
     const a = along(l.line, u, v)
     return a.end || a.s < l.from || a.s > l.to || a.d > l.half(a.s) + margin ? null : a
   }
+  // Where a road dips beside a river, the bank on its side is left open: the road's own stone runs down to the water.
+  for (const l of digs) if (l.bank && l !== digs[0]) for (const r of rivers) for (const s of r.at) for (const side of [0, 1] as const) {
+    const sign = side ? 1 : -1
+    if ([2, 4, 6, 8, 10].some((d) => { const o = sign * (s.wet[side] + d), x = s.x - s.uz * o, z = s.z + s.ux * o, a = onLift(l, x, z, 0); return !!a && valley.ground(x, z) - l.level(a.s) > 0.25 })) s.mouth[side] = true
+  }
+  /** Under the ends of Tinkune's bridge: how far a spot is outside the open ground there. */
+  const yard = (x: number, z: number, margin: number) => {
+    for (const q of valley.lifts?.yards ?? []) {
+      const [m, n] = q.line[Math.floor(q.line.length / 3)]
+      if (Math.abs(x - valley.x - m) > 130 || Math.abs(z - valley.z - n) > 130) continue
+      const a = along(q.line, x - valley.x, z - valley.z)
+      if (!a.end && a.s > q.from && a.s < q.to && a.d < q.half + margin) return { y: q.y, out: Math.max(0, a.d - q.half) }
+    }
+    return null
+  }
   if (digs.length) lowerStream(rivers, valley, (x, z) => { const a = onLift(digs[0], x, z, 0); return a ? valley.ground(x, z) - digs[0].level(a.s) : 0 })
   const CELL = 64
   const cells = new Map<number, number[]>(), key = (i: number, j: number) => i * 4096 + j
@@ -344,6 +359,8 @@ export function makeWorks(data: ValleyData, net: Network, valley: Valley, chains
       if (l.dig) { if (valley.ground(x, z) - level > 0.03) y = Math.min(y, level - 0.35) }
       else if (level < valley.ground(x, z) + 0.9) y = Math.min(y, level - 0.3)
     }
+    const open = yard(x, z, 5)
+    if (open) y = Math.min(y, open.y - 0.3 + open.out * 0.75)
     // The foot of the flyover's ramps: where the street leans, its higher side would show through the deck.
     const u = x - valley.x, v = z - valley.z
     if (u > ramp[0] && u < ramp[2] && v > ramp[1] && v < ramp[3]) {
@@ -358,6 +375,7 @@ export function makeWorks(data: ValleyData, net: Network, valley: Valley, chains
     for (const d of decks) { const s = (x - d.x) * d.ux + (z - d.z) * d.uz, o = (z - d.z) * d.ux - (x - d.x) * d.uz; if (s > d.from - margin && s < d.to + margin && Math.abs(o) < d.half + margin) return true }
     for (const n of near(x, z)) if (n.e < n.top + margin) return true
     if ((pool(x, z)?.d ?? 99) < margin) return true
+    if (yard(x, z, 3 + margin)) return true
     for (const l of digs) { const a = onLift(l, x, z, margin); if (a && valley.ground(x, z) - l.level(a.s) > 0.1) return true }
     const a = pit(x, z, margin)
     return !!a && KALANKI.rise(a.s) < -0.1

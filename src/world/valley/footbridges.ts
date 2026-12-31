@@ -9,11 +9,13 @@ import type { Part } from './kit'
 import { tint, type RGBA, type V } from './pen'
 import { makeFrame, type Made } from './places'
 import plans from './footbridges.json'
+import { bars, drawRing, type Ring } from './skyring'
+import skyring from './skyring.json'
 
 type P2 = [number, number]
 /** A way down: from its top step along `dir`, `long` metres seen from above; `fold` turns it back beside itself, to the right (1) or left (-1). */
 export interface Stair { deck: number; from: P2; dir: P2; long: number; fold: 0 | 1 | -1 }
-export interface Bridge { id: number; /** Tundikhel's yellow-railed concrete, the Ring Road's beams, Babarmahal's steel bow, Maitighar's steel frame */ kind: 'city' | 'ring' | 'truss' | 'frame'; /** The deck's top above the valley's zero */ level: number; decks: P2[][]; stairs: Stair[]; piers: P2[] }
+export interface Bridge { id: number; /** Tundikhel's yellow-railed concrete, the Ring Road's beams, Babarmahal's steel bow, Maitighar's steel frame */ kind: 'city' | 'ring' | 'truss' | 'frame' | 'loop'; /** The ring at Kusunti (skyring.ts) */ ring?: Ring; /** The deck's top above the valley's zero */ level: number; decks: P2[][]; stairs: Stair[]; piers: P2[] }
 
 /** Room for traffic under the beams, the deck's depth, its width, the landing's length and the slope of the steps. */
 export const CLEAR = 5.2, DECK = 0.75, WIDE = 2.4, FLIGHT = 1.4
@@ -23,7 +25,7 @@ export const needs = (drop: number, fold: boolean) => { const run = (Math.max(1,
 /** Where a stair meets the ground. */
 export const footOf = (s: Stair): P2 => (s.fold ? [s.from[0] - s.dir[1] * s.fold * (WIDE + 0.2), s.from[1] + s.dir[0] * s.fold * (WIDE + 0.2)] : [s.from[0] + s.dir[0] * s.long, s.from[1] + s.dir[1] * s.long])
 
-export const BRIDGES = plans as unknown as Bridge[]
+export const BRIDGES = [...plans, skyring] as unknown as Bridge[]
 export const middleOf = (b: Bridge): P2 => { const all = b.decks.flat(); return [(Math.min(...all.map((p) => p[0])) + Math.max(...all.map((p) => p[0]))) / 2, (Math.min(...all.map((p) => p[1])) + Math.max(...all.map((p) => p[1]))) / 2] }
 export const reachOf = (b: Bridge) => { const m = middleOf(b); return Math.max(...[...b.decks.flat(), ...b.stairs.flatMap((s): P2[] => [footOf(s), [s.from[0] + s.dir[0] * (s.long + 2), s.from[1] + s.dir[1] * (s.long + 2)]])].map((p) => Math.hypot(p[0] - m[0], p[1] - m[1]))) + 2 }
 
@@ -37,6 +39,8 @@ export function bridged(x: number, z: number, margin = 0, low = false): boolean 
       const u = (x - s.from[0]) * s.dir[0] + (z - s.from[1]) * s.dir[1], w = -(x - s.from[0]) * s.dir[1] + (z - s.from[1]) * s.dir[0], h = WIDE / 2 + margin
       if (u > -margin && u < s.long + (s.fold ? FLIGHT : 0.6) + margin && w > -h - (s.fold < 0 ? WIDE + 0.2 : 0) && w < h + (s.fold > 0 ? WIDE + 0.2 : 0)) return true
     }
+    // The whole of the ring's inside is kept free of trees and poles, and so are its landings with their lifts.
+    if (b.ring && (b.ring.landings.some((q) => Math.hypot(q.middle[0] - x, q.middle[1] - z) < 6.5 + margin) || !low && Math.hypot(x - m[0], z - m[1]) < 24)) return true
     if (b.piers.some((p) => Math.hypot(p[0] - x, p[1] - z) < 0.6 + margin)) return true
     if (!low && b.decks.some((d) => d.some((p, i) => i > 0 && near([x, z], d[i - 1], p) < WIDE / 2 + margin))) return true
   }
@@ -70,6 +74,7 @@ const LOOKS: Record<Bridge['kind'], Look> = {
   city: { rail: '#e2b32f', dark: '#b98a1e', deck: tint('#c9c3b6'), beam: tint('#d8d2c4'), side: tint('#d9a650', 1.05), step: tint('#c4bcac'), steel: false },
   ring: { rail: '#8fa0ab', dark: '#6b7a85', deck: tint('#c6c2b8'), beam: tint('#cfcbc1'), side: tint('#c9c5ba'), step: tint('#bdb8ab'), steel: false },
   truss: { rail: '#b9c0c5', dark: '#8d969c', deck: tint('#aeb2b3'), beam: tint('#a9b0b5'), side: tint('#a9b0b5'), step: tint('#9ea3a4'), steel: true },
+  loop: { rail: '#b4bcc1', dark: '#98a1a7', deck: tint('#b3b7b8'), beam: tint('#a9b0b5'), side: tint('#a9b0b5'), step: tint('#cfd4d6', 1.8), steel: true },
   frame: { rail: '#7a5138', dark: '#5c3b29', deck: tint('#a89f92'), beam: tint('#8a5d42'), side: tint('#8a5d42'), step: tint('#93897b'), steel: true },
 }
 
@@ -95,6 +100,7 @@ export function drawBridge(b: Bridge, ground: (x: number, z: number) => number, 
   }
   /** Railing between two points at its foot, with upright bars, a handrail and posts. */
   const railing = (a: V, c: V, high = 1.12) => {
+    if (b.ring) { bars({ f, x: valley.x, z: valley.z, bar }, a, c, high); return }
     const l = Math.hypot(c[0] - a[0], c[2] - a[2]), n = Math.max(1, Math.round(l / 0.14)), at = (t: number, y: number): V => [a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t + y, a[2] + (c[2] - a[2]) * t]
     bar(at(0, high), at(1, high), 0.075, look.rail, 0.06); bar(at(0, 0.13), at(1, 0.13), 0.04, look.dark, 0.04); bar(at(0, high - 0.17), at(1, high - 0.17), 0.035, look.dark, 0.035)
     if (b.kind === 'frame') {
@@ -107,7 +113,8 @@ export function drawBridge(b: Bridge, ground: (x: number, z: number) => number, 
     f.hard([[valley.x + a[0], a[1], valley.z + a[2]], [valley.x + c[0], c[1], valley.z + c[2]], [valley.x + c[0], c[1] + high, valley.z + c[2]], [valley.x + a[0], a[1] + high, valley.z + a[2]]])
   }
   const half = WIDE / 2, turnOf = (d: P2) => Math.atan2(d[0], d[1])
-  const spans = b.decks.flatMap((d) => d.slice(1).map((q, i) => ({ a: d[i], c: q, first: i === 0, last: i === d.length - 2 })))
+  if (b.ring) drawRing(b.ring, b.piers, { f, x: valley.x, z: valley.z, land, bar, post: solidPost })
+  const spans = b.ring ? [] : b.decks.flatMap((d) => d.slice(1).map((q, i) => ({ a: d[i], c: q, first: i === 0, last: i === d.length - 2 })))
   // ---- the deck ----
   spans.forEach(({ a, c }, si) => {
     const l = Math.hypot(c[0] - a[0], c[1] - a[1]), ux = (c[0] - a[0]) / l, uz = (c[1] - a[1]) / l, at = (s: number, w: number, y = 0): V => [a[0] + ux * s - uz * w, y, a[1] + uz * s + ux * w]
@@ -163,7 +170,7 @@ export function drawBridge(b: Bridge, ground: (x: number, z: number) => number, 
     for (let s = 2.5; s < l - 1; s += 9) { const w = half - 0.07, p = at(s, w); bar(at(s, w, 1), at(s, w, 3), 0.06, look.dark, 0.06); bar(at(s, w, 2.97), at(s, w - 0.7, 3.05), 0.05, look.dark, 0.05); f.put('lens', p[0] + uz * 0.62, 3.0, p[2] - ux * 0.62, 1, 1, 1, '#ffffff', turnOf([ux, uz])) }
   })
   // ---- the piers ----
-  for (const p of b.piers) {
+  for (const p of b.ring ? [] : b.piers) {
     const span = spans.reduce((m, o) => (near(p, o.a, o.c) < near(p, m.a, m.c) ? o : m)), t = Math.atan2(span.c[0] - span.a[0], span.c[1] - span.a[1]), low = land(p[0], p[1]) - 0.5, top = -DECK
     if (look.steel) {
       for (const w of [-0.85, 0.85]) { const x = p[0] + Math.cos(t) * w, z = p[1] - Math.sin(t) * w; f.put('box', x, (low + top) / 2, z, 0.26, top - low, 0.3, look.dark, t); f.put('box', x, low + 0.62, z, 0.55, 0.3, 0.55, '#b5b0a4', t); solidPost(x, z, 0.16, low, top) }

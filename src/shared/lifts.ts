@@ -1,7 +1,8 @@
-// Two real bridges that need more than a deck at street level. Bagmati Bridge, from Thapathali to
+// Real bridges that need more than a deck at street level. Bagmati Bridge, from Thapathali to
 // Kupondole, stands clear of the river's bed on its piers, with the riverside tracks passing under
 // it. At Bijulibazar the riverside road dips under all four decks beside the Dhobi Khola, and the
-// outer two hang from arches. Lines are OpenStreetMap's; heights are estimates from photographs.
+// outer two hang from arches. At Tinkune (toward Shantinagar) a riverside road passes under each end of
+// the bridge, as mapped. At Kusunti the service road makes room for the ring bridge's columns. Lines are OpenStreetMap's; heights are estimates from photographs.
 // Pure and deterministic.
 import type { Chain, Network, RoadPoint } from './network'
 import type { Valley } from './valley'
@@ -10,7 +11,7 @@ type P2 = [number, number]
 const smooth = (t: number) => { const c = Math.max(0, Math.min(1, t)); return c * c * (3 - 2 * c) }
 
 export interface Lift {
-  name: 'bagmati' | 'bagmati2' | 'dobi' | 'dobi2'
+  name: 'bagmati' | 'bagmati2' | 'dobi' | 'dobi2' | 'tinkune' | 'tinkune2' | 'tinwest' | 'tineast'
   /** Middle line, metres from the valley's middle */
   line: P2[]
   length: number
@@ -22,11 +23,16 @@ export interface Lift {
   /** Where the bridge itself ends and its walled approach begins (0: not a bridge) */
   deck: number
   dig: boolean
+  /** A dipped road with a river on its right, where stone runs down to the water in place of a bank */
+  bank?: boolean
 }
+
+/** Open ground under the ends of Tinkune's bridge: along its middle line, how far out to each side, and how high. */
+export interface Yard { line: P2[]; from: number; to: number; half: number; y: number }
 
 /** The arch bridges: which road runs over each, and how far along it the arch stands. */
 export interface Arch { chain: number; from: number; to: number }
-export interface Lifts { all: Lift[]; arches: Arch[] }
+export interface Lifts { all: Lift[]; arches: Arch[]; yards: Yard[] }
 
 /** Metres the riverside road dips at Bijulibazar, and the level of the stream beside it below the streets */
 const DIP = 4.3
@@ -39,7 +45,7 @@ const find = (net: Network, made: number[], valley: Valley, a: P2, b: P2) => {
 }
 
 export function layLifts(net: Network, made: number[], valley: Valley): Lifts {
-  const none: Lifts = { all: [], arches: [] }
+  const none: Lifts = { all: [], arches: [], yards: [] }
   const get = (a: P2, b: P2) => find(net, made, valley, a, b)
   const measure = (c: Chain) => { c.length = c.points.reduce((s, p, i) => (i ? s + Math.hypot(p[0] - c.points[i - 1][0], p[2] - c.points[i - 1][2]) : 0), 0) }
   const street = (x: number, z: number) => valley.ground(valley.x + x, valley.z + z)
@@ -90,7 +96,7 @@ export function layLifts(net: Network, made: number[], valley: Valley): Lifts {
     }
   }
   const far = (p: P2, q: P2) => Math.hypot(p[0] - q[0], p[1] - q[1]) > 4
-  const all: Lift[] = [], arches: Arch[] = []
+  const all: Lift[] = [], arches: Arch[] = [], yards: Yard[] = []
 
   // ---- Bagmati Bridge ----
   const old = get([-4802, 117], [-4705, -6]), oldUp = get([-4825, 160], [-4802, 117]), young = get([-4692, 3], [-4792, 131]), youngUp = get([-4792, 131], [-4813, 213])
@@ -136,7 +142,7 @@ export function layLifts(net: Network, made: number[], valley: Valley): Lifts {
     const { line, spans, length } = joined([up!, under!, on!, down!], [-3602, -123])
     const at = along(line), ground = (s: number) => street(...at(s)), a = spans[1][2] + 1, b = spans[1][2] + 54.5
     const rise = (s: number) => -DIP * Math.min(smooth((s - a + 50) / 50), smooth((b + 43 - s) / 43))
-    const lift: Lift = { name: 'dobi', line, length, half: () => net.chains[under!].half, level: (s) => ground(s) + rise(s), from: a - 50, to: b + 43, deck: 0, dig: true }
+    const lift: Lift = { name: 'dobi', line, length, half: () => net.chains[under!].half, level: (s) => ground(s) + rise(s), from: a - 50, to: b + 43, deck: 0, dig: true, bank: true }
     all.push(lift)
     settle(lift, spans)
     // The slip road up to the bridge leaves the dip level with it, then climbs by itself.
@@ -161,7 +167,62 @@ export function layLifts(net: Network, made: number[], valley: Valley): Lifts {
       measure(c)
     }
   }
-  return all.length ? { all, arches } : none
+
+  // ---- Tinkune, to Shantinagar ----
+  const n1 = get([-2140, 380], [-2035, 407]), n2 = get([-2035, 407], [-2004, 413]), s1 = get([-2142, 387], [-2037, 414]), s2 = get([-2037, 414], [-2006, 420])
+  const westRoad = get([-2137, 419], [-2113, 360]), eastRoad = get([-2037, 380], [-2063, 423]), bankRoad = get([-2063, 423], [-2119, 499]), link = get([-2063, 423], [-2010, 433])
+  if ([n1, n2, s1, s2, westRoad, eastRoad, bankRoad, link].every((c) => c !== undefined)) {
+    const north3 = joined([n1!, n2!], [-2140, 380]), south3 = joined([s1!, s2!], [-2142, 387]), end = Math.min(north3.length, south3.length) - 1, deck = north3.spans[1][2]
+    for (const c of [n1!, s1!]) net.chains[c].half = 3.3
+    const [nat, sat] = [along(north3.line), along(south3.line)], middle = Array.from({ length: Math.floor(end / 3) + 1 }, (_, i): P2 => { const [a, b] = [nat(i * 3), sat(i * 3)]; return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] })
+    const at = along(middle), g0 = street(...at(0)), g1 = street(...at(end))
+    /** A little downhill to the river, then down to the street at Shantinagar's end. */
+    const plane = (s: number) => { const d = g0 - 0.8 * smooth(s / 90); return s < 88 ? d : g0 - 0.8 - (g0 - 0.8 - g1) * smooth((s - 88) / (end - 88)) }
+    for (const [name, j] of [['tinkune', north3], ['tinkune2', south3]] as const) {
+      const own = along(j.line), level = (s: number) => { const k = smooth(s / 15) * smooth((end - s) / 20), g = street(...own(s)); return g + (plane(s) - g) * k }
+      const c = net.chains[j.spans[0][0]], d = net.chains[j.spans[1][0]]
+      const lift: Lift = { name, line: j.line, length: j.length, half: (s) => c.half + (d.half - c.half) * smooth((s - deck) / 6), level, from: 0, to: end, deck, dig: false }
+      all.push(lift)
+      settle(lift, j.spans)
+    }
+    // The two roads along the river, drawn in to its banks and down under the decks. The eastern one meets the
+    // road beside the river a little further on, for the sake of its slope.
+    const meet: P2 = [-2071, 434], put = (id: number, line: P2[], start: P2) => { const c = net.chains[id], back = far([net.nodes[c.a].x - valley.x, net.nodes[c.a].z - valley.z], start); c.points = (back ? line.slice().reverse() : line).map(point); measure(c) }
+    const own = (n: number): P2 => [net.nodes[n].x - valley.x, net.nodes[n].z - valley.z]
+    const [w, e, b, l] = [westRoad!, eastRoad!, bankRoad!, link!].map((id) => net.chains[id]), nodeAt = (c: Chain, p: P2) => (far(own(c.a), p) ? c.b : c.a)
+    const joint = nodeAt(e, [-2063, 423]), bank = lineOf(b, nodeAt(b, [-2063, 423]) === b.b), linkLine = lineOf(l, nodeAt(l, [-2063, 423]) === l.b)
+    put(link!, [...curve([meet, [-2061, 429.5], [-2051, 426.6], linkLine.find((p) => p[0] > -2044)!]), ...linkLine.filter((p) => p[0] > -2044).slice(1)], [-2063, 423])
+    put(bankRoad!, [meet, ...bank.filter((p) => p[1] > 438)], [-2063, 423])
+    const wLine = curve([own(nodeAt(w, [-2137, 419])), [-2124, 412.5], [-2113, 403], [-2101.5, 389.5], [-2099, 376], [-2105, 365], own(nodeAt(w, [-2113, 360]))])
+    const eLine = curve([own(nodeAt(e, [-2037, 380])), [-2043.5, 387.5], [-2053, 395.5], [-2062, 405.5], [-2068, 418], meet])
+    put(westRoad!, wLine, [-2137, 419])
+    put(eastRoad!, eLine, [-2037, 380])
+    Object.assign(net.nodes[joint], { x: valley.x + meet[0], z: valley.z + meet[1], y: street(...meet) })
+    for (const [name, id, line, flat, y0, y1] of [['tinwest', westRoad!, wLine, 10.5, 15, 52], ['tineast', eastRoad!, eLine, 10.5, 74, 96.5]] as [Lift['name'], number, P2[], number, number, number][]) {
+      const j = joined([id], line[0]), own2 = along(j.line)
+      let mid = 0, under = 0, best = Infinity
+      for (let s = 0; s < j.length; s += 0.5) for (let k = 10; k < 100; k += 0.5) { const [p, q] = [own2(s), at(k)], d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (d < best) { best = d; mid = s; under = k } }
+      // Room for a van, the girders' depth and the slab.
+      const low = plane(under) - 4.02, ease = (t: number) => { const c = Math.max(0, Math.min(1, t)); return c * 0.55 + smooth(c) * 0.45 }
+      const lift: Lift = { name, line: j.line, length: j.length, half: () => net.chains[id].half, from: 0.5, to: j.length - 0.5, deck: 0, dig: true, bank: true,
+        level: (s) => { const g = street(...own2(s)); return g + (low - g) * Math.min(ease(s / (mid - flat)), ease((j.length - s) / (j.length - mid - flat))) } }
+      all.push(lift)
+      settle(lift, j.spans)
+      yards.push({ line: middle, from: y0, to: y1, half: flat, y: low })
+    }
+  }
+
+  // ---- Kusunti: the service road gives way a little, so that the ring bridge's columns have a divider to stand in ----
+  const serviceA = get([-5101, 2755], [-5185, 2724]), serviceB = get([-5185, 2724], [-5370, 2664]), lane = get([-5185, 2724], [-5192, 2741])
+  if (serviceA !== undefined && serviceB !== undefined && lane !== undefined) {
+    const move = ([x, z]: P2): P2 => { const k = 1.7 * Math.min(smooth((x + 5262) / 72), smooth((-5106 - x) / 30)); return [x - 0.31 * k, z + 0.95 * k] }
+    for (const id of [serviceA, serviceB]) { const c = net.chains[id]; c.points = fine(lineOf(c, false)).map(move).map(point); measure(c) }
+    const node = far([net.nodes[net.chains[lane].a].x - valley.x, net.nodes[net.chains[lane].a].z - valley.z], [-5185, 2724]) ? net.chains[lane].b : net.chains[lane].a, p = move([net.nodes[node].x - valley.x, net.nodes[node].z - valley.z]), c = net.chains[lane]
+    Object.assign(net.nodes[node], { x: valley.x + p[0], y: street(...p), z: valley.z + p[1] })
+    c.points[node === c.a ? 0 : c.points.length - 1] = point(p)
+    measure(c)
+  }
+  return all.length ? { all, arches, yards } : none
 }
 
 /** The spot so far along a line. */
