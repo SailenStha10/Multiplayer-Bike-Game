@@ -4,6 +4,8 @@ Updated after every piece of work. Newest state first; history at the bottom.
 
 ## Now
 
+**No blur in the 360° view** (2026-12-31, your request): fixed, not committed. The blur of speed took the bike for part of the street whenever the camera stood more than 4 m off. In 360° there is now none; in the other views it fades while the mouse turns the view, and your own bike always stays sharp (`lens` in `src/state/live.ts`, `Effects.tsx`). Compared before and after at about 60 km/h on Medium in 360° and Far sight.
+
 **Ring bridge at Ekantakuna, red Bagmati Bridge with its gate, Tinkune bridge with roads under it** (2026-12-31, your request with two pictures): built, not committed, waiting for your approval.
 
 - *Ring bridge* (`src/world/valley/skyring.ts`, set out by `scripts/plan-skyring.ts`): the picture is the new lift bridge at Kusunti Height on the Ring Road, some 540 m east of Ekantakuna; one paper calls the place Ekantakuna. The spot was read off overhead photos: just west of the bend, 38 m from the lane on the north. An ellipse of steel truss, 43 by 20 m, on four round columns, two landings, two stairs that can be climbed, two lift towers. The southern service road moved 1.7 m to leave a divider for the columns. People walk over it.

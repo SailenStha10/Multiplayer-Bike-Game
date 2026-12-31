@@ -156,6 +156,9 @@ export function useCameraRig({ avatar, view, root, tilt, foot }: Props) {
     const worn = mode === 'pov' && state === 'riding'
     if (worn) slip.set(0, 0, 0)
     lens.bend += ((worn ? 1 : 0) - lens.bend) * (1 - Math.exp(-8 * dt))
+    // Speed blurs only the view ahead: looking round, in 360° or with the mouse, everything stays clear.
+    lens.blur = mode === 'orbit' ? 0 : Math.max(0, 1 - Math.max(Math.abs(glance.yaw), Math.abs(glance.pitch)) / 0.12)
+    lens.bike = worn ? 0 : camera.position.distanceTo(pos)
     look.add(slip.multiplyScalar(Math.exp(-4 * dt)))
     last.copy(look)
     camera.lookAt(look)

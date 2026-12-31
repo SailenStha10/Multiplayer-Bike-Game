@@ -32,7 +32,7 @@ export const rideFrom: { at: null | { x: number; y: number; z: number; heading: 
 export const climbing = { on: false, /** Getting on or off the bike on its left (-1) or right (1) */ side: -1 }
 
 /** How far the picture is bent like an action camera's, 0..1. */
-export const lens = { bend: 0 }
+export const lens = { bend: 0, /** How much of the blur of speed is shown, 0 to 1 */ blur: 1, /** Metres from the camera to the bike, which stays sharp */ bike: 0 }
 
 /** Where the rider is during a fall, for the camera. */
 export const fallen = { x: 0, z: 0 }

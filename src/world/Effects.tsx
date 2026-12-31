@@ -108,11 +108,11 @@ void main() {
         tSoft: { value: null },
         tDiffuse: { value: null }, tDepth: { value: null }, texel: { value: new Vector2() }, near: { value: 0.4 }, far: { value: 1000 }, lens: { value: new Vector2(1, 1) },
         world: { value: new Matrix4() }, before: { value: new Matrix4() }, sun: { value: new Vector3() }, sunColour: { value: new Color() }, haze: { value: new Color() },
-        mist: { value: 0 }, clear: { value: 0 }, dust: { value: 0 }, height: { value: 14 }, most: { value: 0.85 }, floorY: { value: 0 }, deep: { value: 8 }, sunAt: { value: new Vector2() }, shafts: { value: 0 }, shutter: { value: 0 },
+        mist: { value: 0 }, clear: { value: 0 }, dust: { value: 0 }, height: { value: 14 }, most: { value: 0.85 }, floorY: { value: 0 }, deep: { value: 8 }, sunAt: { value: new Vector2() }, shafts: { value: 0 }, shutter: { value: 0 }, keep: { value: 4 },
       },
       vertexShader: GRADE.vertexShader,
       fragmentShader: `
-uniform sampler2D tDiffuse, tDepth, tSoft; uniform vec2 texel, lens, sunAt; uniform float near, far, mist, clear, height, most, floorY, shafts, shutter, deep;
+uniform sampler2D tDiffuse, tDepth, tSoft; uniform vec2 texel, lens, sunAt; uniform float near, far, mist, clear, height, most, floorY, shafts, shutter, keep, deep;
 uniform mat4 world, before; uniform vec3 sun, sunColour, haze; uniform float dust; varying vec2 vUv;
 float depthAt(vec2 uv) { float z = texture2D(tDepth, uv).r; return near * far / (far - z * (far - near)); }
 vec3 viewAt(vec2 uv) { float d = depthAt(uv); return vec3((uv * 2.0 - 1.0) * lens * d, -d); }
@@ -126,10 +126,10 @@ void main() {
   vec4 colour = texture2D(tDiffuse, vUv);
 
   // Motion blur: where this spot was on screen a moment ago. The rider and bike stay sharp.
-  if (shutter > 0.0 && d > 4.0) {
+  if (shutter > 0.0 && d > keep) {
     vec4 was = before * vec4(at, 1.0);
     if (was.w > 0.0) {
-      vec2 move = (vUv - (was.xy / was.w * 0.5 + 0.5)) * shutter * smoothstep(4.0, 9.0, d);
+      vec2 move = (vUv - (was.xy / was.w * 0.5 + 0.5)) * shutter * smoothstep(keep, keep + 5.0, d);
       move *= min(1.0, 0.035 / (length(move) + 1e-5));
       if (length(move) > texel.x) {
         vec3 sum = colour.rgb;
@@ -181,7 +181,9 @@ void main() {
     u.world.value.copy(camera.matrixWorld)
     u.before.value.copy(this.before)
     // A camera's shutter is open half of a sixtieth, however fast the screen is drawing.
-    u.shutter.value = this.fresh ? 0 : Math.min(1, 1 / 120 / Math.max(delta, 1 / 240))
+    u.shutter.value = this.fresh ? 0 : Math.min(1, 1 / 120 / Math.max(delta, 1 / 240)) * lens.blur
+    // The bike moves along with the camera, so nothing as near as it is may be smeared.
+    u.keep.value = Math.max(4, lens.bike + 1.5)
     this.fresh = false
     this.before.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
 
