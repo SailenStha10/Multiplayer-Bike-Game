@@ -4,7 +4,9 @@
 import type { Network } from '../../shared/network'
 import { dwelling, oldRoof, type Dwelling, type Site } from './dwelling'
 import { drawDwelling } from './facade'
+import { drawFoot, standing } from './footing'
 import { walked } from './dress'
+import { cutsOf } from './corners'
 import { drawGanga, gangaDesign, lineGanga } from './ganga'
 import { drawShops, type Row } from './shops'
 import { makePen, tint, type RGBA, type V, type Wall } from './pen'
@@ -67,14 +69,15 @@ export function* blockSteps(net: Network, houses: House[], chains: number[], are
     const newar = newarAt(p[0][0], p[0][1])
     const centre = p.reduce((s, q) => [s[0] + q[0] / p.length, s[1] + q[1] / p.length], [0, 0])
     const r = (k: number) => hash(n, k)
-    // Its lowest corner: on a slope the uphill side sits a little into the bank.
-    pen.level = Math.min(...p.map(([x, z]) => ground(x, z)))
+    // Level with the highest ground round it, on a foot of stone.
+    pen.level = standing(p, ground)
     if (building.kind === 1) return temple(p, building.levels, r)
     // Ganga Path, New Road to Basantapur: each building has a design of its own.
     const design = gangaDesign(p)
     if (design) return drawGanga(pen, building, design, {
       street: (x, z, nx, nz) => roadDistance(x + nx * 2, z + nz * 2) < 6.5 || [2, 4, 7].some((k) => models.paved(x + nx * k, z + nz * k)),
       blocked: (x, z) => houses.some((o) => o !== building && inPolygon(x, z, o.p)),
+      land: ground, room: (x, z) => !net.covered(x, z, -1, 0.05) && !models.covered(x, z),
     })
     const fresh = models.newRoad(centre[0], centre[1])
     /** Does the wall from a to b look out on the square? */
@@ -91,7 +94,7 @@ export function* blockSteps(net: Network, houses: House[], chains: number[], are
     // The rows just behind show over the roofs and down the gaps, so they are coloured the same way.
     const around = fronted || (!!models.fronts && [18, 36].some((d) => [0, 1, 2, 3, 4, 5, 6, 7].some((k) => models.fronts!(centre[0] + Math.cos((k * Math.PI) / 4) * d, centre[1] + Math.sin((k * Math.PI) / 4) * d))))
     // Everywhere but the old towns, New Road and the square: an ordinary house of its own design.
-    if (!newar && !fresh && !around && site) return drawDwelling(pen, dwelling(building, site), { site, shopfront, clear: (x, z) => !models.covered(x, z) && !models.paved(x, z) })
+    if (!newar && !fresh && !around && site) return drawDwelling(pen, dwelling(building, site), { site, shopfront, clear: (x, z) => !models.covered(x, z) && !models.paved(x, z), land: ground })
     // Fresh orange tiles and red terraces shout from above: every roof is weathered, no two alike.
     const aged = 0.5 + r(19) * 0.2
     const roofShade: RGBA = [aged, aged * (0.98 + r(20) * 0.12), aged * (0.95 + r(21) * 0.15), 1]
@@ -162,18 +165,20 @@ export function* blockSteps(net: Network, houses: House[], chains: number[], are
       slab('concrete', 0, length, height, height + 0.16, 0.18, tint('#c9c2b4'))
       face(style, 0, length, height + 0.16, height + 0.85, 0, tint(paint, 0.95 * bright))
       shade([at(0, height - 0.9, 0.012), at(length, height - 0.9, 0.012), at(length, height, 0.012), at(0, height, 0.012)], [0, 0, 0.28, 0.28])
-      // Contact shade on the ground.
-      shade([at(-0.15, 0.04, 0.75), at(length + 0.15, 0.04, 0.75), at(length + 0.15, 0.04, 0), at(-0.15, 0.04, 0)], [0, 0, 0.5, 0.5])
 
       // Fewer shops in the old squares, but most ground floors on Basantapur's trade.
       const trading = street && (!newar || front || hash(n, e, 5) < 0.55)
+      const count = Math.max(1, Math.floor(length / 2.3)), free = (x: number, z: number) => !net.covered(x, z, -1, 0.05) && !models.covered(x, z) && !houses.some((o) => o !== building && Math.abs(o.p[0][0] - x) < 60 && inPolygon(x, z, o.p))
+      const ledge = drawFoot(pen, wall, ground, n + e, length < 1.7 ? {} : { room: free, ledge: trading ? 0.62 : street ? 0.35 : 0.16, doors: trading ? Array.from({ length: count }, (_, i) => [((i + 0.5) * length) / count, 1.5] as [number, number]) : [],
+        // Old towns stand on brick and worn stone.
+        surface: newar && !around ? 'oldbrick' : 'concrete', colour: newar && !around ? '#c9bcae' : '#aca598' })
       if (length < 1.7) return
       const bays = Math.max(1, Math.floor(length / (street ? 2.3 : 2.9)))
       const bay = length / bays
 
       // ---- ground floor ----
       if (trading) {
-        shopfront(wall, { n, e, bays, frame, fresh, market: front, tourist: true, first: 1.2 + r(8) * 2 })
+        shopfront(wall, { n, e, bays, frame, fresh, market: front, tourist: true, first: 1.2 + r(8) * 2, ledge })
       }
 
       // ---- upper floors ----
@@ -313,6 +318,10 @@ export function* blockSteps(net: Network, houses: House[], chains: number[], are
     // Plinth steps.
     const steps = tiers >= 4 ? 5 : Math.max(W, D) > 7 ? 3 : 1
     let y = 0
+    // Down to the lowest ground under it.
+    const low = Math.min(...p.map(([a, b]) => ground(a, b))) - (pen.level ?? 0) - 0.3
+    ring('oldbrick', [W * 0.55, D * 0.55, low], [W * 0.55, D * 0.55, 0], 0.7, true)
+    lid('paving', W * 0.55, D * 0.55, 0, 0.75)
     for (let k = 0; k < steps; k++) {
       const grow = 0.45 * (steps - k) / steps
       const hu = (W / 2) * (0.85 + grow * 0.5), hv = (D / 2) * (0.85 + grow * 0.5)
@@ -380,8 +389,11 @@ export function* blockSteps(net: Network, houses: House[], chains: number[], are
   for (const c of chains) {
     const { points, half, grade } = net.chains[c]
     if (grade) continue
+    const round = { 1: cutsOf(net, c, 1), [-1]: cutsOf(net, c, -1) } as Record<number, [number, number]>, full = net.chains[c].length
+    let run = 0
     for (let i = 1; i < points.length; i++) {
-      const a = points[i - 1], b = points[i]
+      const a = points[i - 1], b = points[i], start = run
+      run += Math.hypot(b[0] - a[0], b[2] - a[2])
       if ((a[0] + b[0]) / 2 < x0 || (a[0] + b[0]) / 2 >= x1 || (a[2] + b[2]) / 2 < z0 || (a[2] + b[2]) / 2 >= z1 || bare((a[0] + b[0]) / 2, (a[2] + b[2]) / 2)) continue
       const d = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1, rx = -(b[2] - a[2]) / d, rz = (b[0] - a[0]) / d
       for (const s of [-1, 1]) {
@@ -392,7 +404,8 @@ export function* blockSteps(net: Network, houses: House[], chains: number[], are
         for (let k = 0; k < pieces; k++) {
           const f = k / pieces, g = (k + 1) / pieces
           const clear = [f, (f + g) / 2, g].every((t) => { const [x, , z] = e(t, s * (half + 0.18)); return !onRoad(x, z) })
-          if (clear) shade([e(f, l), e(f, r), e(g, r), e(g, l)], [0.65, 0.65, 0.65, 0.65])
+          const at = start + d * (f + g) / 2
+          if (clear && at > round[s][0] && at < full - round[s][1]) shade([e(f, l), e(f, r), e(g, r), e(g, l)], [0.65, 0.65, 0.65, 0.65])
         }
       }
     }

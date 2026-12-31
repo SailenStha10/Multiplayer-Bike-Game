@@ -10,6 +10,7 @@ export interface Row {
   n: number; e: number; bays: number; frame: string; /** New Road's, brightly lit */ fresh: boolean; /** Wares set out in front */ market: boolean; tourist: boolean
   /** Where the first sign sticks out */ first: number
   /** Openings really cut in the wall; without them the shop is drawn on its face */ deep?: Bay[]
+  /** How far the stone ledge before the shops stands out: wares are set out on it */ ledge?: number
 }
 const GOODS = ['#a8483a', '#c9a24a', '#3d6a8a', '#d8d0c0', '#5a7a4a', '#6a3f5a', '#d07a3a']
 const AWNING = ['#1f6a45', '#b3322a', '#1d4f8a', '#8a2a24', '#c98a1a', '#5a3a7a']
@@ -27,7 +28,7 @@ export function shopBays(length: number, n: number, e: number, bays: number, sid
   })
 }
 
-export function drawShops(pen: Pen, wall: Wall, { n, e, bays, frame, fresh, market, tourist, first, deep }: Row) {
+export function drawShops(pen: Pen, wall: Wall, { n, e, bays, frame, fresh, market, tourist, first, deep, ledge = 0 }: Row) {
   const { length, turn, at, put, slab } = wall, bay = length / bays, back = deep ? -0.85 : 0.014, inn = deep ? -0.15 : 0.03
   const sheet = (s: Surface, u0: number, u1: number, y0: number, y1: number, out: number, col: number, row: number, cols: number, rows: number) => {
     const u = col / cols, v = 1 - (row + 1) / rows, c: RGBA = [1, 1, 1, 1]
@@ -66,7 +67,7 @@ export function drawShops(pen: Pen, wall: Wall, { n, e, bays, frame, fresh, mark
         if (room === 'clothes' || room === 'masks') { hang('garments', u0, u0 + w * 0.34, y1, 1.45, deep ? -0.06 : 0.1); hang('garments', u1 - w * 0.26, u1, y1, 1.3, deep ? -0.06 : 0.1) }
         else if (g < 0.4) hang('cloths', u0, u0 + w * 0.24, y1, 1.05, 0.08)
       }
-      if (pen.built.shops.length < 400) { const [x, , z] = at(u, 0, 0.32); pen.built.shops.push({ x, z, turn }) }
+      if (pen.built.shops.length < 400) { const [x, , z] = at(u, 0, 0.32 + ledge); pen.built.shops.push({ x, z, turn }) }
     }
     if (fresh) put('lit', u, 2.34, 0.05, w, 0.14, 1)
     // The board over the bay: some from the sheet of everyday signs, some in the big painted style.
@@ -84,15 +85,15 @@ export function drawShops(pen: Pen, wall: Wall, { n, e, bays, frame, fresh, mark
       if (a < 0.4) { const c = pick(AWNING, hash(i, n, 7)), aw = w + 0.16; put('stripe', u, top, 0.05, aw, 0.95, 1, c); put('stripe', u + aw / 14, top, 0.05, aw, 0.95, 1, '#ece6d6') }
       else if (a < 0.62) { const c = tint(pick(['#8f9698', '#6f7f88', '#8a5a48'], g), 1.1), y = top - 0.02, q = [at(u0 - 0.1, y - 0.3, 1.05), at(u1 + 0.1, y - 0.3, 1.05), at(u1 + 0.1, y, 0.05), at(u0 - 0.1, y, 0.05)] as Parameters<Pen['quad']>[1], d = tint('#5a5e60', 0.6); pen.quad('tin', q, [[0, 0], [w / 1.4, 0], [w / 1.4, 0.75], [0, 0.75]], [c, c, c, c]); pen.quad('tin', [q[1], q[0], q[3], q[2]], [[0, 0], [w / 1.4, 0], [w / 1.4, 0.75], [0, 0.75]], [d, d, d, d]); if (g < 0.6) hang('cloths', u - w * 0.36, u + w * 0.36, y - 0.26, 0.42, 0.85) }
     }
-    if (market && (what === 'open' || what === 'glass')) for (let q = 0; q < 3; q++) {
+    if (ledge > 0.4 && (market || hash(n, e, i + 33) < 0.35) && (what === 'open' || what === 'glass')) for (let q = 0; q < 3; q++) {
       const c = hash(n + q, e + 5, i), x = u - w * 0.36 + q * 0.4
-      if (c < 0.2) { put('crate', x, 0, 0.42); for (let j = 0; j < 4; j++) put('goods', x + (hash(j, q) - 0.5) * 0.28, 0.46, 0.42 + (hash(q, j) - 0.5) * 0.24, 0.13, 0.12, 0.13, pick(room === 'grocery' ? ['#d06a2a', '#c8302a', '#5a9a3a', '#e0b030'] : GOODS, c * 5)) }
-      else if (c < 0.36) put('sack', x, 0, 0.4, 1, 1, 1, pick(['#b7a27c', '#d8d0bc', '#8d7b5c'], c * 40))
-      else if (c < 0.48) { put('pot', x, 0, 0.42, 1.2, 1.2, 1.2); put('bush', x, 0, 0.42, 1.2, 1.3, 1.2) }
-      else if (c < 0.56) { put('drum', x, 0, 0.42, 0.34, 0.44, 0.34, pick(['#c43a3a', '#2a62a8', '#2d7a4a'], c * 30)) }
+      if (c < 0.2) { put('crate', x, 0, ledge - 0.26); for (let j = 0; j < 4; j++) put('goods', x + (hash(j, q) - 0.5) * 0.28, 0.46, ledge - 0.26 + (hash(q, j) - 0.5) * 0.24, 0.13, 0.12, 0.13, pick(room === 'grocery' ? ['#d06a2a', '#c8302a', '#5a9a3a', '#e0b030'] : GOODS, c * 5)) }
+      else if (c < 0.36) put('sack', x, 0, ledge - 0.26, 1, 1, 1, pick(['#b7a27c', '#d8d0bc', '#8d7b5c'], c * 40))
+      else if (c < 0.48) { put('pot', x, 0, ledge - 0.26, 1.2, 1.2, 1.2); put('bush', x, 0, ledge - 0.26, 1.2, 1.3, 1.2) }
+      else if (c < 0.56) { put('drum', x, 0, ledge - 0.26, 0.34, 0.44, 0.34, pick(['#c43a3a', '#2a62a8', '#2d7a4a'], c * 30)) }
     }
     // Clutter against the wall between doorways.
-    const c = hash(n, e, i + 80), cu = i * bay + 0.18
+    const c = ledge > 0.3 ? hash(n, e, i + 80) : 1, cu = i * bay + 0.18
     if (c < 0.09) { put('gas', cu, 0, 0.2); if (c < 0.04) put('gas', cu + 0.36, 0, 0.2) }
     else if (c < 0.17) { put('crate', cu, 0, 0.22); if (c < 0.13) put('crate', cu + 0.03, 0.42, 0.22) }
     else if (c < 0.33) { put('pot', cu, 0, 0.22); put('bush', cu, 0, 0.22) }

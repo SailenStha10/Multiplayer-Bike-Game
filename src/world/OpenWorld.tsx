@@ -115,7 +115,7 @@ function specks(normalMaps: boolean) {
     add(sign, true)
     sign.receiveShadow = false
   }
-  for (const material of [m.leaf, m.needle, m.apple, m.poplar, m.gurans, m.bamboo, m.bark, m.shrub, m.grass]) add(new InstancedMesh(g, material, 1), material !== m.shrub && material !== m.grass)
+  for (const material of [m.leaf, m.needle, m.apple, m.poplar, m.gurans, m.bamboo, m.bark, m.cane, m.blossom, m.jacaranda, m.bougain, m.shrub, m.grass]) add(new InstancedMesh(g, material, 1), material !== m.shrub && material !== m.grass)
   return group
 }
 
@@ -138,7 +138,7 @@ function oldTown(world: Nepal, x: number, z: number) {
 /** The colour of the valley's ground by its use, and how far it is tilled (r) or gravelled (b). */
 const USES: Record<Use, { tint: number[]; soil?: number; grit?: number }> = {
   park: { tint: [0.42, 0.92, 0.42] }, grass: { tint: [0.5, 0.94, 0.46] }, wood: { tint: [0.34, 0.66, 0.36] }, field: { tint: [0.56, 0.96, 0.46] }, pitch: { tint: [0.54, 0.98, 0.5] },
-  pond: { tint: [0.34, 0.5, 0.36] }, parking: { tint: [0.8, 1.0, 1.2], grit: 0.5 }, riverside: { tint: [0.5, 0.86, 0.5] }, grounds: { tint: [0.74, 1.0, 0.8], grit: 0.12 },
+  pond: { tint: [0.34, 0.5, 0.36] }, parking: { tint: [0.7, 0.92, 1.14], grit: 0.5 }, riverside: { tint: [0.5, 0.86, 0.5] }, grounds: { tint: [0.6, 0.98, 0.6], grit: 0.05 },
 }
 function* ground(world: Nepal, cx: number, cz: number, cell: number): Generator<void, BufferGeometry> {
   const n = SIZE / cell + 1, w = n + 2
@@ -184,10 +184,10 @@ function* ground(world: Nepal, cx: number, cz: number, cell: number): Generator<
       tint.push(...shade.map((v) => v * tone))
       continue
     }
-    color.push(city && built > 0.3 ? 0 : farm, Math.max(0, Math.min(1, (1 - (2 * cell) / l - 0.16) / 0.2)), city ? (brick ? 1 : built * (near && near.dist < near.half + 4 ? 0.3 : noise(x / 17 + 3, z / 17) > 0.5 ? 0.24 : 0.06)) : cobbled ? 1 : paved || wet ? 0.5 : 0)
+    color.push(city && built > 0.3 ? 0 : farm, Math.max(0, Math.min(1, (1 - (2 * cell) / l - 0.16) / 0.2)), city ? (brick ? 1 : built * (near && near.dist < near.half + 4 ? 0.3 : noise(x / 17 + 3, z / 17) > 0.6 ? 0.2 : 0.04)) : cobbled ? 1 : paved || wet ? 0.5 : 0)
     const green = noise(x / 70 + 5, z / 70) > 0.5 ? [0.46, 0.86, 0.44] : [0.56, 0.86, 0.54]
     // Between the houses: worn earth here, weeds and grass there, and swept ground by the streets.
-    const patch = noise(x / 17 + 3, z / 17), dust = near && near.dist < near.half + 4 ? [0.88, 1.08, 1.3] : patch > 0.62 ? [0.95, 1.08, 1.12] : patch > 0.42 ? [0.62, 0.94, 0.66] : [0.48, 0.9, 0.46]
+    const patch = noise(x / 17 + 3, z / 17), dust = near && near.dist < near.half + (built > 0.4 ? 6 : 2.6) ? [0.68, 0.88, 1.08] : patch > 0.72 ? [0.67, 0.87, 0.98] : patch > 0.5 ? [0.62, 0.94, 0.66] : [0.48, 0.9, 0.46]
     tint.push(...(city ? (brick ? [1, 0.84, 0.76] : green.map((g, i) => g + (dust[i] - g) * built)) : paved ? [1.02, 0.88, 0.8] : TINT[zone]))
   }
   const index: number[] = []
@@ -243,6 +243,8 @@ function* scatterFor(world: Nepal, c: Contents, cx: number, cz: number, step: nu
     if (!i) yield
     const x = cx * SIZE + i + rand(j + cz, i + cx * 7) * step, z = cz * SIZE + j + rand(i + cx, j + cz * 5) * step
     if (world.paved(x, z) || noise(x / 23 + 3, z / 23) < 0.48) continue
+    // In the valley's towns, only on the green patches: tufts on bare earth look like spikes.
+    if (world.valley && inValley(world.valley, x, z) && noise(x / 17 + 3, z / 17) > 0.5) continue
     const near = world.net.nearest(x, z, 1)
     const v = world.valley
     if (near && near.dist < near.half + (v && inValley(v, x, z) && near.half >= 2.2 ? 3.4 : 1.9)) continue
@@ -509,7 +511,7 @@ export function OpenWorld() {
       const model = (near ? PLANTS : FAR_PLANTS)[kind]
       const leaf = kind === 'shrub' ? mats.shrub : kind === 'pine' ? mats.needle : kind === 'rhododendron' ? mats.gurans : kind === 'bamboo' ? mats.bamboo : kind === 'grass' ? mats.grass : lush ? mats.leaf : kind === 'tree' ? mats.apple : mats.poplar
       g.add(instances(model.leaves, leaf, scatter[kind], count(scatter[kind]), 0, near && kind !== 'shrub' && kind !== 'grass'))
-      if (model.wood) g.add(instances(model.wood, mats.bark, scatter[kind], count(scatter[kind]), 0.05, near))
+      if (model.wood) g.add(instances(model.wood, kind === 'bamboo' ? mats.cane : mats.bark, scatter[kind], count(scatter[kind]), 0.05, near))
     }
     if (chunk.gone) return clear(g)
     freeze(g)

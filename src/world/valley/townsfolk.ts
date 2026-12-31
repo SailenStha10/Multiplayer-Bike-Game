@@ -10,11 +10,17 @@ const TROUSERS = ['#3b4a63', '#2e2f33', '#55503f', '#6a5b4a', '#27324a']
 
 export function townsfolk(n: number): Character {
   const who = characterById(`${FACES[n % FACES.length]}|${WEAR[(n * 3) % WEAR.length]}`)
-  const wears: Character['wears'] = who.female ? (n % 3 === 0 ? ['shawl'] : []) : n % 4 === 1 ? ['cap'] : n % 4 === 3 ? ['topi'] : []
+  const wears: NonNullable<Character['wears']> = who.female ? (n % 3 === 0 ? ['shawl'] : []) : n % 4 === 1 ? ['cap'] : n % 4 === 3 ? ['topi'] : []
+  // What they carry: a cloth bag, a rucksack, the shopping, or nothing.
+  const carries = (['jhola', null, 'pack', 'shopping', null, 'pack', 'shopping'] as const)[(n * 5 + 2) % 7]
+  if (carries) wears.push(carries)
+  if (n % 5 === 2) wears.push('glasses')
   return {
     ...who,
     tone: TONES[(n * 5) % TONES.length],
     wears,
+    // Flowered kurtas, checked shirts, striped jumpers.
+    print: who.outfit === 'daura' ? (who.female ? 3 : 0) : who.outfit === 'tshirt' ? [0, 2, 1][n % 3] : who.outfit === 'hoodie' && n % 2 ? 2 : 0,
     accent: TOPS[(n * 3 + 4) % TOPS.length],
     jacket: TOPS[n % TOPS.length],
     trousers: who.outfit === 'daura' ? who.trousers : TROUSERS[(n * 7) % TROUSERS.length],

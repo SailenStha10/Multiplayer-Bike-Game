@@ -5,6 +5,7 @@ import { buildNepal, type Nepal } from '../src/shared/nepal'
 import { buildBlock, TILE, type Built, type House } from '../src/world/valley/build'
 import { dwelling, inside, signedArea, type Dwelling } from '../src/world/valley/dwelling'
 import { setBack } from '../src/world/valley/setback'
+import { standing, STEP_UP } from '../src/world/valley/footing'
 
 interface Block { houses: House[]; plans: Dwelling[]; built: Built; area: [number, number, number, number] }
 let world: Nepal
@@ -44,6 +45,24 @@ describe('ordinary houses', () => {
     expect(list.length).toBeGreaterThan(150)
     expect(boxes.length / list.length).toBeLessThan(0.05)
     expect(new Set(list.map(({ d }) => d.kind)).size).toBeGreaterThanOrEqual(6)
+  })
+
+  it('stand on the ground: no floor buried, no foot in the air', () => {
+    const v = world.valley!
+    for (const { h } of all()) {
+      const floor = standing(h.p, v.ground), at = h.p.map(([x, z]) => v.ground(x, z)), high = Math.max(...at), low = Math.min(...at)
+      // Dug in only where the hill is steeper than a house can stand up from.
+      if (high - low < 3) expect(floor).toBeGreaterThanOrEqual(high + STEP_UP - 1e-6)
+      expect(floor - low).toBeGreaterThan(0)
+    }
+    for (const b of blocks) {
+      // Round every corner some wall reaches down into the ground.
+      const low = new Map<string, number>()
+      for (const s of Object.values(b.built.tile.surfaces)) for (let i = 0; i < s!.pos.length; i += 3) { const k = `${Math.round(s!.pos[i])},${Math.round(s!.pos[i + 2])}`; low.set(k, Math.min(low.get(k) ?? Infinity, s!.pos[i + 1])) }
+      // (Upper floors may stand out over a ground floor set back.)
+      const hanging = b.plans.flatMap((d) => d.levels[0].p).filter(([x, z]) => { let y = Infinity; for (const d of [-1, 0, 1]) for (const e of [-1, 0, 1]) y = Math.min(y, low.get(`${Math.round(x) + d},${Math.round(z) + e}`) ?? Infinity); return y > v.ground(x, z) + 0.05 })
+      expect(hanging).toEqual([])
+    }
   })
 
   it('come out the same whoever builds them', () => {

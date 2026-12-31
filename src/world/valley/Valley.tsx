@@ -8,7 +8,7 @@ import {
 } from 'three'
 import { CHARACTERS } from '../../config/characters'
 import { QUALITY } from '../../config/quality'
-import { buildRider, strideRate, walkingPose, type Rider } from '../../game/rider'
+import { buildRider, standingPose, strideRate, walkingPose, type Rider } from '../../game/rider'
 import { townsfolk } from './townsfolk'
 import { VALLEY_SUNK, type Nepal } from '../../shared/nepal'
 import { inValley, type Valley } from '../../shared/valley'
@@ -29,7 +29,8 @@ import { farHouses, farRoads, makeFar, type Far } from './far'
 import { dressSteps, type Dressed } from './dress'
 import { drawDress } from './drawdress'
 import { landOf } from './land'
-import { makeZebras } from './zebras'
+import { makeZebras, townBy } from './zebras'
+import { roughOf } from './rough'
 import { materials } from '../materials'
 import { drawWaterside, waterside } from './waterside'
 import { OLD_TOWNS } from './tones'
@@ -149,7 +150,7 @@ export function ValleyWorld() {
   const root = useRef<Group>(null)
   const bounce = useRef<HemisphereLight>(null)
   const state = useRef<{ city: City | null; models: Models | null; places: Places | null; crossings: Crossings | null; cleared: number; far: Far; kit: Kit; plain: Map<string, Plain>; full: Map<string, Full>; beside: Map<string, Beside>; age: number } | null>(null)
-  const crowd = useRef<{ walkers: { rider: Rider; stroll: boolean; to: number[]; chain: number; along: number; way: 1 | -1; side: number; phase: number }[] }>({ walkers: [] })
+  const crowd = useRef<{ walkers: { rider: Rider; stroll: boolean; to: number[]; path: Dressed['paths'][number] | null; along: number; way: 1 | -1; pace: number; still: number; doing: 'phone' | 'look' | 'talk'; /** Who they walk beside, or -1 */ with: number; room: number; phase: number }[] }>({ walkers: [] })
   const shared = useRef<{ roads: Map<string, Set<number>>; files: ReturnType<typeof loader>; newar: (x: number, z: number) => boolean; town: (x: number, z: number) => boolean; zebras: (chain: number) => number[] } | null>(null)
   const timer = useRef(1)
   const { world, rapier } = useRapier()
@@ -162,8 +163,8 @@ export function ValleyWorld() {
       const vd = nepal.valleyOrigin!
       return [valley.x + (lon - vd.lon) * 111320 * Math.cos((vd.lat * Math.PI) / 180), valley.z - (lat - vd.lat) * 110540, r]
     })
-    const town = (x: number, z: number) => [[-60, -60], [60, -60], [-60, 60], [60, 60]].filter(([a, b]) => (nepal.net.nearest(x + a, z + b, 1)?.dist ?? 99) < 22).length > 2
-    shared.current = { zebras: makeZebras(nepal.net, landOf(valley.x, valley.z), town), roads: roadsBySquare(nepal, valley), files: loader(nepal, valley), newar: (x, z) => centres.some(([cx, cz, r]) => Math.hypot(x - cx, z - cz) < r),
+    const town = townBy(nepal.net)
+    shared.current = { zebras: makeZebras(nepal.net, landOf(valley.x, valley.z)), roads: roadsBySquare(nepal, valley), files: loader(nepal, valley), newar: (x, z) => centres.some(([cx, cz, r]) => Math.hypot(x - cx, z - cz) < r),
       // Streets close by on most sides: the banks of a river are walled there.
       town }
   }, [])
@@ -200,14 +201,12 @@ export function ValleyWorld() {
     if (warmth) holder.add(warmth)
     warming.current = { specks: warmth, time: 0 }
     const walkers = Array.from({ length: (MAP as Nepal).valley ? RANGE[name].people + STROLLERS[name] : 0 }, (_, i) => {
-      const c = CHARACTERS[i % CHARACTERS.length]
-      // The strollers on the square's flagstones wear the square's wardrobe.
-      const rider = buildRider(i >= RANGE[name].people ? townsfolk(i + 4) : { ...c, outfit: 'real', backpack: false, gloves: c.skin, boots: '#3a2b20', jacket: ['#7a3b69', '#2f6b5a', '#8c5a2b', '#31507a'][i % 4], helmet: 'open' })
+      const rider = buildRider(townsfolk(i >= RANGE[name].people ? i + 4 : i * 2 + 1))
       rider.setHelmet(false)
       passerBy(rider)
       rider.group.visible = false
       holder.add(rider.group)
-      return { rider, stroll: i >= RANGE[name].people, to: [0, 0], chain: -1, along: 0, way: (i % 3 ? 1 : -1) as 1 | -1, side: i % 2 ? 1 : -1, phase: i * 1.7 }
+      return { rider, stroll: i >= RANGE[name].people, to: [0, 0], path: null, along: 0, way: (i % 3 ? 1 : -1) as 1 | -1, pace: 1.1, still: 0, doing: 'look' as const, with: i < RANGE[name].people && i % 4 === 3 ? i - 1 : -1, room: 0, phase: i * 1.7 }
     })
     crowd.current = { walkers }
     return () => {
@@ -243,6 +242,7 @@ export function ValleyWorld() {
     const nepal = MAP as Nepal
     const made = yield* dressSteps({
       net: nepal.net, land: landOf(valley.x, valley.z), works: nepal.works!, houses, ground: valley.ground, town: shared.current!.town, stops: nepal.stops, x: valley.x, z: valley.z,
+      zebras: shared.current!.zebras, rough: roughOf(nepal.net, valley.x, valley.z),
       own: (x, z) => !!state.current?.places?.own(x, z, 0.6) || !!models && (models.tiled(x, z) || models.covered(x, z) || models.paved(x, z) || models.busy(x, z)),
     }, square.chains, square.area)
     const { group, thins } = yield* drawDress(made, kit, materials(QUALITY[name].normalMaps), valley.ground, reach)
@@ -434,35 +434,56 @@ export function ValleyWorld() {
         if (turnToMove(Math.hypot(g.position.x - focus.x, g.position.z - focus.z), frame, n)) w.rider.pose(walkingPose(w.phase, 0.9))
         continue
       }
+      const now = performance.now() / 1000
+      // The second of a pair keeps step beside the first, turned a little toward them.
+      const lead = w.with >= 0 ? crowd.current.walkers[w.with] : null
+      if (lead) {
+        const o = lead.rider.group
+        if (!o.visible || !lead.path || lead.room < 1.5) { g.visible = false; continue }
+        const side = 0.31 * (lead.way > 0 ? 1 : -1), c = Math.cos(o.rotation.y), k = Math.sin(o.rotation.y)
+        g.position.set(o.position.x + c * side * 2, o.position.y, o.position.z - k * side * 2)
+        g.rotation.y = o.rotation.y + (lead.still > now ? Math.sign(side) * 1.25 : 0)
+        g.visible = true
+        const pace = lead.still > now ? 0 : lead.pace
+        w.phase += Math.min(dt, 0.1) * pace * strideRate(Math.max(pace, 0.5))
+        if (turnToMove(Math.hypot(g.position.x - focus.x, g.position.z - focus.z), frame, n)) w.rider.pose(pace ? walkingPose(w.phase, pace) : standingPose(w.phase, 'talk', now))
+        continue
+      }
       if (!g.visible) {
-        const key = `${Math.floor((focus.x - (valley.x - valley.halfX)) / TILE)},${Math.floor((focus.z - (valley.z - valley.halfZ)) / TILE)}`
-        const local = sh.roads.get(key)
-        if (!local || Math.random() > 0.03) continue
-        const chains = [...local].filter((c) => !nepal.net.chains[c].grade)
-        if (!chains.length) continue
-        w.chain = chains[Math.floor(Math.random() * chains.length)]
-        w.along = Math.random() * nepal.net.chains[w.chain].length
+        if (Math.random() > 0.05) continue
+        // Any pavement within sight; now and then the edge of a lane that has none.
+        const near = [...s.beside.values()].flatMap((b) => b.made.paths).filter((p) => p.line.some(([x, z]) => Math.hypot(x - focus.x, z - focus.z) < 58))
+        const kerbed = near.filter((p) => p.up > 0), pool = kerbed.length && Math.random() < 0.85 ? kerbed : near
+        if (!pool.length) continue
+        w.path = pool[Math.floor(Math.random() * pool.length)]
+        w.along = Math.random() * (w.path.line.length - 1)
+        w.way = Math.random() < 0.5 ? 1 : -1
+        w.pace = 0.95 + ((n * 7) % 5) * 0.09
+        w.room = w.path.up ? 2 : 0
+        w.still = 0
       }
-      const chain = nepal.net.chains[w.chain]
-      w.along += w.way * 1.1 * dt
-      if (w.along < 0 || w.along > chain.length) { w.way = w.way > 0 ? -1 : 1; w.along = Math.max(0, Math.min(chain.length, w.along)) }
-      let left = w.along, i = 1
-      for (; i < chain.points.length - 1; i++) {
-        const d = Math.hypot(chain.points[i][0] - chain.points[i - 1][0], chain.points[i][2] - chain.points[i - 1][2])
-        if (left <= d) break
-        left -= d
-      }
-      const a = chain.points[i - 1], b = chain.points[i], d = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1, f = Math.min(1, left / d)
-      const off = w.side * Math.max(0.5, chain.half - 0.6)
-      const px = a[0] + (b[0] - a[0]) * f - ((b[2] - a[2]) / d) * off, pz = a[2] + (b[2] - a[2]) * f + ((b[0] - a[0]) / d) * off
-      g.position.set(px, valley.ground(px, pz), pz)
+      const { line, up } = w.path!, at = Math.min(line.length - 2, Math.floor(w.along)), a = line[at], b = line[at + 1]
+      const long = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, resting = w.still > now
+      if (!resting) w.along += (w.way * w.pace * Math.min(dt, 0.1)) / long
+      if (w.along <= 0 || w.along >= line.length - 1) {
+        // The end of the pavement: stop, look about, and go back the other way.
+        w.along = Math.max(0.001, Math.min(line.length - 1.001, w.along))
+        w.way = w.way > 0 ? -1 : 1
+        w.still = now + 2 + Math.random() * 5
+      } else if (!resting && Math.random() < dt * 0.025) { w.still = now + 4 + Math.random() * 9; w.doing = Math.random() < 0.55 ? 'phone' : 'look' }
+      const i = Math.min(line.length - 2, Math.floor(w.along)), p = line[i], q = line[i + 1], t = w.along - i
+      const px = p[0] + (q[0] - p[0]) * t, pz = p[1] + (q[1] - p[1]) * t
+      g.position.set(px, valley.ground(px, pz) + up, pz)
       // Never appear right on top of the rider.
-      if (!g.visible && Math.hypot(g.position.x - focus.x, g.position.z - focus.z) < 12) continue
+      if (!g.visible && Math.hypot(px - focus.x, pz - focus.z) < 12) continue
+      const heading = -Math.atan2((q[0] - p[0]) * w.way, -(q[1] - p[1]) * w.way)
+      // Turn round as a person does, not in one frame.
+      const away2 = Math.atan2(Math.sin(heading - g.rotation.y), Math.cos(heading - g.rotation.y))
+      g.rotation.y = g.visible ? g.rotation.y + away2 * Math.min(1, dt * 5) : heading
       g.visible = true
       aside(g)
-      g.rotation.y = -Math.atan2((b[0] - a[0]) * w.way, -(b[2] - a[2]) * w.way)
-      w.phase += dt * 1.1 * strideRate(1.1)
-      if (turnToMove(Math.hypot(g.position.x - focus.x, g.position.z - focus.z), frame, n)) w.rider.pose(walkingPose(w.phase, 1.1))
+      if (!resting) w.phase += Math.min(dt, 0.1) * w.pace * strideRate(w.pace)
+      if (turnToMove(Math.hypot(g.position.x - focus.x, g.position.z - focus.z), frame, n)) w.rider.pose(resting ? standingPose(w.phase, w.doing, now) : walkingPose(w.phase, w.pace))
     }
 
     s.places?.update(focus.x, focus.z, range.far, performance.now() / 1000)
@@ -529,7 +550,7 @@ export function ValleyWorld() {
         const blocks = farHouses(s.far, sq.houses, valley.ground, (x, z) => sh.newar(x, z) || !!s.models?.newRoad(x, z), { net: nepal.net, houses: sq.houses, x: valley.x, z: valley.z })
         // The plain blocks throw shade too, or the street's shadows would stop at the next square.
         blocks.traverse((o) => { o.castShadow = o.receiveShadow = true })
-        group.add(blocks, farRoads(s.far, nepal.net, sq.chains, sq.area, valley.ground, valley, sh.zebras))
+        group.add(blocks, farRoads(s.far, nepal.net, sq.chains, sq.area, valley.ground, valley, sh.zebras, roughOf(nepal.net, valley.x, valley.z)))
         const wet = waterside(nepal.works!, nepal.net, valley.ground, sq.area, (x, z) => sh.town(x, z))
         if (wet.pieces.length || wet.water.pos.length) group.add(drawWaterside(wet, s.kit))
         holder.add(still(group))

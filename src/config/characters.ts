@@ -23,7 +23,9 @@ export interface Character {
   female?: boolean
   /** For passers-by: a shade over the face and hair, and things worn, so that few faces go further. */
   tone?: string
-  wears?: ('topi' | 'cap' | 'shawl')[]
+  wears?: ('topi' | 'cap' | 'shawl' | 'jhola' | 'pack' | 'shopping' | 'glasses')[]
+  /** Cloth: 0 plain, 1 checked, 2 striped, 3 small flowers */
+  print?: number
   outfit?: OutfitId
 }
 

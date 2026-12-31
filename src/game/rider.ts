@@ -635,6 +635,29 @@ export function walkingPose(phase: number, speed: number, { air = 0, crouch = 0,
   }
 }
 
+/** Someone who has stopped: weight on one leg, reading a phone, looking about or talking with their hands. */
+export function standingPose(seed: number, doing: 'phone' | 'look' | 'talk', now: number): Pose {
+  const p = walkingPose(seed, 0), t = now + seed * 3, lean = Math.sin(t * 0.21) > 0 ? 1 : -1, ease = smooth(Math.abs(Math.sin(t * 0.21)) * 4)
+  const shift = 0.028 * lean * ease
+  p.hip.x += shift
+  p.chest.x += shift * 0.45
+  p.head.x += shift * 0.3
+  p.feet[lean > 0 ? 0 : 1].z -= 0.07 * ease
+  if (doing === 'phone') {
+    p.hands[1] = v(0.09, p.chest.y - 0.2 + Math.sin(t * 1.1) * 0.006, -0.27)
+    p.arms = [v(-0.4, 0, 1), v(0.5, -0.8, 0.35)]
+    p.head.z -= 0.045
+    p.recline = -0.42
+    p.turn = -0.1
+  } else if (doing === 'talk') {
+    const beat = smooth(Math.sin(t * 0.8) * 2)
+    p.hands[1] = v(0.24, p.chest.y - 0.33 + beat * (0.13 + Math.sin(t * 3.1) * 0.035), -0.17 - beat * 0.1)
+    p.arms = [v(-0.4, 0, 1), v(0.7, -0.7, 0.4)]
+    p.recline = Math.sin(t * 2.3) * 0.035
+  }
+  return p
+}
+
 /**
  * On a stool half a metre high, at a table or with the hands in the lap. `bite` 0..1 lifts the right
  * hand to the mouth; `drink` tips the head back for a sip instead of bending to a mouthful.

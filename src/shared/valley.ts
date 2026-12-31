@@ -70,6 +70,59 @@ export function pushOut(v: Valley, x: number, z: number): [number, number] {
 }
 
 /** Add the valley's streets to the network. Returns the new chain numbers. */
+/**
+ * A mapped line with its corners rounded. The map gives a bend as a few straight pieces; a road is a
+ * curve. Junctions stay where they are, and no curve cuts a corner by more than `slack` metres.
+ */
+export function rounded(p: [number, number][], slack: number): [number, number][] {
+  const out: [number, number][] = [p[0]]
+  for (let i = 1; i < p.length - 1; i++) {
+    const [a, q, b] = [p[i - 1], p[i], p[i + 1]]
+    const la = Math.hypot(a[0] - q[0], a[1] - q[1]), lb = Math.hypot(b[0] - q[0], b[1] - q[1])
+    if (la < 0.05 || lb < 0.05) continue
+    const ux = (a[0] - q[0]) / la, uz = (a[1] - q[1]) / la, vx = (b[0] - q[0]) / lb, vz = (b[1] - q[1]) / lb
+    const turn = Math.PI - Math.acos(Math.max(-1, Math.min(1, ux * vx + uz * vz)))
+    if (turn < 0.1) { out.push(q); continue }
+    // The middle of the curve lies this far from the corner for each metre it starts before it.
+    const cut = Math.hypot(ux + vx, uz + vz) / 4
+    const t = Math.min(la * 0.48, lb * 0.48, slack / Math.max(cut, 1e-3), 30), n = Math.max(2, Math.min(9, Math.ceil(turn / 0.22)))
+    if (t < 0.4) { out.push(q); continue }
+    for (let k = 0; k <= n; k++) {
+      const f = k / n, g = 1 - f
+      out.push([q[0] + ux * t * g * g + vx * t * f * f, q[1] + uz * t * g * g + vz * t * f * f])
+    }
+  }
+  out.push(p[p.length - 1])
+  return out
+}
+
+/** Where one road runs on as another, with a new name or width, the bend between them is rounded too. */
+function ease(net: Network, made: number[], valley: Valley) {
+  const seen = new Set<number>()
+  for (const id of made) for (const node of [net.chains[id].a, net.chains[id].b]) {
+    const n = net.nodes[node]
+    if (seen.has(node) || n.links.length !== 2 || n.links[0] === n.links[1]) continue
+    seen.add(node)
+    const two = n.links.map((l) => net.chains[l])
+    if (two.some((c) => !c.valley || c.over || c.under || c.layer)) continue
+    const lists = two.map((c) => (c.a === node ? c.points : c.points.slice().reverse()))
+    const near = lists.map((p) => p[1]), half = Math.min(two[0].half, two[1].half)
+    const line = rounded([[near[0][0], near[0][2]], [n.x, n.z], [near[1][0], near[1][2]]], Math.max(1, Math.min(2.4, half * 0.5)))
+    if (line.length < 4) continue
+    // The junction moves on to the middle of the curve; each road takes its own half.
+    const middle = line.length >> 1
+    n.x = line[middle][0]
+    n.z = line[middle][1]
+    n.y = valley.ground(n.x, n.z)
+    two.forEach((c, i) => {
+      const part = i ? line.slice(middle, -1) : line.slice(1, middle + 1).reverse()
+      const points = [...part.map(([x, z]): RoadPoint => [x, valley.ground(x, z), z, 0]), ...lists[i].slice(1)]
+      c.points = c.a === node ? points : points.reverse()
+      c.length = c.points.reduce((s, p, k) => (k ? s + Math.hypot(p[0] - c.points[k - 1][0], p[2] - c.points[k - 1][2]) : 0), 0)
+    })
+  }
+}
+
 export function addValleyRoads(net: Network, data: ValleyData, valley: Valley): number[] {
   const at = (n: number): [number, number] => [valley.x + data.nodes[n * 2] / 10, valley.z + data.nodes[n * 2 + 1] / 10]
   const HEAD = 6
@@ -87,24 +140,28 @@ export function addValleyRoads(net: Network, data: ValleyData, valley: Valley): 
   for (const road of data.roads) {
     const [width, cls, flags, lanes, layer, surface] = road
     const half = width / 10
-    let run: RoadPoint[] = [], from = road[HEAD]
+    // Bridges and tunnels keep the line their own shapes were made for.
+    const slack = layer || flags & 6 ? 0 : Math.max(1, Math.min(2.4, half * 0.5))
+    let line: [number, number][] = [], from = road[HEAD]
     for (let i = HEAD; i < road.length; i++) {
       const n = road[i], [x, z] = at(n)
-      if (i > HEAD) {
-        // A point every few metres, for steering, the map and following the ground.
-        const [ax, az] = at(road[i - 1])
-        const steps = Math.max(1, Math.ceil(Math.hypot(x - ax, z - az) / 10))
-        for (let k = 1; k <= steps; k++) run.push(point(ax + ((x - ax) * k) / steps, az + ((z - az) * k) / steps))
-      } else run.push(point(x, z))
+      line.push([x, z])
       if (i > HEAD && uses[n] > 1) {
+        const run: RoadPoint[] = [point(...line[0])], soft = slack ? rounded(line, slack) : line
+        for (let j = 1; j < soft.length; j++) {
+          // A point every few metres, for steering, the map and following the ground.
+          const [ax, az] = soft[j - 1], [bx, bz] = soft[j], steps = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 10))
+          for (let k = 1; k <= steps; k++) run.push(point(ax + ((bx - ax) * k) / steps, az + ((bz - az) * k) / steps))
+        }
         const id = net.addChain(node(from), node(n), run, half, cls >= 2 || half >= 2.5 ? 'street' : 'lane')
         Object.assign(net.chains[id], { valley: true, cls, oneway: !!(flags & 1), over: !!(flags & 2), under: !!(flags & 4), lanes, layer, surface })
         made.push(id)
-        run = [point(x, z)]
+        line = [[x, z]]
         from = n
       }
     }
   }
+  ease(net, made, valley)
   part(net, made)
   gradeRoads(net, made, valley)
   return made

@@ -18,8 +18,9 @@ const KEYS: [number, string, string, string, number, number][] = [
   [4.6, '#0a1230', '#1d2748', '#8fa8d8', 0.3, 0.25],
   [5.7, '#35508c', '#f08a5a', '#ff9a55', 0.9, 0.45],
   [6.6, '#5b8fd0', '#ffcf95', '#ffc27a', 1.9, 0.7],
-  [9, '#4b86cc', '#b4cce6', '#fff1dc', 2.75, 1.1],
-  [15, '#4681c8', '#b9cfe6', '#fff0d8', 2.75, 1.1],
+  [9, '#4f88cb', '#cfd3d2', '#ffe3b8', 2.95, 1.0],
+  [12.5, '#4a84ca', '#c9d3da', '#ffe9c8', 2.9, 1.05],
+  [15, '#4c84c6', '#d8d2c4', '#ffdca6', 2.95, 0.95],
   // The golden hour: a low amber sun, long shadows and cool shade.
   [16.4, '#5285cc', '#f7d29a', '#ffc46b', 2.6, 0.7],
   [17.3, '#5a7fc4', '#ffb877', '#ffa445', 2.5, 0.62],
@@ -122,6 +123,8 @@ export function DaySky({ quality }: { quality: Quality }) {
     u.valley.value = inside
     // Little fog on the models themselves, or far monuments would vanish: the city's haze is in Effects.
     SUN.valley = inside
+    // A light breeze, a little stronger in the afternoon.
+    SUN.wind.value.set((SUN.wind.value.x + Math.min(dt, 0.1)) % 7200, 0.8 + 0.35 * Math.max(0, 1 - Math.abs(hour - 15) / 4), 0)
     fog.density = quality.fog * (1 - 0.9 * inside)
     fog.color.copy(u.horizon.value).lerp(u.top.value, 0.38 * inside * (1 - night)).multiplyScalar(0.95)
     SUN.haze.copy(fog.color)

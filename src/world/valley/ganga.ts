@@ -3,6 +3,7 @@
 // OpenStreetMap. The styles, and the heights given here, follow the user's reference clip and are
 // not surveyed. Plain data only, the same on every computer.
 import { oldRoof } from './dwelling'
+import { drawFoot } from './footing'
 import type { House } from './build'
 import { tint, type Hole, type Pen, type RGBA, type V } from './pen'
 import type { Surface } from './kit'
@@ -60,9 +61,11 @@ export const heightOfDesign = (d: Design) => d.first + (d.floors - 1) * d.storey
 interface Round {
   /** Looks on a street or on paved ground */ street(x: number, z: number, nx: number, nz: number): boolean
   /** Inside another house */ blocked(x: number, z: number): boolean
+  /** The height of the land */ land(x: number, z: number): number
+  /** Free of roads */ room(x: number, z: number): boolean
 }
 
-export function drawGanga(pen: Pen, { p }: House, d: Design, { street, blocked }: Round) {
+export function drawGanga(pen: Pen, { p }: House, d: Design, { street, blocked, land, room }: Round) {
   const { solid } = pen.built, height = heightOfDesign(d), n = Math.abs(Math.round(d.at[0] * 7 + d.at[1] * 13))
   const W = d.window
   const dim = (c: RGBA, k: number): RGBA => [c[0] * k, c[1] * k, c[2] * k, 1]
@@ -100,7 +103,7 @@ export function drawGanga(pen: Pen, { p }: House, d: Design, { street, blocked }
     const low1: Hole[] = shops
     if (front) pierced(d.surface, 0, d.first, low1, foot, low, 0.24)
     else { face(d.surface, 0, length, 0, 1.4, 0, foot, low); face(d.surface, 0, length, 1.4, d.first, 0, low, low) }
-    pen.shade([at(-0.1, 0.07, 0.8), at(length + 0.1, 0.07, 0.8), at(length + 0.1, 0.07, 0), at(-0.1, 0.07, 0)], [0, 0, 0.5, 0.5])
+    drawFoot(pen, wall, land, n + e, { room, ledge: front ? 0.46 : open ? 0.2 : 0, doors: shops.map((s) => [(s.u0 + s.u1) / 2, Math.min(1.6, s.u1 - s.u0)]) })
     if (open) slab(d.surface === 'brick' ? 'concrete' : d.surface, 0, length, 0, 0.13, front ? 0.34 : 0.06, tint('#a89f90', 0.9))
     for (const s of shops) {
       const { u0, u1, y0, y1, what, room, i } = s, u = (u0 + u1) / 2, w = u1 - u0, k = ROOMS.indexOf(room), g = hash(n + i, e, 21)

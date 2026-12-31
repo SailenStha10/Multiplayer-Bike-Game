@@ -36,6 +36,7 @@
 | asphalt_04 | Valley road | https://polyhaven.com/a/asphalt_04 |
 | pavement_02 | Valley paving | https://polyhaven.com/a/pavement_02 |
 | weathered_brown_planks | Valley doors, shutters, crates | https://polyhaven.com/a/weathered_brown_planks |
+| leafy_grass | Valley grass | https://polyhaven.com/a/leafy_grass |
 
 ## People
 
@@ -325,6 +326,16 @@ Original shapes, drawn by the game (`src/world/valley/crossings.ts`, `places.ts`
 - Kalanki: [Kathmandu Post, April 2018](https://kathmandupost.com/valley/2018/04/12/kalanki-underpass-will-be-ready-in-two-months), [August 2018](https://kathmandupost.com/valley/2018/08/18/kalanki-underpass-opens-for-public), [pictures](https://kathmandupost.com/visual-stories/2018/08/17/kalanki-underpass-to-come-into-operation), [The Himalayan Times](https://thehimalayantimes.com/kathmandu/nepals-maiden-underpass-to-start-operation-in-kalanki-today/)
 - Gwarko: [Spotlight Nepal](https://www.spotlightnepal.com/2025/06/20/neals-first-flyover-construction-completed), [Khabarhub](https://english.khabarhub.com/2025/20/479105/), [Kantipur](https://ekantipur.com/national/2025/06/14/en/the-construction-of-the-main-structure-of-gwarko-fly-over-is-completed-57-56.html)
 - Rani Pokhari: [Kathmandu Post](https://kathmandupost.com/visual-stories/2020/10/01/authorities-install-gajur-on-balgopaleshwor-temple), [Onlinekhabar](https://english.onlinekhabar.com/photo-feature-reconstructed-ranipokhari-awaits-inauguration.html)
+
+## Streets: signals, parking, hoardings, paintings, bumpy roads
+
+Only facts (which places) were taken from these; no picture or text is used. Paintings, advertisements and firms in the game are its own.
+
+- Signals and road surfaces: © OpenStreetMap contributors, ODbL 1.0, from the Geofabrik Nepal extract
+- No parking: [Durbar Marg](https://kathmandupost.com/kathmandu/2023/01/04/kmc-bans-roadside-parking-in-durbarmarg), [New Road and round it](https://kathmandupost.com/visual-stories/2024/01/23/kmc-bans-roadside-parking-in-new-road), [Onlinekhabar](https://english.onlinekhabar.com/roadside-parking-prohibited-new-road.html)
+- Hoardings: Kathmandu Post [2019](https://kathmandupost.com/valley/2019/08/18/kathmandu-metropolitan-city-to-remove-illegal-hoarding-boards-from-next-month), [2020](https://kathmandupost.com/valley/2020/01/14/kathmandu-metropolitan-city-intensifies-campaign-to-remove-hoarding-boards-from-city), [2022](https://kathmandupost.com/kathmandu/2022/09/01/in-a-new-drive-kathmandu-metropolitan-city-is-removing-digital-hoarding-boards)
+- Painted quarters: Nepali Times [1](https://nepalitimes.com/colourful-capital), [2](https://nepalitimes.com/koloring-kathmandu), [Kathmandu Post on Kirtipur](https://kathmandupost.com/art-culture/2021/10/08/a-changing-kirtipur-s-ode-to-its-past)
+- Bumpy roads: [The Himalayan Times](https://thehimalayantimes.com/kathmandu/chabahil-sankhu-stretch-all-dust-and-mud/), [Ratopati](https://english.ratopati.com/story/8189), [Kathmandu Post on Kapan](https://kathmandupost.com/visual-stories/2025/06/30/monsoon-woes-deepen-in-kapan-amid-abandoned-road-project)
 
 ## Airport and public buildings
 

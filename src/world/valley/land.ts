@@ -37,7 +37,7 @@ export function makeLand(data: Raw | null, x: number, z: number) {
   const lines: Line[] = (data?.lines ?? []).map(([kind, ...xz]) => ({ kind: kind as Line['kind'], p: Array.from({ length: xz.length / 2 }, (_, i) => [x + xz[i * 2] / 10, z + xz[i * 2 + 1] / 10] as P2) }))
   const points = (list: number[] = []) => Array.from({ length: Math.floor(list.length / 2) }, (_, i) => [x + list[i * 2] / 10, z + list[i * 2 + 1] / 10] as P2)
   return {
-    shapes, lines, trees: points(data?.trees), zebras: points(data?.zebras), stops: points(data?.stops),
+    shapes, lines, trees: points(data?.trees), zebras: points(data?.zebras), signals: points(data?.signals), stops: points(data?.stops),
     /** The use of the ground here, or null where the map says nothing. */
     at(px: number, pz: number): Use | null {
       for (const n of cells.get(key(px, pz)) ?? []) {

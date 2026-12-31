@@ -20,6 +20,39 @@ Updated after every piece of work. Newest state first; history at the bottom.
 - *Not checked:* two players side by side at a store, and a phone.
 - *Seen, and older than this work:* after a jump the bike can drop under the ground for a moment before it is put back, and the physics once crashed while the last commit was loading.
 
+**Roads put in order, wall paintings, signals, traffic, calmer trees** (2026-12-31, your request): built, not committed, waiting for your approval.
+
+- *Crossings and paint:* all 779 zebra crossings are settled together, so none overlaps another or lies on another road. Middle and edge lines stop at junctions, crossings and other roads; the yellow line round corners and the yellow posts at turns are gone; yellow edge lines only on the main roads.
+- *Dividers:* only where both halves run straight side by side, at least 7 m past the corner of a junction and clear of crossings, 16 m or longer, low at their ends.
+- *Traffic lights:* 64 posts at the junctions where OpenStreetMap marks signals (`signals.ts`); traffic waits at red.
+- *Traffic:* cars, taxis, vans, buses and motorbikes on the valley's main roads, 27 km/h, keeping left and obeying one-ways (`tours.ts`); at most 8, 13 or 18 near you on Low, Medium, High. About three quarters of the length of the main roads has some.
+- *Parking:* no loose bikes on footpaths any more; marked bays with a P sign on wide footpaths, mapped car parks, and yards well off the road. No Parking signs and no parked bikes at New Road, Indrachowk, Khichapokhari, Mahabouddha, Bir Hospital, Durbar Marg, Bagbazar, Putalisadak and Naya Baneshwar.
+- *Walls:* planned along a whole side of a road, so each is one run of 12 m or more with end posts, long ones with a gate; mapped walls no longer have holes, and pieces under 8 m are left out.
+- *Paintings and hoardings* (`art.ts`, `known.ts`): eight wall pictures and four painted advertisements in Nepali on some bare side walls; hoardings for made-up firms at 19 places the press names.
+- *Bumpy roads:* 922 stretches, from the map's own grading plus Sankhu Road, Kapan and Jorpati-Sundarijal; felt through the springs, seen as dust, cracks and patches. No holes or speed breakers.
+- *Trees:* pointed, veined leaves without shine, darker inside the crown, moving in gusts of wind; petals and shrubs too.
+- *Houses:* power lines with joint boxes, spouts, vents, flower boxes, painted foot bands, marigolds over doors. *Cars and bikes:* wipers, tax stickers, reflectors, spare wheels, garlands, engine guards, clocks, helmets on mirrors.
+- *Light:* warmer sun all day, thicker warm haze with distance.
+- *Checked:* 281 tests pass, 9 of them new (crossings, signals, traffic, dividers, walls, parking, bumps). 60 fps on this Mac at 1440 x 810 Retina: Medium and High near Jawalakhel, Low and Medium at New Road, standing and riding.
+- *Estimates:* which walls are painted and with what, where each hoarding stands and what it shows, the reach of each no-parking area, where bays are, signal timing, how hard each road shakes.
+- *Not checked:* which hoardings stand today (the city keeps removing them); road repairs since the map and reports; a slower laptop, a phone; two browsers side by side for the traffic.
+
+**Ground, roads, nature, traffic and people over the whole valley** (2026-12-31, your request with pictures 11 and 12): built, not committed, waiting for your approval.
+
+- *Houses:* a scan of all 342,435 found about half with 0.5 m or more of ground above their floor somewhere, about 69,700 with 1 m or more. Every ordinary house now stands on a stone or concrete base with steps to its door (`footing.ts`), near and far.
+- *Monuments:* about 540 plinths, steps, columns and walls hung over falling ground; they are carried down to it (`scripts/settle.mjs`, also run by every Blender build).
+- *Roads:* sharp kinks (over 20 degrees) from 41,710 to 245; street corners, kerbs and footpaths are rounded (`corners.ts`).
+- *Footpaths and barriers:* steel barriers only beside drops, water and sharp bends out of town; railings where a footpath runs beside water.
+- *Weathering:* rain runs, damp, moss, cracks, peeling, posters and soot on walls; patches, cracks, oil, tyre marks, manholes and fallen leaves on roads (`decals.ts`). Warm haze parts distant roofs.
+- *Nature:* street trees taken out of 17 market areas, Bagbazar among them; greener ground where land is green; soft grass in place of the spiky tufts, and in fewer places; cherry, jacaranda and bougainvillea with fallen petals. Bamboo seen from afar had lost its canes, so its leaves floated: fixed.
+- *Traffic:* new cars, taxi, van, bus, painted truck and motorbikes with riders, with a plain copy for the distance.
+- *Our bikes:* all 18 have cut tyre tread with lettering, a front number plate, seat seams and strap. *Our riders:* straight hems, boots with laces and soles, seams, zips, dust.
+- *People:* walkers keep to footpaths where there are any; bags, glasses, topis and kurtas sit properly; standing people move differently from each other.
+- *Checked:* 272 tests pass, among them new ones for houses and monuments on the ground, treeless Bagbazar, barriers and distant plants. 60 fps on this Mac at 1440 x 810 Retina: Low and Medium, standing and riding; High 60 standing, 57 to 60 riding, with one pause of 0.27 s near Shital Niwas. Ride server 385 MB with npm, nobody connected.
+- *Estimates:* the 17 treeless areas and their edges, where barriers stand, base heights and finish, all stains, posters and road marks, which trees flower where, vehicle colours.
+- *Not checked:* a slower laptop, a phone; the old and new versions were not timed in turn.
+- *Still weak:* 245 kinks remain; figures in Swayambhu's small shrines; generic Bhaktapur temples; pale far rivers; a tapped "Spawn there" inside a building shows it hollow.
+
 **The whole valley filled in: buildings, roads, squares, water, crossings** (2026-12-31, your request, from your 10 pictures): built, not committed, waiting for your approval.
 
 - *Everywhere in the valley:* footpaths with painted kerbs, trees, fences, planted dividers, zebra crossings, lamps, parked bikes and cars, stalls, benches, police umbrellas; parks, fields, woods, pitches and car parks where OpenStreetMap has them (`land.json`). Fronts with columns, pediments, louvred shutters, air conditioners, stains and peeling plaster, some of glass; shops with goods, awnings and hanging signs. Chosen by place: classic fronts in the old cities, glass on main roads, fields and trees outside.

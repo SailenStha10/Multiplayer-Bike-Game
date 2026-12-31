@@ -1,14 +1,20 @@
 // Draws an ordinary house close up from its plan (dwelling.ts): walls with real openings, slab edges,
 // concrete frame on the bare sides, balconies, railings, roof edges, stair room, tanks and yard wall.
 import { hash, inside, pick, type Dwelling, type Finish, type Level, type Outline, type Rail, type Site } from './dwelling'
-import { shopBays, type Bay } from './shops'
+import { shopBays, type Bay, type Row } from './shops'
+import { hang, MURALS, WALLADS } from './art'
+import { markWall, type Decal } from './decals'
+import { paintedShare } from './known'
+import { drawFoot } from './footing'
 import { tint, type Hole, type Pen, type RGBA, type V, type Wall } from './pen'
 
 interface Around {
   site: Site
-  shopfront(wall: Wall, o: { n: number; e: number; bays: number; frame: string; fresh: boolean; market: boolean; tourist: boolean; first: number; deep?: Bay[] }): void
+  shopfront(wall: Wall, o: Row): void
   /** Ground no monument needs */
   clear(x: number, z: number): boolean
+  /** The height of the land */
+  land(x: number, z: number): number
 }
 const CEMENT = '#c8c4ba', DARK = '#26221f'
 /** As dark as cloth is behind glass by day. */
@@ -17,7 +23,7 @@ const WASHING = ['#d8d4cc', '#8e4a42', '#3f627a', '#c9a24a', '#6a4a70', '#4a7052
 /** The plaster picture is grey, so paint is turned up, or a white house looks like mud. */
 const glow = (f: Finish) => (f.surface === 'plaster' ? 1.38 : f.surface === 'brick' ? 1.25 : 1.1)
 
-export function drawDwelling(pen: Pen, plan: Dwelling, { site, shopfront, clear }: Around) {
+export function drawDwelling(pen: Pen, plan: Dwelling, { site, shopfront, clear, land }: Around) {
   const { seed, kind, levels, nx, nz } = plan
   const r = (k: number) => hash(seed, k, 9)
   const { net, houses } = site
@@ -27,6 +33,11 @@ export function drawDwelling(pen: Pen, plan: Dwelling, { site, shopfront, clear 
   const taken = (x: number, z: number) => near.some((o) => inside(x, z, o.p))
   const old = kind === 'old', modern = kind === 'modern'
   const trim = tint(plan.trim, 1.1)
+  const level = pen.level ?? 0
+  /** Free of roads and of other houses, for a ledge or steps. */
+  const room = (x: number, z: number) => clear(x, z) && !net.covered(x, z, -1, 0.05) && !taken(x, z)
+  /** The land at a spot before a wall, from the floor. */
+  const down = (w: Wall, u: number, out: number) => { const [x, , z] = w.at(u, 0, out); return land(x, z) - level }
 
   const edges = (p: Outline) => p.map((a, i) => {
     const b = p[(i + 1) % p.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1
@@ -81,6 +92,20 @@ export function drawDwelling(pen: Pen, plan: Dwelling, { site, shopfront, clear 
     for (const y of [y0 + 0.62, y0 + 1.5, y1 - 0.06]) w.put('box', L / 2, y, 0.1, L - 0.5, 0.06, 0.08, plan.window)
   }
 
+  // ---- a painting or a painted advertisement on one bare side wall ----
+  const same = levels.findIndex((l) => l.p !== ground || l.role !== 'floor'), storeys = same < 0 ? levels.length : same
+  const share = paintedShare(cx - site.x, cz - site.z), wantsArt = storeys > 1 && !modern && kind !== 'premium' && r(140) < share, wantsAd = !wantsArt && storeys > 1 && plan.cls >= 2 && kind !== 'premium' && kind !== 'modern' && r(141) < 0.07
+  let painted = -1
+  if (wantsArt || wantsAd) {
+    let best = 4.2
+    edges(ground).forEach((q, e) => {
+      const front = q.nx * nx + q.nz * nz
+      // Open to view: nothing within five metres of it.
+      if (front > 0.5 || front < -0.5 || q.l <= best || [0.2, 0.5, 0.8].some((s) => [1, 3, 5].some((d) => taken(q.a[0] + (q.b[0] - q.a[0]) * s + q.nx * d, q.a[1] + (q.b[1] - q.a[1]) * s + q.nz * d)))) return
+      best = q.l; painted = e
+    })
+  }
+
   // ---------------------------------------------------------------- floors
   levels.forEach((level, f) => {
     const { p, y0, y1, role } = level
@@ -98,6 +123,8 @@ export function drawDwelling(pen: Pen, plan: Dwelling, { site, shopfront, clear 
       const lit = glow(look), low: RGBA = f ? tint(look.paint, 0.95 * lit) : tint(look.paint, 0.6 * lit), high = tint(look.paint, (f ? 1.03 : 0.92) * lit)
       if (!f) for (const q of [w.at(0, 0), w.at(L, 0), w.at(L, plan.height), w.at(0, 0), w.at(L, plan.height), w.at(0, plan.height)]) pen.built.solid.push(q[0], q[1] + pen.lift(q[0], q[2]), q[2])
 
+      let ledge = 0
+      const doors: [number, number][] = []
       const holes: Hole[] = [], after: (() => void)[] = []
       const open = (u: number, wide: number, a: number, b: number, k: number, door = false) => {
         const h = { u0: u - wide / 2, u1: u + wide / 2, y0: y0 + a, y1: y0 + b }
@@ -114,11 +141,11 @@ export function drawDwelling(pen: Pen, plan: Dwelling, { site, shopfront, clear 
       const balconies = facing && f ? plan.balconies.filter((q) => q.floor === f) : []
       if (stair) {
         if (e === 0) { open(L / 2, 0.85, 0.05, 2.0, 700, true) } else if (e === 2 && L > 1.4) open(L / 2, 0.6, 1.1, 1.8, 701)
-      } else if (!blind && L > 1.9) {
+      } else if (!blind && L > 1.9 && !(e === painted && f < storeys)) {
         if (!f && kind === 'mixed' && street) {
           const count = Math.max(1, Math.floor(L / (glazed ? 3.4 : 2.7))), deep = shopBays(L, seed, e, count, classic ? 0.3 : 0.16)
-          for (const q of deep) holes.push(q)
-          after.push(() => shopfront(w, { n: seed, e, bays: count, frame: plan.window, fresh: false, market: r(56) < 0.5, tourist: plan.busy && r(65) < 0.6, first: 1.2 + r(66) * 2, deep }))
+          for (const q of deep) { holes.push(q); doors.push([(q.u0 + q.u1) / 2, q.what === 'door' ? 1.1 : q.u1 - q.u0]) }
+          after.push(() => shopfront(w, { n: seed, e, bays: count, frame: plan.window, fresh: false, market: r(56) < 0.5, tourist: plan.busy && r(65) < 0.6, first: 1.2 + r(66) * 2, deep, ledge }))
           if (classic) for (let k = 0; k <= count; k++) after.push(() => w.put('pilaster', Math.max(0.2, Math.min(L - 0.2, (k * L) / count)), 0, 0, 1.15, y1 - 0.1, 1.1, plan.trim))
         } else if (!f && facing) {
           // The way in: a garage door if there is one, the house door, and barred windows.
@@ -131,6 +158,7 @@ export function drawDwelling(pen: Pen, plan: Dwelling, { site, shopfront, clear 
           }
           const door = from + 0.75
           if (door + 0.6 < L) {
+            doors.push([door, 1.3])
             holes.push({ u0: door - 0.5, u1: door + 0.5, y0: 0.18, y1: 2.28 })
             after.push(() => {
               w.face('wood', door - 0.5, door + 0.5, 0.18, 2.28, -0.12, tint('#8a6a52', 0.9), tint('#a88468', 1.1))
@@ -184,7 +212,65 @@ export function drawDwelling(pen: Pen, plan: Dwelling, { site, shopfront, clear 
         }
       }
       w.pierced(look.surface, y0, y1, holes, low, high)
+      if (!f) ledge = blind ? drawFoot(pen, w, land, seed + e) : drawFoot(pen, w, land, seed + e, { doors, room, ledge: kind === 'mixed' && street ? 0.7 : facing ? 0.45 : 0.22, colour: modern ? '#a3a29e' : '#aaa498' })
       after.forEach((draw) => draw())
+      // Age: damp and moss creeping up from the ground, runs under the top, cracks and lost plaster,
+      // and paper on whatever blank wall the street can reach. New glass fronts stay clean.
+      if (e === painted && f === 0) {
+        const top = levels[storeys - 1].y1 - 0.45, foot = 0.85
+        if (wantsArt) {
+          const tall = Math.min(top - foot, 7.5), wide = Math.min(L - 0.5, tall * 1.5), n = wide > tall * 1.25 && wide > 6 ? 2 : 1, each = wide / n
+          for (let k = 0; k < n; k++) { const u = (L - wide) / 2 + k * each; hang(pen, `m:${pick(MURALS, hash(seed, k * 0.37, 142))}`, [w.at(u, foot, 0.075), w.at(u + each, foot, 0.075), w.at(u + each, foot + tall, 0.075), w.at(u, foot + tall, 0.075)], 0.92) }
+        } else {
+          const wide = Math.min(L - 0.5, 8), tall = Math.min(wide / 2, levels[0].y1 * 1.2, top - foot), y = Math.min(top - tall, foot + 0.4)
+          hang(pen, `w:${pick(WALLADS, r(143))}`, [w.at((L - wide) / 2, y, 0.075), w.at((L + wide) / 2, y, 0.075), w.at((L + wide) / 2, y + tall, 0.075), w.at((L - wide) / 2, y + tall, 0.075)], 0.9)
+        }
+      }
+      if (!stair && !(modern && facing) && !(e === painted && f < storeys)) {
+        const clear = (u: number, y: number, wide: number, tall: number) => u > 0.05 && u + wide < L - 0.05 && !holes.some((h) => h.u0 < u + wide + 0.12 && h.u1 > u - 0.12 && h.y0 < y + tall && h.y1 > y)
+        const mark = (what: Decal, u: number, y: number, wide: number, tall: number, k = 1) => { if (clear(u, y, wide, tall)) markWall(pen, w, what, u, y, wide, tall, k) }
+        const g = (k: number) => hash(seed + k * 13, f, e + 120), worn = classic ? 0.7 : modern ? 0.4 : 1
+        if (!f) {
+          for (let u = 0.06, k = 0; u + 1 < L; k++) { const wide = Math.min(3.2, L - u - 0.06), what = g(k) < (facing ? 0.3 : 0.5) ? 'moss' : 'damp'; mark(what, u, 0.01, wide, 0.7 + g(k + 5) * 0.9, 0.85 * worn); u += wide * (1 + g(k + 9) * 0.8) }
+          if ((street || facing) && kind !== 'premium') {
+            const u = 0.25 + g(20) * Math.max(0, L - 2.2)
+            if (g(21) < 0.55) mark('posters', u, 0.75, 1.5, 1.5, 0.95)
+            else if (g(21) < 0.72) mark('notice', u, 0.9, 1.7, 1.7, 0.9)
+          }
+        }
+        if (g(30) < 0.6 * worn + 0.15) for (let u = 0.1 + g(31) * 1.5, k = 0; u + 1.5 < L; u += 3.4 + g(k + 32) * 3, k++) mark('runs', u, y1 - 1.75, 1.5 + g(k + 33), 1.6, 0.8 * worn)
+        const u = 0.2 + g(40) * Math.max(0, L - 2.1)
+        if (look.surface === 'plaster' && g(41) < 0.34 * worn) mark('peel', u, y0 + 0.4 + g(42), 0.9 + g(43) * 0.8, 0.8 + g(44) * 0.7)
+        else if (g(41) < 0.62 && (look.surface === 'plaster' || look.surface === 'concrete')) mark('crack', u, y0 + 0.6, 1.4, 1.9, 0.8)
+        if (f && blind === false && g(45) < 0.1) mark('soot', L * g(46), y0 + 0.3, 1.2, 2.2, 0.8)
+      }
+      // What a house gathers over the years: power lines clipped along the floor slab with their joint
+      // box, spouts through the slab, vents, flower boxes, and a painted band along the foot.
+      if (!stair && !blind && (facing || street) && !(e === painted && f < storeys)) {
+        const g = (k: number) => hash(seed + k * 17, f, e + 150)
+        if (f === 1 && !glazed && L > 3 && plan.cls >= 1 && g(1) < 0.6) {
+          for (const d of [0, 0.05, 0.11]) w.put('box', L / 2, y0 + 0.17 + d, 0.03 + d * 0.3, L - 0.1, 0.022, 0.022, '#17181a')
+          w.put('box', L * (0.2 + g(2) * 0.6), y0 + 0.24, 0.1, 0.34, 0.26, 0.16, '#6f7678')
+        }
+        if (f && !classic && !glazed) for (let u = 0.9 + g(3); u < L - 0.4; u += 3.1) { w.put('box', u, y0 - 0.02, 0.26, 0.05, 0.05, 0.3, '#c9ccc8'); if (g(4) < 0.5) streak(w, u, y0 - 0.1, 0.12, 0.8, 0.3) }
+        if (f && !glazed) for (const [i, h] of holes.entries()) {
+          const q = hash(seed + i, f, e + 151), tall = h.y1 - h.y0, wide = h.u1 - h.u0
+          if (q < 0.13 && tall < 1.7) { w.put('box', (h.u0 + h.u1) / 2, h.y0 - 0.02, 0.2, wide * 0.9, 0.18, 0.2, pick(['#8a4a36', '#4c5a4a', '#d8d2c4'], q * 7)); for (let u = h.u0 + 0.2; u < h.u1 - 0.1; u += 0.3) w.put('bush', u, h.y0 - 0.22, 0.22, 0.95, 0.95, 0.95, q < 0.05 ? '#d86a86' : '#7fae5a') }
+          else if (q > 0.9 && h.u1 + 0.6 < L && !holes.some((o) => o.u0 < h.u1 + 0.5 && o.u1 > h.u1 + 0.05)) { w.put('box', h.u1 + 0.34, h.y1 - 0.16, 0.03, 0.32, 0.32, 0.06, '#2a2c2e'); for (const k of [-0.09, 0, 0.09]) w.put('box', h.u1 + 0.34, h.y1 - 0.16 + k, 0.07, 0.3, 0.03, 0.03, '#a9adae') }
+        }
+        // Older houses keep a darker, washable band of paint at the foot of the wall.
+        if (!f && kind !== 'mixed' && look.surface === 'plaster' && g(5) < 0.5) {
+          let from = 0.02
+          const band = tint(pick(['#8d4a36', '#5f6f7a', '#7a5a42', '#6d8a7a', '#a06a3a'], g(6)), 0.9)
+          for (const h of [...holes.filter((h) => h.y0 < 0.75), { u0: L - 0.02, u1: L }]) { if (h.u0 - from > 0.1) w.face('plaster', from, h.u0, 0.02, 0.72, 0.012, band); from = h.u1 }
+        }
+        // Marigolds over the door and a painted pot of plenty beside it, where people paint their houses.
+        if (!f && facing && kind !== 'mixed' && doors.length && r(144) < 0.18 + share) {
+          const u = doors.at(-1)![0]
+          if (u > 1.2 && u < L - 0.4) hang(pen, 's:garland', [w.at(u - 0.62, 1.5, 0.05), w.at(u + 0.62, 1.5, 0.05), w.at(u + 0.62, 2.45, 0.05), w.at(u - 0.62, 2.45, 0.05)])
+          if (share && u > 1.5) hang(pen, 's:kalash', [w.at(u - 1.28, 0.7, 0.03), w.at(u - 0.8, 0.7, 0.03), w.at(u - 0.8, 1.25, 0.03), w.at(u - 1.28, 1.25, 0.03)])
+        }
+      }
       // Rain runs down from sills and ledges, and lifts old paint off the brick.
       if (f && !stair && !blind && (facing || street)) {
         for (const [i, h] of holes.entries()) { const g = hash(seed + i, f, e + 70); if (g < 0.5) streak(w, h.u0 + g * 0.3, h.y0 - 0.1, 0.16 + g * 0.3, 0.7 + g * 1.6, 0.34); if (g > 0.3 && g < 0.75) streak(w, h.u1 - g * 0.2, h.y0 - 0.1, 0.2, 0.5 + g, 0.3) }
@@ -195,12 +281,10 @@ export function drawDwelling(pen: Pen, plan: Dwelling, { site, shopfront, clear 
         }
       }
       if (!f) {
-        // Damp and dust along the foot, and contact shade on the ground.
-        pen.shade([w.at(-0.15, 0.04, 0.75), w.at(L + 0.15, 0.04, 0.75), w.at(L + 0.15, 0.04, 0), w.at(-0.15, 0.04, 0)], [0, 0, 0.5, 0.5])
         if (facing && kind !== 'mixed') w.slab(modern || kind === 'premium' ? 'oldbrick' : 'concrete', 0, Math.max(0.1, holes[0] ? holes[0].u0 - 0.05 : L), 0, 0.5, 0.05, tint(modern ? '#c9c6bf' : '#a9a498'))
       }
       // Behind and beside: a small service balcony up the wall, and a strip standing out where the stairs run.
-      if (f && !stair && !blind && !facing && !street && L > 4.5 && kind !== 'building' && role === 'floor') {
+      if (f && !stair && !blind && !facing && !street && !(e === painted && f < storeys) && L > 4.5 && kind !== 'building' && role === 'floor') {
         const g = hash(seed, e, 95), u = L * (0.3 + g * 0.4)
         if (g < 0.45 && ![0, 0.9].some((d) => taken(...([w.at(u, 0, 1.3 + d)[0], w.at(u, 0, 1.3 + d)[2]] as [number, number])))) {
           w.slab('concrete', u - 1.1, u + 1.1, y0 - 0.1, y0 + 0.05, 0.85, tint(CEMENT))
@@ -220,7 +304,7 @@ export function drawDwelling(pen: Pen, plan: Dwelling, { site, shopfront, clear 
       // The edge of the floor slab, standing out all round.
       if (!blind || facing) w.slab(look.surface === 'plaster' && !old ? 'plaster' : 'concrete', 0, L, y1 - 0.13, y1 + 0.05, facing ? 0.13 : 0.06, facing && look.surface === 'plaster' ? trim : tint(CEMENT, 0.95))
       // Unplastered brick shows the concrete posts and beams that hold the house up.
-      if ((look.surface === 'brick' || look.surface === 'oldbrick') && !modern && (!blind || f)) {
+      if ((look.surface === 'brick' || look.surface === 'oldbrick') && !modern && (!blind || f) && !(e === painted && f < storeys)) {
         const n = Math.max(1, Math.round(L / 3.8))
         for (let k = 0; k <= n; k++) { const u = Math.max(0, Math.min(L - 0.3, (L * k) / n - 0.15)); if (!holes.some((h) => h.u0 < u + 0.3 && h.u1 > u)) w.slab('concrete', u, u + 0.3, y0, y1 - 0.13, 0.035, tint(CEMENT, 0.86)) }
         w.slab('concrete', 0, L, y1 - 0.38, y1 - 0.13, 0.035, tint(CEMENT, 0.82))
@@ -229,8 +313,8 @@ export function drawDwelling(pen: Pen, plan: Dwelling, { site, shopfront, clear 
         const g = hash(seed, e, f + 80)
         if (g < 0.5) { const u = 0.3 + g * (L - 2), wide = 0.7 + g * 1.4; if (!holes.some((h) => h.u0 < u + wide && h.u1 > u)) w.face('brick', u, u + wide, y0 + 0.1 + g, y0 + 0.9 + g * 1.7, 0.012, tint('#ffffff', 0.95)) }
       }
-      if (street && !blind && f && !classic && !glazed && hash(seed, e, f + 90) < (plan.cls >= 2 ? 0.34 : 0.16)) { w.put('ac', L - 0.75, y0 + 0.55, 0.02, 1, 1, 1); w.put('pipe', L - 0.3, y0 + 0.1, 0, 0.5, 0.6, 0.5) }
-      if (!f && !blind && hash(seed, e, 91) < 0.6) {
+      if (street && !blind && e !== painted && f && !classic && !glazed && hash(seed, e, f + 90) < (plan.cls >= 2 ? 0.34 : 0.16)) { w.put('ac', L - 0.75, y0 + 0.55, 0.02, 1, 1, 1); w.put('pipe', L - 0.3, y0 + 0.1, 0, 0.5, 0.6, 0.5) }
+      if (!f && !blind && e !== painted && hash(seed, e, 91) < 0.6) {
         // Only as high as the wall goes on above it.
         const [px, , pz] = w.at(0.25, 0, -0.25), up = levels.findIndex((l, i) => i > 0 && (l.role !== 'floor' || !inside(px, pz, l.p)))
         w.put('pipe', 0.2, 0, 0.02, 1.1, up < 0 ? plan.height : levels[up].y0, 1.1, pick(['#77736b', '#c9c4b6', '#5a4a40'], r(68)))
@@ -332,7 +416,7 @@ export function drawDwelling(pen: Pen, plan: Dwelling, { site, shopfront, clear 
       // A fin of wood, stone or brick from the ground past the roof.
       const [surface, paint, k] = pick([['wood', '#c49a72', 1.4], ['oldbrick', '#cfcac0', 1.3], ['brick', '#ffffff', 1.2], ['plaster', '#55585c', 1.2]] as const, r(74))
       const u = r(75) < 0.5 ? 0.02 : L - 1.0
-      w.slab(surface, u, u + 0.98, 0, y1 + 0.95, out + 0.2, tint(paint, k))
+      w.slab(surface, u, u + 0.98, down(w, u, 0) - 0.3, y1 + 0.95, out + 0.2, tint(paint, k))
     }
   }
   // ---------------------------------------------------------------- tin and tiles
@@ -388,7 +472,8 @@ export function drawDwelling(pen: Pen, plan: Dwelling, { site, shopfront, clear 
 
   // ---------------------------------------------------------------- posts, and building work
   for (const c of plan.columns) {
-    pen.place('post', c.x, c.y0, c.z, Math.atan2(nx, nz), 0.34, c.y1 - c.y0, 0.34, '#bdb8ad')
+    const foot = c.y0 ? c.y0 : land(c.x, c.z) - level - 0.2
+    pen.place('post', c.x, foot, c.z, Math.atan2(nx, nz), 0.34, c.y1 - foot, 0.34, '#bdb8ad')
     if (!c.y0) pen.built.poles.push([c.x, c.z])
     else if (c.y1 > plan.height) for (const [dx, dz] of [[0.1, 0.1], [-0.1, 0.1], [0.1, -0.1], [-0.1, -0.1]]) pen.place('pipe', c.x + dx, c.y1, c.z + dz, 0, 0.2, 0.9, 0.2)
   }
@@ -398,41 +483,44 @@ export function drawDwelling(pen: Pen, plan: Dwelling, { site, shopfront, clear 
     const L = w.length, jut = Math.max(...(upper ?? levels[0]).p.map((q) => q[0] * nx + q[1] * nz)) - (facade.a[0] * nx + facade.a[1] * nz), out = jut + 0.75
     // Bamboo tied across the front, where there is room to stand it.
     if (open(0.3, out) && open(L - 0.3, out)) {
-      for (let u = 0.3; u <= L; u += Math.max(1.6, (L - 0.6) / 4)) w.put('box', u, plan.height / 2, out, 0.08, plan.height + 0.8, 0.08, '#a88a52')
+      for (let u = 0.3; u <= L; u += Math.max(1.6, (L - 0.6) / 4)) { const g = down(w, u, out) - 0.2, top = plan.height + 0.4; w.put('box', u, (g + top) / 2, out, 0.08, top - g, 0.08, '#a88a52') }
       for (let y = 1.8; y < plan.height; y += 1.9) { w.put('box', L / 2, y, out - 0.06, L, 0.07, 0.07, '#b09258'); w.put('box', L / 2, y + 0.05, out - 0.35, L * 0.8, 0.04, 0.3, '#8f7448') }
     }
     if (plan.gap > 3.2 && open(1.4, 1.9)) {
-      w.put('heap', 1.4, 0, 1.6, 1.1, 1.2, 0.95, '#d6c49a')
-      if (open(L - 1.4, 1.9)) for (let k = 0; k < 3; k++) w.put('box', L - 1.4, 0.17 + k * 0.34, 1.35, 1.7 - k * 0.12, 0.32, 0.75, k % 2 ? '#8e4b38' : '#9a5541')
-      if (open(L / 2, 1.9)) for (let k = 0; k < 3; k++) w.put('sack', L / 2 + k * 0.42 - 0.4, 0, 1.2, 1, 1, 1, '#b5b2a8')
+      w.put('heap', 1.4, down(w, 1.4, 1.6), 1.6, 1.1, 1.2, 0.95, '#d6c49a')
+      if (open(L - 1.4, 1.9)) for (let k = 0; k < 3; k++) w.put('box', L - 1.4, down(w, L - 1.4, 1.35) + 0.17 + k * 0.34, 1.35, 1.7 - k * 0.12, 0.32, 0.75, k % 2 ? '#8e4b38' : '#9a5541')
+      if (open(L / 2, 1.9)) for (let k = 0; k < 3; k++) w.put('sack', L / 2 + k * 0.42 - 0.4, down(w, L / 2, 1.2), 1.2, 1, 1, 1, '#b5b2a8')
     }
   } else if (w && plan.gap > 2.6 && kind !== 'mixed' && r(89) < (kind === 'old' ? 0.45 : 0.8)) {
     // ---------------------------------------------------------------- yard wall and gate
     const deep = Math.min(plan.gap - 1.1 - (plan.cls >= 2 ? 1.2 : 0), 2.2 + r(90) * 2), L = w.length
     if (deep > 1.3 && [0, 0.25, 0.5, 0.75, 1].every((s) => open(L * s, deep + 0.2) && open(L * s, deep * 0.5))) {
-      const tall = 1.25 + r(91) * 0.5, [x0, , z0] = w.at(0, 0, deep), [x1, , z1] = w.at(L, 0, deep)
+      const high = 1.25 + r(91) * 0.5, [x0, , z0] = w.at(0, 0, deep), [x1, , z1] = w.at(L, 0, deep)
       const yard = pen.wall([x0, z0], [x1, z1], nx, nz)
       const look: Finish = modern || kind === 'premium' ? plan.front : r(92) < 0.5 ? { surface: 'brick', paint: '#e6d2c6' } : plan.front, c = tint(look.paint, 0.9 * glow(look))
       const g0 = plan.garage ? 0.35 : Math.min(L - 1.7, 0.4), g1 = g0 + (plan.garage ? 2.9 : 1.3)
-      const length = (q: Wall, u0: number, u1: number) => {
+      const length = (q: Wall, from: number, to: number) => { const n = Math.max(1, Math.round((to - from) / 2.6)); for (let k = 0; k < n; k++) piece(q, from + ((to - from) * k) / n, from + ((to - from) * (k + 1)) / n) }
+      /** A few metres of yard wall, following the land in steps. */
+      const piece = (q: Wall, u0: number, u1: number) => {
         if (u1 - u0 < 0.15) return
-        q.slab(look.surface, u0, u1, 0, tall, 0.07, c, -0.07)
+        const g = [down(q, u0, 0), down(q, u1, 0)], low = Math.min(...g) - 0.3, tall = Math.max(...g) + high
+        q.slab(look.surface, u0, u1, low, tall, 0.07, c, -0.07)
         const rear = pen.wall([q.at(u0, 0)[0], q.at(u0, 0)[2]], [q.at(u1, 0)[0], q.at(u1, 0)[2]], -q.nx, -q.nz)
-        rear.face(look.surface, 0, rear.length, 0, tall, 0.07, c)
+        rear.face(look.surface, 0, rear.length, low, tall, 0.07, c)
         q.slab('concrete', u0, u1, tall, tall + 0.08, 0.12, tint(CEMENT), -0.12)
-        for (const v of [q.at(u0, -0.5), q.at(u1, -0.5), q.at(u1, tall), q.at(u0, -0.5), q.at(u1, tall), q.at(u0, tall)]) pen.built.solid.push(v[0], v[1] + pen.lift(v[0], v[2]), v[2])
+        for (const v of [q.at(u0, low), q.at(u1, low), q.at(u1, tall), q.at(u0, low), q.at(u1, tall), q.at(u0, tall)]) pen.built.solid.push(v[0], v[1] + pen.lift(v[0], v[2]), v[2])
       }
       length(yard, 0, g0)
       length(yard, g1, L)
-      for (const u of [g0, g1]) { yard.slab(look.surface, u - 0.17, u + 0.17, 0, tall + 0.45, 0.17, c, -0.17); yard.slab('concrete', u - 0.22, u + 0.22, tall + 0.45, tall + 0.55, 0.22, tint(CEMENT), -0.22) }
+      for (const u of [g0, g1]) { const g = down(yard, u, 0), tall = g + high; yard.slab(look.surface, u - 0.17, u + 0.17, g - 0.3, tall + 0.45, 0.17, c, -0.17); yard.slab('concrete', u - 0.22, u + 0.22, tall + 0.45, tall + 0.55, 0.22, tint(CEMENT), -0.22) }
       // The gate: sheet steel, standing ajar so there is a way in.
       const wide = (g1 - g0 - 0.36) / 2
       for (const [u, s] of [[g0 + 0.18, 1], [g1 - 0.18, -1]] as const) {
         const [x, , z] = yard.at(u, 0), turn = yard.turn - s * 1.15
-        pen.place('box', x + Math.cos(turn) * s * wide * 0.5, tall * 0.55, z - Math.sin(turn) * s * wide * 0.5, turn, wide, tall * 0.98, 0.05, plan.metal === '#dcdcd8' ? '#8a8d8f' : plan.metal)
+        pen.place('box', x + Math.cos(turn) * s * wide * 0.5, down(yard, u, 0) + high * 0.55, z - Math.sin(turn) * s * wide * 0.5, turn, wide, high * 0.98, 0.05, plan.metal === '#dcdcd8' ? '#8a8d8f' : plan.metal)
       }
       for (const [u, s] of [[0, -1], [L, 1]] as const) { const p = w.at(u, 0, 0.1), q = w.at(u, 0, deep), side = pen.wall([p[0], p[2]], [q[0], q[2]], nz * s, -nx * s); length(side, 0, side.length) }
-      for (let u = g1 + 0.7; u < L - 0.4; u += 0.9) if (hash(seed, u, 93) < 0.55) { const s = 1.6 + hash(u, seed) * 1.6; w.put('bush', u, -0.25 * s, deep - 0.7, s, s, s) }
+      for (let u = g1 + 0.7; u < L - 0.4; u += 0.9) if (hash(seed, u, 93) < 0.55) { const s = 1.6 + hash(u, seed) * 1.6; w.put('bush', u, down(w, u, deep - 0.7) - 0.25 * s, deep - 0.7, s, s, s) }
     }
   }
 }

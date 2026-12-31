@@ -11,7 +11,7 @@ import { pack } from './pack'
 import { thin, type Thin } from './thin'
 
 /** Metres to which each plant is drawn, and within which it is drawn in full. */
-const SEEN: Record<Plant, [number, number]> = { tree: [1, 34], poplar: [1, 34], bamboo: [1, 26], shrub: [0.42, Infinity], grass: [0.17, Infinity] }
+const SEEN: Record<Plant, [number, number]> = { tree: [1, 34], poplar: [1, 34], bamboo: [1, 26], shrub: [0.42, Infinity], grass: [0.17, Infinity], meadow: [0.17, Infinity], blossom: [1, 34], jacaranda: [1, 34], bougain: [0.6, Infinity] }
 
 export function* drawDress(made: Dressed, kit: Kit, plants: Materials, ground: (x: number, z: number) => number, reach: number): Generator<void, { group: Group; thins: Thin[] }> {
   const group = new Group(), thins: Thin[] = []
@@ -19,7 +19,7 @@ export function* drawDress(made: Dressed, kit: Kit, plants: Materials, ground: (
   for (const [surface, data] of Object.entries(made.built.tile.surfaces)) {
     const mesh = new Mesh(pack(data.pos, data.uv, data.col, 4), kit.houses[surface as Surface])
     mesh.receiveShadow = true
-    mesh.castShadow = !['paving', 'lawn', 'soil'].includes(surface)
+    mesh.castShadow = !['paving', 'lawn', 'soil', 'decal'].includes(surface)
     group.add(mesh)
     yield
   }
@@ -40,19 +40,19 @@ export function* drawDress(made: Dressed, kit: Kit, plants: Materials, ground: (
     thins.push(thin(mesh, SMALL.includes(part as Part) ? SMALL_TO : look.tier === 'near' ? 95 : reach))
     yield
   }
-  const looks: Record<Plant, Material> = { tree: plants.leaf, poplar: plants.leaf, bamboo: plants.bamboo, shrub: plants.shrub, grass: plants.grass }
+  const looks: Record<Plant, Material> = { tree: plants.leaf, poplar: plants.leaf, bamboo: plants.bamboo, shrub: plants.shrub, grass: plants.grass, meadow: plants.grass, blossom: plants.blossom, jacaranda: plants.jacaranda, bougain: plants.bougain }
   for (const kind of Object.keys(looks) as Plant[]) {
     const list = made.plants[kind]
     if (!list.length) continue
-    const [far, fine] = SEEN[kind], low = kind === 'grass' || kind === 'shrub'
+    const [far, fine] = SEEN[kind], low = ['grass', 'meadow', 'shrub', 'bougain'].includes(kind)
     const place = (i: number) => { const [x, y, z, s] = list[i]; matrix.compose(at.set(x, ground(x, z) + y, z), turn.setFromEuler(euler.set(0, x * 7 + z, 0)), size.set(s, s * (0.9 + ((i * 7) % 5) * 0.06), s)) }
     for (const wood of low ? [false] : [false, true]) {
       const near = wood ? PLANTS[kind].wood : PLANTS[kind].leaves, plain = wood ? FAR_PLANTS[kind].wood : FAR_PLANTS[kind].leaves
       if (!near) continue
       // The trunks were made for old village trees: slimmer beside a street.
       const slim = wood && kind !== 'bamboo' ? (i: number) => { place(i); matrix.scale(size.set(0.58, 1, 0.58)) } : place
-      const mesh = many(near, wood ? plants.bark : looks[kind], list.length, slim, !low)
-      const lite = low || !plain ? null : many(plain, wood ? plants.bark : looks[kind], list.length, slim, !low)
+      const mesh = many(near, wood ? (kind === 'bamboo' ? plants.cane : plants.bark) : looks[kind], list.length, slim, !low)
+      const lite = low || !plain ? null : many(plain, wood ? (kind === 'bamboo' ? plants.cane : plants.bark) : looks[kind], list.length, slim, !low)
       thins.push(thin(mesh, reach * far, lite, fine))
       yield
     }

@@ -25,8 +25,12 @@ const SHARE = {
   ultra: [[2000, 1], [3500, 0.55], [6000, 0.3], [99999, 0.15]],
 }
 
-/** Haze for things kilometres off: it thickens with distance but never swallows them. */
-const HAZE = 'float away = length(vViewPosition); float hazed = min(0.66, 1.0 - exp(-away / 11000.0)); gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, hazed);'
+/**
+ * Haze for things kilometres off: it thickens with distance but never swallows them. The city's own
+ * dust is warm; only far across the valley does the air turn blue, so each row of roofs stands
+ * apart from the next.
+ */
+const HAZE = 'float away = length(vViewPosition); float hazed = min(0.68, 0.9 * (1.0 - exp(-max(away - 150.0, 0.0) / 5200.0))); gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor * mix(vec3(1.2, 1.03, 0.8), vec3(1.0), smoothstep(1800.0, 8000.0, away)), hazed);'
 /** Far off, the floor sinks a little, or it would flicker through the roads and rivers lying on it. */
 const SINK = 'transformed.y -= 7.0 * smoothstep(350.0, 4000.0, distance(transformed.xz, cameraPosition.xz));'
 
@@ -161,7 +165,11 @@ totalEmissiveRadiance += vec3(1.0, 0.62, 0.25) * uNight * (1.0 - step(0.5, vTop)
         const hw = data!.getUint8(at + 4) / 4, hd = data!.getUint8(at + 5) / 4, angle = (data!.getUint8(at + 6) / 256) * Math.PI
         const floors = data!.getUint8(at + 7), kind = data!.getUint8(at + 8)
         const old = newar(x, z)
-        const base = valley.ground(x, z) - 6
+        // Standing on its highest ground, as it does close up (footing.ts).
+        const c = Math.cos(angle), s = Math.sin(angle)
+        let high = -Infinity, low = Infinity
+        for (const [u, v] of [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]]) { const y = valley.ground(x + u * c - v * s, z + u * s + v * c); high = Math.max(high, y); low = Math.min(low, y) }
+        const base = Math.min(high, low + 3.2) + 0.16 - 6
         // The box is a little smaller than the outline's own, which takes in its notches.
         matrix.compose(position.set(x, base, z), turn.setFromAxisAngle(up, -angle), scale.set(hw * 0.95, 6 + heightOf(floors, kind, x, z, old), hd * 0.95))
         mesh.setMatrixAt(i, matrix)
@@ -180,7 +188,7 @@ totalEmissiveRadiance += vec3(1.0, 0.62, 0.25) * uNight * (1.0 - step(0.5, vTop)
       const px = x0 + cell.x + (u + hash(u + cell.x, v + cell.z)) * STEP, pz = z0 + cell.z + (v + hash(v + cell.z, u - cell.x)) * STEP
       if (px > valley.x + valley.halfX || pz > valley.z + valley.halfZ) continue
       const wooded = woodedness(valley, px, pz)
-      if (hash(px, pz) > (wooded > 0.5 ? 0.85 : n ? 0.07 : 0.03)) continue
+      if (hash(px, pz) > (wooded > 0.5 ? 0.85 : n ? 0.04 : 0.03)) continue
       spots.push(px, pz)
     }
     if (spots.length) {

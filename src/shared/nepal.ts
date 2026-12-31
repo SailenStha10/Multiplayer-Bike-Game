@@ -906,6 +906,8 @@ export function buildNepal(data: National): Nepal {
     // The verge follows the road, whatever is built on it.
     if (n && d < n.half + 6) h += (n.y - SUNK - h) * (1 - smooth((d - n.half - 3) / 3))
     if (d < 11) h = Math.min(h, net.lowest(x, z, 4.5) - SUNK)
+    // A valley street running out over the valley's rim is draped on the valley's own ground there.
+    if (n && valley && d < n.half + 6 && net.chains[n.chain].valley) h = Math.min(h, valley.ground(x, z) - SUNK)
     if (w.d < BANK) {
       // The bed, the waterline a step inside the bank, and the bank itself.
       const up = (w.d - 1) / (BANK - 1)

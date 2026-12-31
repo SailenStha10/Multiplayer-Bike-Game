@@ -13,6 +13,7 @@ import { NodeIO, PropertyType } from '@gltf-transform/core'
 import { ALL_EXTENSIONS, EXTMeshoptCompression } from '@gltf-transform/extensions'
 import { dedup, prune, quantize, reorder, weld } from '@gltf-transform/functions'
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer'
+import { groundLevel, settle } from './settle.mjs'
 
 const blender = process.env.BLENDER ?? (existsSync('/Applications/Blender.app/Contents/MacOS/Blender') ? '/Applications/Blender.app/Contents/MacOS/Blender' : 'blender')
 if (!existsSync('scripts/blender/data/central.json') || process.argv.includes('--extract')) {
@@ -55,12 +56,15 @@ const TEXTURED = new Set(['brick', 'oldbrick', 'plaster', 'concrete', 'wood', 't
 
 await MeshoptEncoder.ready
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder })
+const ground = await groundLevel()
 async function compress(from, to) {
   const doc = await io.read(from)
   // A level of detail or the collision shape under another name would be drawn as part of the model.
   const names = doc.getRoot().getDefaultScene().listChildren().map((n) => n.getName()).sort().join()
   if (names !== 'collision,lod0,lod1,lod2') throw new Error(`${from}: unexpected nodes ${names}`)
   const materials = doc.getRoot().listMaterials().map((m) => m.getName())
+  // Nothing hangs in the air where the ground falls away.
+  if (from.includes('landmarks/')) settle(doc, ground)
   // Only what a surface uses is carried: texture coordinates for the textured ones, and nothing but
   // the corners for collision.
   for (const mesh of doc.getRoot().listMeshes()) for (const prim of mesh.listPrimitives()) {

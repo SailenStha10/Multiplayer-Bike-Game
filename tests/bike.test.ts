@@ -35,6 +35,32 @@ const timeTo = (id: string, kmh: number) => {
   return t
 }
 
+describe('a bumpy road', () => {
+  it('shakes the bike through its springs without throwing it or stopping it', () => {
+    const ride = (level: number) => {
+      const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 })
+      world.createCollider(RAPIER.ColliderDesc.cuboid(4000, 1, 4000).setTranslation(0, -1, 0))
+      const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(0, RIDE_HEIGHT, 0))
+      world.createCollider(RAPIER.ColliderDesc.cuboid(0.22, 0.25, 0.75).setFriction(0.2), body)
+      world.step()
+      const sim = new BikeSim(RAPIER, world, body, bikeById('himalayan450'), () => 'asphalt', () => null, () => level)
+      let low = Infinity, high = -Infinity, falls = 0
+      for (let i = 0; i < 12 / DT; i++) {
+        sim.step(DT, { ...idle, throttle: sim.state.speed < 9 ? 1 : 0.2 }); world.step()
+        const y = body.translation().y
+        if (i > 4 / DT) { low = Math.min(low, y); high = Math.max(high, y) }
+        if (sim.state.tipped || sim.state.flying) falls++
+      }
+      return { shake: high - low, falls, speed: sim.state.speed }
+    }
+    const [smooth, rough, worst] = [0, 2, 3].map(ride)
+    expect(smooth.shake).toBeLessThan(0.02)
+    expect(rough.shake).toBeGreaterThan(0.025)
+    expect(worst.shake).toBeLessThan(0.3)
+    for (const r of [rough, worst]) { expect(r.falls).toBe(0); expect(r.speed).toBeGreaterThan(6) }
+  })
+})
+
 describe('bike handling', () => {
   it('ploughs slowly through deep water and is carried by the current', () => {
     const wade = rig('himalayan450', 'mud', { y: 0.8, fx: 1, fz: 0 })
