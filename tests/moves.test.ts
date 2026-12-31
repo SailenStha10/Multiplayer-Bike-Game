@@ -184,3 +184,19 @@ describe('going backwards by foot', () => {
     }
   })
 })
+
+describe('drifting', () => {
+  it('holds the inside boot on the road, whichever way the bend goes, with the other on its peg', () => {
+    for (const bike of bikes.slice(0, 3)) for (const side of [-1, 1]) for (const lean of [0.3, 0.55, 0.7]) {
+      const p = ridingPose(bike as unknown as Model, 0, 0, { speed: 10, lean: lean * side, slide: side }), i = side > 0 ? 1 : 0, foot = p.feet[i]
+      expect(Math.sign(foot.x)).toBe(side)
+      // Height over the road, which the lean has brought nearer on this side
+      const height = foot.y * Math.cos(lean) - Math.abs(foot.x) * Math.sin(lean)
+      expect(height).toBeGreaterThan(0.02)
+      expect(height).toBeLessThan(0.09)
+      expect(foot.z).toBeLessThan(bike.hip.z - 0.2)
+      expect(p.feet[1 - i].distanceTo(bike.pegs[1 - i])).toBeLessThan(0.01)
+      expect(reach(p)).toBeLessThan(0.9)
+    }
+  })
+})

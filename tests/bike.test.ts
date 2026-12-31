@@ -102,7 +102,10 @@ describe('bike handling', () => {
     const { run } = rig('speed400')
     run(8, { throttle: 1 })
     expect(Math.abs(run(5, { brake: 1 }).speed)).toBeLessThan(2)
-    expect(run(3, { brake: 1 }).speed).toBeGreaterThan(-2)
+    // No faster than feet can walk it
+    const back = run(3, { brake: 1 }).speed
+    expect(back).toBeGreaterThan(-0.9)
+    expect(back).toBeLessThan(-0.4)
   })
 
   it('turns and leans the way it is steered', () => {

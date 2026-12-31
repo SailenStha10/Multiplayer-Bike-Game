@@ -135,6 +135,8 @@ const DRIFT_FROM = 5.5
 const DRIFT_UNTIL = 2.5
 const DRIFT_BRAKES = 0.34
 const DRIFT_POWER = 0.12
+/** Pushed backwards with the feet, m/s: a slow walk */
+const WALK_BACK = 0.7
 /** Leaned on to the inside foot for an elephant turn, radians */
 const PIVOT_LEAN = 0.36
 /** Work done by legs and springs in a full hop, joules: a light bike goes higher than a heavy one */
@@ -364,7 +366,7 @@ export class BikeSim {
       // Walk it backwards out of trouble, after a pause so that braking ends in a clean stop.
       const backing = input.brake > 0.05 && input.throttle < 0.05 && forward <= 0.3
       this.held = backing ? this.held + dt : 0
-      if (this.held > 0.4 && forward > -1.6) forward -= 2 * input.brake * dt
+      if (this.held > 0.4 && forward > -WALK_BACK) forward -= 1.1 * input.brake * dt
       else if (backing && forward > -0.1) forward *= 1 - ease(12, dt)
       // Feet down: hold still on slopes when nothing is pressed.
       if (input.throttle < 0.05 && input.brake < 0.05 && Math.abs(forward) < 0.6) forward *= 1 - ease(12, dt)

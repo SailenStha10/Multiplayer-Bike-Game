@@ -4,7 +4,7 @@ Updated after every piece of work. Newest state first; history at the bottom.
 
 ## Now
 
-**Drifting** (2026-12-31, your request): built, not committed. Turning while braking (Space, S or X) above about 20 km/h slides the back out with opposite lock, smoke and tyre noise; the throttle held with the brake makes it last. Letting go straightens the bike (`drift` in `src/physics/bikeSim.ts`, `tests/bike.test.ts`, all 18 bikes). The angle and slowing are chosen for feel, not measured. Not checked: two players side by side.
+**Drifting** (2026-12-31, your request): built, not committed. Turning while braking (Space, S or X) above about 20 km/h slides the back out with opposite lock, smoke and tyre noise; the throttle held with the brake makes it last. The inside boot is held out on the road meanwhile, for friends too. Reversing is now a slow walk (0.7 m/s, was 1.6) in small low steps, without the bobbing. Letting go straightens the bike (`drift` in `src/physics/bikeSim.ts`, `tests/bike.test.ts`, all 18 bikes). The angle and slowing are chosen for feel, not measured. Not checked: two players side by side.
 
 **Entrances, Garden of Dreams, Narayanhiti, Tundikhel, real petrol pumps, sellers, helmets, walking the bike back** (2026-12-31, your request with two screenshots): built, not committed, waiting for your approval. The two screenshots could not be opened (macOS had deleted them), so the wall and the things to remove are our best guess.
 
