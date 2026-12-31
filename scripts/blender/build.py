@@ -5,9 +5,9 @@ import importlib, json, os, sys
 import bpy  # first: outside Blender itself, its other modules exist only after this
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import airport, boudha, civic, common, facade, gate, parks, pashupati, patan, swayambhu, temples, tile
+import airport, bhaktapur, boudha, civic, common, facade, gate, parks, pashupati, patan, swayambhu, temples, tile
 # A live Blender keeps modules between runs.
-for module in (common, gate, parks, facade, civic, airport, boudha, swayambhu, pashupati, patan, temples, tile):
+for module in (common, gate, parks, facade, civic, airport, boudha, swayambhu, pashupati, patan, temples, tile, bhaktapur):
     importlib.reload(module)
 from common import DATA, GATE, TILES, Build, Map, export, tile_rect
 
@@ -70,6 +70,24 @@ def patan_square(world, data, meta, landmark):
     meta['flocks'] = meta['flocks'] + lists['flocks']
 
 
+def bhaktapur_squares(world, meta, landmark, only=None):
+    """Durbar Square, and Taumadhi with Nyatapola a little way southeast; each carries its own lions."""
+    data = bhaktapur.outlines()
+    for name, make, rect, paved in (('bhaktapur', bhaktapur.durbar, [6140, 1912, 6352, 2016], bhaktapur.DURBAR), ('taumadhi', bhaktapur.taumadhi, [6308, 2036, 6368, 2112], bhaktapur.TAUMADHI)):
+        if only and name not in only:
+            continue
+        solid, lists = Build(), {'flocks': [], 'trees': [], 'lions': []}
+        lods = [make(k, world.ground, solid, data, world, lists) for k in (0, 1, 2)]
+        lods[0].subdivide(6)
+        lods[0].bake(world.ground, rays=8, floor=0.58)
+        landmark(name, lods, solid, rect, bhaktapur.clears(name))
+        lions = lists.pop('lions')
+        meta['landmarks'][-1].update(tall=True, brings=lists, lions=lions)
+        meta['paved'].append(paved)
+        for key, items in lists.items():
+            meta[key] = meta[key] + items
+
+
 def main(out, only=None):
     world = Map()
     data = json.load(open(f'{DATA}/central.json'))
@@ -99,6 +117,10 @@ def main(out, only=None):
                 boudha_stupa(world, data, meta, landmark)
             if 'patan' in only:
                 patan_square(world, data, meta, landmark)
+            if 'bhaktapur' in only or 'taumadhi' in only:
+                bhaktapur_squares(world, meta, landmark, only)
+            # Only the ground these landmarks pave themselves.
+            meta['paved'] = meta['paved'][3:]
         json.dump(meta, open(f'{out}/meta.json', 'w'))
         return
 
@@ -142,6 +164,7 @@ def main(out, only=None):
     meta['trees'] += lists['trees']
 
     patan_square(world, data, meta, landmark)
+    bhaktapur_squares(world, meta, landmark)
 
     public_buildings(world, meta, landmark)
     meta['lions'] = list(temples.LIONS.values())
@@ -152,3 +175,7 @@ def main(out, only=None):
 if __name__ == '__main__':
     given = sys.argv[sys.argv.index('--') + 1:]
     main(given[0], given[1].split(',') if len(given) > 1 else None)
+    if not bpy.app.binary_path:
+        # Everything is written. As a Python package on Windows, Blender crashes on its way out.
+        sys.stdout.flush()
+        os._exit(0)

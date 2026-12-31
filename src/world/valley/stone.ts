@@ -51,6 +51,27 @@ export function flagstone(size = 512) {
  */
 export function courses(size = 1024) {
   const COLS = 8, ROWS = 16, w = size / COLS, h = size / ROWS
+  // Wrapped, so that the brick running off one edge comes back on the other.
+  return bricks(size, Array.from({ length: ROWS * (COLS + 1) }, (_, k) => {
+    const row = Math.floor(k / (COLS + 1)), col = (k % (COLS + 1)) - 1
+    return [row * 31 + ((col + COLS) % COLS), col * w + (row % 2) * (w / 2), row * h, w, h]
+  }))
+}
+
+/** The same bricks laid in a herringbone, as the ground of Bhaktapur Durbar Square is. */
+export function herringbone(size = 1024) {
+  const N = 16, u = size / N, laid: [number, number, number, number, number][] = []
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const way = (i - j + N) % 4, id = j * 37 + i
+    // One lying, one standing, each a step along from the pair in the row before.
+    if (way === 0) for (const off of i === N - 1 ? [0, -size] : [0]) laid.push([id, i * u + off, j * u, u * 2, u])
+    if (way === 3) for (const off of j === N - 1 ? [0, -size] : [0]) laid.push([id, i * u, j * u + off, u, u * 2])
+  }
+  return bricks(size, laid)
+}
+
+/** Paints bricks: which it is, where, and how wide and deep. */
+function bricks(size: number, laid: [number, number, number, number, number][]) {
   const rand = (i: number, k: number) => { const s = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return s - Math.floor(s) }
   const canvas = () => { const c = document.createElement('canvas'); c.width = c.height = size; return [c, c.getContext('2d')!] as const }
   const [colour, g] = canvas(), [lean, n] = canvas()
@@ -58,10 +79,8 @@ export function courses(size = 1024) {
   g.fillRect(0, 0, size, size)
   n.fillStyle = '#8080ff'
   n.fillRect(0, 0, size, size)
-  for (let row = 0; row < ROWS; row++) for (let col = -1; col < COLS; col++) {
-    // Wrapped, so that the brick running off one edge comes back on the other.
-    const id = row * 31 + ((col + COLS) % COLS)
-    const x = col * w + (row % 2) * (w / 2) + 3 + (rand(id, 1) - 0.5) * 3, y = row * h + 3 + (rand(id, 2) - 0.5) * 3
+  for (const [id, left, top, w, h] of laid) {
+    const x = left + 3 + (rand(id, 1) - 0.5) * 3, y = top + 3 + (rand(id, 2) - 0.5) * 3
     const bw = w - 6, bh = h - 6
     const warm = rand(id, 3), light = 0.84 + rand(id, 4) * 0.28
     const base = warm < 0.2 ? [196, 186, 176] : warm < 0.75 ? [214, 190, 174] : [222, 178, 156]

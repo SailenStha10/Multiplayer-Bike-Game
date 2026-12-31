@@ -42,7 +42,7 @@ describe('valley models', () => {
   }, 30_000)
 
   // Every part modelled for level ground is carried down where the land falls away (scripts/settle.mjs).
-  it.each(['basantapur', 'tundikhel', 'swayambhu', 'pashupati', 'patan', 'singha-durbar', 'shital-niwas', 'airport'])('%s stands on the ground', async (name) => {
+  it.each(['basantapur', 'tundikhel', 'swayambhu', 'pashupati', 'patan', 'bhaktapur', 'taumadhi', 'singha-durbar', 'shital-niwas', 'airport'])('%s stands on the ground', async (name) => {
     // @ts-expect-error a plain script
     const { groundLevel, settle } = await import('../scripts/settle.mjs')
     land ??= await groundLevel()
@@ -67,7 +67,7 @@ describe('valley models', () => {
     expect(low.some((p) => Math.abs(p[0] - gateX) < 5 && Math.abs(p[2] - (gateZ + 1.3)) < 1.2)).toBe(true)
   })
 
-  it.each(['basantapur', 'dharahara', 'tundikhel', 'boudha', 'swayambhu', 'pashupati', 'patan', 'airport', 'singha-durbar', 'parliament', 'supreme-court', 'shital-niwas'])('leaves every road past %s open', async (name) => {
+  it.each(['basantapur', 'dharahara', 'tundikhel', 'boudha', 'swayambhu', 'pashupati', 'patan', 'bhaktapur', 'taumadhi', 'airport', 'singha-durbar', 'parliament', 'supreme-court', 'shital-niwas'])('leaves every road past %s open', async (name) => {
     const root = (await read(`landmarks/${name}.glb`)).getRoot()
     const solid = root.getDefaultScene()!.listChildren().find((n) => n.getName() === 'collision')!
     const points = corners(solid)

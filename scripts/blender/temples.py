@@ -104,22 +104,22 @@ def window(b, spot, u, y, face, w, h, detail, gilt=False):
         spot.box(b, mat, u + side * (w / 2 + 0.22), y + h * 0.68, face + 0.05, 0.2, h * 0.42, 0.09, TIMBER_DARK, skip=('back', 'top', 'bottom'))
 
 
-def door(b, spot, y, face, w, h, detail):
+def door(b, spot, y, face, w, h, detail, crest=('gilt', GILT)):
     spot.box(b, 'dark', 0, y + h / 2, face + 0.02, w, h, 0.04, SHADOW, skip=('back',))
     for k in range(3 if detail == 0 else 1):  # frame within frame
         grow, out = 0.07 + k * 0.13, face + 0.14 - k * 0.035
         for side in (-1, 1):
             spot.box(b, 'wood', side * (w / 2 + grow), y + h / 2 + grow / 2, out, 0.11, h + grow, 0.16, TIMBER if k % 2 == 0 else TIMBER_DARK)
         spot.box(b, 'wood', 0, y + h + grow, out, w + grow * 2 + 0.25, 0.11, 0.16, TIMBER if k % 2 == 0 else TIMBER_DARK)
-    if detail < 2:  # the gilt torana over it
+    if detail < 2:  # the torana over it, gilt unless told otherwise
         r = w * 0.72
         arc = [spot.at(r * math.cos(k * math.pi / 10), y + h + 0.45 + r * 0.62 * math.sin(k * math.pi / 10), face + 0.2) for k in range(11)]
-        b.face('gilt', arc, GILT)
+        b.face(crest[0], arc, crest[1])
         inner = [spot.at(r * 0.6 * math.cos(k * math.pi / 10), y + h + 0.47 + r * 0.38 * math.sin(k * math.pi / 10), face + 0.23) for k in range(11)]
         b.face('wood', inner, TIMBER_DARK)
 
 
-def roof(b, spot, hw, hd, y, iw, idp, rise, detail, hip=True):
+def roof(b, spot, hw, hd, y, iw, idp, rise, detail, hip=True, tint=ROOF, fringe=RED):
     """One tiled roof from the eave rectangle (hw, hd) up to the inner one (iw, idp)."""
     low = [(-hw, hd), (hw, hd), (hw, -hd), (-hw, -hd)]
     high = [(-iw, idp), (iw, idp), (iw, -idp), (-iw, -idp)]
@@ -129,14 +129,14 @@ def roof(b, spot, hw, hd, y, iw, idp, rise, detail, hip=True):
         run = math.dist(a, c)
         slope = math.hypot(math.dist(a, ha), rise)
         inset = (run - math.dist(ha, hc)) / 2
-        b.face('tiles', [at(a, y), at(c, y), at(hc, y + rise), at(ha, y + rise)], ROOF, uv=[(0, 0), (run / 2, 0), ((run - inset) / 2, slope / 2), (inset / 2, slope / 2)])
+        b.face('tiles', [at(a, y), at(c, y), at(hc, y + rise), at(ha, y + rise)], tint, uv=[(0, 0), (run / 2, 0), ((run - inset) / 2, slope / 2), (inset / 2, slope / 2)])
         if detail == 0:  # ribs of rounded tiles running down the slope
             n = int(run / 0.6)
             for i in range(1, n):
                 t = i / n
                 p = at((a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t), y + 0.05)
                 q = at((ha[0] + (hc[0] - ha[0]) * t, ha[1] + (hc[1] - ha[1]) * t), y + rise + 0.05)
-                beam(b, 'tiles', p, q, 0.1, ROOF, sides=(1, 2, 3))
+                beam(b, 'tiles', p, q, 0.1, tint, sides=(1, 2, 3))
         if detail < 2 and hip:
             beam(b, 'tiles', at(a, y + 0.1), at(ha, y + rise + 0.1), 0.2, '#b98a78')
             lathe(b, 'gilt', at(a, y + 0.1), [(0.14, 0), (0.06, 0.2), (0.0, 0.45)], 6)
@@ -145,7 +145,7 @@ def roof(b, spot, hw, hd, y, iw, idp, rise, detail, hip=True):
         if detail < 2:
             out = 1.012
             pa, pc = (a[0] * out, a[1] * out), (c[0] * out, c[1] * out)
-            b.face('cloth', [at(pa, y - 0.36), at(pc, y - 0.36), at(pc, y - 0.08), at(pa, y - 0.08)], RED)
+            b.face('cloth', [at(pa, y - 0.36), at(pc, y - 0.36), at(pc, y - 0.08), at(pa, y - 0.08)], fringe)
             if detail == 0:
                 n = int(run / 0.32)
                 for i in range(n):
@@ -153,9 +153,9 @@ def roof(b, spot, hw, hd, y, iw, idp, rise, detail, hip=True):
                     p0 = (pa[0] + (pc[0] - pa[0]) * t0, pa[1] + (pc[1] - pa[1]) * t0)
                     p1 = (pa[0] + (pc[0] - pa[0]) * t1, pa[1] + (pc[1] - pa[1]) * t1)
                     mid = ((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2)
-                    b.face('cloth', [at(mid, y - 0.52), at(p1, y - 0.36), at(p0, y - 0.36)], '#d9a32a' if i % 4 == 0 else RED)
+                    b.face('cloth', [at(mid, y - 0.52), at(p1, y - 0.36), at(p0, y - 0.36)], '#d9a32a' if i % 4 == 0 else fringe)
     b.face('wood', [at(p, y - 0.02) for p in reversed(low)], TIMBER_DARK)
-    b.face('tiles', [at(p, y + rise) for p in high], ROOF)
+    b.face('tiles', [at(p, y + rise) for p in high], tint)
 
 
 def struts(b, spot, hw, hd, y, reach, detail):

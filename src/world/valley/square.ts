@@ -25,6 +25,8 @@ export interface SquareData {
   /** x, y, z, heading, size: where the guardians sit on their blocks */
   lions?: [number, number, number, number, number][]
   statues?: { bhairav?: [number, number, number, number] }
+  /** Drawn from this near its middle, metres */
+  reach?: number
 }
 type Collide = (vertices: Float32Array, indices: Uint32Array) => () => void
 
@@ -498,7 +500,7 @@ export function furnishSquare(valley: Valley, data: SquareData, collide: Collide
   if (bhairav) prop('bhairav', new Matrix4().makeRotationY(bhairav[3]).scale(new Vector3(1.35, 1.35, 1.35)).setPosition(valley.x + bhairav[0], valley.y + bhairav[1], valley.z + bhairav[2]))
 
   // The people: sellers behind their things, and others stopped to talk.
-  const folk: { rider: ReturnType<typeof buildRider>; pose: (now: number) => void }[] = []
+  const folk: { rider: ReturnType<typeof buildRider>; pose: (now: number) => void; /** What throws a shadow, and whether it does now: only near by, for a person is ten thousand triangles */ cast: Mesh[]; shaded: boolean }[] = []
   let count = 0
   const person = (x: number, z: number, yaw: number, pose: (now: number, seed: number) => Pose) => {
     const rider = buildRider(townsfolk(count)), seed = count++ * 1.9
@@ -510,7 +512,9 @@ export function furnishSquare(valley: Valley, data: SquareData, collide: Collide
     again(0)
     root.add(rider.group)
     block(place(x, z, yaw), 0.42, 1.5, 0.42)
-    folk.push({ rider, pose: again })
+    const cast: Mesh[] = []
+    rider.group.traverse((o) => { if (o instanceof Mesh && o.castShadow) cast.push(o) })
+    folk.push({ rider, pose: again, cast, shaded: true })
   }
   /** Standing at ease: the head turns, and now and then a hand comes up to make a point. */
   const standing = (now: number, seed: number) => {
@@ -551,6 +555,7 @@ export function furnishSquare(valley: Valley, data: SquareData, collide: Collide
   })
 
   const meshes = [hard.mesh(plain), soft.mesh(cloth), timber.mesh(wooden), brass.mesh(metal), shade.mesh(canopy), shine.mesh(glossy)]
+  if (meshes[3]) meshes[3].castShadow = false // small wares
   meshes.forEach((m) => m && root.add(m))
   const string = new LineBasicMaterial({ color: '#1a1a1a' })
   const lines = new BufferGeometry()
@@ -616,14 +621,17 @@ export function furnishSquare(valley: Valley, data: SquareData, collide: Collide
     busy: (x: number, z: number) => find.busy(x - valley.x, z - valley.z),
     update(x: number, z: number) {
       const away = Math.hypot(x - middle.x, z - middle.z)
-      root.visible = away < 320
+      root.visible = away < (data.reach ?? 320)
       if (!fetched && away < 400) fetchProps()
       if (root.visible) for (const t of thins) t.update(x, z)
       // Too small a detail to draw from across the square.
       const now = performance.now() / 1000
-      for (const { rider, pose } of folk) {
+      for (const one of folk) {
+        const { rider, pose } = one
         const far = Math.hypot(x - rider.group.position.x, z - rider.group.position.z)
-        rider.group.visible = far < 60
+        rider.group.visible = far < (data.reach ? 45 : 60)
+        const near = far < (data.reach ? 12 : 24)
+        if (one.shaded !== near) { one.shaded = near; for (const m of one.cast) m.castShadow = one.shaded }
         if (far < 22) pose(now)
       }
       if (!free && away < 240 && solidAt.length) free = collide(new Float32Array(solidAt), Uint32Array.from({ length: solidAt.length / 3 }, (_, i) => i))

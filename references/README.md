@@ -22,7 +22,7 @@ close-up of materials is ideal. Do not use Google Maps or Street View images.
 | 5 | Boudhanath | From the south entrance, from each side of the ring, the plinths, surrounding houses | Height about 36 m; width reported as 100 m to 120 m |
 | 5 | Tundikhel | Each edge, gates, railings, trees, statues | Fences, gates and surface |
 | 5 | Patan Durbar Square | North and south ends, palace front, Krishna Mandir, courtyards | Temple heights (the map's numbers are not reliable) |
-| 5 | Bhaktapur Durbar Square | 55-window palace, Golden Gate, Nyatapola in Taumadhi | Nyatapola: sources say 30 m or 33 m |
+| 5 | Bhaktapur Durbar Square | Vatsala, the king's column and the Taleju bell together, square on from two sides; Fasidega as rebuilt; the lion pair; a person beside each for scale | Where those three and the lions stand exactly; every height but Nyatapola's and the Krishna temple's; how many of the 55 windows are on the ends; Nyatapola: sources say 30 m or 33 m |
 | - | Tribhuvan International Airport | Domestic terminal's front, hangars, control tower with a person or vehicle for scale, terminal from the car park | Tower height, domestic terminal front, hangars, where aircraft stand |
 | - | Singha Durbar | Back and sides, courtyards, each gate, how it looks since the 2025 fires | Everything but the front; the state today |
 | - | Federal Parliament | All sides, the gate, as finished | Which block carries the dome, most of the outside |
