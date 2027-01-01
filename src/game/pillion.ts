@@ -2,7 +2,7 @@
 import { Quaternion, Vector3 } from 'three'
 import { bikeById } from '../config/bikes'
 import { decodeCustom } from '../config/custom'
-import { LOOK } from './bikeMesh'
+import { lookOf, type Look } from './bikeMesh'
 import { curve, dressed, onFoot, path, smooth, WAIT, WORN, strapping, wearing } from './moves'
 import { walkingPose, type Motion, type Pose } from './rider'
 
@@ -10,10 +10,10 @@ const v = (x: number, y: number, z: number) => new Vector3(x, y, z)
 const mix = (a: number, b: number, t: number) => a + (b - a) * t
 
 /** What the passenger needs to know of the bike they are getting on: it need not be like their own. */
-export interface Perch { hip: Vector3; crouch: number; box?: boolean }
+export interface Perch { hip: Vector3; crouch: number; box?: boolean; behind?: Look['behind'] }
 export function perchOf(bikeId: string, style = ''): Perch {
-  const kind = bikeById(bikeId).style, look = LOOK[kind]
-  return { hip: v(0, look.seat + 0.09, kind === 'cruiser' ? 0.24 : 0.2), crouch: look.crouch, box: decodeCustom(style).box }
+  const look = lookOf(bikeById(bikeId))
+  return { hip: v(0, look.seat + 0.09, look.hipZ), crouch: look.crouch, behind: look.behind, box: decodeCustom(style).box }
 }
 
 /** Hands at the rider's waist, going with the bike: into the corner, forward under braking. */
@@ -23,6 +23,8 @@ export function pillionPose(bike: Perch, motion: Partial<Motion> = {}): Pose {
   const going = smooth(Math.abs(speed) / 6), into = Math.max(-1, Math.min(1, lean / 0.6)) * going
   const sway = Math.sin(now * 0.43) * 0.012 * (1 - going * 0.5)
   const hip = bike.hip.clone().add(v(into * 0.03, 0.07, 0.3 - brake * 0.03))
+  if (bike.behind) hip.set(hip.x, bike.behind.hip[0], bike.behind.hip[1] - brake * 0.03)
+  const [fx, fy, fz] = bike.behind?.foot ?? [0.23, 0.45, 0.42]
   const bend = 0.2 + bike.crouch * 0.25 + going * 0.06 + brake * 0.16 - drive * 0.1
   const chest = v(into * 0.07 + sway, hip.y + Math.cos(bend) * 0.485 + Math.sin(now * 1.7) * 0.003, hip.z - Math.sin(bend) * 0.485)
   const waist = v(0, bike.hip.y + 0.13, bike.hip.z - 0.02 - bike.crouch * 0.05)
@@ -32,7 +34,7 @@ export function pillionPose(bike: Perch, motion: Partial<Motion> = {}): Pose {
     hip, chest,
     head: v(chest.x * 1.15 + 0.03, chest.y + 0.228, chest.z - 0.03 - bend * 0.08),
     hands: [v(-0.19, waist.y, waist.z), v(0.19, waist.y, waist.z)],
-    feet: [v(-0.23, 0.45, 0.42), v(0.23, 0.45, 0.42)],
+    feet: [v(-fx, fy, fz), v(fx, fy, fz)],
     elbows: v(0.8, -0.5, 0.3), knees: v(0.45, 0.3, -1), loose: true, turn: look, recline: -0.04,
   }
 }

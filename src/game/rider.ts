@@ -252,6 +252,8 @@ export interface Pose {
   loose?: boolean
   /** How firmly each hand holds a handlebar, 0..1; otherwise judged from where the hands are */
   grip?: [number, number]
+  /** Which way each handgrip points, outwards, so the knuckles lie along it */
+  bars?: [Vector3, Vector3]
   /** Empty hands: 0 relaxed, 1 a loose fist, as in running */
   curl?: number
   /** Hands held in a certain way, as in greeting */
@@ -495,7 +497,7 @@ export function buildRider(c: Character): Rider {
 
 const v = (x: number, y: number, z: number) => new Vector3(x, y, z)
 
-interface Seat { hip: Vector3; crouch: number; grips: [Vector3, Vector3]; pegs: [Vector3, Vector3] }
+interface Seat { bars?: [Vector3, Vector3]; hip: Vector3; crouch: number; grips: [Vector3, Vector3]; pegs: [Vector3, Vector3] }
 /** What the bike is doing, so the rider can move with it. */
 export interface Motion {
   /** m/s */
@@ -583,9 +585,12 @@ export function ridingPose(model: Seat, steer = 0, halted = 0, motion: Partial<M
   hip.z += push * 0.006
   chest.z += push * 0.012 - paddle * 0.03
   chest.x += paddle * 0.03
+  const across = model.grips[1].clone().sub(model.grips[0]).normalize()
   return tiptoe({
     hip,
     chest,
+    grip: [1, 1],
+    bars: model.bars ? [model.bars[0].clone(), model.bars[1].clone()] : [across.clone().negate(), across],
     head: v(chest.x * 0.9, chest.y + 0.21 - tuck * 0.02, chest.z - 0.04 - lean * 0.05),
     hands: [model.grips[0].clone().add(v(0, 0.022, 0.012)), model.grips[1].clone().add(v(0, 0.022, 0.012))],
     feet: [foot(0), foot(1)],

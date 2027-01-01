@@ -11,6 +11,7 @@ import { Physics } from '@react-three/rapier'
 import { Suspense, useEffect, useState } from 'react'
 import { QUALITY } from './config/quality'
 import { Bike } from './game/Bike'
+import { loadModelled } from './game/modelled'
 import { loadPeople } from './game/people'
 import { Remotes } from './game/Remotes'
 import { usePerf } from './state/perf'
@@ -55,7 +56,7 @@ export function App() {
   useEffect(wakeServer, [])
   useEffect(() => {
     const part = () => setParts((n) => n + 1)
-    Promise.all([loadData().then(part), loadPeople().then(part), loadImported().then(part)]).then(() => setLoaded(true))
+    Promise.all([loadData().then(part), Promise.all([loadPeople(), loadModelled()]).then(part), loadImported().then(part)]).then(() => setLoaded(true))
   }, [])
   // Three downloads, then the streets round the first view.
   const opening = title && <Title key="title" done={loaded && ready ? 1 : parts * 0.25} />

@@ -576,3 +576,35 @@ The request: use the character made in Blender from the user's photo in the game
 - *Blender file:* holds the same movements as the game, 24 of them baked from its poses (`scripts/moves.py` and `moves.json` beside the .blend), as well as Idle.
 
 **Tests:** 315 pass, with new ones for turning (`gait.test.ts`) and for the riders (`riders.test.ts`). Played through in the game: ride, brake, get off, turn, walk, jump, namaste, get on. **Not tested:** two players together on screen, and frame rate; he has several times the triangles of the other riders. The hosted server must be updated before friends see him: the old one shows Dawa instead.
+
+
+## Lahure 350 (2027-01-01; id `classic350`)
+
+The request: put the Blender bike in the game in place of the Classic 350, and name it Lahure 350.
+
+- *Model:* `node scripts/build-lahure.mjs` packs it to `public/bikes/lahure350.glb` (2 MB, 133,000 triangles; lighter copies take over at 13 m and 42 m). The id stays `classic350`, so saved choices and friends' games still work.
+- *Moves:* steering, fork, swinging arm and springs, wheels, side stand, needle, small screen, direction pod, mirrors, lamps.
+- *Garage:* paint, rims, tyres, pipes, box and decals fit it; a chosen pipe replaces its own, a chosen decal replaces the tank name.
+- *Second seat* is always fitted; the passenger has their own seat height and pegs (`behind` in `bikeMesh.ts`).
+- *Rider view:* the meters are life-size, so the speed figures stay on screen for this bike.
+
+Second round, the same day:
+
+- *Heavier:* body, tank, tyres, forks and mudguards are 13% wider, the tank deeper (`BULK` in the Blender `build.py`).
+- *Hands (every rider and bike):* fingers now wrap the grip, along the way the bar points, fitted to each rider's palm (`people.ts`).
+- *Home page:* both wheels are set on the drawn road, which slopes there (`Showroom.tsx`).
+- *Lamps (every bike):* glows belong to the lamps, so they turn with the handlebar (`signals.ts`). The extra lights light up with the headlamp.
+- *Garage (every bike):* bar-end mirrors replace the ordinary ones and work (`mirrors.ts`); stickers follow the tank (`sticker.ts`); a detailed top box (`topbox.ts`).
+- *Rider view (every bike):* lower and closer, less wide, with the horizon, bars and meters all in the picture.
+
+**Tests:** 436 pass.
+
+## Baap 150 (2027-01-01; id `baap150`)
+
+The request: make the Hero Splendor in the photo, and name it Baap 150. The game had no Splendor, so it is a new, 19th bike.
+
+- *Model:* built by `~/Documents/BikeModels/Baap150/scripts/build.py` to the photo's outlines; packed by `node scripts/build-bikes.mjs baap150` (1.7 MB, 116,000 triangles). No Hero or Splendor marks: GHUMANTE on the tank, Baap 150 on the side panels.
+- *Code:* `lahure.ts` became `modelled.ts`, `build-lahure.mjs` became `build-bikes.mjs`; both modelled bikes share them.
+- *Meters:* speedometer to 120, a fuel hand that follows the tank, and a small window for odometer and gear, or the next turn.
+- *Travel:* the fork stops at 75 mm and the rear at 50 mm, where the tyre would meet the bodywork.
+- *Hop test:* it now counts the rise during the step before the speed is read, which the lightest bike showed up.

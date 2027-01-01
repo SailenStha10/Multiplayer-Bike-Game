@@ -91,12 +91,20 @@ export function buildPerson(who: Character): Rider {
   const length = (from: string, to: string) => get(from).getWorldPosition(new Vector3()).distanceTo(get(to).getWorldPosition(new Vector3()))
   const size = {
     upperArm: length('L_UpperArm', 'L_Forearm'), forearm: length('L_Forearm', 'L_Hand'),
+    /** Wrist to knuckles */
+    palm: bones.has('L_Finger2') ? length('L_Hand', 'L_Finger2') : 0.095,
     thigh: length('L_Thigh', 'L_Calf'), calf: length('L_Calf', 'L_Foot'),
   }
   // Poses are written for someone whose hips stand 0.985 m up.
   const hipWide = Math.abs(get('L_Thigh').getWorldPosition(new Vector3()).x)
   const scale = (0.95 / get('Pelvis').getWorldPosition(new Vector3()).y) * who.height
   body.scale.setScalar(scale)
+
+  const palm = size.palm * scale
+  /** 0..1: on some hands the first finger joint is well past the knuckle, so the fingers must fold later and more */
+  const late = Math.min(1, Math.max(0, (palm - 0.1) / 0.025)), mixed = (x: number, y: number) => x + (y - x) * late
+  const CURL = [[0, mixed(-0.8, -1), mixed(-0.6, -0.1)], [0, mixed(-0.86, -0.88), mixed(0.5, 0.48)], [0, mixed(-0.1, -0.22), 0.97]] as [number, number, number][]
+  const SLOPE = new Vector3(0, mixed(-0.32, -0.42), -1).normalize()
 
   // Measure the skull and hair above the neck, so the helmet fits this head.
   group.updateWorldMatrix(true, true)
@@ -137,12 +145,23 @@ export function buildPerson(who: Character): Rider {
 
   /** Aim a hand or finger joint, part of the way while the hand is still closing. */
   const open = new Quaternion()
+  const barX = new Vector3(), barY = new Vector3(), barZ = new Vector3()
   const wrist = new Vector3(), tip = new Vector3(), axis = new Vector3(), have = new Vector3(), want = new Vector3()
   function close(bone: Bone, child: Object3D, direction: Vector3, amount: number) {
     open.copy(bone.quaternion)
     aim(bone, child, direction)
     if (amount >= 1) return
     bone.quaternion.slerpQuaternions(open, bone.quaternion.clone(), amount)
+    bone.updateWorldMatrix(false, true)
+  }
+
+  /** Turn a last joint, which has nothing to aim at, by the angle between two directions. */
+  function tipOver(bone: Bone, was: Vector3, now: Vector3, amount: number) {
+    q.setFromUnitVectors(was.normalize(), now.normalize())
+    open.identity().slerp(q, amount)
+    bone.getWorldQuaternion(worldQ).premultiply(open)
+    bone.parent!.getWorldQuaternion(parentQ).invert()
+    bone.quaternion.copy(parentQ.multiply(worldQ))
     bone.updateWorldMatrix(false, true)
   }
 
@@ -258,10 +277,15 @@ export function buildPerson(who: Character): Rider {
         const side = i ? 1 : -1
         along(p.arms ? hint.copy(p.arms[i]) : hint.set(side * p.elbows.x, p.elbows.y, p.elbows.z), dir)
         const elbow = dir.clone()
-        // The hand target is the grip; the wrist sits just behind and above it.
+        // The hand target is the grip: the knuckles go just over the top of it, and the wrist as far behind as this palm is long.
         toWorld(target.copy(p.hands[i]), target)
         const grip = p.grip?.[i] ?? auto
-        target.addScaledVector(along(a.set(-side * 0.008, 0.038, 0.066), b), grip)
+        // Directions for a closed hand: x outwards along this grip, y up, z back towards the rider.
+        const bar = p.bars?.[i]
+        if (bar) { barX.copy(bar).multiplyScalar(side); barZ.crossVectors(barX, UP_Y).normalize(); barY.crossVectors(barZ, barX) }
+        else { barX.set(1, 0, 0); barY.set(0, 1, 0); barZ.set(0, 0, 1) }
+        const held = (x: number, y: number, z: number, out: Vector3) => along(c.set(0, 0, 0).addScaledVector(barX, x).addScaledVector(barY, y).addScaledVector(barZ, z), out)
+        target.addScaledVector(held(-side * 0.008, mixed(0.01, 0.001) - palm * SLOPE.y, mixed(-0.02, -0.04) - palm * SLOPE.z, b), grip)
         limb(`${s}_UpperArm`, `${s}_Forearm`, `${s}_Hand`, target.clone(), size.upperArm * scale, size.forearm * scale, elbow)
         const hand = get(`${s}_Hand`), middle = bones.get(`${s}_Finger2`)
         const shape = p.shape?.[i]
@@ -281,17 +305,22 @@ export function buildPerson(who: Character): Rider {
             close(joint('01')!, joint('02')!, shape.fist ? across.clone().negate() : thumb, 1)
           }
         } else if (grip && middle) {
-          close(hand, middle, along(a.set(0, -0.32, -1), hint).clone(), grip)
+          close(hand, middle, held(0, SLOPE.y, SLOPE.z, hint).clone(), grip)
           const index = bones.get(`${s}_Finger1`), little = bones.get(`${s}_Finger4`)
-          if (index && little) level(hand, middle, index, little, along(a.set(side, 0, 0), hint).clone(), grip)
+          if (index && little) level(hand, middle, index, little, held(side, 0, 0, hint).clone(), grip)
           // The thumb goes under the grip, pointing inward.
           const thumb = bones.get(`${s}_Finger0`), mid = bones.get(`${s}_Finger01`), end = bones.get(`${s}_Finger02`)
-          if (thumb && mid) close(thumb, mid, along(a.set(-side * 0.55, -0.65, -0.52), hint).clone(), grip)
-          if (mid && end) close(mid, end, along(a.set(-side * 0.9, -0.3, -0.3), hint).clone(), grip)
+          if (thumb && mid) close(thumb, mid, held(-side * 0.55, -0.65, -0.52, hint).clone(), grip)
+          if (mid && end) close(mid, end, held(-side * 0.9, -0.3, -0.3, hint).clone(), grip)
           for (let f = 1; f <= 4; f++) {
             const joints = [`${s}_Finger${f}`, `${s}_Finger${f}1`, `${s}_Finger${f}2`, `${s}_Finger${f}Nub`].map((n) => bones.get(n))
-            const curl = [[0, -0.45, -0.9], [0, -0.98, 0.2], [0, -0.2, 0.98]]
-            for (let j = 0; j < 3; j++) if (joints[j] && joints[j + 1]) close(joints[j]!, joints[j + 1]!, along(a.set(...(curl[j] as [number, number, number])), hint).clone(), grip)
+            // Over the top, down the front, and back underneath.
+            for (let j = 0; j < 3; j++) {
+              const way = held(...CURL[j], hint).clone(), from = joints[j], to = joints[j + 1]
+              if (from && to) close(from, to, way, grip)
+              // These skeletons end at the last joint: the fingertip is turned on from the way the joint before it points.
+              else if (from && j) tipOver(from, held(...CURL[j - 1], a).clone(), way, grip)
+            }
           }
         }
 

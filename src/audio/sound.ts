@@ -17,7 +17,7 @@ interface EngineVoice {
 const thumper = (tone: number, bright: number, rasp = 0.12): EngineVoice => ({ fires: [0], tone, decay: 95, rasp, bright, level: 1 })
 const single = (tone: number, bright: number, rasp = 0.3): EngineVoice => ({ fires: [0], tone, decay: 180, rasp, bright, level: 0.8 })
 const ENGINES: Record<string, EngineVoice> = {
-  classic350: thumper(92, 900), meteor350: thumper(110, 800, 0.08), hunter350: thumper(128, 1200),
+  classic350: thumper(92, 900), meteor350: thumper(110, 800, 0.08), hunter350: thumper(128, 1200), baap150: single(175, 1300, 0.16),
   himalayan450: single(150, 1500, 0.22), speed400: single(170, 1900, 0.2), dominar400: single(160, 1600, 0.26),
   duke390: single(215, 3200, 0.42), adv390: single(190, 2600, 0.36), g310gs: single(230, 2100, 0.2),
   pulsar220f: single(200, 1700, 0.3), ns200: single(245, 2700, 0.38), apache200: single(260, 2900, 0.34),

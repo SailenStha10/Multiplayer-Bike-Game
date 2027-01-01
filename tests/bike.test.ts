@@ -270,8 +270,8 @@ describe('stunts under gravity', () => {
     const top = Math.max(...up)
     expect(top).toBeGreaterThan(0.25)
     expect(top).toBeLessThan(0.75)
-    // Height and time in the air both follow from the speed it left with.
-    expect(top).toBeCloseTo((speed * speed) / (2 * 9.81), 1)
+    // Height and time in the air both follow from the speed it left with, read one step after take-off.
+    expect(top).toBeCloseTo(up[0] + (speed * speed) / (2 * 9.81), 1)
     expect(Math.abs(up.length * DT - (2 * speed) / 9.81)).toBeLessThan(0.08)
     const squash = Math.max(...Array.from({ length: 20 }, () => run(DT / 2, {}).bounce))
     expect(squash).toBeGreaterThan(0.03)

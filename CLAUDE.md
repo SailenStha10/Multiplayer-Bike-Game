@@ -14,11 +14,11 @@ Browser-based 3D multiplayer motorcycle travel adventure set in Nepal. Relaxed a
 ## Decisions
 
 - Handling is realistic but relaxed and easy, for every bike.
-- Players choose their own bike; the roster is 18 bikes.
+- Players choose their own bike; the roster is 19 bikes.
 - The game is for friends only, so real bike model names are used.
 - Art direction is realistic (the user's reference: yatra.teachroster.com, for quality only; never copy its assets).
 - Riders default to lifelike Rocketbox people (`src/game/people.ts`); the other outfits use the code-built rider (`src/game/rider.ts`). Both follow the same `Pose`.
-- Each bike has its own instruments in `src/game/dash.ts`; the user likes the Classic 350's, so leave it.
+- Each bike has its own instruments in `src/game/dash.ts`. The Lahure 350 (id still `classic350`) and the Baap 150 (`baap150`) are Blender models with their own live meters, in `src/game/modelled.ts`: one `SPECS` row per bike holds what the file cannot say, including where garage extras go. `node scripts/build-bikes.mjs lahure350|baap150` packs them from `~/Documents/BikeModels`. Their code-built versions are only the fallback if a model cannot load.
 - A rider keeps the same face and body in every outfit (`src/game/outfits.ts`).
 - Sound effects are synthesised in `src/audio/`; no beeping bird or alert tones. Spoken Nepali is recorded clips in `public/voice/`, made by `scripts/voice-lines.py` (edit the lines there), with subtitles.
 - People speak only when the player presses E next to them, with talk that fits who they are (`src/audio/dialogue.ts`). No wind sound; surroundings stay very quiet; bike, surroundings and voices each have a volume slider.

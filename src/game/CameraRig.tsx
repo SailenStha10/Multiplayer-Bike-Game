@@ -104,9 +104,11 @@ export function useCameraRig({ avatar, view, root, tilt, foot }: Props) {
       // An action camera on the helmet: a wide lens with the horizon high in the picture, and the
       // hands, mirrors and instruments along the bottom of it.
       const { eye, meter } = avatar.model
-      const y = eye.y + 0.07, z = eye.z + 0.12
-      fov = 88 + Math.min(5, Math.abs(s.speed) * 0.1) + (s.boosting ? 5 : 0)
-      const down = Math.min(0.5, Math.max(0.25, Math.atan2(y - meter.y, z - meter.z) - Math.atan(0.34 * Math.tan((88 * Math.PI) / 360))))
+      // Level with the rider's chin and just ahead of it: the road fills the picture, and the bars,
+      // mirrors and instruments are large and clear along the bottom.
+      const y = eye.y - 0.03, z = eye.z + 0.02
+      fov = 78 + Math.min(5, Math.abs(s.speed) * 0.1) + (s.boosting ? 5 : 0)
+      const down = Math.min(0.5, Math.max(0.2, Math.atan2(y - meter.y, z - meter.z) - Math.atan(0.32 * Math.tan((78 * Math.PI) / 360))))
       camera.position.copy(tilt.current.localToWorld(want.set(eye.x, y, z)))
       const side = Math.max(-1.9, Math.min(1.9, glance.yaw)), dip = Math.max(-0.8, Math.min(1.1, down + glance.pitch))
       tilt.current.localToWorld(look.set(eye.x + Math.sin(side) * 3, y - Math.tan(dip) * 3, z - Math.cos(side) * 3))
@@ -114,7 +116,7 @@ export function useCameraRig({ avatar, view, root, tilt, foot }: Props) {
       look.y -= Math.tan(s.pitch - s.slope) * 3 * 0.6
       const roll = v.current.roll * 1.6
       camera.up.set(Math.cos(s.heading) * Math.sin(roll), Math.cos(roll), Math.sin(s.heading) * Math.sin(roll))
-      near = 0.36 // leaves out the rider's own chest and shoulders, right under the lens
+      near = 0.3 // leaves out the rider's own chest and shoulders, right under the lens
     } else if (mode === 'orbit') {
       const a = facing + orbit.yaw
       const flat = Math.cos(orbit.pitch) * orbit.distance

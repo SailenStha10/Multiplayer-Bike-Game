@@ -69,7 +69,7 @@ function fuelBar(g: Pen, x: number, y: number, w: number, fuel: number, on: stri
   }
 }
 
-function arrow(g: Pen, type: string, x: number, y: number, s: number, color: string) {
+export function arrow(g: Pen, type: string, x: number, y: number, s: number, color: string) {
   g.save()
   g.translate(x, y)
   if (type === 'left') g.rotate(-Math.PI / 2)
@@ -81,8 +81,8 @@ function arrow(g: Pen, type: string, x: number, y: number, s: number, color: str
   g.fill()
   g.restore()
 }
-const far = (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.round(m / 10) * 10} m`)
-const odo = (km: number) => String(Math.floor(12480 + km)).padStart(6, '0')
+export const far = (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.round(m / 10) * 10} m`)
+export const odo = (km: number) => String(Math.floor(12480 + km)).padStart(6, '0')
 
 const MONO = 'ui-monospace, monospace'
 const arrowText = (turn?: DashState['turn']) => (turn ? `${turn.type === 'left' ? '◀' : turn.type === 'right' ? '▶' : turn.type === 'back' ? '▼' : '▲'} ${far(turn.metres)}` : '')
@@ -126,6 +126,17 @@ const DESIGNS: Record<string, Design> = {
       g.fillStyle = '#0b0d10'; g.beginPath(); g.arc(668, 268, 92, 0, 7); g.fill()
       if (s.turn) { arrow(g, s.turn.type, 668, 248, 32, '#fff'); text(g, far(s.turn.metres), 668, 308, 28) }
       else text(g, s.clock, 668, 268, 42)
+    },
+  },
+  // Commuter: a speedometer and a fuel dial, side by side.
+  baap150: {
+    shape: [{ cup: [230, 192, 184] }, { cup: [580, 210, 150] }],
+    paint(g, s) {
+      dial(g, 230, 192, 184, s.kmh, 120, 20, { ...NIGHT, label: 'km/h' })
+      panel(g, 166, 262, 128, 32, '#b0be9e', 4)
+      text(g, `${odo(s.km)} ${s.gear}`, 230, 279, 22, '#181e1a', 700, MONO)
+      dial(g, 580, 210, 150, s.fuel, 1, 0.5, { ...NIGHT, label: 'FUEL', show: (v) => (v === 0 ? 'E' : v === 1 ? 'F' : '½') })
+      if (s.turn) text(g, arrowText(s.turn), 580, 312, 26)
     },
   },
   // Cruiser: one big black clock with a blue screen let into it, and a round navigator beside.

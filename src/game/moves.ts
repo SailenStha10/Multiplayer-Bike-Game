@@ -151,6 +151,7 @@ export function getOn(time: number, bike: Saddle, seated: Pose, pitch = 0, worn 
       elbows: v(0.45, -0.3, 0.9).lerp(v(0.8, -1, 0.1), worn ? 0 : strapping(time)).lerp(seated.elbows, onSaddle),
       knees: seated.knees,
       legs: [knee(-1), knee(1).lerp(v(0.75, -0.25, -0.55), swing)],
+      bars: seated.bars,
       grip: [reachL * smooth((reachL - 0.7) / 0.3), smooth((reachR - 0.7) / 0.3)],
       twist: curve([[0.7, 0], [1.1, -0.18], [1.8, -0.22], [2.4, 0]], t),
       turn: (stand.turn ?? 0) * (1 - smooth(t / 0.25)) + glance + (seated.turn ?? 0) * settled,
@@ -304,7 +305,7 @@ export function mirrored(p: Pose): Pose {
   return {
     ...p, hip: m(p.hip), chest: m(p.chest), head: m(p.head), hands: pair(p.hands), feet: pair(p.feet),
     turn: p.turn && -p.turn, twist: p.twist && -p.twist, toes: p.toes && swap(p.toes), grip: p.grip && swap(p.grip),
-    legs: p.legs && pair(p.legs), arms: p.arms && pair(p.arms), trunk: p.trunk && turned(p.trunk),
+    legs: p.legs && pair(p.legs), arms: p.arms && pair(p.arms), bars: p.bars && pair(p.bars), trunk: p.trunk && turned(p.trunk),
     ankles: p.ankles && [turned(p.ankles[1]), turned(p.ankles[0])],
   }
 }

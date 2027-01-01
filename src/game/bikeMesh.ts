@@ -1,21 +1,26 @@
 // Original motorcycle models. Ground is y = 0, the bike faces -Z. The front end is a separate
 // group that turns about the steering axis; wheels spin; dash and mirrors are live surfaces.
 import {
-  CanvasTexture, CircleGeometry, Group, LatheGeometry, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Quaternion, RepeatWrapping, SRGBColorSpace, Texture, TorusGeometry, Vector2, Vector3,
+  CanvasTexture, CircleGeometry, Group, LatheGeometry, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Quaternion, RepeatWrapping, SRGBColorSpace, Texture, TorusGeometry, type Object3D, Vector2, Vector3,
 } from 'three'
 import type { BikeConfig, BikeStyle } from '../config/bikes'
 import { PARKED } from './moves'
 import { detailFrame, detailFront, DETAIL } from './bikeDetail'
+import { buildModelled, hasModel, type Fit } from './modelled'
 import { buildDash, type DashState } from './dash'
 import { Builder, lacquer, loft, MAT, std, type V3 } from './builder'
 
-interface Look {
+export interface Look {
   wheel: number; tyre: number; seat: number; bars: number; rake: number
   /** Tank half-width and depth */
   tankW: number; tankH: number
   pipe: number; spoked?: boolean; knobby?: boolean
   /** Torso lean of the rider, radians from upright */
   crouch: number
+  /** How far back the rider sits, where it is not the usual place for the style */
+  hipZ?: number
+  /** Where a passenger sits and puts their feet, when the bike has its own place for that */
+  behind?: { hip: [y: number, z: number]; foot: [x: number, y: number, z: number] }
 }
 export const LOOK: Record<BikeStyle, Look> = {
   street: { wheel: 0.305, tyre: 0.115, seat: 0.8, bars: 1.02, rake: 0.43, tankW: 0.17, tankH: 0.13, pipe: 0.055, crouch: 0.38 },
@@ -25,6 +30,15 @@ export const LOOK: Record<BikeStyle, Look> = {
   naked: { wheel: 0.305, tyre: 0.14, seat: 0.83, bars: 1.02, rake: 0.41, tankW: 0.2, tankH: 0.15, pipe: 0.065, crouch: 0.4 },
   adventure: { wheel: 0.35, tyre: 0.12, seat: 0.86, bars: 1.17, rake: 0.46, tankW: 0.2, tankH: 0.16, pipe: 0.06, spoked: true, crouch: 0.12 },
   dirt: { wheel: 0.37, tyre: 0.1, seat: 0.92, bars: 1.2, rake: 0.46, tankW: 0.13, tankH: 0.12, pipe: 0.048, spoked: true, knobby: true, crouch: 0.2 },
+}
+
+/** Bikes whose own shape differs from their style's. */
+const OWN: Record<string, Partial<Look>> = {
+  classic350: { wheel: 0.32, tyre: 0.076, seat: 0.8, bars: 1.05, rake: 0.436, tankW: 0.17, hipZ: 0.27, behind: { hip: [0.945, 0.575], foot: [0.2, 0.355, 0.49] } },
+  baap150: { wheel: 0.296, tyre: 0.066, seat: 0.775, bars: 1, rake: 0.445, tankW: 0.145, pipe: 0.045, hipZ: 0.27, crouch: 0.06, behind: { hip: [0.925, 0.6], foot: [0.19, 0.325, 0.42] } },
+}
+export function lookOf(bike: BikeConfig): Look & { hipZ: number } {
+  return { hipZ: bike.style === 'cruiser' ? 0.24 : 0.2, ...LOOK[bike.style], ...OWN[bike.id] }
 }
 
 let treads: Record<'road' | 'block', MeshStandardMaterial> | null = null
@@ -143,10 +157,25 @@ export interface BikeModel {
   drawDash(state: DashState): void
   /** Show a rear-view image in the mirrors; null restores plain glass */
   setMirror(texture: Texture | null): void
+  /** The ordinary mirrors, which bar-end ones replace */
+  mirrors: Object3D[]
+  /** Which way each handgrip points, outwards, for the current steering angle; straight across if left out */
+  bars?: [Vector3, Vector3]
+  /** Lenses that light up themselves, on a modelled bike */
+  lenses?: Lenses
+  /** Otherwise, where the lamps are: x, y, z and size. `turns` if the front ones go with the handlebar. */
+  lamps?: { front: Spot; rear: Spot; tail: Spot; head: Spot; turns: boolean }
+  /** Extra lights from the garage, lit with the headlamp */
+  extra?: Mesh[]
+  /** A modelled bike's own silencer, which the garage's replace, and how far out its tyre walls are */
+  stock?: { silencer: Object3D; guard?: Object3D; fit: Fit }
 }
+export type Spot = [x: number, y: number, z: number, size: number]
+export interface Lenses { left: Mesh[]; right: Mesh[]; tail: Mesh[]; head: Mesh[]; /** In front of the headlamp */ glass: Mesh[] }
 
 export function buildBike(bike: BikeConfig): BikeModel {
-  const look = LOOK[bike.style]
+  if (hasModel(bike.id)) return buildModelled(bike)
+  const look = lookOf(bike)
   const { wheel: r, tyre, seat, bars, rake, tankW, tankH } = look
   const half = bike.wheelbase / 2
   const style = bike.style
@@ -166,6 +195,7 @@ export function buildBike(bike: BikeConfig): BikeModel {
   const axisZ = (y: number) => -half + (y - r) * Math.tan(rake)
   const head: V3 = [0, headY, axisZ(headY)]
   const front = new Builder()
+  const stalks = new Builder() // the mirrors, which can be taken off
   const lower = new Builder() // slides on the fork with the wheel
   for (const x of [-0.105, 0.105]) {
     lower.rod([x, r, -half], [x, r + 0.34, axisZ(r + 0.34)], 0.036, MAT.alloy) // slider
@@ -185,7 +215,7 @@ export function buildBike(bike: BikeConfig): BikeModel {
     front.blob([s * 0.415, bars, barZ + 0.009], [0.03, 0.045, 0.045], MAT.chrome)
     front.box([s * 0.262, bars, barZ], [0.05, 0.055, 0.055], MAT.plastic)
     front.tube([[s * 0.265, bars, barZ - 0.035], [s * 0.3, bars - 0.004, barZ - 0.07], [s * 0.4, bars - 0.008, barZ - 0.062]], 0.007, MAT.alloy)
-    front.tube([[s * 0.24, bars + 0.01, barZ - 0.01], [s * 0.31, bars + 0.1, barZ - 0.07], [s * 0.41, bars + 0.165, barZ - 0.095]], 0.007, MAT.black) // mirror stalk
+    stalks.tube([[s * 0.24, bars + 0.01, barZ - 0.01], [s * 0.31, bars + 0.1, barZ - 0.07], [s * 0.41, bars + 0.165, barZ - 0.095]], 0.007, MAT.black) // mirror stalk
   }
   // What the rider looks down on: risers and clamp, ribbed grips, fluid pots, buttons and cables.
   for (const s of [-1, 1]) {
@@ -206,13 +236,13 @@ export function buildBike(bike: BikeConfig): BikeModel {
   front.blob([-0.262, bars + 0.028, barZ - 0.014], [0.016, 0.01, 0.016], MAT.alloy) // horn
   // Mirror housings; the glass is added separately so it can show a live image.
   // Both are turned to the rider's eye, as anyone sets them.
-  const hip = new Vector3(0, seat + 0.09, style === 'cruiser' ? 0.24 : 0.2)
+  const hip = new Vector3(0, seat + 0.09, look.hipZ)
   const eye = new Vector3(0, hip.y + 0.72, hip.z - Math.sin(look.crouch) * 0.52 - 0.02)
   const mirrorAt = ([[-0.43, bars + 0.18, barZ - 0.06], [0.43, bars + 0.18, barZ - 0.06]] as V3[]).map((at) => {
     const to = eye.clone().sub(new Vector3(...at)).normalize()
     return { at, to, turn: [-Math.asin(to.y), Math.atan2(to.x, to.z), 0] as V3 }
   })
-  for (const { at, turn } of mirrorAt) front.add(loft([
+  for (const { at, turn } of mirrorAt) stalks.add(loft([
     { p: [0, 0, -0.05], w: 0.022, h: 0.018 }, { p: [0, 0, -0.04], w: 0.055, h: 0.034 }, { p: [0, 0, -0.016], w: 0.088, h: 0.053, n: 3 }, { p: [0, 0, 0.004], w: 0.092, h: 0.057, n: 3.4 },
   ]), MAT.black, at, turn)
 
@@ -266,7 +296,8 @@ export function buildBike(bike: BikeConfig): BikeModel {
   front.box([0, tagAt[1], tagAt[2] + 0.008], [0.145, 0.1, 0.006], MAT.black, [0.18, 0, 0])
   const steer = new Group()
   const steerParts = front.build(head)
-  steer.add(steerParts)
+  const mirrors = stalks.build(head)
+  steer.add(steerParts, mirrors)
   steer.position.set(...head)
 
   const frontWheel = wheel(look, tyre, detail.rim ? std(detail.rim, 0.6, 0.35) : rim, detail.discs ?? (style === 'naked' || style === 'faired' ? 2 : 1))
@@ -486,6 +517,11 @@ export function buildBike(bike: BikeConfig): BikeModel {
     group, steer, wheels: [frontWheel, rearWheel], setSteer, setSuspension, setStand, grips, hip, crouch: look.crouch, drawDash: dash.draw, setMirror,
     pegs: [new Vector3(-0.19, 0.4, 0.06), new Vector3(0.19, 0.4, 0.06)],
     meter: new Vector3(0, dashAt[1], dashAt[2]),
-    eye,
+    eye, mirrors: [mirrors, ...glasses],
+    lamps: {
+      front: style === 'faired' ? [0.19, bars - 0.17, axisZ(bars - 0.2) - 0.08, 0.036] : [0.2, lampY - 0.04, lampZ + 0.03, 0.036], turns: style !== 'faired',
+      rear: [0.16, plateY + 0.1, end + 0.022, 0.036], tail: [0, seat - 0.035 + tailUp, end + 0.005, 0.045],
+      head: style === 'faired' ? [0, bars - 0.19, axisZ(bars - 0.2) - 0.235, 0.04] : [0, lampY, lampZ - 0.045, 0.045],
+    },
   }
 }

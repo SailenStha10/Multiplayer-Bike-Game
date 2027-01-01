@@ -22,7 +22,8 @@ interface Detail {
 
 export const DETAIL: Record<string, Partial<Detail> & { tank: string; side: string }> = {
   pulsar220f: { lamp: 'projector', tank: 'PULSAR', side: '220F DTS-i', stripe: '#f2f2f2', stripe2: '#111111', extras: ['bellypan'] },
-  classic350: { lamp: 'tiger', exhaust: 'long', tank: 'ROYAL ENFIELD', side: 'Classic 350', badge: '#d8b45a', stripe: '#d8b45a', extras: ['springs', 'crash'] },
+  classic350: { lamp: 'tiger', exhaust: 'long', tank: 'GHUMANTE', side: 'LAHURE 350', badge: '#d8b45a', stripe: '#d8b45a', extras: ['springs', 'crash'] },
+  baap150: { lamp: 'round', exhaust: 'long', tank: 'GHUMANTE', side: 'Baap 150', stripe: '#263ad6', stripe2: '#d62230', extras: ['rack', 'crash'] },
   himalayan450: { lamp: 'round', tank: 'HIMALAYAN', side: '450', rim: '#141518', extras: ['rack', 'guards', 'knuckles', 'jerry', 'crash'] },
   hunter350: { lamp: 'round', exhaust: 'stubby', rim: '#141518', tank: 'ROYAL ENFIELD', side: 'HUNTER 350', stripe: '#f2f2f2', stripe2: '#e06a2b' },
   duke390: { lamp: 'ktm', exhaust: 'belly', rim: '#e8620c', trellis: '#e8620c', tank: 'KTM', side: '390 DUKE', stripe: '#111111', fork: 'gold', discs: 1 },
@@ -118,6 +119,7 @@ export function detailFrame(b: Builder, group: Group, bike: BikeConfig, d: Parti
   // Badges and lettering on both sides
   for (const s of [-1, 1]) {
     const tank = lettering(d.tank ?? '', d.badge ?? '#ffffff', 0.27)
+    tank.name = 'tank_name'
     tank.position.set(s * (tankW * 1.06 + 0.012), tankY + 0.035, -0.17)
     tank.rotation.y = (s * Math.PI) / 2
     const side = lettering(d.side ?? '', d.badge ?? '#ffffff', 0.25)

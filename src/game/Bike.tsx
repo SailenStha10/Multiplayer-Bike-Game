@@ -84,7 +84,7 @@ export function Bike() {
   const avatar = useMemo(() => buildAvatar(bike, characterById(look), style), [bike, look, style])
   const table = useMemo(() => new Group(), [])
   const spring = useMemo(() => suspension(avatar, bike), [avatar, bike])
-  const flash = useMemo(() => signals(bike), [bike])
+  const flash = useMemo(() => signals(avatar.model), [avatar])
   const braking = useRef(false)
   const signalled = useRef(0)
   const meal = useRef<Meal | null>(null)
@@ -314,7 +314,6 @@ export function Bike() {
     const pivot = (s.stunt > 0 ? 1 : -1) * (bike.wheelbase / 2)
     tilt.current.position.set(0, Math.sin(s.stunt) * pivot - s.bounce, (1 - Math.cos(s.stunt)) * pivot)
     const switches = useControls.getState()
-    if (flash.group.parent !== avatar.group) avatar.group.add(flash.group)
     flash.set({ lamp: switches.lamp, left: switches.indicator < 0, right: switches.indicator > 0, brake: braking.current && riding0() })
     // The indicator cancels itself once the turn is made.
     if (switches.indicator) {

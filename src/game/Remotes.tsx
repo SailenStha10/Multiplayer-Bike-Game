@@ -48,7 +48,7 @@ function Remote({ player, color, owner, lent }: { player: PlayerInfo; color: str
   const walker = useRef<Group>(null)
   const avatar = useMemo(() => buildAvatar(bikeById(bikeId), characterById(player.character), style), [bikeId, player.character, style])
   const spring = useMemo(() => suspension(avatar, bikeById(bikeId)), [avatar, bikeId])
-  const flash = useMemo(() => signals(bikeById(bikeId)), [bikeId])
+  const flash = useMemo(() => signals(avatar.model), [avatar])
   const gait = useRef({ phase: 0, x: 0, z: 0, at: 0, vx: 0, vz: 0, speed: 0, air: 0, rate: 0, y: 0, rise: 0, crouch: 0, bending: 0, lean: 0, on: false })
   const pace = useRef(0)
   /** Pushing their bike backwards with their feet */
@@ -113,7 +113,6 @@ function Remote({ player, color, owner, lent }: { player: PlayerInfo; color: str
     const gained = (speed - pace.current) / Math.max(dt, 1e-3)
     pace.current += (speed - pace.current) * Math.min(1, dt * 8)
     const { model, rider } = avatar
-    if (flash.group.parent !== avatar.group) avatar.group.add(flash.group)
     flash.set(switches)
     spring(Math.min(dt, 0.05), speed, 'asphalt', undefined, move.current.load)
     move.current.load = mode ? 0 : 1

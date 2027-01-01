@@ -2,7 +2,7 @@
 // in the evening light, with a long-lensed camera that drifts slowly and can be dragged round them.
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
-import { Group, Mesh, type PerspectiveCamera, Vector3 } from 'three'
+import { Group, Mesh, type PerspectiveCamera, Raycaster, Vector3, type Object3D } from 'three'
 import { bikeById } from '../config/bikes'
 import { appearanceKey, characterById } from '../config/characters'
 import { buildAvatar } from '../game/avatar'
@@ -38,12 +38,26 @@ export const stage = { turn: 0, rise: 0, held: false, scene: SCENE, empty: false
 const CLOSE: Record<string, [number, number, number]> = { paint: [58, 7.2, 0.95], decal: [72, 6.4, 0.85], rim: [66, 6.2, 0.6], tyre: [48, 6, 0.55], exhaust: [118, 6.2, 0.6], parts: [40, 7, 0.95], setup: [70, 7, 0.8], rider: [30, 6, 1.35] }
 
 const LEAN = 0.1
+/** The drawn ground under a point, from a little above it; null where there is none close by. */
+const ray = new Raycaster(), from1 = new Vector3(), DOWN = new Vector3(0, -1, 0)
+function drawnGround(scene: Object3D, without: Object3D, x: number, y: number, z: number): number | null {
+  ray.set(from1.set(x, y + 0.45, z), DOWN)
+  ray.far = 1.2
+  return ray.intersectObjects(scene.children.filter((o) => o !== without && o.visible), true).find((h) => {
+    for (let o: Object3D | null = h.object; o; o = o.parent) if (o === without || !o.visible) return false
+    return h.object instanceof Mesh
+  })?.point.y ?? null
+}
+
 const at = new Vector3(), aim = new Vector3()
 
 export function Showroom() {
   const camera = useThree((s) => s.camera) as PerspectiveCamera
   const bikeId = useSettings((s) => s.bikeId), style = useSettings((s) => s.style), look = useSettings(appearanceKey), from = useSettings((s) => s.from)
   const holder = useRef<Group>(null), tilt = useRef<Group>(null)
+  const scene = useThree((s) => s.scene)
+  /** Where the two wheels really stand: up or down from the estimate, and the slope; looked at again now and then, as the place loads */
+  const stance = useRef({ rise: 0, slope: 0, wait: 0, looks: 0 })
   const eased = useRef({ turn: 0, rise: 0, round: SCENE.round, away: SCENE.away, aim: SCENE.aim })
 
   const avatar = useMemo(() => {
@@ -51,9 +65,7 @@ export function Showroom() {
     const made = buildAvatar(bike, characterById(look), style)
     made.rider.setHelmet(false)
     made.model.setSteer(-0.18)
-    const lamps = signals(bike)
-    lamps.set({ lamp: 1, left: false, right: false, brake: false })
-    made.group.add(lamps.group)
+    signals(made.model).set({ lamp: 1, left: false, right: false, brake: false })
     return made
   }, [bikeId, look, style])
   useEffect(() => () => avatar.group.traverse((o) => { if (o instanceof Mesh) o.geometry.dispose() }), [avatar])
@@ -76,8 +88,15 @@ export function Showroom() {
     const y = kerb ? kerb.y - 1 : (s.y ?? valley!.ground(x, z)) + s.lift
     focus.set(x, y, z)
     const heading = kerb ? kerb.heading : (s.heading * Math.PI) / 180
-    holder.current!.position.set(x, y, z)
-    holder.current!.rotation.y = -heading
+    const g = stance.current
+    if ((g.wait -= dt) < 0 && g.looks < 12) {
+      const half = bikeById(bikeId).wheelbase / 2, dx = Math.sin(heading) * half, dz = -Math.cos(heading) * half
+      const front = drawnGround(scene, holder.current!, x + dx, y, z + dz), back = drawnGround(scene, holder.current!, x - dx, y, z - dz)
+      if (front !== null && back !== null) { g.rise = (front + back) / 2 - y; g.slope = Math.atan2(front - back, half * 2); g.looks++ }
+      g.wait = 0.7
+    }
+    holder.current!.position.set(x, y + g.rise, z)
+    holder.current!.rotation.set(g.slope, -heading, 0, 'YXZ')
     holder.current!.visible = !stage.empty
     tilt.current!.rotation.z = LEAN
     avatar.rider.pose(ridingPose(avatar.model, 0.35, 1, { lean: -LEAN }))
